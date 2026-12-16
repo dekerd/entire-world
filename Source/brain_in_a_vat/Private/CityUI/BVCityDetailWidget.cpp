@@ -4,14 +4,14 @@
 #include "EW/CityUI/BVCityDetailWidget.h"
 
 #include "Blueprint/WidgetTree.h"
-#include "EW/Construction/BVBuildingBase.h"
+#include "EW/City/BVBuildingBase.h"
 #include "EW/City/BVCityBase.h"
 #include "EW/Forces/BVUnitBase.h"
 #include "Components/Image.h"
 #include "Components/PanelWidget.h"
 #include "Components/ProgressBar.h"
 #include "Components/TextBlock.h"
-#include "EW/Construction/BVBuildingData.h"
+#include "EW/City/BVBuildingData.h"
 #include "EW/Forces/BVUnitData.h"
 #include "EW/Contracts/BVTeam.h"
 #include "EW/CityUI/BVConstructionMenuSlotWidget.h"
@@ -163,7 +163,7 @@ void UBVCityDetailWidget::ApplyCaptureVisuals(float Progress)
 		EBVTeam CurrentTeam = EBVTeam::Neutral;
 		if (ABVCityBase* City = BoundCity.Get())
 		{
-			CurrentTeam = City->TeamType;
+			CurrentTeam = City->GetTeam();
 		}
 		OwnerText->SetText(TeamToLabel(CurrentTeam));
 	}
@@ -198,7 +198,7 @@ void UBVCityDetailWidget::UpdateSpawnUnitVisibility()
 
 	// 표시 조건: 도시가 유효 + 중립이 아님 + SpawnUnitClass 존재.
 	bool bShouldShow = false;
-	if (City && City->TeamType != EBVTeam::Neutral && City->SpawnUnitClass)
+	if (City && City->GetTeam() != EBVTeam::Neutral && City->SpawnUnitClass)
 	{
 		bShouldShow = true;
 	}
@@ -220,14 +220,14 @@ void UBVCityDetailWidget::RebuildBuildableCatalog()
 	// Player 소유 + 카탈로그 항목 존재 + 슬롯 클래스 지정 — 셋 다 만족할 때만 채움.
 	const bool bShouldShow =
 		City &&
-		City->TeamType == EBVTeam::Player &&
-		City->BuildableBuildings.Num() > 0 &&
+		City->GetTeam() == EBVTeam::Player &&
+		City->GetBuildableBuildings().Num() > 0 &&
 		CatalogEntryWidgetClass != nullptr;
 
 	SetCityWidgetCollapsed(BuildableContainer, !bShouldShow);
 	if (!bShouldShow) return;
 
-	for (const TSubclassOf<ABVBuildingBase>& BuildingClass : City->BuildableBuildings)
+	for (const TSubclassOf<ABVBuildingBase>& BuildingClass : City->GetBuildableBuildings())
 	{
 		if (!BuildingClass) continue;
 

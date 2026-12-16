@@ -4,9 +4,9 @@
 #include "EW/Combat/BVHealthComponent.h"
 #include "EW/Combat/CombatAttributeSet.h"
 #include "AbilitySystemComponent.h"
-#include "EW/Forces/BVUnitBase.h"
-#include "EW/Construction/BVBuildingBase.h"
-#include "EW/Hero/BVHero.h"
+#include "EW/Contracts/BVCombatTargetInterface.h"
+#include "GenericTeamAgentInterface.h"
+#include "GameFramework/Pawn.h"
 
 
 // Sets default values for this component's properties
@@ -51,18 +51,9 @@ void UBVHealthComponent::OnHealthChanged(const FOnAttributeChangeData& Data)
 
 	if (GetCurrentHealth() <= 0.f)
 	{
-		if (ABVUnitBase* OwnerAutobot = Cast<ABVUnitBase>(GetOwner()))
+		if (IBVCombatTargetInterface* Target = Cast<IBVCombatTargetInterface>(GetOwner()))
 		{
-			OwnerAutobot->Dead();
-		}
-		else if (ABVBuildingBase* OwnerBuilding = Cast<ABVBuildingBase>(GetOwner()))
-		{
-			// 기본 구현은 DestroyBuilding 호출. 거점(ABVCityBase)은 팀 전환으로 오버라이드.
-			OwnerBuilding->HandleHealthDepleted();
-		}
-		else if (ABVHero* OwnerPlayer = Cast<ABVHero>(GetOwner()))
-		{
-			OwnerPlayer->HandleDeath();
+			Target->HandleHealthDepleted();
 		}
 	}
 

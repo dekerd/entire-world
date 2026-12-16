@@ -3,10 +3,10 @@
   "name": "상점과 가방",
   "owns": "거래 및 소지품 표시",
   "uses": [
+    "Contracts",
     "Economy",
     "Forces",
-    "Hero",
-    "Orders"
+    "Hero"
   ],
   "decisions": [
     {

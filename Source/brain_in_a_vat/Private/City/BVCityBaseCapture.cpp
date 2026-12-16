@@ -1,6 +1,6 @@
 #include "EW/City/BVCityBase.h"
 #include "AbilitySystemComponent.h"
-#include "EW/Orders/BVPlayerController.h"
+#include "EW/Contracts/BVPlayerPorts.h"
 #include "Components/BoxComponent.h"
 #include "Components/DecalComponent.h"
 #include "Components/WidgetComponent.h"
@@ -106,7 +106,7 @@ void ABVCityBase::ApplyCaptureDelta(EBVTeam AttackerTeam, float DamageAmount)
 		BroadcastCaptureAnnouncement(PrevTeam, NewOwner);
 
 		// 새 소유 팀의 "완전 점령" 상태로 progress를 고정.
-		if (ABVPlayerController* BVPC = Cast<ABVPlayerController>(UGameplayStatics::GetPlayerController(GetWorld(), 0)))
+		if (IBVWorldEvents* BVPC = Cast<IBVWorldEvents>(UGameplayStatics::GetPlayerController(GetWorld(), 0)))
 		{
 			BVPC->NotifyCityOwnershipChanged(this, PrevTeam, NewOwner);
 		}

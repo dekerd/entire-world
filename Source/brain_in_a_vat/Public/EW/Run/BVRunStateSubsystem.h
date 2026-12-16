@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "EW/Run/BVRunDataTypes.h"
+#include "EW/Run/BVSettlement.h"
 #include "BVRunStateSubsystem.generated.h"
 
 USTRUCT(BlueprintType)
@@ -169,9 +170,8 @@ private:
 	FBVGoldChanged GoldChanged;
 	bool bGoldInitialized = false;
 	TSet<FGuid> PendingBattles;
-	bool bPurchaseActive = false;
-	bool bArmyApplied = false;
-	bool bRewardsApplied = false;
+	EW::Run::FPurchase Purchase;
+	EW::Run::FBattleSettlement Settlement;
 	void PublishGold(int32 Previous);
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Run State|Army", meta = (AllowPrivateAccess = "true"))

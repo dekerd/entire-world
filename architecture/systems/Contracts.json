@@ -22,7 +22,9 @@
         "brain_in_a_vat/Public/EW/Contracts/BVUnitInterface.h",
         "brain_in_a_vat/Private/Contracts/HealthBarInterface.cpp",
         "brain_in_a_vat/Public/EW/Contracts/HealthBarInterface.h",
-        "brain_in_a_vat/Public/EW/Contracts/BVAnnouncerEvent.h"
+        "brain_in_a_vat/Public/EW/Contracts/BVAnnouncerEvent.h",
+        "brain_in_a_vat/Public/EW/Contracts/BVPlayerPorts.h",
+        "brain_in_a_vat/Public/EW/Contracts/BVStructureTarget.h"
       ]
     }
   ]

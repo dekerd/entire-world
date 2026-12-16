@@ -3,13 +3,12 @@
   "name": "영웅과 장비",
   "owns": "영웅 이동, 보유 및 착용 아이템",
   "uses": [
+    "City",
     "Combat",
-    "Construction",
     "Contracts",
     "Economy",
     "Feedback",
     "Forces",
-    "Orders",
     "Overhead"
   ],
   "decisions": [
@@ -38,7 +37,8 @@
         "brain_in_a_vat/Private/Hero/BVItemActor.cpp",
         "brain_in_a_vat/Public/EW/Hero/BVItemActor.h",
         "brain_in_a_vat/Private/Hero/BVItemData.cpp",
-        "brain_in_a_vat/Public/EW/Hero/BVItemData.h"
+        "brain_in_a_vat/Public/EW/Hero/BVItemData.h",
+        "brain_in_a_vat/Private/Hero/BVHeroInventory.cpp#ABVHero::PurchaseItem"
       ]
     },
     {

@@ -3,7 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "EW/Construction/BVBuildingBase.h"
+#include "EW/City/BVBuildingBase.h"
 #include "BVCityBase.generated.h"
 
 class UBVCityData;
@@ -69,8 +69,17 @@ public:
 	UPROPERTY(BlueprintReadOnly, Category = "City|Build", meta = (HideInDetailPanel))
 	float BuildRadius = 1500.f;
 
-	UPROPERTY(BlueprintReadOnly, Category = "City|Build")
+	const TArray<TSubclassOf<ABVBuildingBase>>& GetBuildableBuildings() const { return BuildableBuildings; }
+	bool CanCommission(FGenericTeamId Buyer, TSubclassOf<ABVBuildingBase> Building) const
+	{
+		return Buyer == GetGenericTeamId() && Building && BuildableBuildings.Contains(Building);
+	}
+
+private:
+	UPROPERTY(BlueprintReadOnly, Category = "City|Build", meta = (AllowPrivateAccess = "true"))
 	TArray<TSubclassOf<ABVBuildingBase>> BuildableBuildings;
+
+public:
 
 	// 빌드 모드 진입/종료 시 PlayerController가 호출. 반경 데칼만 토글.
 	void SetBuildRadiusVisualVisible(bool bVisible);

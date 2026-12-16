@@ -17,8 +17,7 @@ void UBVRunStateSubsystem::SetLastBattleResult(const FBVRunBattleResult& BattleR
 	LastBattleResult.SurvivingArmy.Compact();
 	LastBattleResult.RewardResources.Compact();
 	bHasLastBattleResult = true;
-	bArmyApplied = false;
-	bRewardsApplied = false;
+	Settlement = {};
 }
 
 void UBVRunStateSubsystem::ClearLastBattleResult()
@@ -34,9 +33,8 @@ void UBVRunStateSubsystem::ApplyLastBattleResultToRunState(bool bApplySurvivingA
 		return;
 	}
 
-	if (bApplySurvivingArmy && !bArmyApplied)
+	Settlement.Apply(bApplySurvivingArmy, bApplyRewardResources, [this]
 	{
-		bArmyApplied = true;
 		if (LastBattleResult.bHasCasualtyReport)
 		{
 			ArmyRoster.ApplyLosses(LastBattleResult.Casualties);
@@ -46,14 +44,11 @@ void UBVRunStateSubsystem::ApplyLastBattleResultToRunState(bool bApplySurvivingA
 			// Blueprint callers can also supply an explicit full roster snapshot.
 			SetArmyRoster(LastBattleResult.SurvivingArmy);
 		}
-	}
-
-	if (bApplyRewardResources && !bRewardsApplied)
+	}, [this]
 	{
-		bRewardsApplied = true;
 		const int32 OldGold = GetResourceAmount(EBVResourceType::Gold);
 		ResourceInventory.AddResources(LastBattleResult.RewardResources.Resources);
 		bGoldInitialized |= GetResourceAmount(EBVResourceType::Gold) != OldGold;
 		PublishGold(OldGold);
-	}
+	});
 }

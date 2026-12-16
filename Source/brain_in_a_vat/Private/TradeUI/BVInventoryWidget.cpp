@@ -2,7 +2,7 @@
 
 
 #include "EW/TradeUI/BVInventoryWidget.h"
-#include "EW/Orders/BVPlayerController.h"
+#include "EW/Contracts/BVPlayerPorts.h"
 #include "EW/Hero/BVHero.h"
 #include "Components/WrapBox.h"
 #include "EW/TradeUI/BVInventorySlotWidget.h"
@@ -15,10 +15,10 @@ void UBVInventoryWidget::RefreshInventory()
 	InventoryGrid->ClearChildren();
 	EquippedGrid->ClearChildren();
 
-	ABVPlayerController* PC = Cast<ABVPlayerController>(GetOwningPlayer());
-	if (!PC || !PC->HeroCharacter) return;
+	IBVMenuActions* PC = Cast<IBVMenuActions>(GetOwningPlayer());
+	if (!PC || !PC->GetControlledHero()) return;
 
-	ABVHero* Character = PC->HeroCharacter;
+	ABVHero* Character = PC->GetControlledHero();
 
 	for (UBVItemData* Item : Character->GetEquippedWeapons())
 	{
@@ -50,10 +50,10 @@ void UBVInventoryWidget::NativeConstruct()
 {
 	Super::NativeConstruct();
 
-	ABVPlayerController* PC = Cast<ABVPlayerController>(GetOwningPlayer());
-	if (PC && PC->HeroCharacter)
+	IBVMenuActions* PC = Cast<IBVMenuActions>(GetOwningPlayer());
+	if (PC && PC->GetControlledHero())
 	{
-		PC->HeroCharacter->OnInventoryUpdated.AddDynamic(this, &UBVInventoryWidget::HandleOnAddItem);
+		PC->GetControlledHero()->OnInventoryUpdated.AddDynamic(this, &UBVInventoryWidget::HandleOnAddItem);
 	}
 	
 }

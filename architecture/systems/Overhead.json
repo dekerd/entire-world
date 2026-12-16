@@ -3,7 +3,6 @@
   "name": "월드 표식",
   "owns": "머리 위 상태 표시",
   "uses": [
-    "City",
     "Combat"
   ],
   "decisions": [
@@ -24,8 +23,6 @@
         "brain_in_a_vat/Public/EW/Overhead/BVUnitOverheadWidget.h",
         "brain_in_a_vat/Private/Overhead/UBVBuildingOverheadWidget.cpp",
         "brain_in_a_vat/Public/EW/Overhead/UBVBuildingOverheadWidget.h",
-        "brain_in_a_vat/Private/Overhead/BVCityCaptureWidget.cpp",
-        "brain_in_a_vat/Public/EW/Overhead/BVCityCaptureWidget.h",
         "brain_in_a_vat/Private/Overhead/BVConstructionWidget.cpp",
         "brain_in_a_vat/Public/EW/Overhead/BVConstructionWidget.h",
         "brain_in_a_vat/Private/Overhead/BVSpawnCooltimeBar.cpp",

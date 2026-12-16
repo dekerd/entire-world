@@ -3,10 +3,10 @@
   "name": "카메라와 투영",
   "owns": "전략 시점과 지도 촬영",
   "uses": [
-    "Construction",
+    "City",
+    "Contracts",
     "Forces",
-    "Hero",
-    "Orders"
+    "Hero"
   ],
   "decisions": [
     {

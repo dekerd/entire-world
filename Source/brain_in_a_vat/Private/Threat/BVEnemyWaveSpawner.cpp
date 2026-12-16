@@ -109,9 +109,7 @@ void ABVEnemyWaveSpawner::SpawnWave()
 			continue;
 		}
 
-		Unit->SetGenericTeamId(FGenericTeamId(static_cast<uint8>(SpawnTeam)));
-		Unit->bMoveOnlyByPlayerCommand = false;
-		Unit->AssignedLane = nullptr;
+		Unit->InitializeDeployment(FGenericTeamId(static_cast<uint8>(SpawnTeam)), false, nullptr);
 
 		UGameplayStatics::FinishSpawningActor(Unit, SpawnTransform);
 
@@ -136,7 +134,7 @@ void ABVEnemyWaveSpawner::PruneSpawnedUnits()
 	SpawnedUnits.RemoveAll([](const TWeakObjectPtr<ABVUnitBase>& Unit)
 	{
 		const ABVUnitBase* UnitPtr = Unit.Get();
-		return !UnitPtr || UnitPtr->IsActorBeingDestroyed() || UnitPtr->bIsDead;
+		return !UnitPtr || UnitPtr->IsActorBeingDestroyed() || UnitPtr->IsUnitDead();
 	});
 }
 
@@ -348,7 +346,7 @@ bool ABVEnemyWaveSpawner::ProjectSpawnCandidateToWorld(const FVector2D& Candidat
 void ABVEnemyWaveSpawner::IssueInitialCommand(TWeakObjectPtr<ABVUnitBase> Unit, FVector TargetLocation)
 {
 	ABVUnitBase* UnitPtr = Unit.Get();
-	if (!UnitPtr || UnitPtr->bIsDead)
+	if (!UnitPtr || UnitPtr->IsUnitDead())
 	{
 		return;
 	}

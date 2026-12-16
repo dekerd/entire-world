@@ -1,10 +1,10 @@
-#include "EW/Construction/BVBuildingBase.h"
+#include "EW/City/BVBuildingBase.h"
 #include "EW/Forces/BVUnitBase.h"
 #include "EW/Overhead/BVSpawnCooltimeBar.h"
-#include "EW/Construction/BVBuildingData.h"
+#include "EW/City/BVBuildingData.h"
 #include "EW/City/BVCityBase.h"
 #include "EngineUtils.h"
-#include "EW/Orders/BVPlayerController.h"
+#include "EW/Contracts/BVPlayerPorts.h"
 #include "Components/WidgetComponent.h"
 #include "Components/BoxComponent.h"
 #include "EW/Combat/BVHealthComponent.h"
@@ -195,7 +195,7 @@ void ABVBuildingBase::HandleHealthChangedForAudio(float NewHealthRatio)
 		// 또한 팀 전환 직후 날아오던 잔여 투사체가 맞는 엣지 케이스도 이 플래그로 억제됨.
 		if (bPlayBaseUnderAttackAnnouncer && TeamType == EBVTeam::Player)
 		{
-			if (ABVPlayerController* BVPC = Cast<ABVPlayerController>(GetWorld()->GetFirstPlayerController()))
+			if (IBVWorldEvents* BVPC = Cast<IBVWorldEvents>(GetWorld()->GetFirstPlayerController()))
 			{
 				BVPC->PlayAnnouncerVoice(EBVAnnouncerEvent::BaseUnderAttack);
 			}
@@ -385,7 +385,7 @@ void ABVBuildingBase::BeginPlay()
 		}
 
 		// Tab으로 전역 off 상태라면 스폰 즉시 위젯 숨기기
-		if (ABVPlayerController* BVPC = Cast<ABVPlayerController>(GetWorld()->GetFirstPlayerController()))
+		if (IBVPlayerView* BVPC = Cast<IBVPlayerView>(GetWorld()->GetFirstPlayerController()))
 		{
 			if (!BVPC->AreOverheadWidgetsVisible())
 			{

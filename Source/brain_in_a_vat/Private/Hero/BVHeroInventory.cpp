@@ -1,6 +1,6 @@
 #include "EW/Economy/BVPlayerState.h"
 #include "EW/Hero/BVHero.h"
-#include "EW/Orders/BVPlayerController.h"
+#include "EW/Contracts/BVPlayerPorts.h"
 #include "Components/PrimitiveComponent.h"
 #include "AIController.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -71,7 +71,7 @@ bool ABVHero::AddItemToInventory(class UBVItemData* ItemData)
 		InventoryItems.Add(ItemData);
 	}
 
-	if (ABVPlayerController* PlayerController = Cast<ABVPlayerController>(UGameplayStatics::GetPlayerController(this, 0)))
+	if (IBVWorldEvents* PlayerController = Cast<IBVWorldEvents>(UGameplayStatics::GetPlayerController(this, 0)))
 	{
 		PlayerController->PlayRandomItemPickupSound();
 	}

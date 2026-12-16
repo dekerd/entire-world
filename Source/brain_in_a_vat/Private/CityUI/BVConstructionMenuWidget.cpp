@@ -4,11 +4,11 @@
 #include "EW/CityUI/BVConstructionMenuWidget.h"
 #include "EW/CityUI/BVConstructionMenuSlotWidget.h"
 #include "Components/WrapBox.h"
-#include "EW/Orders/BVPlayerController.h"
+#include "EW/Contracts/BVPlayerPorts.h"
 #include "EW/Construction/BuildingMenuData.h"
-#include "EW/Construction/BVBuildingBase.h"
+#include "EW/City/BVBuildingBase.h"
 #include "EW/City/BVCityBase.h"
-#include "EW/Construction/BVBuildingData.h"
+#include "EW/City/BVBuildingData.h"
 #include "EW/Construction/BVBuildingCatalog.h"
 
 void UBVConstructionMenuWidget::NativeConstruct()
@@ -32,7 +32,7 @@ void UBVConstructionMenuWidget::Populate(ABVCityBase* InCity)
 	// (Hero 주도 글로벌 카탈로그 경로는 제거됨.)
 	if (!InCity) return;
 
-	for (const TSubclassOf<ABVBuildingBase>& BuildingClass : InCity->BuildableBuildings)
+	for (const TSubclassOf<ABVBuildingBase>& BuildingClass : InCity->GetBuildableBuildings())
 	{
 		if (!BuildingClass) continue;
 

@@ -59,18 +59,13 @@ bool UBVRunStateSubsystem::TrySpendResources(const TArray<FBVResourceCost>& Cost
 
 bool UBVRunStateSubsystem::TryPurchase(int32 GoldCost, TFunctionRef<bool()> Deliver)
 {
-	if (bPurchaseActive) return false;
-	TGuardValue<bool> Guard(bPurchaseActive, true);
 	FBVResourceCost Cost;
 	Cost.ResourceType = EBVResourceType::Gold;
 	Cost.Amount = GoldCost;
 	const int32 Previous = GetResourceAmount(Cost.ResourceType);
-	if (!ResourceInventory.TrySpend({Cost})) return false;
-	if (!Deliver())
-	{
-		ResourceInventory.AddResource(Cost.ResourceType, GoldCost);
-		return false;
-	}
-	PublishGold(Previous);
-	return true;
+	return Purchase.Commit(
+		[&] { return ResourceInventory.TrySpend({Cost}); },
+		Deliver,
+		[&] { ResourceInventory.AddResource(Cost.ResourceType, GoldCost); },
+		[&] { PublishGold(Previous); });
 }

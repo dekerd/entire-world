@@ -3,9 +3,7 @@
   "name": "연출",
   "owns": "애니메이션, 음향과 강조 효과",
   "uses": [
-    "Contracts",
-    "Forces",
-    "Hero"
+    "Contracts"
   ],
   "decisions": [
     {

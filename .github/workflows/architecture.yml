@@ -30,6 +30,10 @@ jobs:
         run: python Tools/architecture.py --tag "$GITHUB_REF_NAME"
       - name: Exercise invalid design changes
         run: python Tools/test_architecture.py
+      - name: Exercise production settlement rules
+        run: |
+          g++ -std=c++17 -Wall -Wextra -Werror -ISource/brain_in_a_vat/Public Tools/test_settlement.cpp -o "$RUNNER_TEMP/settlement"
+          "$RUNNER_TEMP/settlement"
       - name: Exercise isolated asset versioning
         run: python Tools/test_assets.py
       - uses: actions/upload-artifact@v4

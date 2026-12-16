@@ -2,9 +2,7 @@
 
 
 #include "EW/Navigation/BTTask_AttackTargetEnemy.h"
-#include "EW/Forces/BVUnitBase.h"
-#include "EW/Forces/BVUnitData.h"
-#include "EW/Combat/BVProjectileBase.h"
+#include "EW/Contracts/BVUnitInterface.h"
 #include "AIController.h"
 #include "BehaviorTree/BlackboardComponent.h"
 
@@ -21,7 +19,7 @@ EBTNodeResult::Type UBTTask_AttackTargetEnemy::ExecuteTask(UBehaviorTreeComponen
 	APawn* Pawn = AIController->GetPawn();
 	if (!Pawn) return EBTNodeResult::Failed;
 
-	ABVUnitBase* Autobot = Cast<ABVUnitBase>(Pawn);
+	IBVUnitNavigation* Autobot = Cast<IBVUnitNavigation>(Pawn);
 	if (!Autobot) return EBTNodeResult::Failed;
 
 	UBlackboardComponent* BB = OwnerComp.GetBlackboardComponent();
@@ -32,15 +30,14 @@ EBTNodeResult::Type UBTTask_AttackTargetEnemy::ExecuteTask(UBehaviorTreeComponen
 	}
 
 	// 원거리 유닛: 멜리 몽타주(Attack)를 재생하지 않는다.
-	// 발사는 ABVUnitBase::TickRangedAttack가 쿨다운에 맞춰 자동으로 처리한다.
 	// 또한 BT가 곧장 MoveTo로 다시 접근하지 않도록 즉시 정지시키고, Succeed로 빠져나간다.
-	if (Autobot->UnitData && Autobot->UnitData->WeaponData)
+	if (Autobot->IsRangedUnit())
 	{
 		AIController->StopMovement();
 		return EBTNodeResult::Succeeded;
 	}
 
-	Autobot->OnAttackFinished.AddUniqueDynamic(this, &UBTTask_AttackTargetEnemy::HandleAttackFinished);
+	Autobot->AttackFinished().AddUniqueDynamic(this, &UBTTask_AttackTargetEnemy::HandleAttackFinished);
 	Autobot->Attack();
 
 	return EBTNodeResult::InProgress;

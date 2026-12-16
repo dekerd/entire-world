@@ -2,13 +2,13 @@
 
 
 #include "EW/CityUI/BVConstructionMenuSlotWidget.h"
-#include "EW/Orders/BVPlayerController.h"
-#include "EW/Construction/BVBuildingBase.h"
+#include "EW/Contracts/BVPlayerPorts.h"
+#include "EW/City/BVBuildingBase.h"
 #include "EW/City/BVCityBase.h"
 #include "Components/Button.h"
 #include "Components/Image.h"
 #include "Components/TextBlock.h"
-#include "EW/Construction/BVBuildingData.h"
+#include "EW/City/BVBuildingData.h"
 
 
 void UBVConstructionMenuSlotWidget::InitSlot(UBVBuildingData* InData)
@@ -51,7 +51,7 @@ void UBVConstructionMenuSlotWidget::OnButtonClicked()
 {
 	if (!BuildingClass || !SlotData) return;
 
-	ABVPlayerController* PC = Cast<ABVPlayerController>(GetOwningPlayer());
+	IBVMenuActions* PC = Cast<IBVMenuActions>(GetOwningPlayer());
 	if (!PC) return;
 
 	if (ABVCityBase* City = OwningCity.Get())

@@ -34,7 +34,9 @@
       "implementation": [
         "brain_in_a_vat/Private/Run/BVRunDataTypes.cpp#FBVResourceInventory::TrySpend",
         "brain_in_a_vat/Public/EW/Run/BVRunDataTypes.h",
-        "brain_in_a_vat/Private/Run/BVRunEconomy.cpp#UBVRunStateSubsystem::TrySpendResources"
+        "brain_in_a_vat/Private/Run/BVRunEconomy.cpp#UBVRunStateSubsystem::TrySpendResources",
+        "brain_in_a_vat/Public/EW/Run/BVSettlement.h",
+        "brain_in_a_vat/Private/Run/BVRunEconomy.cpp#UBVRunStateSubsystem::TryPurchase"
       ],
       "related": [
         "DP-WALLET"
@@ -65,7 +67,9 @@
       "dp": "DP-LOSSES",
       "choice": "전투 결과를 한 번만 등록하고 참전 손실과 보상의 적용을 각각 기록한다",
       "implementation": [
-        "brain_in_a_vat/Private/Run/BVRunBattle.cpp#UBVRunStateSubsystem::ApplyLastBattleResultToRunState"
+        "brain_in_a_vat/Private/Run/BVRunBattle.cpp#UBVRunStateSubsystem::ApplyLastBattleResultToRunState",
+        "brain_in_a_vat/Public/EW/Run/BVSettlement.h",
+        "brain_in_a_vat/Private/Run/BVRunBattle.cpp#UBVRunStateSubsystem::SetLastBattleResult"
       ],
       "tests": [
         "EntireWorld.Run.Reinforcements"
@@ -79,6 +83,9 @@
       "choice": "판마다 초 단위로 남은 시간을 차감한다",
       "implementation": [
         "brain_in_a_vat/Private/Run/BVRunWaves.cpp#UBVRunStateSubsystem::ConsumeWaveTime"
+      ],
+      "tests": [
+        "EntireWorld.Run.WaveClock"
       ]
     }
   ]

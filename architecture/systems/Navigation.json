@@ -3,10 +3,7 @@
   "name": "레인과 AI",
   "owns": "레인 형상, 목표 선택과 이동",
   "uses": [
-    "Combat",
-    "Contracts",
-    "Forces",
-    "Orders"
+    "Contracts"
   ],
   "decisions": [
     {

@@ -4,13 +4,9 @@
   "owns": "병사 이동, 전투와 사망 상태",
   "uses": [
     "Combat",
-    "Construction",
     "Contracts",
-    "Economy",
     "Feedback",
-    "Hero",
     "Navigation",
-    "Orders",
     "Overhead"
   ],
   "decisions": [
@@ -24,12 +20,8 @@
         "brain_in_a_vat/Private/Forces/BVUnitBase.cpp#ABVUnitBase::ApplyInitStatFromDataAsset",
         "brain_in_a_vat/Public/EW/Forces/BVUnitBase.h",
         "brain_in_a_vat/Public/EW/Forces/BVUnitData.h",
-        "brain_in_a_vat/Private/Forces/BVUnit.cpp",
-        "brain_in_a_vat/Public/EW/Forces/BVUnit.h",
         "brain_in_a_vat/Private/Forces/BVCharacterBase.cpp",
         "brain_in_a_vat/Public/EW/Forces/BVCharacterBase.h",
-        "brain_in_a_vat/Private/Forces/BVBoss.cpp",
-        "brain_in_a_vat/Public/EW/Forces/BVBoss.h",
         "brain_in_a_vat/Public/EW/Forces/UnitStats.h"
       ]
     },

@@ -1,6 +1,6 @@
 #include "EW/City/BVCityBase.h"
 #include "AbilitySystemComponent.h"
-#include "EW/Orders/BVPlayerController.h"
+#include "EW/Contracts/BVPlayerPorts.h"
 #include "Components/BoxComponent.h"
 #include "Components/DecalComponent.h"
 #include "Components/WidgetComponent.h"
@@ -10,7 +10,7 @@
 #include "Materials/MaterialInterface.h"
 #include "NiagaraComponent.h"
 #include "NiagaraSystem.h"
-#include "EW/Overhead/BVCityCaptureWidget.h"
+#include "EW/City/BVCityCaptureWidget.h"
 
 namespace
 {
@@ -237,7 +237,7 @@ void ABVCityBase::BroadcastDiscoveryAnnouncement() const
 	const FString Particle = GetObjectParticle(Name);
 	const FString MessageStr = FString::Printf(TEXT("거점 [%s]%s 발견했습니다."), *Name, *Particle);
 
-	if (ABVPlayerController* BVPC = Cast<ABVPlayerController>(UGameplayStatics::GetPlayerController(GetWorld(), 0)))
+	if (IBVWorldEvents* BVPC = Cast<IBVWorldEvents>(UGameplayStatics::GetPlayerController(GetWorld(), 0)))
 	{
 		BVPC->ShowCaptureAnnouncement(FText::FromString(MessageStr));
 		BVPC->PlayCityDiscoveredSound();
@@ -372,7 +372,7 @@ void ABVCityBase::BroadcastCaptureAnnouncement(EBVTeam PrevTeam, EBVTeam NewTeam
 
 	const FText MessageText = FText::FromString(MessageStr);
 
-	if (ABVPlayerController* BVPC = Cast<ABVPlayerController>(UGameplayStatics::GetPlayerController(GetWorld(), 0)))
+	if (IBVWorldEvents* BVPC = Cast<IBVWorldEvents>(UGameplayStatics::GetPlayerController(GetWorld(), 0)))
 	{
 		BVPC->ShowCaptureAnnouncement(MessageText);
 	}

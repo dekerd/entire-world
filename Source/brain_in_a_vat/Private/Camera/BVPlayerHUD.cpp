@@ -1,14 +1,14 @@
 // Fill out your copyright notice in the Description page of Project Settings.
 
 #include "EW/Camera/BVPlayerHUD.h"
-#include "EW/Orders/BVPlayerController.h"
+#include "EW/Contracts/BVPlayerPorts.h"
 #include "Engine/Canvas.h"
 
 void ABVPlayerHUD::DrawHUD()
 {
 	Super::DrawHUD();
 
-	ABVPlayerController* PC = Cast<ABVPlayerController>(PlayerOwner);
+	IBVPlayerView* PC = Cast<IBVPlayerView>(PlayerOwner);
 	if (!PC || !PC->IsBoxSelectActive()) return;
 
 	const FVector2D Start = PC->GetBoxSelectStart();

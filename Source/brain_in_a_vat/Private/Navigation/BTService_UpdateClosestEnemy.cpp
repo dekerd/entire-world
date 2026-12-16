@@ -3,13 +3,10 @@
 
 #include "EW/Navigation/BTService_UpdateClosestEnemy.h"
 #include "AIController.h"
-#include "EW/Forces/BVUnitBase.h"
+#include "EW/Contracts/BVUnitInterface.h"
 #include "Perception/AIPerceptionComponent.h"
 #include "Perception/AISense_Sight.h"
 #include "BehaviorTree/BlackboardComponent.h"
-#include "EW/Forces/BVUnitData.h"
-#include "EW/Combat/BVProjectileBase.h"
-#include "EW/Combat/BVProjectileData.h"
 
 UBTService_UpdateClosestEnemy::UBTService_UpdateClosestEnemy()
 {
@@ -39,14 +36,14 @@ void UBTService_UpdateClosestEnemy::TickNode(UBehaviorTreeComponent& OwnerComp, 
 	// BT의 수동 이동 분기가 MoveTo 완료 후 이 키를 해제한다.
 	if (Blackboard->GetValueAsBool(TEXT("bManualMoveActive"))) return;
 
-	if (ABVUnitBase* Autobot = Cast<ABVUnitBase>(Pawn))
+	if (IBVUnitNavigation* Autobot = Cast<IBVUnitNavigation>(Pawn))
 	{
-		if (Autobot->bMoveOnlyByPlayerCommand)
+		if (Autobot->IsManualUnit())
 		{
 			if (Autobot->IsMoveCommandActive())
 			{
 				Blackboard->SetValueAsObject(TEXT("AttackTargetActor"), nullptr);
-				Blackboard->SetValueAsVector(TEXT("TargetLocation"), Autobot->CommandDestination);
+				Blackboard->SetValueAsVector(TEXT("TargetLocation"), Autobot->GetCommandDestination());
 				return;
 			}
 
@@ -68,9 +65,9 @@ void UBTService_UpdateClosestEnemy::TickNode(UBehaviorTreeComponent& OwnerComp, 
 	{
 		if (!Actor || Actor == Pawn) continue;
 		if (AIController->GetTeamAttitudeTowards(*Actor) != ETeamAttitude::Hostile) continue;
-		if (ABVUnitBase* TargetBot = Cast<ABVUnitBase>(Actor))
+		if (IBVUnitInterface* TargetBot = Cast<IBVUnitInterface>(Actor))
 		{
-			if (TargetBot->bIsDead) continue;
+			if (TargetBot->IsUnitDead()) continue;
 		}
 
 		float Dist = FVector::DistSquared(Pawn->GetActorLocation(), Actor->GetActorLocation());
@@ -85,11 +82,11 @@ void UBTService_UpdateClosestEnemy::TickNode(UBehaviorTreeComponent& OwnerComp, 
 
 	if (!ClosestActor)
 	{
-		if (ABVUnitBase* Autobot = Cast<ABVUnitBase>(Pawn))
+		if (IBVUnitNavigation* Autobot = Cast<IBVUnitNavigation>(Pawn))
 		{
 			if (Autobot->IsAttackMoveCommandActive())
 			{
-				Blackboard->SetValueAsVector(TEXT("TargetLocation"), Autobot->CommandDestination);
+				Blackboard->SetValueAsVector(TEXT("TargetLocation"), Autobot->GetCommandDestination());
 			}
 		}
 		return;
@@ -101,12 +98,11 @@ void UBTService_UpdateClosestEnemy::TickNode(UBehaviorTreeComponent& OwnerComp, 
 		Blackboard->SetValueAsVector(TEXT("TargetLocation"), ClosestActor->GetActorLocation());
 
 		// 원거리 유닛: DA의 ProjectileRange 기준으로 사정거리 유지하도록 덮어쓰기
-		if (ABVUnitBase* Autobot = Cast<ABVUnitBase>(Pawn))
+		if (IBVUnitNavigation* Autobot = Cast<IBVUnitNavigation>(Pawn))
 		{
-			if (Autobot->UnitData && Autobot->UnitData->WeaponData)
+			if (Autobot->IsRangedUnit())
 			{
-				float ProjRange = (Autobot->UnitData->WeaponData->ProjectileRange > 0.f)
-					? Autobot->UnitData->WeaponData->ProjectileRange : 0.f;
+				const float ProjRange = Autobot->GetProjectileRange();
 
 				if (ProjRange > 0.f)
 				{

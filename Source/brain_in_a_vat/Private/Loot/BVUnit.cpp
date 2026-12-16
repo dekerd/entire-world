@@ -1,6 +1,6 @@
-#include "EW/Forces/BVUnit.h"
+#include "EW/Loot/BVUnit.h"
 
-#include "EW/Orders/BVPlayerController.h"
+#include "EW/Contracts/BVPlayerPorts.h"
 #include "EW/Economy/BVPlayerState.h"
 #include "EW/Forces/BVUnitData.h"
 #include "EW/Hero/BVItemActor.h"
@@ -26,8 +26,9 @@ void ABVUnit::HandleDeathRewards()
 		return;
 	}
 
-	ABVPlayerController* PC = Cast<ABVPlayerController>(World->GetFirstPlayerController());
-	if (!PC || PC->GetTeamAttitudeTowards(*this) != ETeamAttitude::Hostile)
+	APlayerController* PC = World->GetFirstPlayerController();
+	const IGenericTeamAgentInterface* Team = Cast<IGenericTeamAgentInterface>(PC);
+	if (!Team || Team->GetTeamAttitudeTowards(*this) != ETeamAttitude::Hostile)
 	{
 		return;
 	}
@@ -39,7 +40,7 @@ void ABVUnit::HandleDeathRewards()
 	}
 
 	const FVector PopupLocation = GetActorLocation() + FVector(0.f, 0.f, 100.f);
-	PC->ShowGoldReward(UnitData->GoldReward, PopupLocation);
+	if (IBVWorldEvents* Events = Cast<IBVWorldEvents>(PC)) Events->ShowGoldReward(UnitData->GoldReward, PopupLocation);
 	PS->AddRewards(UnitData->GoldReward, UnitData->ExpReward);
 }
 

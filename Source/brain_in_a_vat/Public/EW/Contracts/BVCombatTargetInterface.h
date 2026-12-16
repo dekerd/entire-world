@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 
 #include "CoreMinimal.h"
 #include "UObject/Interface.h"
@@ -17,6 +17,8 @@ class BRAIN_IN_A_VAT_API IBVCombatTargetInterface
 	GENERATED_BODY()
 
 public:
+	virtual void HandleHealthDepleted() = 0;
+
 	UFUNCTION(BlueprintNativeEvent, BlueprintCallable, Category = "Combat")
 	bool IsCombatTargetDestroyed() const;
 

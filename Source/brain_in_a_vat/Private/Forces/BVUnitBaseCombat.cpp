@@ -15,8 +15,8 @@
 #include "Components/WidgetComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "Kismet/KismetSystemLibrary.h"
-#include "EW/Orders/BVPlayerController.h"
-#include "EW/Construction/BVBuildingBase.h"
+#include "EW/Contracts/BVPlayerPorts.h"
+#include "EW/Contracts/BVStructureTarget.h"
 #include "EW/Contracts/BVCombatTargetInterface.h"
 #include "EW/Combat/BVProjectileBase.h"
 #include "EngineUtils.h"
@@ -139,9 +139,9 @@ void ABVUnitBase::TickRangedAttack(float DeltaTime)
 			}
 		}
 
-		for (TActorIterator<ABVBuildingBase> It(GetWorld()); It; ++It)
+		for (TActorIterator<ABVStructureTarget> It(GetWorld()); It; ++It)
 		{
-			ABVBuildingBase* Other = *It;
+			ABVStructureTarget* Other = *It;
 			if (!IsValidTarget(Other)) continue;
 			const float DistSq = FVector::DistSquared(MyLoc, Other->GetActorLocation());
 			if (DistSq <= ScanRangeSq && DistSq < BestDistSq)
@@ -563,7 +563,7 @@ void ABVUnitBase::ApplyDamageToTarget(AActor* TargetActor)
 	// 레인 전투 위치 기록: 공격자/피격자 중간 지점을 "전투 현장"으로 PC에 보고
 	if (UWorld* World = GetWorld())
 	{
-		if (ABVPlayerController* PC = Cast<ABVPlayerController>(UGameplayStatics::GetPlayerController(World, 0)))
+		if (IBVWorldEvents* PC = Cast<IBVWorldEvents>(UGameplayStatics::GetPlayerController(World, 0)))
 		{
 			const FVector AttackerLoc = GetActorLocation();
 			const FVector TargetLoc = TargetActor->GetActorLocation();
@@ -571,4 +571,14 @@ void ABVUnitBase::ApplyDamageToTarget(AActor* TargetActor)
 			PC->ReportCombatLocation(CombatMid);
 		}
 	}
+}
+
+bool ABVUnitBase::IsRangedUnit() const
+{
+	return UnitData && UnitData->WeaponData;
+}
+
+float ABVUnitBase::GetProjectileRange() const
+{
+	return IsRangedUnit() ? FMath::Max(0.f, UnitData->WeaponData->ProjectileRange) : 0.f;
 }

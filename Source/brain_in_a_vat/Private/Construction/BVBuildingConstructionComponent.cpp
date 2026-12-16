@@ -1,13 +1,13 @@
 #include "EW/Construction/BVBuildingConstructionComponent.h"
 
-#include "EW/Construction/BVBuildingBase.h"
+#include "EW/City/BVBuildingBase.h"
 #include "EW/Construction/BVBuildingGhost.h"
 #include "EW/Construction/BVConstructionSite.h"
 #include "EW/City/BVCityBase.h"
-#include "EW/Orders/BVPlayerController.h"
+#include "EW/Contracts/BVPlayerPorts.h"
 #include "EW/Economy/BVPlayerState.h"
 #include "Components/StaticMeshComponent.h"
-#include "EW/Construction/BVBuildingData.h"
+#include "EW/City/BVBuildingData.h"
 #include "EnhancedInputSubsystems.h"
 #include "Engine/LocalPlayer.h"
 #include "Materials/MaterialInterface.h"
@@ -32,29 +32,20 @@ void UBVBuildingConstructionComponent::Configure(UInputMappingContext* InBuildMa
 	ConstructionSiteClass = InConstructionSiteClass;
 }
 
-bool UBVBuildingConstructionComponent::BeginCityBuildMode(ABVPlayerController* Controller, ABVCityBase* City, TSubclassOf<ABVBuildingBase> BuildingClass, float ConstructionTime)
+bool UBVBuildingConstructionComponent::BeginCityBuildMode(APlayerController* Controller, ABVCityBase* City, TSubclassOf<ABVBuildingBase> BuildingClass, float ConstructionTime)
 {
 	if (bConfirming || !Controller || !IsValid(City) || !BuildingClass)
 	{
 		return false;
 	}
 
-	if (City->GetGenericTeamId() != Controller->GetGenericTeamId())
-	{
-		UE_LOG(LogBVConstruction, Warning, TEXT("Cannot build from non-friendly city: %s"), *GetNameSafe(City));
-		return false;
-	}
-
-	if (!City->BuildableBuildings.Contains(BuildingClass))
-	{
-		UE_LOG(LogBVConstruction, Warning, TEXT("City %s cannot build %s"), *GetNameSafe(City), *GetNameSafe(BuildingClass));
-		return false;
-	}
+	const auto* Team = Cast<IGenericTeamAgentInterface>(Controller);
+	if (!Team || !City->CanCommission(Team->GetGenericTeamId(), BuildingClass)) return false;
 
 	return BeginPlacement(Controller, City, BuildingClass, ConstructionTime);
 }
 
-bool UBVBuildingConstructionComponent::BeginPlacement(ABVPlayerController* Controller, ABVCityBase* City, TSubclassOf<ABVBuildingBase> BuildingClass, float ConstructionTime)
+bool UBVBuildingConstructionComponent::BeginPlacement(APlayerController* Controller, ABVCityBase* City, TSubclassOf<ABVBuildingBase> BuildingClass, float ConstructionTime)
 {
 	if (!Controller || !BuildingClass)
 	{
@@ -97,7 +88,7 @@ bool UBVBuildingConstructionComponent::BeginPlacement(ABVPlayerController* Contr
 	return true;
 }
 
-void UBVBuildingConstructionComponent::Cancel(ABVPlayerController* Controller)
+void UBVBuildingConstructionComponent::Cancel(APlayerController* Controller)
 {
 	if (CurrentBuildCity)
 	{
@@ -114,7 +105,7 @@ void UBVBuildingConstructionComponent::Cancel(ABVPlayerController* Controller)
 	ResetRuntimeState();
 }
 
-void UBVBuildingConstructionComponent::TickPreview(ABVPlayerController* Controller)
+void UBVBuildingConstructionComponent::TickPreview(APlayerController* Controller)
 {
 	if (!bIsConstructionMode || !CurrentGhostActor || !Controller)
 	{
@@ -134,11 +125,11 @@ void UBVBuildingConstructionComponent::TickPreview(ABVPlayerController* Controll
 	CurrentGhostActor->SetValid(bCanBuild);
 }
 
-bool UBVBuildingConstructionComponent::ConfirmBuild(ABVPlayerController* Controller, ABVConstructionSite*& OutConstructionSite, ABVCityBase*& OutCityToReselect)
+bool UBVBuildingConstructionComponent::ConfirmBuild(APlayerController* Controller, ABVConstructionSite*& OutConstructionSite, ABVCityBase*& OutCityToReselect)
 {
 	OutConstructionSite = nullptr;
 	OutCityToReselect = nullptr;
-	if (bConfirming || !bIsConstructionMode || !IsValid(Controller)) return false;
+	if (bConfirming || !bIsConstructionMode || !Cast<IGenericTeamAgentInterface>(Controller)) return false;
 	TGuardValue<bool> Guard(bConfirming, true);
 
 	UWorld* World = Controller ? Controller->GetWorld() : nullptr;
@@ -164,7 +155,7 @@ bool UBVBuildingConstructionComponent::ConfirmBuild(ABVPlayerController* Control
 		return false;
 	}
 
-	const FGenericTeamId TeamId = Controller->GetGenericTeamId();
+	const FGenericTeamId TeamId = CastChecked<IGenericTeamAgentInterface>(Controller)->GetGenericTeamId();
 	const FVector BuildLocation = TargetBuildLocation;
 	const TSubclassOf<ABVBuildingBase> BuildingClass = CurrentBuildingClass;
 	const float ConstructionTime = PendingConstructionTime;
@@ -173,7 +164,7 @@ bool UBVBuildingConstructionComponent::ConfirmBuild(ABVPlayerController* Control
 	const ABVBuildingBase* Defaults = BuildingClass->GetDefaultObject<ABVBuildingBase>();
 	const UBVBuildingData* Data = Defaults ? Defaults->BuildingData.Get() : nullptr;
 	if (!IsValid(Buyer) || !IsValid(Data) || !IsValid(BuildCity) ||
-		BuildCity->GetGenericTeamId() != TeamId || !BuildCity->BuildableBuildings.Contains(BuildingClass))
+		!BuildCity->CanCommission(TeamId, BuildingClass))
 	{
 		MarkBuildClickConsumed(World);
 		Cancel(Controller);
@@ -188,7 +179,10 @@ bool UBVBuildingConstructionComponent::ConfirmBuild(ABVPlayerController* Control
 	});
 	if (!bPurchased)
 	{
-		if (Buyer->GetGold() < Price) Controller->PlayAnnouncerVoice(EBVAnnouncerEvent::NotEnoughGold);
+		if (IBVWorldEvents* Events = Cast<IBVWorldEvents>(Controller); Events && Buyer->GetGold() < Price)
+		{
+			Events->PlayAnnouncerVoice(EBVAnnouncerEvent::NotEnoughGold);
+		}
 		MarkBuildClickConsumed(World);
 		Cancel(Controller);
 		return false;
@@ -269,7 +263,7 @@ bool UBVBuildingConstructionComponent::SpawnGhostForBuilding(UWorld* World, TSub
 	return true;
 }
 
-bool UBVBuildingConstructionComponent::ResolveBuildLocation(ABVPlayerController* Controller, FVector& OutLocation) const
+bool UBVBuildingConstructionComponent::ResolveBuildLocation(APlayerController* Controller, FVector& OutLocation) const
 {
 	if (!Controller)
 	{
@@ -321,7 +315,7 @@ ABVConstructionSite* UBVBuildingConstructionComponent::SpawnConstructionSite(UWo
 	return Site;
 }
 
-void UBVBuildingConstructionComponent::AddBuildMappingContext(ABVPlayerController* Controller) const
+void UBVBuildingConstructionComponent::AddBuildMappingContext(APlayerController* Controller) const
 {
 	if (!Controller || !BuildMappingContext)
 	{
@@ -337,7 +331,7 @@ void UBVBuildingConstructionComponent::AddBuildMappingContext(ABVPlayerControlle
 	}
 }
 
-void UBVBuildingConstructionComponent::RemoveBuildMappingContext(ABVPlayerController* Controller) const
+void UBVBuildingConstructionComponent::RemoveBuildMappingContext(APlayerController* Controller) const
 {
 	if (!Controller || !BuildMappingContext)
 	{

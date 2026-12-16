@@ -5,7 +5,7 @@
 #include "EW/Hud/BVWidgetVisibility.h"
 
 #include "EW/City/BVCityBase.h"
-#include "EW/Construction/BVBuildingBase.h"
+#include "EW/City/BVBuildingBase.h"
 #include "Blueprint/WidgetTree.h"
 #include "EW/Forces/BVUnitBase.h"
 #include "EW/Combat/BVHealthComponent.h"
@@ -13,7 +13,7 @@
 #include "Components/ProgressBar.h"
 #include "Components/TextBlock.h"
 #include "Components/Widget.h"
-#include "EW/Construction/BVBuildingData.h"
+#include "EW/City/BVBuildingData.h"
 #include "EW/Hero/BVPlayerData.h"
 #include "EW/Forces/BVUnitData.h"
 #include "GenericTeamAgentInterface.h"

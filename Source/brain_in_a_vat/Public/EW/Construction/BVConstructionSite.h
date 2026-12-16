@@ -90,6 +90,7 @@ public:
 	TObjectPtr<class UBVHealthComponent> HealthComponent;
 
 	virtual UAbilitySystemComponent* GetAbilitySystemComponent() const override {return ASC;}
+	virtual void HandleHealthDepleted() override { bIsDestroyed = true; Destroy(); }
 	virtual bool IsCombatTargetDestroyed_Implementation() const override { return bIsDestroyed; }
 	virtual UBVHealthComponent* GetCombatTargetHealthComponent_Implementation() const override { return HealthComponent; }
 	virtual void NotifyDamageReceived_Implementation(AActor* Attacker, float DamageAmount) override {}

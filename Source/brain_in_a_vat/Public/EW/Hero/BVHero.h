@@ -152,7 +152,7 @@ protected:
 // Sound Effects
 public:
 	void PlayRandomMoveSound();
-	void PlayFootstepSound();
+	virtual void PlayFootstepSound() override;
 
 protected:
 	UPROPERTY(EditAnywhere, Category = "Audio")

@@ -1,4 +1,4 @@
-#include "EW/Forces/BVBoss.h"
+#include "EW/Loot/BVBoss.h"
 
 ABVBoss::ABVBoss()
 {

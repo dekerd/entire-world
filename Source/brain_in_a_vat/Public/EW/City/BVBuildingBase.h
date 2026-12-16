@@ -7,9 +7,9 @@
 #include "AbilitySystemInterface.h"
 #include "AbilitySystemComponent.h"
 #include "GenericTeamAgentInterface.h"
-#include "EW/Contracts/BVCombatTargetInterface.h"
+#include "EW/Contracts/BVStructureTarget.h"
 #include "EW/Contracts/BVSelectableInterface.h"
-#include "EW/Construction/BuildingStats.h"
+#include "EW/City/BuildingStats.h"
 #include "EW/Contracts/BVTeam.h"
 #include "BVBuildingBase.generated.h"
 
@@ -24,10 +24,9 @@ class UMaterialInstanceDynamic;
 class UDecalComponent;
 
 UCLASS()
-class BRAIN_IN_A_VAT_API ABVBuildingBase :  public AActor,
+class BRAIN_IN_A_VAT_API ABVBuildingBase : public ABVStructureTarget,
 											public IGenericTeamAgentInterface,
 											public IAbilitySystemInterface,
-											public IBVCombatTargetInterface,
 											public IBVSelectableInterface
 {
 	GENERATED_BODY()
@@ -39,10 +38,12 @@ public:
 	virtual void Tick(float DeltaTime) override;
 
 // Team Setting
-public:
+protected:
 	UPROPERTY(BlueprintReadOnly, Category="Data", meta = (HideInDetailPanel))
 	EBVTeam TeamType = EBVTeam::Neutral;
 	
+	public:
+	EBVTeam GetTeam() const { return TeamType; }
 	virtual FGenericTeamId GetGenericTeamId() const override { return FGenericTeamId((uint8)TeamType); }
 	virtual void SetGenericTeamId(const FGenericTeamId& NewTeamID) override { TeamType = (EBVTeam)NewTeamID.GetId(); }
 
@@ -216,7 +217,7 @@ public:
 
 	// HP가 0에 도달했을 때의 처리 훅. 기본 구현은 DestroyBuilding()을 호출.
 	// 점령 가능한 거점(ABVCityBase)은 이를 오버라이드해 파괴 대신 팀 전환을 수행한다.
-	virtual void HandleHealthDepleted();
+	virtual void HandleHealthDepleted() override;
 
 	// 투사체 등 데미지 원(原)이 이 건물에 피해를 입힐 때 호출. 마지막 가해자 팀을 기록.
 	void RecordDamageFrom(const AActor* Attacker);

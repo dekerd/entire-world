@@ -3,7 +3,7 @@
 #include "EngineUtils.h"
 #include "EW/Forces/BVUnitBase.h"
 #include "EW/Contracts/BVCollision.h"
-#include "EW/Construction/BVBuildingBase.h"
+#include "EW/City/BVBuildingBase.h"
 #include "Components/BoxComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/ShapeComponent.h"
@@ -153,7 +153,7 @@ void ABVPlayerController::UpdateFogOfWar()
 	for (TActorIterator<ABVUnitBase> It(GetWorld()); It; ++It)
 	{
 		// 아군이 아닌 '적(Hostile)' 유닛만 검사합니다.
-		if (It->GetGenericTeamId() != GetGenericTeamId() && !It->bIsDead)
+		if (It->GetGenericTeamId() != GetGenericTeamId() && !It->IsUnitDead())
 		{
 			bool bIsVisible = false;
 
@@ -175,7 +175,7 @@ void ABVPlayerController::UpdateFogOfWar()
 
 			It->SetActorHiddenInGame(!bIsVisible);
 		}
-		else if (It->GetGenericTeamId() == GetGenericTeamId() && !It->bIsDead)
+		else if (It->GetGenericTeamId() == GetGenericTeamId() && !It->IsUnitDead())
 		{
 			// 아군 유닛: 항상 액터는 보이고, 위젯만 Tab 토글에 따른다
 			if (It->OverheadWidgetComponent)

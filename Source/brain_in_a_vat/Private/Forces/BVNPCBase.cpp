@@ -2,8 +2,7 @@
 
 
 #include "EW/Forces/BVNPCBase.h"
-#include "EW/Orders/BVPlayerController.h"
-#include "EW/Hero/BVHero.h"
+#include "EW/Contracts/BVPlayerPorts.h"
 #include "Kismet/GameplayStatics.h"
 
 
@@ -20,7 +19,7 @@ void ABVNPCBase::Interact(class ABVHero* Interactor)
 {
 	PlayInteractionSound();
 
-	if (ABVPlayerController* BVPC = Cast<ABVPlayerController>(UGameplayStatics::GetPlayerController(GetWorld(), 0)))
+	if (IBVMenuActions* BVPC = Cast<IBVMenuActions>(UGameplayStatics::GetPlayerController(GetWorld(), 0)))
 	{
 		BVPC->OpenShopUI(this);
 	}

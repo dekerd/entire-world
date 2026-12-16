@@ -14,7 +14,8 @@
       "choice": "플레이어 상태는 한 판의 지갑으로 지출을 요청하고 잔액 변경을 화면에 알린다",
       "implementation": [
         "brain_in_a_vat/Private/Economy/BVPlayerState.cpp#ABVPlayerState::TrySpendGold",
-        "brain_in_a_vat/Public/EW/Economy/BVPlayerState.h"
+        "brain_in_a_vat/Public/EW/Economy/BVPlayerState.h",
+        "brain_in_a_vat/Private/Economy/BVPlayerState.cpp#ABVPlayerState::TryPurchase"
       ],
       "related": [
         "DP-PAY"

@@ -99,7 +99,7 @@ void ABVBattleManager::EndBattle(bool bVictory)
 			for (const FBVBattleSpawnedUnitRecord& Record : PlayerUnitRecords)
 			{
 				const ABVUnitBase* Unit = Record.Unit.Get();
-				FBVArmyRoster& Destination = IsValid(Unit) && !Unit->bIsDead
+				FBVArmyRoster& Destination = IsValid(Unit) && !Unit->IsUnitDead()
 					? Result.SurvivingArmy : Result.Casualties;
 				Destination.AddStack(Record.SourceStack);
 			}
@@ -203,7 +203,7 @@ ABVUnitBase* ABVBattleManager::SpawnUnitFromStack(const FBVUnitStack& Stack, EBV
 		return nullptr;
 	}
 
-	Unit->TeamType = Side == EBVBattleSide::Player ? EBVTeam::Player : EBVTeam::Enemy;
+	Unit->SetGenericTeamId(FGenericTeamId(static_cast<uint8>(Side == EBVBattleSide::Player ? EBVTeam::Player : EBVTeam::Enemy)));
 	if (Stack.UnitData)
 	{
 		Unit->UnitData = Stack.UnitData;
@@ -236,7 +236,7 @@ bool ABVBattleManager::HasLivingPlayerUnits() const
 	for (const FBVBattleSpawnedUnitRecord& Record : PlayerUnitRecords)
 	{
 		const ABVUnitBase* Unit = Record.Unit.Get();
-		if (IsValid(Unit) && !Unit->bIsDead)
+		if (IsValid(Unit) && !Unit->IsUnitDead())
 		{
 			return true;
 		}
@@ -250,7 +250,7 @@ bool ABVBattleManager::HasLivingEnemyUnits() const
 	for (const TWeakObjectPtr<ABVUnitBase>& WeakUnit : EnemyUnits)
 	{
 		const ABVUnitBase* Unit = WeakUnit.Get();
-		if (IsValid(Unit) && !Unit->bIsDead)
+		if (IsValid(Unit) && !Unit->IsUnitDead())
 		{
 			return true;
 		}

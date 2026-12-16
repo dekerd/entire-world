@@ -119,4 +119,21 @@ bool FEWPurchase::RunTest(const FString& Parameters)
 	TestEqual(TEXT("One event"), Notifications, 1);
 	return true;
 }
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FEWWaveClock, "EntireWorld.Run.WaveClock",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FEWWaveClock::RunTest(const FString& Parameters)
+{
+	UBVRunStateSubsystem* State = NewObject<UBVRunStateSubsystem>(NewObject<UGameInstance>());
+	State->SetCurrentWaveIndex(-2);
+	TestEqual(TEXT("First wave"), State->GetCurrentWaveIndex(), 1);
+	State->SetCurrentWaveIndex(MAX_int32);
+	TestEqual(TEXT("No wrap"), State->AdvanceWaveIndex(), MAX_int32);
+	State->SetWaveTimeRemaining(10.f);
+	TestFalse(TEXT("Negative time ignored"), State->ConsumeWaveTime(-10.f));
+	TestTrue(TEXT("Deadline"), State->ConsumeWaveTime(10.f));
+	TestEqual(TEXT("No negative countdown"), State->GetWaveTimeRemaining(), 0.f);
+	return true;
+}
 #endif

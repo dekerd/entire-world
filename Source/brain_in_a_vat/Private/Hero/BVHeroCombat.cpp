@@ -1,7 +1,6 @@
 #include "EW/Hero/BVHero.h"
 #include "EW/Forces/BVUnitBase.h"
-#include "EW/Orders/BVPlayerController.h"
-#include "EW/Construction/BVBuildingBase.h"
+#include "EW/City/BVBuildingBase.h"
 #include "Components/PrimitiveComponent.h"
 #include "AIController.h"
 #include "Components/SkeletalMeshComponent.h"

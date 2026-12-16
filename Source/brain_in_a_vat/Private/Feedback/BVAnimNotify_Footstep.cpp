@@ -3,19 +3,16 @@
 
 #include "EW/Feedback/BVAnimNotify_Footstep.h"
 
-#include "EW/Hero/BVHero.h"
-#include "EW/Forces/BVUnitBase.h"
+#include "EW/Contracts/BVUnitInterface.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Engine/World.h"
 
 void UBVAnimNotify_Footstep::Notify(USkeletalMeshComponent* MeshComp, UAnimSequenceBase* Animation, const FAnimNotifyEventReference& EventReference)
 {
 
 	if (!MeshComp) return;
 
-	if (ABVHero* MainPlayer = Cast<ABVHero>(MeshComp->GetOwner()))
-	{
-		MainPlayer->PlayFootstepSound();
-	}
-	else if (ABVUnitBase* Autobot = Cast<ABVUnitBase>(MeshComp->GetOwner()))
+	if (IBVUnitAnimation* Autobot = Cast<IBVUnitAnimation>(MeshComp->GetOwner()))
 	{
 		Autobot->PlayFootstepSound();
 	}

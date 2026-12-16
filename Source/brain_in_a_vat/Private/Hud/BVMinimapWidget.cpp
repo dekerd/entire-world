@@ -1,10 +1,10 @@
 #include "EW/Hud/BVMinimapWidget.h"
 
-#include "EW/Orders/BVPlayerController.h"
+#include "EW/Contracts/BVPlayerPorts.h"
 #include "EW/Camera/BVMinimapCaptureActor.h"
 #include "EW/Camera/BVRTSCameraPawn.h"
 #include "EW/City/BVCityBase.h"
-#include "EW/Construction/BVBuildingBase.h"
+#include "EW/City/BVBuildingBase.h"
 #include "Brushes/SlateColorBrush.h"
 #include "EW/Forces/BVUnitBase.h"
 #include "Engine/Texture.h"
@@ -159,12 +159,12 @@ int32 UBVMinimapWidget::NativePaint(
 
 	if (bDrawDiscoveredFogTexture && !bDrewTerrainThroughMask && bDrawRawDiscoveredFogMaskWhenNoTerrainMaterial)
 	{
-		if (const ABVPlayerController* BVPC = Cast<ABVPlayerController>(GetOwningPlayer()))
+		if (const IBVPlayerView* BVPC = Cast<IBVPlayerView>(GetOwningPlayer()))
 		{
-			if (BVPC->RT_Discovered)
+			if (BVPC->GetDiscoveredMask())
 			{
 				FSlateBrush FogBrush;
-				FogBrush.SetResourceObject(BVPC->RT_Discovered);
+				FogBrush.SetResourceObject(BVPC->GetDiscoveredMask());
 				FogBrush.ImageSize = MapDrawSize;
 				FSlateDrawElement::MakeBox(
 					OutDrawElements,
@@ -332,7 +332,7 @@ void UBVMinimapWidget::RefreshTrackedActors()
 	for (TActorIterator<ABVHero> It(World); It; ++It)
 	{
 		ABVHero* Hero = *It;
-		if (!ShouldTrackActor(Hero, Hero->TeamType, EBVMinimapMarkerType::Hero))
+		if (!ShouldTrackActor(Hero, Hero->GetTeam(), EBVMinimapMarkerType::Hero))
 		{
 			continue;
 		}
@@ -340,7 +340,7 @@ void UBVMinimapWidget::RefreshTrackedActors()
 		FBVMinimapMarker Marker;
 		Marker.Actor = Hero;
 		Marker.WorldLocation = FVector2D(Hero->GetActorLocation().X, Hero->GetActorLocation().Y);
-		Marker.Team = Hero->TeamType;
+		Marker.Team = Hero->GetTeam();
 		Marker.Type = EBVMinimapMarkerType::Hero;
 		CachedMarkers.Add(Marker);
 	}
@@ -399,8 +399,8 @@ void UBVMinimapWidget::UpdateDiscoveredTerrainMaterial()
 		return;
 	}
 
-	ABVPlayerController* BVPC = Cast<ABVPlayerController>(GetOwningPlayer());
-	if (!BVPC || !BVPC->RT_Discovered)
+	IBVPlayerView* BVPC = Cast<IBVPlayerView>(GetOwningPlayer());
+	if (!BVPC || !BVPC->GetDiscoveredMask())
 	{
 		DiscoveredTerrainMID = nullptr;
 		return;
@@ -417,7 +417,7 @@ void UBVMinimapWidget::UpdateDiscoveredTerrainMaterial()
 	}
 
 	DiscoveredTerrainMID->SetTextureParameterValue(TerrainTextureParamName, ResolvedTerrainTexture);
-	DiscoveredTerrainMID->SetTextureParameterValue(DiscoveredMaskTextureParamName, BVPC->RT_Discovered);
+	DiscoveredTerrainMID->SetTextureParameterValue(DiscoveredMaskTextureParamName, BVPC->GetDiscoveredMask());
 }
 
 UTexture* UBVMinimapWidget::GetResolvedTerrainTexture()
@@ -535,9 +535,9 @@ FVector2D UBVMinimapWidget::GetResolvedMapCenter() const
 {
 	if (bUsePlayerControllerFogSettings)
 	{
-		if (const ABVPlayerController* BVPC = Cast<ABVPlayerController>(GetOwningPlayer()))
+		if (const IBVPlayerView* BVPC = Cast<IBVPlayerView>(GetOwningPlayer()))
 		{
-			return BVPC->MapCenter;
+			return BVPC->GetMapCenter();
 		}
 	}
 
@@ -548,9 +548,9 @@ float UBVMinimapWidget::GetResolvedMapSize() const
 {
 	if (bUsePlayerControllerFogSettings)
 	{
-		if (const ABVPlayerController* BVPC = Cast<ABVPlayerController>(GetOwningPlayer()))
+		if (const IBVPlayerView* BVPC = Cast<IBVPlayerView>(GetOwningPlayer()))
 		{
-			return FMath::Max(BVPC->MapSize, 1.f);
+			return FMath::Max(BVPC->GetMapSize(), 1.f);
 		}
 	}
 
@@ -559,9 +559,9 @@ float UBVMinimapWidget::GetResolvedMapSize() const
 
 EBVTeam UBVMinimapWidget::GetViewerTeam() const
 {
-	if (const ABVPlayerController* BVPC = Cast<ABVPlayerController>(GetOwningPlayer()))
+	if (const IBVPlayerView* BVPC = Cast<IBVPlayerView>(GetOwningPlayer()))
 	{
-		return static_cast<EBVTeam>(BVPC->GetGenericTeamId().GetId());
+		return static_cast<EBVTeam>(BVPC->GetViewerTeam().GetId());
 	}
 
 	return EBVTeam::Player;
@@ -684,7 +684,7 @@ void UBVMinimapWidget::MoveCameraToLocalPosition(const FVector2D& LocalPosition,
 		return;
 	}
 
-	if (const ABVPlayerController* BVPC = Cast<ABVPlayerController>(GetOwningPlayer()))
+	if (const IBVPlayerView* BVPC = Cast<IBVPlayerView>(GetOwningPlayer()))
 	{
 		CameraPawn->JumpToLocationWithSpeed(
 			MinimapLocalToWorld(LocalPosition, LocalSize),

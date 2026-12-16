@@ -1,14 +1,13 @@
 {
   "system": "City",
   "name": "도시",
-  "owns": "소유 세력, 점령 진척과 발견 여부",
+  "owns": "도시와 소속 건물의 진영, 점령 진척, 발견 여부와 주기 생산",
   "uses": [
     "Combat",
-    "Construction",
     "Contracts",
+    "Feedback",
     "Forces",
     "Navigation",
-    "Orders",
     "Overhead"
   ],
   "decisions": [
@@ -34,7 +33,9 @@
       "dp": "DP-CAPTURE",
       "choice": "도시에서 점령 진척을 판정하고 팀 변경 사건을 알린다",
       "implementation": [
-        "brain_in_a_vat/Private/City/BVCityBaseCapture.cpp#ABVCityBase::ApplyCaptureDelta"
+        "brain_in_a_vat/Private/City/BVCityBaseCapture.cpp#ABVCityBase::ApplyCaptureDelta",
+        "brain_in_a_vat/Private/City/BVCityCaptureWidget.cpp",
+        "brain_in_a_vat/Public/EW/City/BVCityCaptureWidget.h"
       ],
       "related": [
         "DP-CITYSPAWN",
@@ -53,6 +54,45 @@
       "related": [
         "DP-SPAWN",
         "DP-LANE"
+      ]
+    },
+    {
+      "fr": "FR-BUILDING",
+      "parent": "FR-GROWTH",
+      "requirement": "도시와 건물이 진영과 파괴 상태를 표시한다",
+      "dp": "DP-BUILDING",
+      "choice": "기본 건물 액터가 소속 도시를 추적하고 진영 색상과 선택 효과를 반영한다",
+      "implementation": [
+        "brain_in_a_vat/Private/City/BVBuildingBase.cpp#ABVBuildingBase::ResolveOwningCity",
+        "brain_in_a_vat/Public/EW/City/BVBuildingBase.h",
+        "brain_in_a_vat/Private/City/BVBuildingBasePresentation.cpp",
+        "brain_in_a_vat/Public/EW/City/BVBuildingData.h",
+        "brain_in_a_vat/Public/EW/City/BuildingStats.h"
+      ]
+    },
+    {
+      "fr": "FR-SPAWN",
+      "parent": "FR-ARMY",
+      "requirement": "새 병력이 진영에 맞는 명령을 받는다",
+      "dp": "DP-SPAWN",
+      "choice": "지연 생성 중 진영과 명령 정책을 지정한다. 아군은 수동 대기하고 적군은 지정 레인에 합류한다",
+      "implementation": [
+        "brain_in_a_vat/Private/City/BVBuildingBaseProduction.cpp#ABVBuildingBase::SpawnProducedUnit"
+      ]
+    },
+    {
+      "fr": "FR-BUILDING-STATS",
+      "parent": "FR-GROWTH",
+      "requirement": "도시와 건물의 초기 체력과 방어력이 설정을 따르고 비전투 건물의 공격력은 0이다",
+      "dp": "DP-BUILDING-STATS",
+      "choice": "건물 초기화 효과에 최대 체력, 현재 체력, 방어력, 공격력을 모두 지정한다",
+      "implementation": [
+        "brain_in_a_vat/Private/City/BVBuildingBase.cpp#ABVBuildingBase::ApplyInitStatFromDataTable",
+        "brain_in_a_vat/Public/EW/City/BVBuildingData.h"
+      ],
+      "related": [
+        "DP-BUILDING",
+        "DP-HEALTH"
       ]
     }
   ]

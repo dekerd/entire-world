@@ -1,4 +1,4 @@
-#include "EW/Construction/BVBuildingBase.h"
+#include "EW/City/BVBuildingBase.h"
 #include "EW/Navigation/BVLane.h"
 #include "EngineUtils.h"
 #include "EW/Forces/BVUnitBase.h"
@@ -87,9 +87,7 @@ void ABVBuildingBase::SpawnProducedUnit(const FTransform& Transform, ABVLane* La
 	if (!Unit) return;
 
 	// OnPossess must observe the final team and movement policy.
-	Unit->SetGenericTeamId(GetGenericTeamId());
-	Unit->bMoveOnlyByPlayerCommand = TeamType == EBVTeam::Player;
-	if (!Unit->bMoveOnlyByPlayerCommand && Lane) Unit->AssignedLane = Lane;
+	Unit->InitializeDeployment(GetGenericTeamId(), TeamType == EBVTeam::Player, Lane);
 	Unit->FinishSpawning(Transform);
 }
 

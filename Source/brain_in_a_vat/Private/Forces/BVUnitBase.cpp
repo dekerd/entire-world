@@ -16,7 +16,7 @@
 #include "EW/Combat/BVHealthComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "Kismet/KismetSystemLibrary.h"
-#include "EW/Orders/BVPlayerController.h"
+#include "EW/Contracts/BVPlayerPorts.h"
 #include "EW/Contracts/BVCombatTargetInterface.h"
 #include "EW/Overhead/BVUnitOverheadWidget.h"
 #include "EngineUtils.h"
@@ -236,7 +236,7 @@ void ABVUnitBase::BeginPlay()
 		}
 
 		// Tab으로 전역 off 상태라면 스폰 즉시 위젯 숨기기
-		if (ABVPlayerController* BVPC = Cast<ABVPlayerController>(GetWorld()->GetFirstPlayerController()))
+		if (IBVPlayerView* BVPC = Cast<IBVPlayerView>(GetWorld()->GetFirstPlayerController()))
 		{
 			if (!BVPC->AreOverheadWidgetsVisible())
 			{

@@ -6,12 +6,10 @@
     "Camera",
     "City",
     "Combat",
-    "Construction",
     "Contracts",
     "Economy",
     "Forces",
     "Hero",
-    "Orders",
     "World"
   ],
   "decisions": [
