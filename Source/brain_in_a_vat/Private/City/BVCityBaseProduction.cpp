@@ -12,6 +12,7 @@ void ABVCityBase::SpawnUnit()
 	SpawnProducedUnit(FTransform(Direction.Rotation(), Location), bPlayer ? PlayerTeamLane.Get() : EnemyTeamLane.Get());
 }
 
+// EW: DP-CITYSPAWN
 void ABVCityBase::ResetSpawnTimerForCurrentTeam()
 {
 	FTimerManager& TimerManager = GetWorldTimerManager();

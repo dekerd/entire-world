@@ -9,6 +9,7 @@
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FEWStartMap, "EntireWorld.Map.Startup",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
+// EW: DP-STARTMAP
 bool FEWStartMap::RunTest(const FString& Parameters)
 {
 	const UWorld* Loaded = nullptr;

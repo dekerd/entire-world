@@ -21,6 +21,7 @@ void UBVRunStateSubsystem::ResetWaveCountdown()
 	WaveTimeRemaining = FMath::Max(0.0f, DefaultWaveIntervalSeconds);
 }
 
+// EW: DP-CLOCK
 bool UBVRunStateSubsystem::ConsumeWaveTime(float DeltaSeconds)
 {
 	if (!FMath::IsFinite(DeltaSeconds) || DeltaSeconds <= 0.0f)

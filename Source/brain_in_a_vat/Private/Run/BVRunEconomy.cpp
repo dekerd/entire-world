@@ -49,6 +49,7 @@ bool UBVRunStateSubsystem::CanAffordResources(const TArray<FBVResourceCost>& Cos
 	return ResourceInventory.CanAfford(Costs);
 }
 
+// EW: DP-PAY
 bool UBVRunStateSubsystem::TrySpendResources(const TArray<FBVResourceCost>& Costs)
 {
 	const int32 OldGold = GetResourceAmount(EBVResourceType::Gold);
@@ -57,6 +58,7 @@ bool UBVRunStateSubsystem::TrySpendResources(const TArray<FBVResourceCost>& Cost
 	return true;
 }
 
+// EW: DP-PAY
 bool UBVRunStateSubsystem::TryPurchase(int32 GoldCost, TFunctionRef<bool()> Deliver)
 {
 	FBVResourceCost Cost;

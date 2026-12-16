@@ -50,6 +50,7 @@ void ABVEnemyWaveSpawner::StopSpawning()
 	}
 }
 
+// EW: DP-LOCAL
 void ABVEnemyWaveSpawner::SpawnWave()
 {
 	UWorld* World = GetWorld();

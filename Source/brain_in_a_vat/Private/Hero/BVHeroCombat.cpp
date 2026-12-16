@@ -52,6 +52,7 @@ void ABVHero::OnVisionRadiusEndOverlap(UPrimitiveComponent* OverlappedComp, AAct
 	}
 }
 
+// EW: DP-AUTO
 void ABVHero::AutoFire(float DeltaSecond)
 {
 	// This function will be called for every tick

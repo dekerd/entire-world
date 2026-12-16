@@ -47,6 +47,7 @@ void UBVConstructionMenuSlotWidget::NativeConstruct()
 	}
 }
 
+// EW: DP-BUILDUI
 void UBVConstructionMenuSlotWidget::OnButtonClicked()
 {
 	if (!BuildingClass || !SlotData) return;

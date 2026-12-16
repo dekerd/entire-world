@@ -12,6 +12,7 @@ UBVPlayerAudioComponent::UBVPlayerAudioComponent()
 	PrimaryComponentTick.bCanEverTick = false;
 }
 
+// EW: DP-CUES
 void UBVPlayerAudioComponent::BeginPlay()
 {
 	Super::BeginPlay();

@@ -29,6 +29,7 @@ void ABVCityBase::HandleDamageReceived(const AActor* Attacker, float DamageAmoun
 	ApplyCaptureDelta(LastDamagerTeam, DamageAmount);
 }
 
+// EW: DP-CAPTURE
 void ABVCityBase::ApplyCaptureDelta(EBVTeam AttackerTeam, float DamageAmount)
 {
 	if (CaptureDamageTotal <= 0.f) return;

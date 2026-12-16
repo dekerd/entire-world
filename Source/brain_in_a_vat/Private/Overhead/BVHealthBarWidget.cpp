@@ -5,6 +5,7 @@
 #include "Components/ProgressBar.h"
 #include "EW/Combat/BVHealthComponent.h"
 
+// EW: DP-MARKERS
 void UBVHealthBarWidget::InitWithHealthComponent(UBVHealthComponent* InHealthComponent)
 {
 	HealthComponent = InHealthComponent;

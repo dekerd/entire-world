@@ -35,6 +35,7 @@ ABVDefenseTower::ABVDefenseTower()
 }
 
 // Called when the game starts or when spawned
+// EW: DP-TOWER
 void ABVDefenseTower::BeginPlay()
 {
 	Super::BeginPlay();

@@ -85,4 +85,7 @@ protected:
 	int32 StoredUnitCount = 0;
 
 	UBVRunStateSubsystem* GetRunStateSubsystem() const;
+
+private:
+	bool bGrowing = false;
 };

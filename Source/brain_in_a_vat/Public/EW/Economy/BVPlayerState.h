@@ -21,7 +21,6 @@ public:
 
 	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
-	bool TrySpendGold(int32 Cost);
 
 	void AddRewards(int32 InGold, float InExp);
 

@@ -48,6 +48,7 @@ ABVAIController::ABVAIController(const FObjectInitializer& ObjectInitializer)
 
 }
 
+// EW: DP-LANE
 void ABVAIController::RunAI()
 {
 	UBlackboardComponent* BlackboardPtr  = Blackboard.Get();

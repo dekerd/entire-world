@@ -17,6 +17,7 @@
 #include "Kismet/KismetRenderingLibrary.h"
 #include "EW/City/BVCityBase.h"
 
+// EW: DP-FOG
 void ABVPlayerController::UpdateFogOfWar()
 {
 	if (!RT_Discovered || !RT_Vision || !VisionBrushMaterial) return;

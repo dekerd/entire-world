@@ -9,9 +9,12 @@
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FEWSharedWallet, "EntireWorld.Run.SharedWallet",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
+// EW: DP-REGRESSION
 bool FEWSharedWallet::RunTest(const FString& Parameters)
 {
 	UBVRunStateSubsystem* State = NewObject<UBVRunStateSubsystem>(NewObject<UGameInstance>());
+	State->SaveWorldMapReturnState(FName(TEXT("World")), FTransform::Identity);
+	TestTrue(TEXT("Return position stored"), State->HasWorldMapReturnState());
 	State->InitializeGold(100);
 	State->InitializeGold(500);
 	FBVResourceCost Price;
@@ -27,6 +30,7 @@ bool FEWSharedWallet::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Can charge 80"), State->TrySpendResources({Price, Price}));
 	TestEqual(TEXT("Remaining gold"), State->GetResourceAmount(EBVResourceType::Gold), 20);
 	State->ResetRunState();
+	TestFalse(TEXT("Return position cleared"), State->HasWorldMapReturnState());
 	State->InitializeGold(55);
 	TestEqual(TEXT("New run"), State->GetResourceAmount(EBVResourceType::Gold), 55);
 	return true;
@@ -35,6 +39,7 @@ bool FEWSharedWallet::RunTest(const FString& Parameters)
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FEWReinforcements, "EntireWorld.Run.Reinforcements",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
+// EW: DP-REGRESSION
 bool FEWReinforcements::RunTest(const FString& Parameters)
 {
 	UBVRunStateSubsystem* State = NewObject<UBVRunStateSubsystem>(NewObject<UGameInstance>());
@@ -51,14 +56,14 @@ bool FEWReinforcements::RunTest(const FString& Parameters)
 	Result.RewardResources.Resources.Add(Reward);
 	Stack.Count = 2;
 	State->AddUnitStack(Stack);
-	State->SetLastBattleResult(Result);
+	TestTrue(TEXT("First registration"), State->SetLastBattleResult(Result));
 	State->ApplyLastBattleResultToRunState(true, false);
 	State->ApplyLastBattleResultToRunState(true, true);
 	State->ApplyLastBattleResultToRunState(true, true);
-	State->SetLastBattleResult(Result);
+	TestFalse(TEXT("Duplicate receipt rejected"), State->SetLastBattleResult(Result));
 	State->ApplyLastBattleResultToRunState();
 	State->ClearLastBattleResult();
-	State->SetLastBattleResult(Result);
+	TestFalse(TEXT("Duplicate receipt rejected"), State->SetLastBattleResult(Result));
 	State->ApplyLastBattleResultToRunState();
 	TestEqual(TEXT("3 deployed + 2 later - 1 loss"), State->GetTotalUnitCount(), 4);
 	TestEqual(TEXT("Pay once"), State->GetResourceAmount(EBVResourceType::Gold), 10);
@@ -67,12 +72,12 @@ bool FEWReinforcements::RunTest(const FString& Parameters)
 	Next.RewardResources = Result.RewardResources;
 	State->SetLastBattleResult(Next);
 	State->ApplyLastBattleResultToRunState();
-	State->SetLastBattleResult(Result);
+	TestFalse(TEXT("Duplicate receipt rejected"), State->SetLastBattleResult(Result));
 	State->ApplyLastBattleResultToRunState();
 	TestEqual(TEXT("New battle and late replay"), State->GetResourceAmount(EBVResourceType::Gold), 20);
 	FBVRunBattleResult Interrupted = State->BeginBattleResult();
 	State->ResetRunState();
-	State->SetLastBattleResult(Interrupted);
+	TestFalse(TEXT("Stale ticket"), State->SetLastBattleResult(Interrupted));
 	TestFalse(TEXT("No stale result"), State->HasLastBattleResult());
 	TestEqual(TEXT("Empty after reset"), State->GetTotalUnitCount(), 0);
 	return true;
@@ -81,6 +86,7 @@ bool FEWReinforcements::RunTest(const FString& Parameters)
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FEWProduction, "EntireWorld.Run.Production",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
+// EW: DP-REGRESSION
 bool FEWProduction::RunTest(const FString& Parameters)
 {
 	TestEqual(TEXT("Base interval"), EW::Production::Cooldown(10.f, 1, .25f), 10.f);
@@ -97,6 +103,7 @@ bool FEWProduction::RunTest(const FString& Parameters)
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FEWPurchase, "EntireWorld.Run.Purchase",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
+// EW: DP-REGRESSION
 bool FEWPurchase::RunTest(const FString& Parameters)
 {
 	UBVRunStateSubsystem* State = NewObject<UBVRunStateSubsystem>(NewObject<UGameInstance>());
@@ -123,6 +130,7 @@ bool FEWPurchase::RunTest(const FString& Parameters)
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FEWWaveClock, "EntireWorld.Run.WaveClock",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
+// EW: DP-REGRESSION
 bool FEWWaveClock::RunTest(const FString& Parameters)
 {
 	UBVRunStateSubsystem* State = NewObject<UBVRunStateSubsystem>(NewObject<UGameInstance>());

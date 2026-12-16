@@ -14,6 +14,7 @@ void UBVRunStateSubsystem::Deinitialize()
 	Super::Deinitialize();
 }
 
+// EW: DP-LIFETIME
 void UBVRunStateSubsystem::ResetRunState()
 {
 	const int32 OldGold = GetResourceAmount(EBVResourceType::Gold);

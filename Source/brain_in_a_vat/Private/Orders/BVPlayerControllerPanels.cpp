@@ -316,6 +316,7 @@ void ABVPlayerController::ToggleConstructionMenuUI(ABVCityBase* ContextCity)
 	}
 }
 
+// EW: DP-PANELS
 void ABVPlayerController::CloseCurrentUI()
 {
 	const bool bWasConstructionMode = IsConstructionModeActive();

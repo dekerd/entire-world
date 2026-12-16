@@ -1,9 +1,16 @@
 {
   "system": "Navigation",
   "name": "레인과 AI",
-  "owns": "레인 형상, 목표 선택과 이동",
+  "owns": [
+    "레인 형상",
+    "AI 이동 목표"
+  ],
   "uses": [
     "Contracts"
+  ],
+  "exports": [
+    "BVAIController.h",
+    "BVLane.h"
   ],
   "decisions": [
     {
@@ -12,6 +19,10 @@
       "requirement": "자동 이동 병력이 지정된 레인을 따라간다",
       "dp": "DP-LANE",
       "choice": "두 기지 사이 직선에 합류한 뒤 상대 기지로 이동한다",
+      "contract": {
+        "when": "유닛에 자동 이동 경로가 주어진다",
+        "failure": "수동 명령 전용 병력에는 레인을 할당하지 않는다"
+      },
       "implementation": [
         "brain_in_a_vat/Private/Navigation/BVLane.cpp#ABVLane::GetPerpendicularFoot",
         "brain_in_a_vat/Public/EW/Navigation/BVLane.h",
@@ -25,6 +36,15 @@
       "requirement": "병력이 근처 적을 찾아 교전하거나 이동을 재개한다",
       "dp": "DP-BEHAVIOR",
       "choice": "행동 트리의 서비스와 작업을 분리한다",
+      "related": [
+        "DP-LANE",
+        "DP-HIT",
+        "DP-ORDERS"
+      ],
+      "contract": {
+        "when": "인식 범위에 교전 가능한 대상이 있다",
+        "failure": "죽은 유닛과 같은 편은 교전 대상에서 제외한다"
+      },
       "implementation": [
         "brain_in_a_vat/Private/Navigation/BTService_UpdateClosestEnemy.cpp#UBTService_UpdateClosestEnemy::TickNode",
         "brain_in_a_vat/Public/EW/Navigation/BTService_UpdateClosestEnemy.h",
@@ -36,10 +56,6 @@
         "brain_in_a_vat/Public/EW/Navigation/BTTask_GetCubeLocation.h",
         "brain_in_a_vat/Private/Navigation/BTTask_MoveToCube.cpp",
         "brain_in_a_vat/Public/EW/Navigation/BTTask_MoveToCube.h"
-      ],
-      "related": [
-        "DP-LANE",
-        "DP-HIT"
       ]
     }
   ]

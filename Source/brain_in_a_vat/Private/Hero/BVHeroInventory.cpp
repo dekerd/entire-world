@@ -23,6 +23,7 @@
 #include "Blueprint/UserWidget.h"
 #include "Blueprint/AIBlueprintHelperLibrary.h"
 
+// EW: DP-EQUIP
 bool ABVHero::EquipItem(class UBVItemData* ItemToEquip)
 {
 	if (!ItemToEquip || EquippedWeapons.Num() >= MAX_EQUIP_ITEM) return false;
@@ -80,6 +81,7 @@ bool ABVHero::AddItemToInventory(class UBVItemData* ItemData)
 	return true;
 }
 
+// EW: DP-EQUIP
 bool ABVHero::PurchaseItem(UBVItemData* Item, ABVPlayerState* Buyer)
 {
 	return IsValid(Item) && IsValid(Buyer) && Buyer->TryPurchase(Item->ItemPrice,

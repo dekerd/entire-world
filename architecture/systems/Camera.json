@@ -1,12 +1,19 @@
 {
   "system": "Camera",
   "name": "카메라와 투영",
-  "owns": "전략 시점과 지도 촬영",
+  "owns": [
+    "전략 시점",
+    "지도 촬영"
+  ],
   "uses": [
     "City",
     "Contracts",
     "Forces",
     "Hero"
+  ],
+  "exports": [
+    "BVMinimapCaptureActor.h",
+    "BVRTSCameraPawn.h"
   ],
   "decisions": [
     {
@@ -15,6 +22,10 @@
       "requirement": "전장을 축소하거나 확대하고 선택 범위를 확인한다",
       "dp": "DP-CAMERA",
       "choice": "카메라 폰과 미니맵 캡처, HUD 투영을 분리한다",
+      "contract": {
+        "when": "드래그가 선택 임계값을 넘는다",
+        "failure": "선택 중이 아니면 사각형을 그리지 않는다"
+      },
       "implementation": [
         "brain_in_a_vat/Private/Camera/BVRTSCameraPawn.cpp",
         "brain_in_a_vat/Public/EW/Camera/BVRTSCameraPawn.h",
@@ -22,6 +33,9 @@
         "brain_in_a_vat/Public/EW/Camera/BVMinimapCaptureActor.h",
         "brain_in_a_vat/Private/Camera/BVPlayerHUD.cpp#ABVPlayerHUD::DrawHUD",
         "brain_in_a_vat/Public/EW/Camera/BVPlayerHUD.h"
+      ],
+      "related": [
+        "DP-SELECT"
       ]
     }
   ]

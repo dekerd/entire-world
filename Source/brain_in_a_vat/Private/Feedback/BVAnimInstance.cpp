@@ -11,6 +11,7 @@ UBVAnimInstance::UBVAnimInstance()
 	JumpingThreshold = 100.0f;
 }
 
+// EW: DP-MOTION
 void UBVAnimInstance::NativeInitializeAnimation()
 {
 	Super::NativeInitializeAnimation();

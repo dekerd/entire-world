@@ -13,6 +13,7 @@ ABVGameModeBase::ABVGameModeBase()
 	PlayerStateClass = ABVPlayerState::StaticClass();
 }
 
+// EW: DP-BOOT
 void ABVGameModeBase::GameOver(uint8 LosingTeam)
 {
 	UGameplayStatics::SetGamePaused(GetWorld(), true);

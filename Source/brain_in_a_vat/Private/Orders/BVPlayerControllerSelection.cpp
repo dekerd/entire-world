@@ -536,6 +536,7 @@ void ABVPlayerController::ClearBoxSelection()
 	BoxSelectedActors.Reset();
 }
 
+// EW: DP-SELECT
 AActor* ABVPlayerController::ResolveBoxSelection(const TArray<TWeakObjectPtr<AActor>>& Candidates) const
 {
 	if (Candidates.Num() == 0) return nullptr;

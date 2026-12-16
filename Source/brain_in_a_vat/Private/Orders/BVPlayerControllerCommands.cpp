@@ -188,6 +188,7 @@ void ABVPlayerController::OnStopCommandPressed()
 	}
 }
 
+// EW: DP-MOVE
 void ABVPlayerController::IssueAttackMoveCommandUnderCursor()
 {
 	FHitResult Hit;

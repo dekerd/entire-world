@@ -15,6 +15,7 @@ ABVNPCBase::ABVNPCBase()
 	
 }
 
+// EW: DP-NPC
 void ABVNPCBase::Interact(class ABVHero* Interactor)
 {
 	PlayInteractionSound();

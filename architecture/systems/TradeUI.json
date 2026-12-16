@@ -1,12 +1,19 @@
 {
   "system": "TradeUI",
   "name": "상점과 가방",
-  "owns": "거래 및 소지품 표시",
+  "owns": [
+    "상점 표시",
+    "소지품 표시"
+  ],
   "uses": [
     "Contracts",
     "Economy",
     "Forces",
     "Hero"
+  ],
+  "exports": [
+    "BVInventoryWidget.h",
+    "BVShopWidget.h"
   ],
   "decisions": [
     {
@@ -15,6 +22,18 @@
       "requirement": "아이템의 가격과 보유 목록을 확인하고 구매한다",
       "dp": "DP-SHOP",
       "choice": "상점 슬롯이 지불 후 아이템을 지급하고 보유 목록을 다시 표시한다",
+      "related": [
+        "DP-WALLET",
+        "DP-EQUIP",
+        "DP-PAY"
+      ],
+      "tests": [
+        "EntireWorld.Run.Purchase"
+      ],
+      "contract": {
+        "when": "구매할 상품과 영웅이 정해진다",
+        "failure": "구매 실패 시 골드와 가방 상태를 유지한다"
+      },
       "implementation": [
         "brain_in_a_vat/Private/TradeUI/BVShopSlotWidget.cpp#UBVShopSlotWidget::OnItemButtonClicked",
         "brain_in_a_vat/Public/EW/TradeUI/BVShopSlotWidget.h",
@@ -26,14 +45,6 @@
         "brain_in_a_vat/Public/EW/TradeUI/BVInventoryWidget.h",
         "brain_in_a_vat/Private/TradeUI/BVInventorySlotWidget.cpp",
         "brain_in_a_vat/Public/EW/TradeUI/BVInventorySlotWidget.h"
-      ],
-      "related": [
-        "DP-WALLET",
-        "DP-EQUIP",
-        "DP-PAY"
-      ],
-      "tests": [
-        "EntireWorld.Run.Purchase"
       ]
     }
   ]

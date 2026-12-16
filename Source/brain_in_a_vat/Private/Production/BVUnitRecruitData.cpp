@@ -1,5 +1,6 @@
 #include "EW/Production/BVUnitRecruitData.h"
 
+// EW: DP-RECRUIT
 FBVUnitStack UBVUnitRecruitData::MakeUnitStack(int32 CountOverride) const
 {
 	FBVUnitStack Stack;

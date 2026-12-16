@@ -38,6 +38,7 @@ void ABVResourceSite::ApplyResourceSiteData()
 	bGuardCleared = ResourceSiteData->bInitiallyGuardCleared;
 }
 
+// EW: DP-HARVEST
 bool ABVResourceSite::Interact()
 {
 	if (GuardEncounterData && !bGuardCleared)
@@ -57,8 +58,8 @@ bool ABVResourceSite::CollectResource()
 
 	if (UBVRunStateSubsystem* RunState = GetRunStateSubsystem())
 	{
-		RunState->AddResource(ResourceType, YieldAmount);
 		bCollected = true;
+		RunState->AddResource(ResourceType, YieldAmount);
 		return true;
 	}
 

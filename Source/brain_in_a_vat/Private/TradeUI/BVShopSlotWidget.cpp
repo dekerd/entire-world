@@ -45,6 +45,7 @@ void UBVShopSlotWidget::NativeConstruct()
 	}
 }
 
+// EW: DP-SHOP
 void UBVShopSlotWidget::OnItemButtonClicked()
 {
 	if (!ItemData) return;

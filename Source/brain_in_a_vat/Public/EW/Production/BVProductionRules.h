@@ -4,6 +4,7 @@
 
 namespace EW::Production
 {
+	// EW: DP-POPULATION
 	inline float Cooldown(float BaseSeconds, int32 Population, float BonusPerPerson)
 	{
 		const float Bonus = FMath::Max(Population, 1) - 1;

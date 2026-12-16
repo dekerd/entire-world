@@ -1,7 +1,10 @@
 {
   "system": "CityUI",
   "name": "도시 화면",
-  "owns": "도시 상세와 건설 메뉴",
+  "owns": [
+    "도시 상세",
+    "건설 메뉴"
+  ],
   "uses": [
     "City",
     "Combat",
@@ -10,6 +13,12 @@
     "Forces",
     "Hud"
   ],
+  "exports": [
+    "BVBuildingDetailWidget.h",
+    "BVCaptureAnnouncementWidget.h",
+    "BVCityDetailWidget.h",
+    "BVConstructionMenuWidget.h"
+  ],
   "decisions": [
     {
       "fr": "FR-DETAIL",
@@ -17,6 +26,10 @@
       "requirement": "도시 소유권과 건물 상태를 확인한다",
       "dp": "DP-DETAIL",
       "choice": "도시·건물별 상세 보기와 점령 알림을 표시한다",
+      "contract": {
+        "when": "도시 또는 건물을 선택한다",
+        "failure": "선택이 해제되면 해당 대상의 조작을 중지한다"
+      },
       "implementation": [
         "brain_in_a_vat/Private/CityUI/BVCityDetailWidget.cpp#UBVCityDetailWidget::SetFromCity",
         "brain_in_a_vat/Public/EW/CityUI/BVCityDetailWidget.h",
@@ -24,6 +37,10 @@
         "brain_in_a_vat/Public/EW/CityUI/BVBuildingDetailWidget.h",
         "brain_in_a_vat/Private/CityUI/BVCaptureAnnouncementWidget.cpp",
         "brain_in_a_vat/Public/EW/CityUI/BVCaptureAnnouncementWidget.h"
+      ],
+      "related": [
+        "DP-BUILDING",
+        "DP-BUILDING-STATS"
       ]
     },
     {
@@ -32,15 +49,18 @@
       "requirement": "건설 메뉴에서 건물을 선택한다",
       "dp": "DP-BUILDUI",
       "choice": "도시가 제공하는 건물의 배치 미리보기만 요청한다",
+      "related": [
+        "DP-PLACEMENT"
+      ],
+      "contract": {
+        "when": "도시의 건설 목록에서 슬롯을 선택한다",
+        "failure": "도시나 클래스가 없으면 배치를 시작하지 않으며 미리보기에는 비용이 없다"
+      },
       "implementation": [
         "brain_in_a_vat/Private/CityUI/BVConstructionMenuSlotWidget.cpp#UBVConstructionMenuSlotWidget::OnButtonClicked",
         "brain_in_a_vat/Public/EW/CityUI/BVConstructionMenuSlotWidget.h",
         "brain_in_a_vat/Private/CityUI/BVConstructionMenuWidget.cpp",
         "brain_in_a_vat/Public/EW/CityUI/BVConstructionMenuWidget.h"
-      ],
-      "related": [
-        "DP-WALLET",
-        "DP-PLACEMENT"
       ]
     }
   ]

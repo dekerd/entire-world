@@ -362,6 +362,7 @@ void ABVUnitBase::NotifyDamageReceived_Implementation(AActor* Attacker, float Da
 {
 }
 
+// EW: DP-UNITS
 void ABVUnitBase::ApplyInitStatFromDataAsset()
 {
 	if (!ASC || !UnitData || !CombatAttributes)

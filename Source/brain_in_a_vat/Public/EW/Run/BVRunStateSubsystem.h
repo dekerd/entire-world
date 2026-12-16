@@ -145,7 +145,7 @@ public:
 	FBVRunBattleResult BeginBattleResult();
 
 	UFUNCTION(BlueprintCallable, Category = "BV|Run State|Battle")
-	void SetLastBattleResult(const FBVRunBattleResult& BattleResult);
+	bool SetLastBattleResult(const FBVRunBattleResult& BattleResult);
 
 	UFUNCTION(BlueprintPure, Category = "BV|Run State|Battle")
 	bool HasLastBattleResult() const { return bHasLastBattleResult; }

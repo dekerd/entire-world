@@ -15,6 +15,7 @@ UBTService_UpdateClosestEnemy::UBTService_UpdateClosestEnemy()
 	bNotifyTick = true;
 }
 
+// EW: DP-BEHAVIOR
 void UBTService_UpdateClosestEnemy::TickNode(UBehaviorTreeComponent& OwnerComp, uint8* NodeMemory, float DeltaSeconds)
 {
 	

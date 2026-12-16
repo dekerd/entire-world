@@ -89,6 +89,7 @@ void ABVPlayerController::ClearCameraLock()
 	}
 }
 
+// EW: DP-FOCUS
 void ABVPlayerController::OnFocusLastCombatPressed()
 {
 	if (!bHasLastCombatLocation)

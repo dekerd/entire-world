@@ -1,9 +1,16 @@
 {
   "system": "Production",
   "name": "거주지 생산",
-  "owns": "거주지 인구, 생산 진행도와 대기 병력",
+  "owns": [
+    "거주지 인구",
+    "생산 진행도",
+    "대기 병력"
+  ],
   "uses": [
     "Run"
+  ],
+  "exports": [
+    "BVProductionRules.h"
   ],
   "decisions": [
     {
@@ -12,18 +19,23 @@
       "requirement": "인구가 늘어난 거주지에서 병력을 더 자주 모집한다",
       "dp": "DP-POPULATION",
       "choice": "인구에 따라 기본 주기를 단축하고 남은 시간을 다음 생산에 넘긴다",
+      "related": [
+        "DP-PAY"
+      ],
+      "tests": [
+        "EntireWorld.Run.Production"
+      ],
+      "contract": {
+        "when": "인구 상한 전이며 성장 비용을 감당할 수 있다",
+        "failure": "성장 실패 시 인구와 잔액을 유지한다",
+        "automated": true
+      },
       "implementation": [
         "brain_in_a_vat/Private/Production/BVHabitat.cpp#ABVHabitat::GetEffectiveProductionCooldown",
         "brain_in_a_vat/Public/EW/Production/BVHabitat.h",
         "brain_in_a_vat/Private/Production/BVHabitatData.cpp",
         "brain_in_a_vat/Public/EW/Production/BVHabitatData.h",
         "brain_in_a_vat/Public/EW/Production/BVProductionRules.h#Cooldown"
-      ],
-      "related": [
-        "DP-PAY"
-      ],
-      "tests": [
-        "EntireWorld.Run.Production"
       ]
     },
     {
@@ -32,15 +44,19 @@
       "requirement": "생산된 병력을 명부로 수령한다",
       "dp": "DP-RECRUIT",
       "choice": "병종별 모집 데이터로 묶음을 만들고 등록 성공 후 대기 수량을 비운다",
+      "related": [
+        "DP-ROSTER",
+        "DP-POPULATION"
+      ],
+      "contract": {
+        "when": "거주지에 수령할 병력이 있다",
+        "failure": "명부 추가에 실패하면 대기 병력을 유지한다"
+      },
       "implementation": [
         "brain_in_a_vat/Private/Production/BVUnitRecruitData.cpp#UBVUnitRecruitData::MakeUnitStack",
         "brain_in_a_vat/Public/EW/Production/BVUnitRecruitData.h",
         "brain_in_a_vat/Private/Production/BVHabitat.cpp#ABVHabitat::ClaimProducedUnits",
         "brain_in_a_vat/Public/EW/Production/BVHabitat.h"
-      ],
-      "related": [
-        "DP-ROSTER",
-        "DP-POPULATION"
       ]
     }
   ]

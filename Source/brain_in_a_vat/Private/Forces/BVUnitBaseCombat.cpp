@@ -308,6 +308,7 @@ void ABVUnitBase::Attack()
 
 }
 
+// EW: DP-HIT
 void ABVUnitBase::PerformAttackHit()
 {
 	// This function is called by anim montage notifier

@@ -8,16 +8,17 @@ FBVRunBattleResult UBVRunStateSubsystem::BeginBattleResult()
 	return Result;
 }
 
-void UBVRunStateSubsystem::SetLastBattleResult(const FBVRunBattleResult& BattleResult)
+// EW: DP-LOSSES
+bool UBVRunStateSubsystem::SetLastBattleResult(const FBVRunBattleResult& BattleResult)
 {
 	const FGuid& Id = BattleResult.BattleInstanceId;
-	if (bHasLastBattleResult && LastBattleResult.BattleInstanceId == Id) return;
-	if (!Id.IsValid() || !PendingBattles.Remove(Id)) return;
+	if (!Id.IsValid() || !PendingBattles.Remove(Id)) return false;
 	LastBattleResult = BattleResult;
 	LastBattleResult.SurvivingArmy.Compact();
 	LastBattleResult.RewardResources.Compact();
 	bHasLastBattleResult = true;
 	Settlement = {};
+	return true;
 }
 
 void UBVRunStateSubsystem::ClearLastBattleResult()
@@ -26,6 +27,7 @@ void UBVRunStateSubsystem::ClearLastBattleResult()
 	LastBattleResult = FBVRunBattleResult();
 }
 
+// EW: DP-LOSSES
 void UBVRunStateSubsystem::ApplyLastBattleResultToRunState(bool bApplySurvivingArmy, bool bApplyRewardResources)
 {
 	if (!bHasLastBattleResult)

@@ -125,6 +125,7 @@ void UBVBuildingConstructionComponent::TickPreview(APlayerController* Controller
 	CurrentGhostActor->SetValid(bCanBuild);
 }
 
+// EW: DP-BUILD
 bool UBVBuildingConstructionComponent::ConfirmBuild(APlayerController* Controller, ABVConstructionSite*& OutConstructionSite, ABVCityBase*& OutCityToReselect)
 {
 	OutConstructionSite = nullptr;

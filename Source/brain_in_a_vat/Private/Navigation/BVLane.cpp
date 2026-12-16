@@ -7,6 +7,7 @@ ABVLane::ABVLane()
 	PrimaryActorTick.bCanEverTick = false;
 }
 
+// EW: DP-LANE
 FVector ABVLane::GetPerpendicularFoot(const FVector& UnitPos, float LateralOffset) const
 {
 	if (!FriendlyBase || !EnemyBase) return UnitPos;

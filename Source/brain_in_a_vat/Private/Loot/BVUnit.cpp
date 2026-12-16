@@ -11,6 +11,7 @@ ABVUnit::ABVUnit()
 {
 }
 
+// EW: DP-LOOT
 void ABVUnit::HandleDeathRewards()
 {
 	SpawnItemDrops();

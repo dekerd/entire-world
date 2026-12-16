@@ -10,9 +10,10 @@
 python -X utf8 Tools/architecture.py --html Saved/Architecture.html
 python -X utf8 Tools/architecture.py --trace FR-POPULATION
 python -X utf8 Tools/architecture.py --trace BVRunBattle.cpp
+python -X utf8 Tools/architecture.py --impact FR-BUILD
 ```
 
-[설계 원본](architecture/)에서 생성한 `Saved/Architecture.html`을 열면 요구사항과 구현을 양방향으로 찾을 수 있다. 선택한 행에서 코드 링크, 관련 결정, 테스트, 시스템의 직접 의존성을 확인한다. GitHub Actions의 **EntireWorld-Architecture** 결과물에도 같은 파일이 들어간다. [설계 변경 방법](architecture/README.md)과 [버전 이력](CHANGELOG.md)을 함께 참고한다.
+[설계 원본](architecture/)에서 생성한 `Saved/Architecture.html`을 열면 요구사항과 구현을 양방향으로 찾을 수 있다. 선택한 행에서 계약, 코드 링크, 관련 결정, 공개 헤더와 테스트를 확인한다. 변경 전에는 직접·간접 참조와 파일을 공유하는 결정을 검토한다. GitHub Actions의 **EntireWorld-Architecture** 결과물에도 같은 파일이 들어간다. [설계 변경 방법](architecture/README.md)과 [버전 이력](CHANGELOG.md)을 함께 참고한다.
 
 ## 빌드
 

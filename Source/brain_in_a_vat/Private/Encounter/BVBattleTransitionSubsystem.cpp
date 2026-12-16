@@ -14,6 +14,7 @@ bool UBVBattleTransitionSubsystem::StartBattleFromActor(AActor* SourceActor, UBV
 	return StartBattle(EncounterData, ResolveCurrentMapName(), SourceActor->GetActorTransform());
 }
 
+// EW: DP-TRAVEL
 bool UBVBattleTransitionSubsystem::StartBattle(UBVEncounterData* EncounterData, FName ReturnMapName, const FTransform& ReturnTransform)
 {
 	if (!EncounterData || EncounterData->BattleMapName.IsNone())

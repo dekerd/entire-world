@@ -86,6 +86,7 @@ void ABVPlayerController::EnterConstructionMode(TSubclassOf<ABVBuildingBase> InB
 	EnterCityBuildMode(ContextCity, InBuildingClass, InConstructionTime);
 }
 
+// EW: DP-PLACEMENT
 void ABVPlayerController::EnterCityBuildMode(ABVCityBase* City, TSubclassOf<ABVBuildingBase> InBuildingClass, float InConstructionTime)
 {
 	if (!BuildingConstructionComponent)

@@ -513,6 +513,7 @@ void ABVBuildingBase::BeginPlay()
 
 }
 
+// EW: DP-BUILDING
 void ABVBuildingBase::ResolveOwningCity()
 {
 	OwningCity.Reset();
@@ -561,6 +562,7 @@ void ABVBuildingBase::HandleOwningCityTeamChanged(EBVTeam /*PrevTeam*/, EBVTeam 
 }
 
 
+// EW: DP-BUILDING-STATS
 void ABVBuildingBase::ApplyInitStatFromDataTable()
 {
 

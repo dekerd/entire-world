@@ -77,6 +77,7 @@ bool ABVBattleManager::StartBattle(UBVEncounterData* EncounterData)
 	return true;
 }
 
+// EW: DP-ENCOUNTER
 void ABVBattleManager::EndBattle(bool bVictory)
 {
 	if (!bBattleRunning)
@@ -108,12 +109,14 @@ void ABVBattleManager::EndBattle(bool bVictory)
 				Result.RewardResources = ActiveEncounterData->RewardResources;
 			}
 
-			RunState->SetLastBattleResult(Result);
-			RunState->ApplyLastBattleResultToRunState(true, bVictory);
-			if (bVictory && ActiveEncounterData && ActiveEncounterData->WaveIndex > 0)
+			if (RunState->SetLastBattleResult(Result))
 			{
-				RunState->AdvanceWaveIndex();
-				RunState->ResetWaveCountdown();
+				RunState->ApplyLastBattleResultToRunState(true, bVictory);
+				if (bVictory && ActiveEncounterData && ActiveEncounterData->WaveIndex > 0)
+				{
+					RunState->AdvanceWaveIndex();
+					RunState->ResetWaveCountdown();
+				}
 			}
 		}
 

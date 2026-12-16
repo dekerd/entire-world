@@ -152,6 +152,7 @@ ABVWaveSpawnPoint* ABVWaveGenerator::FindSpawnPoint(FName DirectionId) const
 	return nullptr;
 }
 
+// EW: DP-WAVES
 void ABVWaveGenerator::SpawnGroupUnits(const FBVWaveSpawnGroup& SpawnGroup)
 {
 	if (!SpawnGroup.UnitClass || SpawnGroup.Count <= 0)

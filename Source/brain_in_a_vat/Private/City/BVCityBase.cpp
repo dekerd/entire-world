@@ -211,6 +211,7 @@ bool ABVCityBase::IsLocationWithinBuildRadius(const FVector& WorldLoc) const
 	return DistSq <= (BuildRadius * BuildRadius);
 }
 
+// EW: DP-DISCOVER
 void ABVCityBase::MarkDiscoveredByPlayer()
 {
 	if (bDiscoveredByPlayer) return;

@@ -1,7 +1,11 @@
 {
   "system": "Forces",
   "name": "부대",
-  "owns": "병사 이동, 전투와 사망 상태",
+  "owns": [
+    "병사 명령",
+    "공격 진행",
+    "유닛 생존 상태"
+  ],
   "uses": [
     "Combat",
     "Contracts",
@@ -9,13 +13,23 @@
     "Navigation",
     "Overhead"
   ],
+  "exports": [
+    "BVNPCBase.h",
+    "BVUnitBase.h",
+    "BVUnitData.h",
+    "UnitStats.h"
+  ],
   "decisions": [
     {
       "fr": "FR-UNITS",
       "parent": "FR-ARMY",
-      "requirement": "병종에 맞는 능력치와 보상을 갖는다",
+      "requirement": "병종에 맞는 능력치를 갖는다",
       "dp": "DP-UNITS",
       "choice": "병종 데이터를 캐릭터에 적용하고 사망 시 보상을 전달한다",
+      "contract": {
+        "when": "병종 데이터가 준비된다",
+        "failure": "비어 있는 데이터에서 능력치를 가져오지 않는다"
+      },
       "implementation": [
         "brain_in_a_vat/Private/Forces/BVUnitBase.cpp#ABVUnitBase::ApplyInitStatFromDataAsset",
         "brain_in_a_vat/Public/EW/Forces/BVUnitBase.h",
@@ -23,6 +37,9 @@
         "brain_in_a_vat/Private/Forces/BVCharacterBase.cpp",
         "brain_in_a_vat/Public/EW/Forces/BVCharacterBase.h",
         "brain_in_a_vat/Public/EW/Forces/UnitStats.h"
+      ],
+      "related": [
+        "DP-HEALTH"
       ]
     },
     {
@@ -31,11 +48,15 @@
       "requirement": "이동을 시작한 부대가 도착하거나 중지한다",
       "dp": "DP-ORDERS",
       "choice": "명령 실행과 도착 판정을 부대가 처리한다",
-      "implementation": [
-        "brain_in_a_vat/Private/Forces/BVUnitBaseOrders.cpp#ABVUnitBase::TickCommandArrival"
-      ],
       "related": [
         "DP-MOVE"
+      ],
+      "contract": {
+        "when": "유효한 이동 명령이 있다",
+        "failure": "명령이 끝나면 기존 목적지로 다시 이동하지 않는다"
+      },
+      "implementation": [
+        "brain_in_a_vat/Private/Forces/BVUnitBaseOrders.cpp#ABVUnitBase::TickCommandArrival"
       ]
     },
     {
@@ -44,12 +65,17 @@
       "requirement": "부대가 사거리와 주기에 맞춰 적을 공격한다",
       "dp": "DP-HIT",
       "choice": "대상과 공격 주기를 확인해 근접 또는 원거리 타격을 판정한다",
-      "implementation": [
-        "brain_in_a_vat/Private/Forces/BVUnitBaseCombat.cpp#ABVUnitBase::PerformAttackHit"
-      ],
       "related": [
         "DP-HEALTH",
-        "DP-PROJECTILE"
+        "DP-PROJECTILE",
+        "DP-TARGET"
+      ],
+      "contract": {
+        "when": "공격 시점에 대상이 유효하다",
+        "failure": "무효한 대상에는 타격을 적용하지 않는다"
+      },
+      "implementation": [
+        "brain_in_a_vat/Private/Forces/BVUnitBaseCombat.cpp#ABVUnitBase::PerformAttackHit"
       ]
     },
     {
@@ -58,9 +84,16 @@
       "requirement": "중립 인물과 상호 작용한다",
       "dp": "DP-NPC",
       "choice": "NPC가 상호 작용을 받아 상점을 연결한다",
+      "contract": {
+        "when": "플레이어가 상호작용을 요청한다",
+        "failure": "메뉴를 열 수 없으면 거래를 생성하지 않는다"
+      },
       "implementation": [
         "brain_in_a_vat/Private/Forces/BVNPCBase.cpp#ABVNPCBase::Interact",
         "brain_in_a_vat/Public/EW/Forces/BVNPCBase.h"
+      ],
+      "related": [
+        "DP-PANELS"
       ]
     }
   ]

@@ -66,6 +66,7 @@ namespace
 	}
 }
 
+// EW: DP-MAP
 void UBVMinimapWidget::NativeConstruct()
 {
 	Super::NativeConstruct();

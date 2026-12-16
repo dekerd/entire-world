@@ -1,9 +1,20 @@
 {
   "system": "Combat",
   "name": "피해 판정",
-  "owns": "전투 능력치와 투사체 수명",
+  "owns": [
+    "전투 능력치",
+    "투사체 수명"
+  ],
   "uses": [
     "Contracts"
+  ],
+  "exports": [
+    "BVHealthComponent.h",
+    "BVLaserBeamBase.h",
+    "BVProjectileBase.h",
+    "BVProjectileData.h",
+    "CombatAttributeSet.h",
+    "GASTags.h"
   ],
   "decisions": [
     {
@@ -12,6 +23,10 @@
       "requirement": "타격을 받으면 방어력과 체력에 따라 생존이 결정된다",
       "dp": "DP-HEALTH",
       "choice": "게임플레이 능력 시스템의 속성 집합과 체력 컴포넌트를 연결한다",
+      "contract": {
+        "when": "전투 속성의 체력이 갱신된다",
+        "failure": "체력이 소진되면 대상이 직접 사망 또는 점령을 처리한다"
+      },
       "implementation": [
         "brain_in_a_vat/Private/Combat/CombatAttributeSet.cpp#UCombatAttributeSet::PreAttributeChange",
         "brain_in_a_vat/Public/EW/Combat/CombatAttributeSet.h",
@@ -27,6 +42,10 @@
       "requirement": "원거리 공격이 목표에 도달한다",
       "dp": "DP-PROJECTILE",
       "choice": "투사체 데이터와 미사일·빔 액터로 공격을 표현한다",
+      "contract": {
+        "when": "유효한 발사 주체와 충돌 대상이 있다",
+        "failure": "같은 진영의 대상에는 타격을 적용하지 않는다"
+      },
       "implementation": [
         "brain_in_a_vat/Private/Combat/BVProjectileBase.cpp#ABVProjectileBase::OnConstruction",
         "brain_in_a_vat/Public/EW/Combat/BVProjectileBase.h",

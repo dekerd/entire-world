@@ -1,8 +1,20 @@
 {
   "system": "Contracts",
   "name": "공통 계약",
-  "owns": "진영과 대상 판별 규약",
+  "owns": [
+    "대상 판별과 통신 규약"
+  ],
   "uses": [],
+  "exports": [
+    "BVAnnouncerEvent.h",
+    "BVCollision.h",
+    "BVCombatTargetInterface.h",
+    "BVPlayerPorts.h",
+    "BVSelectableInterface.h",
+    "BVStructureTarget.h",
+    "BVTeam.h",
+    "BVUnitInterface.h"
+  ],
   "decisions": [
     {
       "fr": "FR-TARGET",
@@ -10,6 +22,10 @@
       "requirement": "부대와 건물을 동일한 선택·표적 규칙으로 구분한다",
       "dp": "DP-TARGET",
       "choice": "진영 ID, 충돌 채널과 선택·피격·명령 인터페이스를 공유한다",
+      "contract": {
+        "when": "선택·전투·이동 요청을 수신한다",
+        "failure": "해당 인터페이스가 없는 대상에는 명령을 전달하지 않는다"
+      },
       "implementation": [
         "brain_in_a_vat/Public/EW/Contracts/BVCollision.h",
         "brain_in_a_vat/Public/EW/Contracts/BVTeam.h",

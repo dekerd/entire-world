@@ -12,6 +12,7 @@ void ABVWorldTimeManager::BeginPlay()
 	InitializeTime();
 }
 
+// EW: DP-DAY
 void ABVWorldTimeManager::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);

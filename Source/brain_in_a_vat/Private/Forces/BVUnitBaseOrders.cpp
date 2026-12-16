@@ -106,6 +106,7 @@ void ABVUnitBase::StopCommand()
 	}
 }
 
+// EW: DP-ORDERS
 void ABVUnitBase::TickCommandArrival()
 {
 	if (!bHasCommandDestination)

@@ -36,6 +36,7 @@ namespace
 	}
 }
 
+// EW: DP-DETAIL
 void UBVCityDetailWidget::SetFromCity(ABVCityBase* InCity)
 {
 	// 이전 바인딩 해제.

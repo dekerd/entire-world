@@ -1,7 +1,11 @@
 {
   "system": "Construction",
   "name": "건설과 건물",
-  "owns": "건설 위치, 공사 현장과 방어탑",
+  "owns": [
+    "배치 미리보기",
+    "공사 현장",
+    "방어탑 표적"
+  ],
   "uses": [
     "City",
     "Combat",
@@ -10,6 +14,12 @@
     "Navigation",
     "Overhead"
   ],
+  "exports": [
+    "BVBuildingCatalog.h",
+    "BVBuildingConstructionComponent.h",
+    "BVConstructionSite.h",
+    "BuildingMenuData.h"
+  ],
   "decisions": [
     {
       "fr": "FR-BUILD",
@@ -17,6 +27,18 @@
       "requirement": "허용되는 위치에 건물을 건설한다",
       "dp": "DP-BUILD",
       "choice": "착공 시 소유권과 위치를 재검증하고 공사 현장 생성과 결제를 한 번에 처리한다",
+      "tests": [
+        "EntireWorld.Run.Purchase"
+      ],
+      "related": [
+        "DP-PAY",
+        "DP-BUILDING",
+        "DP-WALLET"
+      ],
+      "contract": {
+        "when": "소유 도시의 목록에 있는 건물을 허용된 위치에서 확정한다",
+        "failure": "취소, 소유권 상실, 잔액 부족, 현장 생성 실패 시 비용을 남기지 않는다"
+      },
       "implementation": [
         "brain_in_a_vat/Private/Construction/BVBuildingConstructionComponent.cpp#UBVBuildingConstructionComponent::ConfirmBuild",
         "brain_in_a_vat/Public/EW/Construction/BVBuildingConstructionComponent.h",
@@ -26,12 +48,6 @@
         "brain_in_a_vat/Public/EW/Construction/BVConstructionSite.h",
         "brain_in_a_vat/Public/EW/Construction/BVBuildingCatalog.h",
         "brain_in_a_vat/Public/EW/Construction/BuildingMenuData.h"
-      ],
-      "tests": [
-        "EntireWorld.Run.Purchase"
-      ],
-      "related": [
-        "DP-PAY"
       ]
     },
     {
@@ -40,9 +56,17 @@
       "requirement": "방어 시설이 전선을 지킨다",
       "dp": "DP-TOWER",
       "choice": "방어탑 액터가 건물 전투 동작을 확장한다",
+      "contract": {
+        "when": "적이 작동 중인 방어탑 사거리에 있다",
+        "failure": "같은 진영을 공격하지 않는다"
+      },
       "implementation": [
         "brain_in_a_vat/Private/Construction/BVDefenseTower.cpp#ABVDefenseTower::BeginPlay",
         "brain_in_a_vat/Public/EW/Construction/BVDefenseTower.h"
+      ],
+      "related": [
+        "DP-BUILDING",
+        "DP-HEALTH"
       ]
     }
   ]
