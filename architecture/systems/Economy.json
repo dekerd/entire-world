@@ -9,7 +9,7 @@
     "Run"
   ],
   "exports": [
-    "BVPlayerState.h"
+    "EWPlayerState.h"
   ],
   "decisions": [
     {
@@ -31,8 +31,8 @@
         "automated": true
       },
       "implementation": [
-        "brain_in_a_vat/Public/EW/Economy/BVPlayerState.h",
-        "brain_in_a_vat/Private/Economy/BVPlayerState.cpp#ABVPlayerState::TryPurchase"
+        "EntireWorld/Public/EW/Economy/EWPlayerState.h",
+        "EntireWorld/Private/Economy/EWPlayerState.cpp#AEWPlayerState::TryPurchase"
       ]
     }
   ]

@@ -14,10 +14,10 @@
     "Hud"
   ],
   "exports": [
-    "BVBuildingDetailWidget.h",
-    "BVCaptureAnnouncementWidget.h",
-    "BVCityDetailWidget.h",
-    "BVConstructionMenuWidget.h"
+    "EWBuildingDetailWidget.h",
+    "EWCaptureAnnouncementWidget.h",
+    "EWCityDetailWidget.h",
+    "EWConstructionMenuWidget.h"
   ],
   "decisions": [
     {
@@ -31,12 +31,12 @@
         "failure": "선택이 해제되면 해당 대상의 조작을 중지한다"
       },
       "implementation": [
-        "brain_in_a_vat/Private/CityUI/BVCityDetailWidget.cpp#UBVCityDetailWidget::SetFromCity",
-        "brain_in_a_vat/Public/EW/CityUI/BVCityDetailWidget.h",
-        "brain_in_a_vat/Private/CityUI/BVBuildingDetailWidget.cpp",
-        "brain_in_a_vat/Public/EW/CityUI/BVBuildingDetailWidget.h",
-        "brain_in_a_vat/Private/CityUI/BVCaptureAnnouncementWidget.cpp",
-        "brain_in_a_vat/Public/EW/CityUI/BVCaptureAnnouncementWidget.h"
+        "EntireWorld/Private/CityUI/EWCityDetailWidget.cpp#UEWCityDetailWidget::SetFromCity",
+        "EntireWorld/Public/EW/CityUI/EWCityDetailWidget.h",
+        "EntireWorld/Private/CityUI/EWBuildingDetailWidget.cpp",
+        "EntireWorld/Public/EW/CityUI/EWBuildingDetailWidget.h",
+        "EntireWorld/Private/CityUI/EWCaptureAnnouncementWidget.cpp",
+        "EntireWorld/Public/EW/CityUI/EWCaptureAnnouncementWidget.h"
       ],
       "related": [
         "DP-BUILDING",
@@ -57,10 +57,10 @@
         "failure": "도시나 클래스가 없으면 배치를 시작하지 않으며 미리보기에는 비용이 없다"
       },
       "implementation": [
-        "brain_in_a_vat/Private/CityUI/BVConstructionMenuSlotWidget.cpp#UBVConstructionMenuSlotWidget::OnButtonClicked",
-        "brain_in_a_vat/Public/EW/CityUI/BVConstructionMenuSlotWidget.h",
-        "brain_in_a_vat/Private/CityUI/BVConstructionMenuWidget.cpp",
-        "brain_in_a_vat/Public/EW/CityUI/BVConstructionMenuWidget.h"
+        "EntireWorld/Private/CityUI/EWConstructionMenuSlotWidget.cpp#UEWConstructionMenuSlotWidget::OnButtonClicked",
+        "EntireWorld/Public/EW/CityUI/EWConstructionMenuSlotWidget.h",
+        "EntireWorld/Private/CityUI/EWConstructionMenuWidget.cpp",
+        "EntireWorld/Public/EW/CityUI/EWConstructionMenuWidget.h"
       ]
     }
   ]

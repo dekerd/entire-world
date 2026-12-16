@@ -15,10 +15,10 @@
     "Overhead"
   ],
   "exports": [
-    "BVBuildingCatalog.h",
-    "BVBuildingConstructionComponent.h",
-    "BVConstructionSite.h",
-    "BuildingMenuData.h"
+    "EWBuildingCatalog.h",
+    "EWBuildingConstructionComponent.h",
+    "EWConstructionSite.h",
+    "EWBuildingMenuData.h"
   ],
   "decisions": [
     {
@@ -41,14 +41,14 @@
         "failure": "취소, 소유권 상실, 잔액 부족, 현장 생성 실패 시 비용을 남기지 않는다"
       },
       "implementation": [
-        "brain_in_a_vat/Private/Construction/BVBuildingConstructionComponent.cpp#UBVBuildingConstructionComponent::ConfirmBuild",
-        "brain_in_a_vat/Public/EW/Construction/BVBuildingConstructionComponent.h",
-        "brain_in_a_vat/Private/Construction/BVBuildingGhost.cpp",
-        "brain_in_a_vat/Public/EW/Construction/BVBuildingGhost.h",
-        "brain_in_a_vat/Private/Construction/BVConstructionSite.cpp",
-        "brain_in_a_vat/Public/EW/Construction/BVConstructionSite.h",
-        "brain_in_a_vat/Public/EW/Construction/BVBuildingCatalog.h",
-        "brain_in_a_vat/Public/EW/Construction/BuildingMenuData.h"
+        "EntireWorld/Private/Construction/EWBuildingConstructionComponent.cpp#UEWBuildingConstructionComponent::ConfirmBuild",
+        "EntireWorld/Public/EW/Construction/EWBuildingConstructionComponent.h",
+        "EntireWorld/Private/Construction/EWBuildingGhost.cpp",
+        "EntireWorld/Public/EW/Construction/EWBuildingGhost.h",
+        "EntireWorld/Private/Construction/EWConstructionSite.cpp",
+        "EntireWorld/Public/EW/Construction/EWConstructionSite.h",
+        "EntireWorld/Public/EW/Construction/EWBuildingCatalog.h",
+        "EntireWorld/Public/EW/Construction/EWBuildingMenuData.h"
       ]
     },
     {
@@ -62,8 +62,8 @@
         "failure": "같은 진영을 공격하지 않는다"
       },
       "implementation": [
-        "brain_in_a_vat/Private/Construction/BVDefenseTower.cpp#ABVDefenseTower::BeginPlay",
-        "brain_in_a_vat/Public/EW/Construction/BVDefenseTower.h"
+        "EntireWorld/Private/Construction/EWDefenseTower.cpp#AEWDefenseTower::BeginPlay",
+        "EntireWorld/Public/EW/Construction/EWDefenseTower.h"
       ],
       "related": [
         "DP-BUILDING",

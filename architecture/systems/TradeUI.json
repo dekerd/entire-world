@@ -12,8 +12,8 @@
     "Hero"
   ],
   "exports": [
-    "BVInventoryWidget.h",
-    "BVShopWidget.h"
+    "EWInventoryWidget.h",
+    "EWShopWidget.h"
   ],
   "decisions": [
     {
@@ -35,16 +35,16 @@
         "failure": "구매 실패 시 골드와 가방 상태를 유지한다"
       },
       "implementation": [
-        "brain_in_a_vat/Private/TradeUI/BVShopSlotWidget.cpp#UBVShopSlotWidget::OnItemButtonClicked",
-        "brain_in_a_vat/Public/EW/TradeUI/BVShopSlotWidget.h",
-        "brain_in_a_vat/Private/TradeUI/BVShopTooltipWidget.cpp",
-        "brain_in_a_vat/Public/EW/TradeUI/BVShopTooltipWidget.h",
-        "brain_in_a_vat/Private/TradeUI/BVShopWidget.cpp",
-        "brain_in_a_vat/Public/EW/TradeUI/BVShopWidget.h",
-        "brain_in_a_vat/Private/TradeUI/BVInventoryWidget.cpp",
-        "brain_in_a_vat/Public/EW/TradeUI/BVInventoryWidget.h",
-        "brain_in_a_vat/Private/TradeUI/BVInventorySlotWidget.cpp",
-        "brain_in_a_vat/Public/EW/TradeUI/BVInventorySlotWidget.h"
+        "EntireWorld/Private/TradeUI/EWShopSlotWidget.cpp#UEWShopSlotWidget::OnItemButtonClicked",
+        "EntireWorld/Public/EW/TradeUI/EWShopSlotWidget.h",
+        "EntireWorld/Private/TradeUI/EWShopTooltipWidget.cpp",
+        "EntireWorld/Public/EW/TradeUI/EWShopTooltipWidget.h",
+        "EntireWorld/Private/TradeUI/EWShopWidget.cpp",
+        "EntireWorld/Public/EW/TradeUI/EWShopWidget.h",
+        "EntireWorld/Private/TradeUI/EWInventoryWidget.cpp",
+        "EntireWorld/Public/EW/TradeUI/EWInventoryWidget.h",
+        "EntireWorld/Private/TradeUI/EWInventorySlotWidget.cpp",
+        "EntireWorld/Public/EW/TradeUI/EWInventorySlotWidget.h"
       ]
     }
   ]

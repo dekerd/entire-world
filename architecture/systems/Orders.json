@@ -21,7 +21,7 @@
     "TradeUI"
   ],
   "exports": [
-    "BVPlayerController.h"
+    "EWPlayerController.h"
   ],
   "decisions": [
     {
@@ -35,8 +35,8 @@
         "failure": "바인딩할 동작이 없으면 해당 명령을 실행하지 않는다"
       },
       "implementation": [
-        "brain_in_a_vat/Private/Orders/BVPlayerController.cpp#ABVPlayerController::SetupInputComponent",
-        "brain_in_a_vat/Public/EW/Orders/BVPlayerController.h"
+        "EntireWorld/Private/Orders/EWPlayerController.cpp#AEWPlayerController::SetupInputComponent",
+        "EntireWorld/Public/EW/Orders/EWPlayerController.h"
       ],
       "related": [
         "DP-MOVE",
@@ -54,7 +54,7 @@
         "failure": "무효한 후보는 선택에서 제외한다"
       },
       "implementation": [
-        "brain_in_a_vat/Private/Orders/BVPlayerControllerSelection.cpp#ABVPlayerController::ResolveBoxSelection"
+        "EntireWorld/Private/Orders/EWPlayerControllerSelection.cpp#AEWPlayerController::ResolveBoxSelection"
       ],
       "related": [
         "DP-TARGET"
@@ -71,7 +71,7 @@
         "failure": "선택하지 않은 부대의 이동 명령을 교체하지 않는다"
       },
       "implementation": [
-        "brain_in_a_vat/Private/Orders/BVPlayerControllerCommands.cpp#ABVPlayerController::IssueAttackMoveCommandUnderCursor"
+        "EntireWorld/Private/Orders/EWPlayerControllerCommands.cpp#AEWPlayerController::IssueAttackMoveCommandUnderCursor"
       ],
       "related": [
         "DP-SELECT"
@@ -88,7 +88,7 @@
         "failure": "무효한 대상에 카메라를 고정하지 않는다"
       },
       "implementation": [
-        "brain_in_a_vat/Private/Orders/BVPlayerControllerCamera.cpp#ABVPlayerController::OnFocusLastCombatPressed"
+        "EntireWorld/Private/Orders/EWPlayerControllerCamera.cpp#AEWPlayerController::OnFocusLastCombatPressed"
       ],
       "related": [
         "DP-CAMERA"
@@ -105,7 +105,7 @@
         "failure": "사망한 병력의 시야는 합산하지 않는다"
       },
       "implementation": [
-        "brain_in_a_vat/Private/Orders/BVPlayerControllerVision.cpp#ABVPlayerController::UpdateFogOfWar"
+        "EntireWorld/Private/Orders/EWPlayerControllerVision.cpp#AEWPlayerController::UpdateFogOfWar"
       ],
       "related": [
         "DP-UNITS"
@@ -125,7 +125,7 @@
         "failure": "배치 시작 실패 시 새 건설 선택을 확정하지 않는다"
       },
       "implementation": [
-        "brain_in_a_vat/Private/Orders/BVPlayerControllerConstruction.cpp#ABVPlayerController::EnterCityBuildMode"
+        "EntireWorld/Private/Orders/EWPlayerControllerConstruction.cpp#AEWPlayerController::EnterCityBuildMode"
       ]
     },
     {
@@ -139,7 +139,7 @@
         "failure": "비어 있는 위젯은 조작하지 않는다"
       },
       "implementation": [
-        "brain_in_a_vat/Private/Orders/BVPlayerControllerPanels.cpp#ABVPlayerController::CloseCurrentUI"
+        "EntireWorld/Private/Orders/EWPlayerControllerPanels.cpp#AEWPlayerController::CloseCurrentUI"
       ],
       "related": [
         "DP-DETAIL"

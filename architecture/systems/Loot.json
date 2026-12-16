@@ -28,10 +28,10 @@
         "failure": "중복 사망 처리로 보상을 재지급하지 않는다"
       },
       "implementation": [
-        "brain_in_a_vat/Private/Loot/BVUnit.cpp#ABVUnit::HandleDeathRewards",
-        "brain_in_a_vat/Public/EW/Loot/BVUnit.h",
-        "brain_in_a_vat/Private/Loot/BVBoss.cpp",
-        "brain_in_a_vat/Public/EW/Loot/BVBoss.h"
+        "EntireWorld/Private/Loot/EWUnit.cpp#AEWUnit::HandleDeathRewards",
+        "EntireWorld/Public/EW/Loot/EWUnit.h",
+        "EntireWorld/Private/Loot/EWBoss.cpp",
+        "EntireWorld/Public/EW/Loot/EWBoss.h"
       ]
     }
   ]

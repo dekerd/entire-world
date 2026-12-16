@@ -11,7 +11,7 @@
     "Orders"
   ],
   "exports": [
-    "BVGameModeBase.h"
+    "EWGameModeBase.h"
   ],
   "decisions": [
     {
@@ -25,15 +25,15 @@
         "failure": "패배가 확정되면 게임 시간을 정지한다"
       },
       "implementation": [
-        "brain_in_a_vat/Private/Runtime/BVGameInstance.cpp",
-        "brain_in_a_vat/Public/EW/Runtime/BVGameInstance.h",
-        "brain_in_a_vat/Private/Runtime/BVGameModeBase.cpp#ABVGameModeBase::GameOver",
-        "brain_in_a_vat/Public/EW/Runtime/BVGameModeBase.h",
-        "brain_in_a_vat/brain_in_a_vat.cpp",
-        "brain_in_a_vat/brain_in_a_vat.h",
+        "EntireWorld/Private/Runtime/EWGameInstance.cpp",
+        "EntireWorld/Public/EW/Runtime/EWGameInstance.h",
+        "EntireWorld/Private/Runtime/EWGameModeBase.cpp#AEWGameModeBase::GameOver",
+        "EntireWorld/Public/EW/Runtime/EWGameModeBase.h",
+        "EntireWorld/EntireWorld.cpp",
+        "EntireWorld/EntireWorld.h",
         "EntireWorld.Target.cs",
         "EntireWorldEditor.Target.cs",
-        "brain_in_a_vat/brain_in_a_vat.Build.cs"
+        "EntireWorld/EntireWorld.Build.cs"
       ]
     }
   ]

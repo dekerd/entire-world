@@ -6,14 +6,14 @@
   ],
   "uses": [],
   "exports": [
-    "BVAnnouncerEvent.h",
-    "BVCollision.h",
-    "BVCombatTargetInterface.h",
-    "BVPlayerPorts.h",
-    "BVSelectableInterface.h",
-    "BVStructureTarget.h",
-    "BVTeam.h",
-    "BVUnitInterface.h"
+    "EWAnnouncerEvent.h",
+    "EWCollision.h",
+    "EWCombatTargetInterface.h",
+    "EWPlayerPorts.h",
+    "EWSelectableInterface.h",
+    "EWStructureTarget.h",
+    "EWTeam.h",
+    "EWUnitInterface.h"
   ],
   "decisions": [
     {
@@ -27,20 +27,20 @@
         "failure": "해당 인터페이스가 없는 대상에는 명령을 전달하지 않는다"
       },
       "implementation": [
-        "brain_in_a_vat/Public/EW/Contracts/BVCollision.h",
-        "brain_in_a_vat/Public/EW/Contracts/BVTeam.h",
-        "brain_in_a_vat/Private/Contracts/BVCombatTargetInterface.cpp",
-        "brain_in_a_vat/Public/EW/Contracts/BVCombatTargetInterface.h",
-        "brain_in_a_vat/Private/Contracts/BVDamageableInterface.cpp",
-        "brain_in_a_vat/Public/EW/Contracts/BVDamageableInterface.h",
-        "brain_in_a_vat/Private/Contracts/BVSelectableInterface.cpp",
-        "brain_in_a_vat/Public/EW/Contracts/BVSelectableInterface.h",
-        "brain_in_a_vat/Public/EW/Contracts/BVUnitInterface.h",
-        "brain_in_a_vat/Private/Contracts/HealthBarInterface.cpp",
-        "brain_in_a_vat/Public/EW/Contracts/HealthBarInterface.h",
-        "brain_in_a_vat/Public/EW/Contracts/BVAnnouncerEvent.h",
-        "brain_in_a_vat/Public/EW/Contracts/BVPlayerPorts.h",
-        "brain_in_a_vat/Public/EW/Contracts/BVStructureTarget.h"
+        "EntireWorld/Public/EW/Contracts/EWCollision.h",
+        "EntireWorld/Public/EW/Contracts/EWTeam.h",
+        "EntireWorld/Private/Contracts/EWCombatTargetInterface.cpp",
+        "EntireWorld/Public/EW/Contracts/EWCombatTargetInterface.h",
+        "EntireWorld/Private/Contracts/EWDamageableInterface.cpp",
+        "EntireWorld/Public/EW/Contracts/EWDamageableInterface.h",
+        "EntireWorld/Private/Contracts/EWSelectableInterface.cpp",
+        "EntireWorld/Public/EW/Contracts/EWSelectableInterface.h",
+        "EntireWorld/Public/EW/Contracts/EWUnitInterface.h",
+        "EntireWorld/Private/Contracts/EWHealthBarInterface.cpp",
+        "EntireWorld/Public/EW/Contracts/EWHealthBarInterface.h",
+        "EntireWorld/Public/EW/Contracts/EWAnnouncerEvent.h",
+        "EntireWorld/Public/EW/Contracts/EWPlayerPorts.h",
+        "EntireWorld/Public/EW/Contracts/EWStructureTarget.h"
       ],
       "tests": [
         "EntireWorld.Map.Startup"

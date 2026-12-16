@@ -6,8 +6,11 @@
   ],
   "uses": [
     "City",
+    "Construction",
     "Contracts",
     "Forces",
+    "Hero",
+    "Hud",
     "Orders",
     "Production",
     "Run",
@@ -26,11 +29,11 @@
         "failure": "기대 결과 불일치는 테스트 실패로 보고한다"
       },
       "implementation": [
-        "brain_in_a_vat/Private/Verification/EWRunTests.cpp#FEWSharedWallet::RunTest",
-        "brain_in_a_vat/Private/Verification/EWRunTests.cpp#FEWReinforcements::RunTest",
-        "brain_in_a_vat/Private/Verification/EWRunTests.cpp#FEWProduction::RunTest",
-        "brain_in_a_vat/Private/Verification/EWRunTests.cpp#FEWPurchase::RunTest",
-        "brain_in_a_vat/Private/Verification/EWRunTests.cpp#FEWWaveClock::RunTest"
+        "EntireWorld/Private/Verification/EWRunTests.cpp#FEWSharedWallet::RunTest",
+        "EntireWorld/Private/Verification/EWRunTests.cpp#FEWReinforcements::RunTest",
+        "EntireWorld/Private/Verification/EWRunTests.cpp#FEWProduction::RunTest",
+        "EntireWorld/Private/Verification/EWRunTests.cpp#FEWPurchase::RunTest",
+        "EntireWorld/Private/Verification/EWRunTests.cpp#FEWWaveClock::RunTest"
       ],
       "related": [
         "DP-PAY",
@@ -42,15 +45,16 @@
     {
       "fr": "FR-STARTMAP",
       "parent": "FR-RUN",
-      "requirement": "시작 맵과 게임 모드, 컨트롤러를 기존 에셋에서 불러올 수 있다",
+      "requirement": "이전 맵, 블루프린트와 데이터 에셋에서 새 모듈의 타입을 찾는다",
       "dp": "DP-STARTMAP",
-      "choice": "실제 월드 패키지와 두 블루프린트의 C++ 상속 관계를 확인한다",
+      "choice": "이전 스크립트 경로를 현재 타입에 연결하고 시작 맵과 기존 에셋의 C++ 기반 타입을 검사한다",
       "related": [
         "DP-BOOT",
         "DP-INPUT"
       ],
       "tests": [
-        "EntireWorld.Map.Startup"
+        "EntireWorld.Map.Startup",
+        "EntireWorld.Map.ScriptMigration"
       ],
       "contract": {
         "when": "로컬 자산이 준비된 에디터에서 검사한다",
@@ -58,7 +62,8 @@
         "automated": true
       },
       "implementation": [
-        "brain_in_a_vat/Private/Verification/EWMapTests.cpp#FEWStartMap::RunTest"
+        "EntireWorld/Private/Verification/EWMapTests.cpp#FEWStartMap::RunTest",
+        "EntireWorld/Private/Verification/EWMapTests.cpp#FEWScriptMigration::RunTest"
       ]
     }
   ]

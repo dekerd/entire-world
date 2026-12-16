@@ -16,14 +16,14 @@
     "World"
   ],
   "exports": [
-    "BVGoldPopupWidget.h",
-    "BVHUDShortcutBarWidget.h",
-    "BVMainHUDWidget.h",
-    "BVMinimapWidget.h",
-    "BVSelectionSummaryWidget.h",
-    "BVTimeOfDayWidget.h",
-    "BVUnitDetailWidget.h",
-    "BVWidgetVisibility.h"
+    "EWGoldPopupWidget.h",
+    "EWHUDShortcutBarWidget.h",
+    "EWMainHUDWidget.h",
+    "EWMinimapWidget.h",
+    "EWSelectionSummaryWidget.h",
+    "EWTimeOfDayWidget.h",
+    "EWUnitDetailWidget.h",
+    "EWWidgetVisibility.h"
   ],
   "decisions": [
     {
@@ -42,17 +42,17 @@
         "failure": "표시가 불가능해도 게임 상태를 변경하지 않는다"
       },
       "implementation": [
-        "brain_in_a_vat/Private/Hud/BVMainHUDWidget.cpp#UBVMainHUDWidget::NativeConstruct",
-        "brain_in_a_vat/Public/EW/Hud/BVMainHUDWidget.h",
-        "brain_in_a_vat/Private/Hud/BVHUDShortcutBarWidget.cpp",
-        "brain_in_a_vat/Public/EW/Hud/BVHUDShortcutBarWidget.h",
-        "brain_in_a_vat/Private/Hud/BVTimeOfDayWidget.cpp",
-        "brain_in_a_vat/Public/EW/Hud/BVTimeOfDayWidget.h",
-        "brain_in_a_vat/Private/Hud/BVResourceHUDWidget.cpp",
-        "brain_in_a_vat/Public/EW/Hud/BVResourceHUDWidget.h",
-        "brain_in_a_vat/Private/Hud/BVGoldPopupWidget.cpp",
-        "brain_in_a_vat/Public/EW/Hud/BVGoldPopupWidget.h",
-        "brain_in_a_vat/Public/EW/Hud/BVWidgetVisibility.h#SetCollapsed"
+        "EntireWorld/Private/Hud/EWMainHUDWidget.cpp#UEWMainHUDWidget::NativeConstruct",
+        "EntireWorld/Public/EW/Hud/EWMainHUDWidget.h",
+        "EntireWorld/Private/Hud/EWHUDShortcutBarWidget.cpp",
+        "EntireWorld/Public/EW/Hud/EWHUDShortcutBarWidget.h",
+        "EntireWorld/Private/Hud/EWTimeOfDayWidget.cpp",
+        "EntireWorld/Public/EW/Hud/EWTimeOfDayWidget.h",
+        "EntireWorld/Private/Hud/EWResourceHUDWidget.cpp",
+        "EntireWorld/Public/EW/Hud/EWResourceHUDWidget.h",
+        "EntireWorld/Private/Hud/EWGoldPopupWidget.cpp",
+        "EntireWorld/Public/EW/Hud/EWGoldPopupWidget.h",
+        "EntireWorld/Public/EW/Hud/EWWidgetVisibility.h#SetCollapsed"
       ]
     },
     {
@@ -71,12 +71,12 @@
         "failure": "선택이나 카메라 정보가 없으면 해당 표시를 생략한다"
       },
       "implementation": [
-        "brain_in_a_vat/Private/Hud/BVMinimapWidget.cpp#UBVMinimapWidget::NativeConstruct",
-        "brain_in_a_vat/Public/EW/Hud/BVMinimapWidget.h",
-        "brain_in_a_vat/Private/Hud/BVSelectionSummaryWidget.cpp",
-        "brain_in_a_vat/Public/EW/Hud/BVSelectionSummaryWidget.h",
-        "brain_in_a_vat/Private/Hud/BVUnitDetailWidget.cpp",
-        "brain_in_a_vat/Public/EW/Hud/BVUnitDetailWidget.h"
+        "EntireWorld/Private/Hud/EWMinimapWidget.cpp#UEWMinimapWidget::NativeConstruct",
+        "EntireWorld/Public/EW/Hud/EWMinimapWidget.h",
+        "EntireWorld/Private/Hud/EWSelectionSummaryWidget.cpp",
+        "EntireWorld/Public/EW/Hud/EWSelectionSummaryWidget.h",
+        "EntireWorld/Private/Hud/EWUnitDetailWidget.cpp",
+        "EntireWorld/Public/EW/Hud/EWUnitDetailWidget.h"
       ]
     }
   ]

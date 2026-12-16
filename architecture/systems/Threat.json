@@ -31,8 +31,8 @@
         "failure": "전투 전환 실패 시 다음 시도까지 시계를 다시 설정한다"
       },
       "implementation": [
-        "brain_in_a_vat/Private/Threat/BVWaveScheduleManager.cpp#ABVWaveScheduleManager::TriggerCurrentWave",
-        "brain_in_a_vat/Public/EW/Threat/BVWaveScheduleManager.h"
+        "EntireWorld/Private/Threat/EWWaveScheduleManager.cpp#AEWWaveScheduleManager::TriggerCurrentWave",
+        "EntireWorld/Public/EW/Threat/EWWaveScheduleManager.h"
       ]
     },
     {
@@ -46,10 +46,10 @@
         "failure": "생성에 실패한 유닛에는 명령을 전달하지 않는다"
       },
       "implementation": [
-        "brain_in_a_vat/Private/Threat/BVWaveGenerator.cpp#ABVWaveGenerator::SpawnGroupUnits",
-        "brain_in_a_vat/Public/EW/Threat/BVWaveGenerator.h",
-        "brain_in_a_vat/Private/Threat/BVWaveSpawnPoint.cpp",
-        "brain_in_a_vat/Public/EW/Threat/BVWaveSpawnPoint.h"
+        "EntireWorld/Private/Threat/EWWaveGenerator.cpp#AEWWaveGenerator::SpawnGroupUnits",
+        "EntireWorld/Public/EW/Threat/EWWaveGenerator.h",
+        "EntireWorld/Private/Threat/EWWaveSpawnPoint.cpp",
+        "EntireWorld/Public/EW/Threat/EWWaveSpawnPoint.h"
       ],
       "related": [
         "DP-LANE",
@@ -67,8 +67,8 @@
         "failure": "무효한 병종은 생성하지 않는다"
       },
       "implementation": [
-        "brain_in_a_vat/Private/Threat/BVEnemyWaveSpawner.cpp#ABVEnemyWaveSpawner::SpawnWave",
-        "brain_in_a_vat/Public/EW/Threat/BVEnemyWaveSpawner.h"
+        "EntireWorld/Private/Threat/EWEnemyWaveSpawner.cpp#AEWEnemyWaveSpawner::SpawnWave",
+        "EntireWorld/Public/EW/Threat/EWEnemyWaveSpawner.h"
       ],
       "related": [
         "DP-UNITS"

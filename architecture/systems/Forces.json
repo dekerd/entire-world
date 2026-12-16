@@ -14,10 +14,10 @@
     "Overhead"
   ],
   "exports": [
-    "BVNPCBase.h",
-    "BVUnitBase.h",
-    "BVUnitData.h",
-    "UnitStats.h"
+    "EWNPCBase.h",
+    "EWUnitBase.h",
+    "EWUnitData.h",
+    "EWUnitStats.h"
   ],
   "decisions": [
     {
@@ -31,12 +31,12 @@
         "failure": "비어 있는 데이터에서 능력치를 가져오지 않는다"
       },
       "implementation": [
-        "brain_in_a_vat/Private/Forces/BVUnitBase.cpp#ABVUnitBase::ApplyInitStatFromDataAsset",
-        "brain_in_a_vat/Public/EW/Forces/BVUnitBase.h",
-        "brain_in_a_vat/Public/EW/Forces/BVUnitData.h",
-        "brain_in_a_vat/Private/Forces/BVCharacterBase.cpp",
-        "brain_in_a_vat/Public/EW/Forces/BVCharacterBase.h",
-        "brain_in_a_vat/Public/EW/Forces/UnitStats.h"
+        "EntireWorld/Private/Forces/EWUnitBase.cpp#AEWUnitBase::ApplyInitStatFromDataAsset",
+        "EntireWorld/Public/EW/Forces/EWUnitBase.h",
+        "EntireWorld/Public/EW/Forces/EWUnitData.h",
+        "EntireWorld/Private/Forces/EWCharacterBase.cpp",
+        "EntireWorld/Public/EW/Forces/EWCharacterBase.h",
+        "EntireWorld/Public/EW/Forces/EWUnitStats.h"
       ],
       "related": [
         "DP-HEALTH"
@@ -56,7 +56,7 @@
         "failure": "명령이 끝나면 기존 목적지로 다시 이동하지 않는다"
       },
       "implementation": [
-        "brain_in_a_vat/Private/Forces/BVUnitBaseOrders.cpp#ABVUnitBase::TickCommandArrival"
+        "EntireWorld/Private/Forces/EWUnitBaseOrders.cpp#AEWUnitBase::TickCommandArrival"
       ]
     },
     {
@@ -75,7 +75,7 @@
         "failure": "무효한 대상에는 타격을 적용하지 않는다"
       },
       "implementation": [
-        "brain_in_a_vat/Private/Forces/BVUnitBaseCombat.cpp#ABVUnitBase::PerformAttackHit"
+        "EntireWorld/Private/Forces/EWUnitBaseCombat.cpp#AEWUnitBase::PerformAttackHit"
       ]
     },
     {
@@ -89,8 +89,8 @@
         "failure": "메뉴를 열 수 없으면 거래를 생성하지 않는다"
       },
       "implementation": [
-        "brain_in_a_vat/Private/Forces/BVNPCBase.cpp#ABVNPCBase::Interact",
-        "brain_in_a_vat/Public/EW/Forces/BVNPCBase.h"
+        "EntireWorld/Private/Forces/EWNPCBase.cpp#AEWNPCBase::Interact",
+        "EntireWorld/Public/EW/Forces/EWNPCBase.h"
       ],
       "related": [
         "DP-PANELS"

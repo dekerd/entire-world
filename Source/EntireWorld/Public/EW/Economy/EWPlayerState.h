@@ -1,0 +1,55 @@
+// Fill out your copyright notice in the Description page of Project Settings.
+
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/PlayerState.h"
+#include "EWPlayerState.generated.h"
+
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnGoldChange, int32, NewGold);
+
+/**
+ * 
+ */
+UCLASS()
+class ENTIREWORLD_API AEWPlayerState : public APlayerState
+{
+	GENERATED_BODY()
+public:
+	bool TryPurchase(int32 GoldCost, TFunctionRef<bool()> Deliver);
+	AEWPlayerState();
+
+	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+
+	void AddRewards(int32 InGold, float InExp);
+
+	UFUNCTION(BlueprintCallable, Category = "Resources")
+	int32 GetGold() const;
+
+	UFUNCTION(BlueprintCallable, Category = "Resources")
+	float GetExperience() const {return Experience;}
+
+	UPROPERTY(BlueprintAssignable, Category = "Events")
+	FOnGoldChange OnGoldChange;
+
+protected:
+
+	// 레벨 시작 시 Gold의 초기값. BP_PlayerState 디테일 패널 > Resources 카테고리에서 설정.
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Resources", meta = (ClampMin = "0"))
+	int32 InitialGold = 0;
+
+	// 레벨 시작 시 Experience의 초기값.
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Resources", meta = (ClampMin = "0.0"))
+	float InitialExperience = 0.0f;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Resources")
+	int32 Gold = 0;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Resources")
+	float Experience = 0.f;
+
+private:
+	class UEWRunStateSubsystem* Run() const;
+	void RefreshGold(int32 Amount);
+};

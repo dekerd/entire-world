@@ -10,7 +10,7 @@
     "Run"
   ],
   "exports": [
-    "BVProductionRules.h"
+    "EWProductionRules.h"
   ],
   "decisions": [
     {
@@ -31,11 +31,11 @@
         "automated": true
       },
       "implementation": [
-        "brain_in_a_vat/Private/Production/BVHabitat.cpp#ABVHabitat::GetEffectiveProductionCooldown",
-        "brain_in_a_vat/Public/EW/Production/BVHabitat.h",
-        "brain_in_a_vat/Private/Production/BVHabitatData.cpp",
-        "brain_in_a_vat/Public/EW/Production/BVHabitatData.h",
-        "brain_in_a_vat/Public/EW/Production/BVProductionRules.h#Cooldown"
+        "EntireWorld/Private/Production/EWHabitat.cpp#AEWHabitat::GetEffectiveProductionCooldown",
+        "EntireWorld/Public/EW/Production/EWHabitat.h",
+        "EntireWorld/Private/Production/EWHabitatData.cpp",
+        "EntireWorld/Public/EW/Production/EWHabitatData.h",
+        "EntireWorld/Public/EW/Production/EWProductionRules.h#Cooldown"
       ]
     },
     {
@@ -53,10 +53,10 @@
         "failure": "명부 추가에 실패하면 대기 병력을 유지한다"
       },
       "implementation": [
-        "brain_in_a_vat/Private/Production/BVUnitRecruitData.cpp#UBVUnitRecruitData::MakeUnitStack",
-        "brain_in_a_vat/Public/EW/Production/BVUnitRecruitData.h",
-        "brain_in_a_vat/Private/Production/BVHabitat.cpp#ABVHabitat::ClaimProducedUnits",
-        "brain_in_a_vat/Public/EW/Production/BVHabitat.h"
+        "EntireWorld/Private/Production/EWUnitRecruitData.cpp#UEWUnitRecruitData::MakeUnitStack",
+        "EntireWorld/Public/EW/Production/EWUnitRecruitData.h",
+        "EntireWorld/Private/Production/EWHabitat.cpp#AEWHabitat::ClaimProducedUnits",
+        "EntireWorld/Public/EW/Production/EWHabitat.h"
       ]
     }
   ]

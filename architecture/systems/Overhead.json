@@ -8,12 +8,12 @@
     "Combat"
   ],
   "exports": [
-    "BVConstructionWidget.h",
-    "BVHealthBarWidget.h",
-    "BVSpawnCooltimeBar.h",
-    "BVUnitNameWidget.h",
-    "BVUnitOverheadWidget.h",
-    "UBVBuildingOverheadWidget.h"
+    "EWConstructionWidget.h",
+    "EWHealthBarWidget.h",
+    "EWSpawnCooltimeBar.h",
+    "EWUnitNameWidget.h",
+    "EWUnitOverheadWidget.h",
+    "EWBuildingOverheadWidget.h"
   ],
   "decisions": [
     {
@@ -27,20 +27,20 @@
         "failure": "표시 장치가 없더라도 체력과 진척 상태는 보존한다"
       },
       "implementation": [
-        "brain_in_a_vat/Private/Overhead/BVHealthBarWidget.cpp#UBVHealthBarWidget::InitWithHealthComponent",
-        "brain_in_a_vat/Public/EW/Overhead/BVHealthBarWidget.h",
-        "brain_in_a_vat/Private/Overhead/BVNameWidget.cpp",
-        "brain_in_a_vat/Public/EW/Overhead/BVNameWidget.h",
-        "brain_in_a_vat/Private/Overhead/BVUnitNameWidget.cpp",
-        "brain_in_a_vat/Public/EW/Overhead/BVUnitNameWidget.h",
-        "brain_in_a_vat/Private/Overhead/BVUnitOverheadWidget.cpp",
-        "brain_in_a_vat/Public/EW/Overhead/BVUnitOverheadWidget.h",
-        "brain_in_a_vat/Private/Overhead/UBVBuildingOverheadWidget.cpp",
-        "brain_in_a_vat/Public/EW/Overhead/UBVBuildingOverheadWidget.h",
-        "brain_in_a_vat/Private/Overhead/BVConstructionWidget.cpp",
-        "brain_in_a_vat/Public/EW/Overhead/BVConstructionWidget.h",
-        "brain_in_a_vat/Private/Overhead/BVSpawnCooltimeBar.cpp",
-        "brain_in_a_vat/Public/EW/Overhead/BVSpawnCooltimeBar.h"
+        "EntireWorld/Private/Overhead/EWHealthBarWidget.cpp#UEWHealthBarWidget::InitWithHealthComponent",
+        "EntireWorld/Public/EW/Overhead/EWHealthBarWidget.h",
+        "EntireWorld/Private/Overhead/EWNameWidget.cpp",
+        "EntireWorld/Public/EW/Overhead/EWNameWidget.h",
+        "EntireWorld/Private/Overhead/EWUnitNameWidget.cpp",
+        "EntireWorld/Public/EW/Overhead/EWUnitNameWidget.h",
+        "EntireWorld/Private/Overhead/EWUnitOverheadWidget.cpp",
+        "EntireWorld/Public/EW/Overhead/EWUnitOverheadWidget.h",
+        "EntireWorld/Private/Overhead/EWBuildingOverheadWidget.cpp",
+        "EntireWorld/Public/EW/Overhead/EWBuildingOverheadWidget.h",
+        "EntireWorld/Private/Overhead/EWConstructionWidget.cpp",
+        "EntireWorld/Public/EW/Overhead/EWConstructionWidget.h",
+        "EntireWorld/Private/Overhead/EWSpawnCooltimeBar.cpp",
+        "EntireWorld/Public/EW/Overhead/EWSpawnCooltimeBar.h"
       ],
       "related": [
         "DP-HEALTH"

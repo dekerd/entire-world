@@ -9,8 +9,8 @@
     "Contracts"
   ],
   "exports": [
-    "BVAIController.h",
-    "BVLane.h"
+    "EWAIController.h",
+    "EWLane.h"
   ],
   "decisions": [
     {
@@ -24,10 +24,10 @@
         "failure": "수동 명령 전용 병력에는 레인을 할당하지 않는다"
       },
       "implementation": [
-        "brain_in_a_vat/Private/Navigation/BVLane.cpp#ABVLane::GetPerpendicularFoot",
-        "brain_in_a_vat/Public/EW/Navigation/BVLane.h",
-        "brain_in_a_vat/Private/Navigation/BVAIController.cpp#ABVAIController::RunAI",
-        "brain_in_a_vat/Public/EW/Navigation/BVAIController.h"
+        "EntireWorld/Private/Navigation/EWLane.cpp#AEWLane::GetPerpendicularFoot",
+        "EntireWorld/Public/EW/Navigation/EWLane.h",
+        "EntireWorld/Private/Navigation/EWAIController.cpp#AEWAIController::RunAI",
+        "EntireWorld/Public/EW/Navigation/EWAIController.h"
       ]
     },
     {
@@ -46,16 +46,16 @@
         "failure": "죽은 유닛과 같은 편은 교전 대상에서 제외한다"
       },
       "implementation": [
-        "brain_in_a_vat/Private/Navigation/BTService_UpdateClosestEnemy.cpp#UBTService_UpdateClosestEnemy::TickNode",
-        "brain_in_a_vat/Public/EW/Navigation/BTService_UpdateClosestEnemy.h",
-        "brain_in_a_vat/Private/Navigation/BTTask_AttackTargetEnemy.cpp",
-        "brain_in_a_vat/Public/EW/Navigation/BTTask_AttackTargetEnemy.h",
-        "brain_in_a_vat/Private/Navigation/BTTask_ClearManualMoveFlag.cpp",
-        "brain_in_a_vat/Public/EW/Navigation/BTTask_ClearManualMoveFlag.h",
-        "brain_in_a_vat/Private/Navigation/BTTask_GetCubeLocation.cpp",
-        "brain_in_a_vat/Public/EW/Navigation/BTTask_GetCubeLocation.h",
-        "brain_in_a_vat/Private/Navigation/BTTask_MoveToCube.cpp",
-        "brain_in_a_vat/Public/EW/Navigation/BTTask_MoveToCube.h"
+        "EntireWorld/Private/Navigation/EWBTService_UpdateClosestEnemy.cpp#UEWBTService_UpdateClosestEnemy::TickNode",
+        "EntireWorld/Public/EW/Navigation/EWBTService_UpdateClosestEnemy.h",
+        "EntireWorld/Private/Navigation/EWBTTask_AttackTargetEnemy.cpp",
+        "EntireWorld/Public/EW/Navigation/EWBTTask_AttackTargetEnemy.h",
+        "EntireWorld/Private/Navigation/EWBTTask_ClearManualMoveFlag.cpp",
+        "EntireWorld/Public/EW/Navigation/EWBTTask_ClearManualMoveFlag.h",
+        "EntireWorld/Private/Navigation/EWBTTask_GetCubeLocation.cpp",
+        "EntireWorld/Public/EW/Navigation/EWBTTask_GetCubeLocation.h",
+        "EntireWorld/Private/Navigation/EWBTTask_MoveToCube.cpp",
+        "EntireWorld/Public/EW/Navigation/EWBTTask_MoveToCube.h"
       ]
     }
   ]

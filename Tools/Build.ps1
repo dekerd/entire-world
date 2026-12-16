@@ -48,9 +48,9 @@ try {
         & $Editor $Project $Map -unattended -nop4 -NoLiveCoding -nosound -NoSplash -NoRestoreOpenAssets -RenderOffscreen -d3d11 -sm5 -ResX=640 -ResY=360 "-corelimit=$Jobs" "-AbsLog=$Log" "-ExecCmds=Automation RunTests $Suite" "-TestExit=Automation Test Queue Empty" -seconds=300
         if ($LASTEXITCODE -ne 0) { throw "UE failed. See $Log" }
         $Text = Get-Content -Raw -LiteralPath $Log
-        $Cases = Get-Content -Raw -LiteralPath (Join-Path $Root "Source/brain_in_a_vat/Private/Verification/EWRunTests.cpp")
+        $Cases = Get-Content -Raw -LiteralPath (Join-Path $Root "Source/EntireWorld/Private/Verification/EWRunTests.cpp")
         if ($Target -eq "StartMap") {
-            $Cases += Get-Content -Raw -LiteralPath (Join-Path $Root "Source/brain_in_a_vat/Private/Verification/EWMapTests.cpp")
+            $Cases += Get-Content -Raw -LiteralPath (Join-Path $Root "Source/EntireWorld/Private/Verification/EWMapTests.cpp")
         }
         $Expected = [regex]::Matches($Cases, '"(EntireWorld\.(?:Run|Map)\.\w+)"')
         if (!$Expected.Count -or $Text -match 'Result=\{Fail|: Error:') { throw "Automation failed. See $Log" }

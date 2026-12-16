@@ -50,12 +50,12 @@ class Design(unittest.TestCase):
 
     def test_undeclared_dependency(self):
         path = self.row["implementation"][0].split("#")[0]
-        self.source[path] += '\n#include "EW/TradeUI/BVShopWidget.h"\n'
+        self.source[path] += '\n#include "EW/TradeUI/EWShopWidget.h"\n'
         self.reject("dependency mismatch")
 
     def test_noncanonical_include(self):
         path = self.row["implementation"][0].split("#")[0]
-        self.source[path] += '\n#include "BVShopWidget.h"\n'
+        self.source[path] += '\n#include "EWShopWidget.h"\n'
         self.reject("noncanonical include")
 
 
@@ -78,13 +78,34 @@ class Design(unittest.TestCase):
         self.reject("definition binding mismatch")
 
     def test_export_boundary(self):
-        self.systems["Run"]["exports"].remove("BVRunStateSubsystem.h")
+        self.systems["Run"]["exports"].remove("EWRunStateSubsystem.h")
         self.reject("internal header")
 
     def test_declared_cycle(self):
-        self.source["brain_in_a_vat/Private/Run/BVRunBattle.cpp"] += '\n#include "EW/Economy/BVPlayerState.h"\n'
+        self.source["EntireWorld/Private/Run/EWRunBattle.cpp"] += '\n#include "EW/Economy/EWPlayerState.h"\n'
         self.systems["Run"]["uses"].append("Economy")
         self.reject("dependency cycle")
+
+    def check_module(self, failure, rewrite=lambda ini: ini):
+        ini = (a.ROOT / "Config/DefaultEngine.ini").read_text(encoding="utf-8-sig")
+        with self.assertRaisesRegex(ValueError, failure):
+            a.validate_game_module(self.source, a.read_json(a.ROOT / "EntireWorld.uproject"), rewrite(ini))
+
+    def test_wrong_target(self):
+        self.source["EntireWorldEditor.Target.cs"] = ""
+        self.check_module("wrong target module")
+
+    def test_wrong_reflected_prefix(self):
+        path = "EntireWorld/Public/EW/Forces/EWUnitBase.h"
+        self.source[path] = self.source[path].replace("AEWUnitBase", "AOldUnitBase")
+        self.check_module("wrong reflected type prefix")
+
+    def test_missing_redirect_target(self):
+        self.check_module("invalid redirect target", lambda ini: ini.replace(
+            "/Script/EntireWorld.EWUnitBase", "/Script/EntireWorld.EWMissing"))
+
+    def test_missing_package_redirect(self):
+        self.check_module("missing legacy script package", lambda ini: ini.replace("+PackageRedirects=", ""))
 
     def test_impact(self):
         rows = {r["dp"]: r for r in self.view["rows"]}

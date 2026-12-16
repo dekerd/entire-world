@@ -10,10 +10,10 @@
     "Contracts"
   ],
   "exports": [
-    "BVAnimInstance.h",
-    "BVPlayerAudioComponent.h",
-    "BVSelectionHighlightComponent.h",
-    "BVStaticHoverRingComponent.h"
+    "EWAnimInstance.h",
+    "EWPlayerAudioComponent.h",
+    "EWSelectionHighlightComponent.h",
+    "EWStaticHoverRingComponent.h"
   ],
   "decisions": [
     {
@@ -27,18 +27,18 @@
         "failure": "소유자가 이벤트를 지원하지 않으면 호출하지 않는다"
       },
       "implementation": [
-        "brain_in_a_vat/Private/Feedback/BVAnimInstance.cpp#UBVAnimInstance::NativeInitializeAnimation",
-        "brain_in_a_vat/Public/EW/Feedback/BVAnimInstance.h",
-        "brain_in_a_vat/Private/Feedback/BVAutobotAnimInstance.cpp",
-        "brain_in_a_vat/Public/EW/Feedback/BVAutobotAnimInstance.h",
-        "brain_in_a_vat/Private/Feedback/BVAnimNotify_AttackSound.cpp",
-        "brain_in_a_vat/Public/EW/Feedback/BVAnimNotify_AttackSound.h",
-        "brain_in_a_vat/Private/Feedback/BVAnimNotify_Footstep.cpp",
-        "brain_in_a_vat/Public/EW/Feedback/BVAnimNotify_Footstep.h",
-        "brain_in_a_vat/Private/Feedback/BVAnimNotify_StartFadeOut.cpp",
-        "brain_in_a_vat/Public/EW/Feedback/BVAnimNotify_StartFadeOut.h",
-        "brain_in_a_vat/Private/Feedback/UAnimNotify_PerformAttackHit.cpp",
-        "brain_in_a_vat/Public/EW/Feedback/UAnimNotify_PerformAttackHit.h"
+        "EntireWorld/Private/Feedback/EWAnimInstance.cpp#UEWAnimInstance::NativeInitializeAnimation",
+        "EntireWorld/Public/EW/Feedback/EWAnimInstance.h",
+        "EntireWorld/Private/Feedback/EWAutobotAnimInstance.cpp",
+        "EntireWorld/Public/EW/Feedback/EWAutobotAnimInstance.h",
+        "EntireWorld/Private/Feedback/EWAnimNotify_AttackSound.cpp",
+        "EntireWorld/Public/EW/Feedback/EWAnimNotify_AttackSound.h",
+        "EntireWorld/Private/Feedback/EWAnimNotify_Footstep.cpp",
+        "EntireWorld/Public/EW/Feedback/EWAnimNotify_Footstep.h",
+        "EntireWorld/Private/Feedback/EWAnimNotify_StartFadeOut.cpp",
+        "EntireWorld/Public/EW/Feedback/EWAnimNotify_StartFadeOut.h",
+        "EntireWorld/Private/Feedback/EWAnimNotify_PerformAttackHit.cpp",
+        "EntireWorld/Public/EW/Feedback/EWAnimNotify_PerformAttackHit.h"
       ],
       "related": [
         "DP-HIT"
@@ -55,13 +55,13 @@
         "failure": "효과가 없어도 원래 명령은 유지한다"
       },
       "implementation": [
-        "brain_in_a_vat/Private/Feedback/BVPlayerAudioComponent.cpp#UBVPlayerAudioComponent::BeginPlay",
-        "brain_in_a_vat/Public/EW/Feedback/BVPlayerAudioComponent.h",
-        "brain_in_a_vat/Private/Feedback/BVSelectionHighlightComponent.cpp",
-        "brain_in_a_vat/Public/EW/Feedback/BVSelectionHighlightComponent.h",
-        "brain_in_a_vat/Private/Feedback/BVStaticHoverRingComponent.cpp",
-        "brain_in_a_vat/Public/EW/Feedback/BVStaticHoverRingComponent.h",
-        "brain_in_a_vat/Public/EW/Feedback/BVHoverRingSettings.h"
+        "EntireWorld/Private/Feedback/EWPlayerAudioComponent.cpp#UEWPlayerAudioComponent::BeginPlay",
+        "EntireWorld/Public/EW/Feedback/EWPlayerAudioComponent.h",
+        "EntireWorld/Private/Feedback/EWSelectionHighlightComponent.cpp",
+        "EntireWorld/Public/EW/Feedback/EWSelectionHighlightComponent.h",
+        "EntireWorld/Private/Feedback/EWStaticHoverRingComponent.cpp",
+        "EntireWorld/Public/EW/Feedback/EWStaticHoverRingComponent.h",
+        "EntireWorld/Public/EW/Feedback/EWHoverRingSettings.h"
       ],
       "related": [
         "DP-SELECT"
