@@ -1,9 +1,9 @@
-#include "World/BVResourceSite.h"
+#include "EW/World/BVResourceSite.h"
 
-#include "Data/BVEncounterData.h"
-#include "Data/BVResourceSiteData.h"
-#include "Systems/BVBattleTransitionSubsystem.h"
-#include "Systems/BVRunStateSubsystem.h"
+#include "EW/Encounter/BVEncounterData.h"
+#include "EW/World/BVResourceSiteData.h"
+#include "EW/Encounter/BVBattleTransitionSubsystem.h"
+#include "EW/Run/BVRunStateSubsystem.h"
 
 ABVResourceSite::ABVResourceSite()
 {
