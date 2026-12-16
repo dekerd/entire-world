@@ -1,0 +1,41 @@
+{
+  "system": "World",
+  "name": "월드와 탐험",
+  "owns": "낮과 밤, 채집 지점의 상태",
+  "uses": [
+    "Encounter",
+    "Run"
+  ],
+  "decisions": [
+    {
+      "fr": "FR-DAY",
+      "parent": "FR-EXPLORE",
+      "requirement": "월드에서 시간대에 따라 빛이 달라진다",
+      "dp": "DP-DAY",
+      "choice": "월드 시계와 일주기 조명 액터를 연결한다",
+      "implementation": [
+        "brain_in_a_vat/Private/World/BVDayNightCycle.cpp",
+        "brain_in_a_vat/Public/EW/World/BVDayNightCycle.h",
+        "brain_in_a_vat/Private/World/BVWorldTimeManager.cpp#ABVWorldTimeManager::Tick",
+        "brain_in_a_vat/Public/EW/World/BVWorldTimeManager.h"
+      ]
+    },
+    {
+      "fr": "FR-HARVEST",
+      "parent": "FR-EXPLORE",
+      "requirement": "수비대를 만난 자원지에서 전투하거나 자원을 얻는다",
+      "dp": "DP-HARVEST",
+      "choice": "경비 상태를 조회하고 채집 결과를 공용 자원 목록에 반영한다",
+      "implementation": [
+        "brain_in_a_vat/Private/World/BVResourceSite.cpp#ABVResourceSite::Interact",
+        "brain_in_a_vat/Public/EW/World/BVResourceSite.h",
+        "brain_in_a_vat/Private/World/BVResourceSiteData.cpp",
+        "brain_in_a_vat/Public/EW/World/BVResourceSiteData.h"
+      ],
+      "related": [
+        "DP-PAY",
+        "DP-TRAVEL"
+      ]
+    }
+  ]
+}

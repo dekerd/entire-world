@@ -1,0 +1,43 @@
+{
+  "system": "Verification",
+  "name": "개발 검증",
+  "owns": "자동화 시나리오",
+  "uses": [
+    "Forces",
+    "Orders",
+    "Production",
+    "Run",
+    "Runtime"
+  ],
+  "decisions": [
+    {
+      "fr": "FR-REGRESSION",
+      "parent": "FR-RUN",
+      "requirement": "판의 핵심 판정을 독립적으로 재현한다",
+      "dp": "DP-REGRESSION",
+      "choice": "에디터 자동화가 지갑·전투 정산·생산의 경계 조건을 검증한다",
+      "implementation": [
+        "brain_in_a_vat/Private/Verification/EWRunTests.cpp#FEWSharedWallet::RunTest",
+        "brain_in_a_vat/Private/Verification/EWRunTests.cpp#FEWReinforcements::RunTest",
+        "brain_in_a_vat/Private/Verification/EWRunTests.cpp#FEWProduction::RunTest"
+      ]
+    },
+    {
+      "fr": "FR-STARTMAP",
+      "parent": "FR-RUN",
+      "requirement": "시작 맵과 게임 모드, 컨트롤러를 기존 에셋에서 불러올 수 있다",
+      "dp": "DP-STARTMAP",
+      "choice": "실제 월드 패키지와 두 블루프린트의 C++ 상속 관계를 확인한다",
+      "implementation": [
+        "brain_in_a_vat/Private/Verification/EWMapTests.cpp#FEWStartMap::RunTest"
+      ],
+      "related": [
+        "DP-BOOT",
+        "DP-INPUT"
+      ],
+      "tests": [
+        "EntireWorld.Map.Startup"
+      ]
+    }
+  ]
+}

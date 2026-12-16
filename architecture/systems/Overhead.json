@@ -1,0 +1,36 @@
+{
+  "system": "Overhead",
+  "name": "월드 표식",
+  "owns": "머리 위 상태 표시",
+  "uses": [
+    "City",
+    "Combat"
+  ],
+  "decisions": [
+    {
+      "fr": "FR-MARKERS",
+      "parent": "FR-COMMAND",
+      "requirement": "전장에서 체력, 이름과 진행 상태를 확인한다",
+      "dp": "DP-MARKERS",
+      "choice": "월드 위젯이 체력·점령·공사·생산의 변경을 표시한다",
+      "implementation": [
+        "brain_in_a_vat/Private/Overhead/BVHealthBarWidget.cpp#UBVHealthBarWidget::InitWithHealthComponent",
+        "brain_in_a_vat/Public/EW/Overhead/BVHealthBarWidget.h",
+        "brain_in_a_vat/Private/Overhead/BVNameWidget.cpp",
+        "brain_in_a_vat/Public/EW/Overhead/BVNameWidget.h",
+        "brain_in_a_vat/Private/Overhead/BVUnitNameWidget.cpp",
+        "brain_in_a_vat/Public/EW/Overhead/BVUnitNameWidget.h",
+        "brain_in_a_vat/Private/Overhead/BVUnitOverheadWidget.cpp",
+        "brain_in_a_vat/Public/EW/Overhead/BVUnitOverheadWidget.h",
+        "brain_in_a_vat/Private/Overhead/UBVBuildingOverheadWidget.cpp",
+        "brain_in_a_vat/Public/EW/Overhead/UBVBuildingOverheadWidget.h",
+        "brain_in_a_vat/Private/Overhead/BVCityCaptureWidget.cpp",
+        "brain_in_a_vat/Public/EW/Overhead/BVCityCaptureWidget.h",
+        "brain_in_a_vat/Private/Overhead/BVConstructionWidget.cpp",
+        "brain_in_a_vat/Public/EW/Overhead/BVConstructionWidget.h",
+        "brain_in_a_vat/Private/Overhead/BVSpawnCooltimeBar.cpp",
+        "brain_in_a_vat/Public/EW/Overhead/BVSpawnCooltimeBar.h"
+      ]
+    }
+  ]
+}

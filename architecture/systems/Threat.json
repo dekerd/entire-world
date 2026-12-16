@@ -1,0 +1,55 @@
+{
+  "system": "Threat",
+  "name": "공세",
+  "owns": "예약 전투와 월드 스폰 지점",
+  "uses": [
+    "City",
+    "Contracts",
+    "Encounter",
+    "Forces",
+    "Hero",
+    "Orders",
+    "Run"
+  ],
+  "decisions": [
+    {
+      "fr": "FR-SCHEDULE",
+      "parent": "FR-THREAT",
+      "requirement": "예정된 시점에 다음 웨이브에 대응한다",
+      "dp": "DP-SCHEDULE",
+      "choice": "공세 시계 만료 시 전투 데이터를 찾아 예약 전투를 시작한다",
+      "implementation": [
+        "brain_in_a_vat/Private/Threat/BVWaveScheduleManager.cpp#ABVWaveScheduleManager::TriggerCurrentWave",
+        "brain_in_a_vat/Public/EW/Threat/BVWaveScheduleManager.h"
+      ],
+      "related": [
+        "DP-CLOCK",
+        "DP-TRAVEL"
+      ]
+    },
+    {
+      "fr": "FR-WAVES",
+      "parent": "FR-THREAT",
+      "requirement": "지정된 방향에서 적 병력이 들어온다",
+      "dp": "DP-WAVES",
+      "choice": "웨이브 그룹별 위치와 간격으로 유닛을 생성한다",
+      "implementation": [
+        "brain_in_a_vat/Private/Threat/BVWaveGenerator.cpp#ABVWaveGenerator::SpawnGroupUnits",
+        "brain_in_a_vat/Public/EW/Threat/BVWaveGenerator.h",
+        "brain_in_a_vat/Private/Threat/BVWaveSpawnPoint.cpp",
+        "brain_in_a_vat/Public/EW/Threat/BVWaveSpawnPoint.h"
+      ]
+    },
+    {
+      "fr": "FR-LOCAL",
+      "parent": "FR-THREAT",
+      "requirement": "월드 안에서 적 생성 주기를 조절한다",
+      "dp": "DP-LOCAL",
+      "choice": "독립 스포너 타이머로 국지 공세를 생성한다",
+      "implementation": [
+        "brain_in_a_vat/Private/Threat/BVEnemyWaveSpawner.cpp#ABVEnemyWaveSpawner::SpawnWave",
+        "brain_in_a_vat/Public/EW/Threat/BVEnemyWaveSpawner.h"
+      ]
+    }
+  ]
+}

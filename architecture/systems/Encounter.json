@@ -1,0 +1,43 @@
+{
+  "system": "Encounter",
+  "name": "전투 인스턴스",
+  "owns": "참전 기록과 전투 전환 요청",
+  "uses": [
+    "Contracts",
+    "Forces",
+    "Run"
+  ],
+  "decisions": [
+    {
+      "fr": "FR-ENCOUNTER",
+      "parent": "FR-ARMY",
+      "requirement": "양측 참가 병력이 자동으로 싸우고 결과를 남긴다",
+      "dp": "DP-ENCOUNTER",
+      "choice": "전투 지점에 병력을 생성하고 종료 시 참전 기록을 판의 정산에 전달한다",
+      "implementation": [
+        "brain_in_a_vat/Private/Encounter/BVBattleManager.cpp#ABVBattleManager::EndBattle",
+        "brain_in_a_vat/Public/EW/Encounter/BVBattleManager.h",
+        "brain_in_a_vat/Private/Encounter/BVBattleSpawnPoint.cpp",
+        "brain_in_a_vat/Public/EW/Encounter/BVBattleSpawnPoint.h",
+        "brain_in_a_vat/Public/EW/Encounter/BVEncounterData.h"
+      ],
+      "related": [
+        "DP-LOSSES",
+        "DP-ROSTER"
+      ]
+    },
+    {
+      "fr": "FR-TRAVEL",
+      "parent": "FR-EXPLORE",
+      "requirement": "전투 후 원래 지도로 귀환한다",
+      "dp": "DP-TRAVEL",
+      "choice": "BV의 별도 전투 맵으로 이동하고 귀환 좌표를 복원한다",
+      "implementation": [
+        "brain_in_a_vat/Private/Encounter/BVBattleTransitionSubsystem.cpp#UBVBattleTransitionSubsystem::StartBattle",
+        "brain_in_a_vat/Public/EW/Encounter/BVBattleTransitionSubsystem.h",
+        "brain_in_a_vat/Private/Encounter/BVWorldMapReturnHandler.cpp",
+        "brain_in_a_vat/Public/EW/Encounter/BVWorldMapReturnHandler.h"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,36 @@
+{
+  "system": "TradeUI",
+  "name": "상점과 가방",
+  "owns": "거래 및 소지품 표시",
+  "uses": [
+    "Economy",
+    "Forces",
+    "Hero",
+    "Orders"
+  ],
+  "decisions": [
+    {
+      "fr": "FR-SHOP",
+      "parent": "FR-HERO",
+      "requirement": "아이템의 가격과 보유 목록을 확인하고 구매한다",
+      "dp": "DP-SHOP",
+      "choice": "상점 슬롯이 지불 후 아이템을 지급하고 보유 목록을 다시 표시한다",
+      "implementation": [
+        "brain_in_a_vat/Private/TradeUI/BVShopSlotWidget.cpp#UBVShopSlotWidget::OnItemButtonClicked",
+        "brain_in_a_vat/Public/EW/TradeUI/BVShopSlotWidget.h",
+        "brain_in_a_vat/Private/TradeUI/BVShopTooltipWidget.cpp",
+        "brain_in_a_vat/Public/EW/TradeUI/BVShopTooltipWidget.h",
+        "brain_in_a_vat/Private/TradeUI/BVShopWidget.cpp",
+        "brain_in_a_vat/Public/EW/TradeUI/BVShopWidget.h",
+        "brain_in_a_vat/Private/TradeUI/BVInventoryWidget.cpp",
+        "brain_in_a_vat/Public/EW/TradeUI/BVInventoryWidget.h",
+        "brain_in_a_vat/Private/TradeUI/BVInventorySlotWidget.cpp",
+        "brain_in_a_vat/Public/EW/TradeUI/BVInventorySlotWidget.h"
+      ],
+      "related": [
+        "DP-WALLET",
+        "DP-EQUIP"
+      ]
+    }
+  ]
+}

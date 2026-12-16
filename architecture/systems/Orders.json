@@ -1,0 +1,93 @@
+{
+  "system": "Orders",
+  "name": "플레이어 명령",
+  "owns": "조작 입력, 선택 목록, 카메라 대상과 화면 상태",
+  "uses": [
+    "Camera",
+    "City",
+    "CityUI",
+    "Construction",
+    "Contracts",
+    "Feedback",
+    "Forces",
+    "Hero",
+    "Hud",
+    "TradeUI"
+  ],
+  "decisions": [
+    {
+      "fr": "FR-INPUT",
+      "parent": "FR-COMMAND",
+      "requirement": "키보드와 마우스로 전략 화면을 조작한다",
+      "dp": "DP-INPUT",
+      "choice": "플레이어 컨트롤러에서 입력 동작을 명령별 처리기에 연결한다",
+      "implementation": [
+        "brain_in_a_vat/Private/Orders/BVPlayerController.cpp#ABVPlayerController::SetupInputComponent",
+        "brain_in_a_vat/Public/EW/Orders/BVPlayerController.h"
+      ]
+    },
+    {
+      "fr": "FR-SELECT",
+      "parent": "FR-COMMAND",
+      "requirement": "개별 또는 여러 대상을 선택한다",
+      "dp": "DP-SELECT",
+      "choice": "클릭과 드래그 영역에서 선택 대상을 판별한다",
+      "implementation": [
+        "brain_in_a_vat/Private/Orders/BVPlayerControllerSelection.cpp#ABVPlayerController::ResolveBoxSelection"
+      ]
+    },
+    {
+      "fr": "FR-MOVE",
+      "parent": "FR-COMMAND",
+      "requirement": "선택한 부대에 이동, 공격 이동, 정지를 명령한다",
+      "dp": "DP-MOVE",
+      "choice": "커서 위치를 명령 가능한 지점으로 변환해 선택한 대상에 전달한다",
+      "implementation": [
+        "brain_in_a_vat/Private/Orders/BVPlayerControllerCommands.cpp#ABVPlayerController::IssueAttackMoveCommandUnderCursor"
+      ]
+    },
+    {
+      "fr": "FR-FOCUS",
+      "parent": "FR-COMMAND",
+      "requirement": "영웅, 도시 또는 최근 전투 위치로 시점을 옮긴다",
+      "dp": "DP-FOCUS",
+      "choice": "선택한 대상과 전투 위치를 기억하고 카메라를 이동한다",
+      "implementation": [
+        "brain_in_a_vat/Private/Orders/BVPlayerControllerCamera.cpp#ABVPlayerController::OnFocusLastCombatPressed"
+      ]
+    },
+    {
+      "fr": "FR-FOG",
+      "parent": "FR-EXPLORE",
+      "requirement": "시야 안의 병력과 도시를 구분한다",
+      "dp": "DP-FOG",
+      "choice": "시야 제공자의 위치를 기준으로 안개와 도시 발견 여부를 갱신한다",
+      "implementation": [
+        "brain_in_a_vat/Private/Orders/BVPlayerControllerVision.cpp#ABVPlayerController::UpdateFogOfWar"
+      ]
+    },
+    {
+      "fr": "FR-PLACEMENT",
+      "parent": "FR-GROWTH",
+      "requirement": "선택한 도시에 건설 명령을 내린다",
+      "dp": "DP-PLACEMENT",
+      "choice": "도시 정보를 건설 컴포넌트에 전달한다",
+      "implementation": [
+        "brain_in_a_vat/Private/Orders/BVPlayerControllerConstruction.cpp#ABVPlayerController::EnterCityBuildMode"
+      ],
+      "related": [
+        "DP-BUILD"
+      ]
+    },
+    {
+      "fr": "FR-PANELS",
+      "parent": "FR-COMMAND",
+      "requirement": "필요한 상세 화면과 상점을 열고 닫는다",
+      "dp": "DP-PANELS",
+      "choice": "플레이어 컨트롤러가 화면 수명과 입력 차단을 조정한다",
+      "implementation": [
+        "brain_in_a_vat/Private/Orders/BVPlayerControllerPanels.cpp#ABVPlayerController::CloseCurrentUI"
+      ]
+    }
+  ]
+}

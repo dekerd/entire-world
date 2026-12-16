@@ -1,0 +1,49 @@
+{
+  "system": "Navigation",
+  "name": "레인과 AI",
+  "owns": "레인 형상, 목표 선택과 이동",
+  "uses": [
+    "Combat",
+    "Contracts",
+    "Forces",
+    "Orders"
+  ],
+  "decisions": [
+    {
+      "fr": "FR-LANE",
+      "parent": "FR-ARMY",
+      "requirement": "자동 이동 병력이 지정된 레인을 따라간다",
+      "dp": "DP-LANE",
+      "choice": "두 기지 사이 직선에 합류한 뒤 상대 기지로 이동한다",
+      "implementation": [
+        "brain_in_a_vat/Private/Navigation/BVLane.cpp#ABVLane::GetPerpendicularFoot",
+        "brain_in_a_vat/Public/EW/Navigation/BVLane.h",
+        "brain_in_a_vat/Private/Navigation/BVAIController.cpp#ABVAIController::RunAI",
+        "brain_in_a_vat/Public/EW/Navigation/BVAIController.h"
+      ]
+    },
+    {
+      "fr": "FR-BEHAVIOR",
+      "parent": "FR-ARMY",
+      "requirement": "병력이 근처 적을 찾아 교전하거나 이동을 재개한다",
+      "dp": "DP-BEHAVIOR",
+      "choice": "행동 트리의 서비스와 작업을 분리한다",
+      "implementation": [
+        "brain_in_a_vat/Private/Navigation/BTService_UpdateClosestEnemy.cpp#UBTService_UpdateClosestEnemy::TickNode",
+        "brain_in_a_vat/Public/EW/Navigation/BTService_UpdateClosestEnemy.h",
+        "brain_in_a_vat/Private/Navigation/BTTask_AttackTargetEnemy.cpp",
+        "brain_in_a_vat/Public/EW/Navigation/BTTask_AttackTargetEnemy.h",
+        "brain_in_a_vat/Private/Navigation/BTTask_ClearManualMoveFlag.cpp",
+        "brain_in_a_vat/Public/EW/Navigation/BTTask_ClearManualMoveFlag.h",
+        "brain_in_a_vat/Private/Navigation/BTTask_GetCubeLocation.cpp",
+        "brain_in_a_vat/Public/EW/Navigation/BTTask_GetCubeLocation.h",
+        "brain_in_a_vat/Private/Navigation/BTTask_MoveToCube.cpp",
+        "brain_in_a_vat/Public/EW/Navigation/BTTask_MoveToCube.h"
+      ],
+      "related": [
+        "DP-LANE",
+        "DP-HIT"
+      ]
+    }
+  ]
+}

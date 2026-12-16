@@ -1,0 +1,73 @@
+[
+  {
+    "fr": "FR-AUTODEPLOY",
+    "parent": "FR-ARMY",
+    "requirement": "도시마다 새 병력의 주둔과 전선 출정을 선택한다",
+    "dp": "DP-AUTODEPLOY",
+    "choice": "도시별 배치 정책과 출정 시 도로 유효성 검사",
+    "related": [
+      "DP-CITYSPAWN",
+      "DP-SPAWN",
+      "DP-LANE"
+    ]
+  },
+  {
+    "fr": "FR-CONTINUOUS",
+    "parent": "FR-ARMY",
+    "requirement": "영웅이 교전 중에도 세계 시간이 흐른다",
+    "dp": "DP-CONTINUOUS",
+    "choice": "월드를 유지하고 교전 인스턴스별 참가 병력을 정산한다",
+    "related": [
+      "DP-TRAVEL",
+      "DP-ENCOUNTER",
+      "DP-LOSSES",
+      "DP-CLOCK"
+    ]
+  },
+  {
+    "fr": "FR-RANDOMMAP",
+    "parent": "FR-EXPLORE",
+    "requirement": "매 판 다른 지도에서 핵심 자원을 탐험한다",
+    "dp": "DP-RANDOMMAP",
+    "choice": "시드와 도시 연결 조건을 검증하는 지도 생성기",
+    "related": [
+      "DP-FOG",
+      "DP-DISCOVER",
+      "DP-LANE"
+    ]
+  },
+  {
+    "fr": "FR-IDEOLOGY",
+    "parent": "FR-GROWTH",
+    "requirement": "도시마다 사상을 선택하고 혼성 부대와 지역 점령 효과를 얻는다",
+    "dp": "DP-IDEOLOGY",
+    "choice": "도시별 연구와 부대 및 지역 조합을 각각 계산한다",
+    "related": [
+      "DP-ROSTER",
+      "DP-CAPTURE",
+      "DP-PAY"
+    ]
+  },
+  {
+    "fr": "FR-MARCH",
+    "parent": "FR-THREAT",
+    "requirement": "예고된 시간 범위에서 불규칙한 침공에 대응한다",
+    "dp": "DP-MARCH",
+    "choice": "시간 범위와 남은 거점으로 배분할 공세 총량을 따로 결정한다",
+    "related": [
+      "DP-SCHEDULE",
+      "DP-WAVES"
+    ]
+  },
+  {
+    "fr": "FR-RECOVER",
+    "parent": "FR-HERO",
+    "requirement": "영웅의 패배 후 잃어버린 아이템을 회수한다",
+    "dp": "DP-RECOVER",
+    "choice": "직속부대 손실과 중립 지점별 유실품 소유권을 분리한다",
+    "related": [
+      "DP-EQUIP",
+      "DP-LOSSES"
+    ]
+  }
+]

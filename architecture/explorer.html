@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Entire World · 설계도</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f5f1;color:#173333;font:15px/1.6 "Malgun Gothic",sans-serif;word-break:keep-all;overflow-wrap:anywhere}header{background:#113c3b;color:#fff;padding:25px 4%}h1{font:35px Georgia;margin:0 0 5px}h1 span{color:#f3d597;font:600 17px system-ui}header small{color:#b3d9d1}main{max-width:1580px;padding:0 4%;margin:auto}form{display:flex;gap:8px;flex-wrap:wrap;padding:18px 0;align-items:center}input,button,select{font:inherit;color:inherit;cursor:pointer;background:white;border:1px solid #ccd6cf;border-radius:7px;padding:7px 12px}input{flex:1;min-width:200px;cursor:text}select{max-width:100%}button:hover,button:focus-visible,a:hover{background:#e1f1e9}button.on{background:#164d49;color:#fff}.box{display:grid;grid-template-columns:1.7fr 1fr;gap:18px;align-items:start}article,aside{background:white;border:1px solid #d6dfd9;border-radius:12px;overflow:hidden}aside{position:sticky;top:12px;padding:18px 22px;overflow:auto;max-height:95vh}.row{border-radius:0;display:grid;grid-template-columns:1.05fr 1.15fr .66fr;gap:15px;text-align:left;width:100%;background:white;border:0;border-bottom:1px solid #e1e7e3;padding:13px 16px;align-items:start}.row.active{background:#fff5da;box-shadow:inset 4px 0 #c1842a}.label{background:#e2eae5;color:#36605a;font-size:13px;font-weight:bold}.bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding-bottom:15px}.bar small{margin-left:auto}small{display:block;color:#5a756e;font-size:13px}code{display:block;font:600 12px/1.6 Consolas,monospace;color:#247261;letter-spacing:.02em}h2{font-size:19px;margin:5px 0 16px;line-height:1.5}h3{font-size:14px;color:#46605b;margin:18px 0 4px}p{margin:5px 0 14px}.chip{font-size:13px;padding:4px 8px;border-radius:5px;margin:2px 3px 2px 0}.source{display:block;border-top:1px solid #e0e6de;padding:8px 0;text-decoration:none;color:#195c58;font-family:Consolas,monospace;font-size:13px}.source small{font-size:11px}.system{padding:14px;background:#f1f6f3;border-radius:8px}.link{font-size:14px;text-align:left;padding:7px 10px;margin:3px 0;width:100%}footer{margin:25px 0;color:#50675f}a{color:#155b53}#empty{padding:20px}.muted{color:#8b5e1a}.row span{min-width:0}
+@media(max-width:920px){.box{display:flex;flex-direction:column}aside{order:-1;position:static;max-height:unset;width:100%}article{width:100%}.row{gap:8px;padding:10px;font-size:13px}.row code{font-size:11px}.bar small{margin-left:0}}
+</style></head><body><header><h1>Entire World <span>　시스템 설계도</span></h1><small id="summary"></small></header>
+<main>
+<form id="filters"><input id="query" aria-label="검색" placeholder="요구사항, 설계 결정, 시스템, 파일 또는 함수 검색"><select id="goal" aria-label="상위 요구사항"><option value="">모든 목표</option></select><select id="owner" aria-label="담당 시스템"><option value="">모든 시스템</option></select><button type="reset">초기화</button></form>
+<div class="bar"><button data-mode="all" class="on">전체</button><button data-mode="mapped">코드 연결</button><button data-mode="planned">기획 단계</button><small id="count" aria-live="polite"></small></div>
+<div class="box"><article><div class="row label"><span>기능 요구사항 · FR</span><span>설계 결정 · DP</span><span>담당 시스템</span></div><div id="list"></div></article>
+<aside id="detail" aria-label="구현 및 의존 관계"></aside></div>
+<footer><small>코드 연결은 구현 위치 검사를 뜻합니다. 플레이 검증 여부는 각 버전의 검증 기록에서 확인할 수 있습니다. 시스템 의존성은 프로젝트 내부 헤더의 직접 참조입니다.</small></footer></main>
+<script>
+const model=/*MODEL*/null;
+if(!model)document.getElementById('summary').textContent='python Tools/architecture.py --html Saved/Architecture.html 명령으로 생성한 파일을 열어 주세요.';
+else {
+const $=id=>document.getElementById(id);
+const esc=v=>String(v).replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
+const {systems,goals,rows}=model;
+const base='https://github.com/dekerd/entire-world/blob/'+model.commit+'/Source/';
+let selected='DP-POPULATION',mode='all';
+const links=names=>names.map(n=>'<button class="chip" data-system="'+esc(n)+'">'+esc(n)+'</button>').join('')||'없음';
+const label=r=>r.system?'<b>'+esc(r.system)+'</b><small>'+esc(systems[r.system].name)+'</small>':'<b class="muted">기획 단계</b>';
+$('summary').textContent='v'+model.version+'　 /　UE '+model.engine+'　 /　'+Object.keys(systems).length+'개 시스템　 /　소스 '+model.total+'개　 /　'+model.commit.slice(0,8);
+for(const [id,text] of Object.entries(goals))$('goal').add(new Option(text,id));
+for(const [id,s] of Object.entries(systems))$('owner').add(new Option(id+' · '+s.name,id));
+function details(r){
+ const sys=systems[r.system];
+ const related=rows.filter(o=>r.related?.includes(o.dp)||o.related?.includes(r.dp));
+ const sources=r.refs.map(f=>'<a target="_blank" rel="noopener noreferrer" class="source" href="'+base+f.path.split('/').map(encodeURIComponent).join('/')+'#L'+f.line+'">'+esc(f.path.split('/').pop())+(f.symbol?' · '+f.line+'행<br><b>'+esc(f.symbol)+'</b>':'')+'<small>'+esc(f.path)+'</small></a>').join('');
+ return '<small>'+esc(goals[r.parent])+'</small><code>'+r.fr+'</code><h2>'+esc(r.requirement)+'</h2><code>'+r.dp+'</code><p>'+esc(r.choice)+'</p>'+
+ (sys?'<div class="system">'+label(r)+'<div>'+esc(sys.owns)+'</div></div><h3>구현 위치 · GitHub</h3>'+sources+
+ '<h3>직접 참조하는 시스템</h3>'+links(sys.uses)+'<h3>이 시스템을 참조하는 곳</h3>'+links(Object.keys(systems).filter(id=>systems[id].uses.includes(r.system))):'<p class="muted">기획 단계이며 구현 위치가 아직 없습니다.</p>')+
+ (r.tests?'<h3>연결된 회귀 테스트</h3>'+r.tests.map(t=>'<code>'+esc(t)+'</code>').join(''):'')+
+ (related.length?'<h3>함께 확인할 설계 결정</h3>'+related.map(o=>'<button class="link" data-open="'+o.dp+'"><code>'+o.dp+'</code>'+esc(o.requirement)+'</button>').join(''):'');
+}
+function render(){
+ const q=$('query').value.trim().toLowerCase();
+ const visible=rows.filter(r=>(mode==='all'||(mode==='mapped')===!!r.system)&&(!$('owner').value||$('owner').value===r.system)&&(!$('goal').value||$('goal').value===r.parent)&&[r.fr,r.dp,r.choice,r.requirement,r.system,systems[r.system]?.name,goals[r.parent],...r.refs.map(f=>f.path+' '+f.symbol),...(r.tests||[])].join(' ').toLowerCase().includes(q));
+ const chosen=visible.find(r=>r.dp===selected)||visible[0];selected=chosen?.dp;
+ $('count').textContent=visible.length+' / '+rows.length+'개 · 행을 누르면 구현 위치와 변경 영향을 확인할 수 있습니다.';
+ $('list').innerHTML=visible.map(r=>'<button type="button" class="row '+(r===chosen?'active':'')+'" aria-pressed="'+(r===chosen)+'" data-row="'+r.dp+'"><span><code>'+r.fr+'</code>'+esc(r.requirement)+'</span><span><code>'+r.dp+'</code>'+esc(r.choice)+'</span><span>'+label(r)+'</span></button>').join('')||'<p id="empty">검색 결과가 없습니다.</p>';
+ $('detail').innerHTML=chosen?details(chosen):'다른 검색어나 필터를 선택해 주세요.';
+ $('detail').scrollTop=0;
+ document.querySelectorAll('[data-mode]').forEach(b=>b.classList.toggle('on',b.dataset.mode===mode));
+}
+function clearFilters(){$('query').value=$('owner').value=$('goal').value='';mode='all'}
+$('filters').onsubmit=e=>e.preventDefault();
+$('filters').onreset=e=>{e.preventDefault();clearFilters();selected='DP-POPULATION';render()};
+$('filters').oninput=render;
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b)return;
+ const d=b.dataset;
+ if(d.mode){mode=d.mode;if(mode==='planned')$('owner').value=''}
+ else if(d.row)selected=d.row;
+ else if(d.open||d.system){clearFilters();if(d.open)selected=d.open;else $('owner').value=d.system}
+ else return;
+ render();
+ if(d.system||d.open)document.querySelector('main').scrollIntoView();
+ if((d.row||d.open)&&matchMedia('(max-width:920px)').matches)$('detail').scrollIntoView();
+});
+render();
+}
+</script></body></html>

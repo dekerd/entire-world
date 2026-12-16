@@ -1,0 +1,39 @@
+name: Entire World design
+on:
+  pull_request:
+  push:
+    branches: [master]
+    tags: ['v*']
+permissions:
+  contents: read
+jobs:
+  architecture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      PYTHONUTF8: '1'
+      GIT_AUTHOR_NAME: Asset test
+      GIT_AUTHOR_EMAIL: asset-test@example.invalid
+      GIT_COMMITTER_NAME: Asset test
+      GIT_COMMITTER_EMAIL: asset-test@example.invalid
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Validate design and produce an offline explorer
+        run: python Tools/architecture.py --html Saved/Architecture.html
+      - name: Check version tag
+        if: startsWith(github.ref, 'refs/tags/')
+        run: python Tools/architecture.py --tag "$GITHUB_REF_NAME"
+      - name: Exercise invalid design changes
+        run: python Tools/test_architecture.py
+      - name: Exercise isolated asset versioning
+        run: python Tools/test_assets.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: EntireWorld-Architecture
+          path: Saved/Architecture.html
+          if-no-files-found: error
