@@ -1,10 +1,10 @@
-#include "EW/Run/BVSettlement.h"
+#include "EW/Run/EWSettlement.h"
 #include <cassert>
 
 int main()
 {
 	using namespace EW::Run;
-	FBattleSettlement Battle;
+	FEWBattleSettlement Battle;
 	int Losses = 0, Rewards = 0;
 	auto Apply = [&] { ++Losses; };
 	auto Grant = [&] { ++Rewards; };
@@ -20,7 +20,7 @@ int main()
 	});
 	assert(Losses == 1 && Rewards == 2);
 
-	FPurchase Purchase;
+	FEWPurchaseTransaction Purchase;
 	int Balance = 10, Deliveries = 0, Notifications = 0;
 	auto Debit = [&] {
 		if (Balance < 6) return false;

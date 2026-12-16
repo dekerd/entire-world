@@ -1,6 +1,6 @@
 # Entire World
 
-판타지 세계의 도시를 점령하고 공세를 방어하는 언리얼 엔진 전략 게임이다. Project BV의 Git 이력과 블루프린트가 사용하는 `/Script/brain_in_a_vat` 경로를 유지한다.
+판타지 세계의 도시를 점령하고 공세를 방어하는 언리얼 엔진 전략 게임이다. Project BV의 Git 이력을 이어받았다. 런타임 모듈은 EntireWorld이며 이전 에셋 경로는 Core Redirects로 연결한다.
 
 ## 설계도 열기
 
@@ -9,7 +9,7 @@
 ```powershell
 python -X utf8 Tools/architecture.py --html Saved/Architecture.html
 python -X utf8 Tools/architecture.py --trace FR-POPULATION
-python -X utf8 Tools/architecture.py --trace BVRunBattle.cpp
+python -X utf8 Tools/architecture.py --trace EWRunBattle.cpp
 python -X utf8 Tools/architecture.py --impact FR-BUILD
 ```
 

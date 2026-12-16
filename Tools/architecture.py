@@ -10,7 +10,7 @@ import subprocess
 
 ROOT = Path(__file__).resolve().parents[1]
 ARCH = ROOT / "architecture"
-MODULE = "brain_in_a_vat"
+MODULE = "EntireWorld"
 CODE = {".h", ".hpp", ".inl", ".cpp", ".c", ".cs", ".cc"}
 
 
@@ -197,6 +197,44 @@ def validate(goals, systems, planned, files):
     return dict(goals=goals, systems=systems, rows=rows, total=len(owners), order=order)
 
 
+def validate_game_module(sources, project, engine_ini):
+    runtime = [m["Name"] for m in project["Modules"] if m["Type"] == "Runtime"]
+    require(MODULE in runtime, f"missing runtime module: {MODULE}")
+    for target in (MODULE, MODULE + "Editor"):
+        text = without_comments(sources[f"{target}.Target.cs"])
+        require(f'ExtraModuleNames.Add("{MODULE}")' in text, f"wrong target module: {target}")
+    rules = without_comments(sources[f"{MODULE}/{MODULE}.Build.cs"])
+    require(re.search(rf"\bclass\s+{MODULE}\s*:\s*ModuleRules\b", rules), "wrong build module")
+    entry = without_comments(sources[f"{MODULE}/{MODULE}.cpp"])
+    require(re.search(rf'IMPLEMENT_PRIMARY_GAME_MODULE\s*\([^,]+,\s*{MODULE}\s*,\s*"{MODULE}"', entry),
+            "wrong primary module")
+
+    reflected = {}
+    declaration = re.compile(
+        r"\bU(CLASS|INTERFACE|STRUCT|ENUM)\([^\n]*\)\s*"
+        r"(?:class|struct|enum class)\s+(?:\w+_API\s+)?(\w+)")
+    for path, code in sources.items():
+        if not path.endswith(".h"):
+            continue
+        for kind, name in declaration.findall(without_comments(code)):
+            require(name[1:3] == "EW", f"wrong reflected type prefix: {name} in {path}")
+            reflected[name if kind == "ENUM" else name[1:]] = "Class" if kind == "INTERFACE" else kind.title()
+    require(reflected, "no reflected game types")
+    legacy = "/Script/brain_in_a_vat"
+    current = f"/Script/{MODULE}"
+    require(f'+PackageRedirects=(OldName="{legacy}",NewName="{current}")' in engine_ini,
+            "missing legacy script package redirect")
+    seen = set()
+    for kind, old, new in re.findall(
+            r'(?m)^\+(Class|Struct|Enum)Redirects=\(OldName="([^"]+)",NewName="([^"]+)"', engine_ini):
+        if not old.startswith(legacy + "."):
+            continue
+        require(old not in seen, f"duplicate legacy redirect: {old}")
+        seen.add(old)
+        require(new.startswith(current + ".") and reflected.get(new.split(".")[-1]) == kind,
+                f"invalid redirect target: {old} → {new}")
+
+
 def project_version(root):
     project = read_json(root / "EntireWorld.uproject")
     ini = (root / "Config/DefaultGame.ini").read_text(encoding="utf-8-sig")
@@ -218,7 +256,10 @@ def project_version(root):
 
 def load():
     systems = {p.stem: read_json(p) for p in sorted((ARCH / "systems").glob("*.json"))}
-    view = validate(read_json(ARCH / "goals.json"), systems, read_json(ARCH / "planned.json"), source_files())
+    files = source_files()
+    view = validate(read_json(ARCH / "goals.json"), systems, read_json(ARCH / "planned.json"), files)
+    validate_game_module(files, read_json(ROOT / f"{MODULE}.uproject"),
+                         (ROOT / "Config/DefaultEngine.ini").read_text(encoding="utf-8-sig"))
     view["version"], view["engine"] = project_version(ROOT)
     return view
 

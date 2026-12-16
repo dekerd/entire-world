@@ -16,10 +16,10 @@
     "Overhead"
   ],
   "exports": [
-    "BVBuildingBase.h",
-    "BVBuildingData.h",
-    "BVCityBase.h",
-    "BVCityData.h"
+    "EWBuildingBase.h",
+    "EWBuildingData.h",
+    "EWCityBase.h",
+    "EWCityData.h"
   ],
   "decisions": [
     {
@@ -36,9 +36,9 @@
         "failure": "이미 발견한 도시는 중복 알리지 않는다"
       },
       "implementation": [
-        "brain_in_a_vat/Private/City/BVCityBase.cpp#ABVCityBase::MarkDiscoveredByPlayer",
-        "brain_in_a_vat/Public/EW/City/BVCityBase.h",
-        "brain_in_a_vat/Public/EW/City/BVCityData.h"
+        "EntireWorld/Private/City/EWCityBase.cpp#AEWCityBase::MarkDiscoveredByPlayer",
+        "EntireWorld/Public/EW/City/EWCityBase.h",
+        "EntireWorld/Public/EW/City/EWCityData.h"
       ]
     },
     {
@@ -57,9 +57,9 @@
         "failure": "임계점 이전에는 소유 진영을 유지한다"
       },
       "implementation": [
-        "brain_in_a_vat/Private/City/BVCityBaseCapture.cpp#ABVCityBase::ApplyCaptureDelta",
-        "brain_in_a_vat/Private/City/BVCityCaptureWidget.cpp",
-        "brain_in_a_vat/Public/EW/City/BVCityCaptureWidget.h"
+        "EntireWorld/Private/City/EWCityBaseCapture.cpp#AEWCityBase::ApplyCaptureDelta",
+        "EntireWorld/Private/City/EWCityCaptureWidget.cpp",
+        "EntireWorld/Public/EW/City/EWCityCaptureWidget.h"
       ]
     },
     {
@@ -77,7 +77,7 @@
         "failure": "중립이면 이전 생산 예약을 유지하지 않는다"
       },
       "implementation": [
-        "brain_in_a_vat/Private/City/BVCityBaseProduction.cpp#ABVCityBase::ResetSpawnTimerForCurrentTeam"
+        "EntireWorld/Private/City/EWCityBaseProduction.cpp#AEWCityBase::ResetSpawnTimerForCurrentTeam"
       ]
     },
     {
@@ -91,11 +91,11 @@
         "failure": "연결 대상이 없으면 없는 도시의 이벤트를 구독하지 않는다"
       },
       "implementation": [
-        "brain_in_a_vat/Private/City/BVBuildingBase.cpp#ABVBuildingBase::ResolveOwningCity",
-        "brain_in_a_vat/Public/EW/City/BVBuildingBase.h",
-        "brain_in_a_vat/Private/City/BVBuildingBasePresentation.cpp",
-        "brain_in_a_vat/Public/EW/City/BVBuildingData.h",
-        "brain_in_a_vat/Public/EW/City/BuildingStats.h"
+        "EntireWorld/Private/City/EWBuildingBase.cpp#AEWBuildingBase::ResolveOwningCity",
+        "EntireWorld/Public/EW/City/EWBuildingBase.h",
+        "EntireWorld/Private/City/EWBuildingBasePresentation.cpp",
+        "EntireWorld/Public/EW/City/EWBuildingData.h",
+        "EntireWorld/Public/EW/City/EWBuildingStats.h"
       ]
     },
     {
@@ -109,7 +109,7 @@
         "failure": "생성하지 못한 병력에 명령을 주지 않는다"
       },
       "implementation": [
-        "brain_in_a_vat/Private/City/BVBuildingBaseProduction.cpp#ABVBuildingBase::SpawnProducedUnit"
+        "EntireWorld/Private/City/EWBuildingBaseProduction.cpp#AEWBuildingBase::SpawnProducedUnit"
       ]
     },
     {
@@ -127,8 +127,8 @@
         "failure": "비전투 건물의 공격력에는 이전 값을 남기지 않는다"
       },
       "implementation": [
-        "brain_in_a_vat/Private/City/BVBuildingBase.cpp#ABVBuildingBase::ApplyInitStatFromDataTable",
-        "brain_in_a_vat/Public/EW/City/BVBuildingData.h"
+        "EntireWorld/Private/City/EWBuildingBase.cpp#AEWBuildingBase::ApplyInitStatFromDataTable",
+        "EntireWorld/Public/EW/City/EWBuildingData.h"
       ]
     }
   ]

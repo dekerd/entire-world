@@ -7,22 +7,28 @@
 | FR · Functional Requirement | 플레이어 또는 월드가 관찰할 수 있는 결과 | 인구가 늘면 병력을 더 자주 모집한다 |
 | DP · Design Parameter | 선택한 해결 방식 | 생산 간격을 인구로 조정하고 남은 시간을 이월한다 |
 | System | 상태나 규칙을 맡는 영역 | Production |
-| Implementation | 실제 소스 경로와 핵심 정의 | `ABVHabitat::GetEffectiveProductionCooldown`, `EW::Production::Cooldown` |
+| Implementation | 실제 소스 경로와 핵심 정의 | `AEWHabitat::GetEffectiveProductionCooldown`, `EW::Production::Cooldown` |
 
 ## 원본과 변경 범위
 
 - [goals.json](goals.json)은 최상위 FR을 정의한다. [systems](systems/)에는 시스템별로 한 파일이 있다. 시스템 ID가 파일명이다. `owns`는 맡은 상태와 책임, `uses`는 직접 포함하는 다른 시스템의 헤더 경계다.
 - `decisions` 한 항목에 하위 FR과 이를 해결하는 주 DP를 둔다. 다른 해결 방식이 필요하면 별도 결정을 추가하고 `related`로 연결한다. 상위 FR은 여러 하위 결정을 묶는다. 구현 파일 하나는 소유 시스템 하나 안에서 여러 결정을 지원할 수 있다. 관련 설계의 연결과 컴파일 의존성은 따로 확인한다.
 - `implementation`에는 `Source/` 기준 경로를 쓴다. 진입점은 `파일.cpp#타입::메서드` 형식으로 적는다. 행 번호는 생성 시 찾는다. 코드 링크의 기준은 생성 시점의 Git HEAD다. 커밋 전 변경은 로컬에서 검증할 수 있지만 GitHub 링크는 해당 커밋이 원격에 있어야 열린다.
-- [planned.json](planned.json)은 구현을 기다리는 설계다. 구현 경로를 넣지 않는다. 구현을 시작하면 같은 식별자를 해당 시스템 파일로 옮기고 코드·테스트와 함께 반영한다. 기존 BV에서 아군이 수동 명령을 기다리는 동작과 도시별 자동 출정 정책, 전투 맵 전환과 실시간 월드 유지는 각각 구분한다.
+- [planned.json](planned.json)은 구현을 기다리는 설계다. 구현 경로를 넣지 않는다. 구현을 시작하면 같은 식별자를 해당 시스템 파일로 옮기고 코드·테스트와 함께 반영한다. 기존 EW에서 아군이 수동 명령을 기다리는 동작과 도시별 자동 출정 정책, 전투 맵 전환과 실시간 월드 유지는 각각 구분한다.
 - 런타임 타입과 수치의 원본은 C++ 및 데이터 에셋이다. JSON에 C++ 구조나 밸런스 계산을 복사하지 않는다. 생성한 HTML은 편집하거나 커밋하지 않는다.
+
+## 모듈과 타입
+
+프로젝트·런타임 모듈·빌드 규칙 이름은 `EntireWorld`다. `ENTIREWORLD_API`로 타입을 내보내며 엔진 구분자 다음에 `EW`를 붙인다. 액터는 `AEWHero`, 객체는 `UEWGameInstance`, 인터페이스는 `IEWUnitInterface`, 구조체는 `FEWUnitStack`, 열거형은 `EEWTeam`처럼 쓴다.
+
+저장된 에셋의 이전 경로는 [DefaultEngine.ini](../Config/DefaultEngine.ini)의 Core Redirects에서 새 타입으로 직접 연결한다. 반영 이름에서 클래스와 구조체의 엔진 구분자는 빠지고 열거형의 첫 E는 유지된다. 변경한 경로는 `EntireWorld.Map.ScriptMigration`에서 확인한다.
 
 ## 코드 소유권
 
-`Source/brain_in_a_vat/Public/EW/<System>/`은 공개 타입, `Private/<System>/`은 해당 구현을 둔다. 타깃과 모듈 진입점은 Runtime이 관리한다. 기존 UCLASS 이름과 모듈을 유지하므로 설계상의 시스템이 개별 언리얼 모듈을 뜻하지는 않는다.
+`Source/EntireWorld/Public/EW/<System>/`은 공개 타입, `Private/<System>/`은 해당 구현을 둔다. 타깃과 모듈 진입점은 Runtime이 관리한다. 설계상의 시스템은 하나의 EntireWorld 런타임 모듈 안에 있다.
 
 - Run이 판의 병력 명부, 자원, 웨이브 시계와 전투 정산을 변경한다. Economy는 골드를 별도로 적립하지 않고 기존 블루프린트와 HUD에 지갑 상태를 표시한다.
-- Production은 거주지에서 생산한 대기 병력을 명부에 등록한다. 도시와 건물의 월드 병력 생성은 City의 공통 진입점을 거쳐 Forces에 배치 정책을 전달한다. 월드 액터와 거주지 명부는 현재 BV의 서로 다른 생산 방식이다.
+- Production은 거주지에서 생산한 대기 병력을 명부에 등록한다. 도시와 건물의 월드 병력 생성은 City의 공통 진입점을 거쳐 Forces에 배치 정책을 전달한다. 월드 액터와 거주지 명부는 현재 프로젝트의 서로 다른 생산 방식이다.
 - Encounter가 시작 시 Run의 `BeginBattleResult()`로 전투 결과를 발급받는다. 동일 전투의 사상자와 보상은 각각 한 번만 적용된다. 블루프린트도 이 반환값을 편집해 `SetLastBattleResult`가 성공한 경우에만 적용한다. 무효한 결과, 이전 판의 결과와 이미 사용한 결과를 거절한다. 생존 명부 전체를 넘기면 출전 명부에서 생존 수를 뺀 손실만 반영한다. 두 방식 모두 전투 도중의 증원을 보존한다.
 - Construction은 착공 시 소유권·건물 목록·위치를 다시 확인한다. UI는 구매를 요청한다. Run은 현장 또는 상품 전달이 실패하면 지갑을 복원한다. UI용 잔액 이벤트는 성공한 구매만 발행한다.
 - Orders가 카메라와 화면을 조합한다. 반대 방향의 요청은 Contracts에 있는 보기, 알림, 메뉴 인터페이스로 전달한다. 유닛의 이동 판단과 애니메이션 요청도 각 인터페이스로 전달한다.

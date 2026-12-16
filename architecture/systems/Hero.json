@@ -16,10 +16,10 @@
     "Overhead"
   ],
   "exports": [
-    "BVHero.h",
-    "BVItemActor.h",
-    "BVItemData.h",
-    "BVPlayerData.h"
+    "EWHero.h",
+    "EWItemActor.h",
+    "EWItemData.h",
+    "EWPlayerData.h"
   ],
   "decisions": [
     {
@@ -33,11 +33,11 @@
         "failure": "이동할 수 없으면 명령을 실행하지 않는다"
       },
       "implementation": [
-        "brain_in_a_vat/Private/Hero/BVHero.cpp#ABVHero::IssueUnitMoveCommand",
-        "brain_in_a_vat/Public/EW/Hero/BVHero.h",
-        "brain_in_a_vat/Private/Hero/BVHeroData.cpp",
-        "brain_in_a_vat/Public/EW/Hero/BVHeroData.h",
-        "brain_in_a_vat/Public/EW/Hero/BVPlayerData.h"
+        "EntireWorld/Private/Hero/EWHero.cpp#AEWHero::IssueUnitMoveCommand",
+        "EntireWorld/Public/EW/Hero/EWHero.h",
+        "EntireWorld/Private/Hero/EWHeroData.cpp",
+        "EntireWorld/Public/EW/Hero/EWHeroData.h",
+        "EntireWorld/Public/EW/Hero/EWPlayerData.h"
       ],
       "related": [
         "DP-ORDERS"
@@ -54,12 +54,12 @@
         "failure": "없는 아이템 또는 가득 찬 슬롯에는 장비와 대기시간을 바꾸지 않는다"
       },
       "implementation": [
-        "brain_in_a_vat/Private/Hero/BVHeroInventory.cpp#ABVHero::EquipItem",
-        "brain_in_a_vat/Private/Hero/BVItemActor.cpp",
-        "brain_in_a_vat/Public/EW/Hero/BVItemActor.h",
-        "brain_in_a_vat/Private/Hero/BVItemData.cpp",
-        "brain_in_a_vat/Public/EW/Hero/BVItemData.h",
-        "brain_in_a_vat/Private/Hero/BVHeroInventory.cpp#ABVHero::PurchaseItem"
+        "EntireWorld/Private/Hero/EWHeroInventory.cpp#AEWHero::EquipItem",
+        "EntireWorld/Private/Hero/EWItemActor.cpp",
+        "EntireWorld/Public/EW/Hero/EWItemActor.h",
+        "EntireWorld/Private/Hero/EWItemData.cpp",
+        "EntireWorld/Public/EW/Hero/EWItemData.h",
+        "EntireWorld/Private/Hero/EWHeroInventory.cpp#AEWHero::PurchaseItem"
       ]
     },
     {
@@ -78,7 +78,7 @@
         "failure": "같은 진영에는 자동 사격하지 않는다"
       },
       "implementation": [
-        "brain_in_a_vat/Private/Hero/BVHeroCombat.cpp#ABVHero::AutoFire"
+        "EntireWorld/Private/Hero/EWHeroCombat.cpp#AEWHero::AutoFire"
       ]
     }
   ]

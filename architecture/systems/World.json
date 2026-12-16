@@ -10,7 +10,7 @@
     "Run"
   ],
   "exports": [
-    "BVWorldTimeManager.h"
+    "EWWorldTimeManager.h"
   ],
   "decisions": [
     {
@@ -24,10 +24,10 @@
         "failure": "조명이 연결되지 않으면 해당 조명의 갱신을 생략한다"
       },
       "implementation": [
-        "brain_in_a_vat/Private/World/BVDayNightCycle.cpp",
-        "brain_in_a_vat/Public/EW/World/BVDayNightCycle.h",
-        "brain_in_a_vat/Private/World/BVWorldTimeManager.cpp#ABVWorldTimeManager::Tick",
-        "brain_in_a_vat/Public/EW/World/BVWorldTimeManager.h"
+        "EntireWorld/Private/World/EWDayNightCycle.cpp",
+        "EntireWorld/Public/EW/World/EWDayNightCycle.h",
+        "EntireWorld/Private/World/EWWorldTimeManager.cpp#AEWWorldTimeManager::Tick",
+        "EntireWorld/Public/EW/World/EWWorldTimeManager.h"
       ]
     },
     {
@@ -46,10 +46,10 @@
         "failure": "수비대를 격파하기 전에는 자원을 지급하지 않는다"
       },
       "implementation": [
-        "brain_in_a_vat/Private/World/BVResourceSite.cpp#ABVResourceSite::Interact",
-        "brain_in_a_vat/Public/EW/World/BVResourceSite.h",
-        "brain_in_a_vat/Private/World/BVResourceSiteData.cpp",
-        "brain_in_a_vat/Public/EW/World/BVResourceSiteData.h"
+        "EntireWorld/Private/World/EWResourceSite.cpp#AEWResourceSite::Interact",
+        "EntireWorld/Public/EW/World/EWResourceSite.h",
+        "EntireWorld/Private/World/EWResourceSiteData.cpp",
+        "EntireWorld/Public/EW/World/EWResourceSiteData.h"
       ]
     }
   ]

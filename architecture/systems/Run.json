@@ -12,8 +12,8 @@
     "Forces"
   ],
   "exports": [
-    "BVRunDataTypes.h",
-    "BVRunStateSubsystem.h"
+    "EWRunDataTypes.h",
+    "EWRunStateSubsystem.h"
   ],
   "decisions": [
     {
@@ -34,10 +34,10 @@
         "automated": true
       },
       "implementation": [
-        "brain_in_a_vat/Private/Run/BVRunStateSubsystem.cpp#UBVRunStateSubsystem::ResetRunState",
-        "brain_in_a_vat/Public/EW/Run/BVRunStateSubsystem.h",
-        "brain_in_a_vat/Private/Run/BVRunDataBlueprintLibrary.cpp",
-        "brain_in_a_vat/Public/EW/Run/BVRunDataBlueprintLibrary.h"
+        "EntireWorld/Private/Run/EWRunStateSubsystem.cpp#UEWRunStateSubsystem::ResetRunState",
+        "EntireWorld/Public/EW/Run/EWRunStateSubsystem.h",
+        "EntireWorld/Private/Run/EWRunDataBlueprintLibrary.cpp",
+        "EntireWorld/Public/EW/Run/EWRunDataBlueprintLibrary.h"
       ]
     },
     {
@@ -56,11 +56,11 @@
         "automated": true
       },
       "implementation": [
-        "brain_in_a_vat/Private/Run/BVRunDataTypes.cpp#FBVResourceInventory::TrySpend",
-        "brain_in_a_vat/Public/EW/Run/BVRunDataTypes.h",
-        "brain_in_a_vat/Private/Run/BVRunEconomy.cpp#UBVRunStateSubsystem::TrySpendResources",
-        "brain_in_a_vat/Public/EW/Run/BVSettlement.h",
-        "brain_in_a_vat/Private/Run/BVRunEconomy.cpp#UBVRunStateSubsystem::TryPurchase"
+        "EntireWorld/Private/Run/EWRunDataTypes.cpp#FEWResourceInventory::TrySpend",
+        "EntireWorld/Public/EW/Run/EWRunDataTypes.h",
+        "EntireWorld/Private/Run/EWRunEconomy.cpp#UEWRunStateSubsystem::TrySpendResources",
+        "EntireWorld/Public/EW/Run/EWSettlement.h",
+        "EntireWorld/Private/Run/EWRunEconomy.cpp#UEWRunStateSubsystem::TryPurchase"
       ]
     },
     {
@@ -77,8 +77,8 @@
         "failure": "수량 초과 또는 부족이면 기존 명부를 유지한다"
       },
       "implementation": [
-        "brain_in_a_vat/Private/Run/BVArmyRoster.cpp#FBVArmyRoster::AddStack",
-        "brain_in_a_vat/Private/Run/BVRunArmy.cpp#UBVRunStateSubsystem::AddUnitStack"
+        "EntireWorld/Private/Run/EWArmyRoster.cpp#FEWArmyRoster::AddStack",
+        "EntireWorld/Private/Run/EWRunArmy.cpp#UEWRunStateSubsystem::AddUnitStack"
       ]
     },
     {
@@ -96,9 +96,9 @@
         "automated": true
       },
       "implementation": [
-        "brain_in_a_vat/Private/Run/BVRunBattle.cpp#UBVRunStateSubsystem::ApplyLastBattleResultToRunState",
-        "brain_in_a_vat/Public/EW/Run/BVSettlement.h",
-        "brain_in_a_vat/Private/Run/BVRunBattle.cpp#UBVRunStateSubsystem::SetLastBattleResult"
+        "EntireWorld/Private/Run/EWRunBattle.cpp#UEWRunStateSubsystem::ApplyLastBattleResultToRunState",
+        "EntireWorld/Public/EW/Run/EWSettlement.h",
+        "EntireWorld/Private/Run/EWRunBattle.cpp#UEWRunStateSubsystem::SetLastBattleResult"
       ]
     },
     {
@@ -116,7 +116,7 @@
         "automated": true
       },
       "implementation": [
-        "brain_in_a_vat/Private/Run/BVRunWaves.cpp#UBVRunStateSubsystem::ConsumeWaveTime"
+        "EntireWorld/Private/Run/EWRunWaves.cpp#UEWRunStateSubsystem::ConsumeWaveTime"
       ]
     }
   ]
