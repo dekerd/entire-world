@@ -40,7 +40,8 @@
         "DP-WALLET"
       ],
       "tests": [
-        "EntireWorld.Run.SharedWallet"
+        "EntireWorld.Run.SharedWallet",
+        "EntireWorld.Run.Purchase"
       ]
     },
     {
@@ -62,7 +63,7 @@
       "parent": "FR-ARMY",
       "requirement": "전투 중 들어온 증원은 남고 참전 병력의 손실과 보상만 한 번 반영된다",
       "dp": "DP-LOSSES",
-      "choice": "참전 기록에서 사망 수를 집계하고 손실·보상의 적용 여부를 따로 기록한다",
+      "choice": "전투 결과를 한 번만 등록하고 참전 손실과 보상의 적용을 각각 기록한다",
       "implementation": [
         "brain_in_a_vat/Private/Run/BVRunBattle.cpp#UBVRunStateSubsystem::ApplyLastBattleResultToRunState"
       ],

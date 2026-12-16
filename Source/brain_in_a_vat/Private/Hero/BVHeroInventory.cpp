@@ -1,3 +1,4 @@
+#include "EW/Economy/BVPlayerState.h"
 #include "EW/Hero/BVHero.h"
 #include "EW/Orders/BVPlayerController.h"
 #include "Components/PrimitiveComponent.h"
@@ -77,4 +78,10 @@ bool ABVHero::AddItemToInventory(class UBVItemData* ItemData)
 	OnInventoryUpdated.Broadcast();
 
 	return true;
+}
+
+bool ABVHero::PurchaseItem(UBVItemData* Item, ABVPlayerState* Buyer)
+{
+	return IsValid(Item) && IsValid(Buyer) && Buyer->TryPurchase(Item->ItemPrice,
+		[this, Item] { return AddItemToInventory(Item); });
 }

@@ -23,6 +23,7 @@ void UBVRunStateSubsystem::ResetRunState()
 	CurrentWaveIndex = FMath::Max(1, InitialWaveIndex);
 	WaveTimeRemaining = FMath::Max(0.0f, DefaultWaveIntervalSeconds);
 	ClearWorldMapReturnState();
+	PendingBattles.Reset();
 	ClearLastBattleResult();
 	PublishGold(OldGold);
 }

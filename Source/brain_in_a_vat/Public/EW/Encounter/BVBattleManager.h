@@ -3,7 +3,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
 #include "EW/Encounter/BVBattleSpawnPoint.h"
-#include "EW/Run/BVRunDataTypes.h"
+#include "EW/Run/BVRunStateSubsystem.h"
 #include "BVBattleManager.generated.h"
 
 class ABVUnitBase;
@@ -28,6 +28,10 @@ class BRAIN_IN_A_VAT_API ABVBattleManager : public AActor
 
 public:
 	ABVBattleManager();
+
+private:
+	UPROPERTY(Transient)
+	FBVRunBattleResult PendingResult;
 
 protected:
 	virtual void BeginPlay() override;

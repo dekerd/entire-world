@@ -51,7 +51,7 @@ void ABVBattleManager::Tick(float DeltaSeconds)
 
 bool ABVBattleManager::StartBattle(UBVEncounterData* EncounterData)
 {
-	if (!EncounterData)
+	if (bBattleRunning || !EncounterData)
 	{
 		return false;
 	}
@@ -63,6 +63,7 @@ bool ABVBattleManager::StartBattle(UBVEncounterData* EncounterData)
 		return false;
 	}
 
+	PendingResult = RunState->BeginBattleResult();
 	ActiveEncounterData = EncounterData;
 	PlayerUnitRecords.Reset();
 	EnemyUnits.Reset();
@@ -89,7 +90,7 @@ void ABVBattleManager::EndBattle(bool bVictory)
 	{
 		if (UBVRunStateSubsystem* RunState = GameInstance->GetSubsystem<UBVRunStateSubsystem>())
 		{
-			FBVRunBattleResult Result;
+			FBVRunBattleResult Result = PendingResult;
 			Result.EncounterId = ActiveEncounterData ? ActiveEncounterData->EncounterId : NAME_None;
 			Result.bVictory = bVictory;
 			Result.WaveIndex = ActiveEncounterData ? ActiveEncounterData->WaveIndex : RunState->GetCurrentWaveIndex();

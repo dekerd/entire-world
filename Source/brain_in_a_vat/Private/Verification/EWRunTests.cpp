@@ -42,7 +42,7 @@ bool FEWReinforcements::RunTest(const FString& Parameters)
 	Stack.UnitClass = ABVUnitBase::StaticClass();
 	Stack.Count = 3;
 	State->AddUnitStack(Stack);
-	FBVRunBattleResult Result;
+	FBVRunBattleResult Result = State->BeginBattleResult();
 	Result.bHasCasualtyReport = true;
 	Stack.Count = 1;
 	Result.Casualties.AddStack(Stack);
@@ -55,9 +55,24 @@ bool FEWReinforcements::RunTest(const FString& Parameters)
 	State->ApplyLastBattleResultToRunState(true, false);
 	State->ApplyLastBattleResultToRunState(true, true);
 	State->ApplyLastBattleResultToRunState(true, true);
+	State->SetLastBattleResult(Result);
+	State->ApplyLastBattleResultToRunState();
+	State->ClearLastBattleResult();
+	State->SetLastBattleResult(Result);
+	State->ApplyLastBattleResultToRunState();
 	TestEqual(TEXT("3 deployed + 2 later - 1 loss"), State->GetTotalUnitCount(), 4);
 	TestEqual(TEXT("Pay once"), State->GetResourceAmount(EBVResourceType::Gold), 10);
+	FBVRunBattleResult Next = State->BeginBattleResult();
+	Next.bHasCasualtyReport = true;
+	Next.RewardResources = Result.RewardResources;
+	State->SetLastBattleResult(Next);
+	State->ApplyLastBattleResultToRunState();
+	State->SetLastBattleResult(Result);
+	State->ApplyLastBattleResultToRunState();
+	TestEqual(TEXT("New battle and late replay"), State->GetResourceAmount(EBVResourceType::Gold), 20);
+	FBVRunBattleResult Interrupted = State->BeginBattleResult();
 	State->ResetRunState();
+	State->SetLastBattleResult(Interrupted);
 	TestFalse(TEXT("No stale result"), State->HasLastBattleResult());
 	TestEqual(TEXT("Empty after reset"), State->GetTotalUnitCount(), 0);
 	return true;
@@ -76,6 +91,32 @@ bool FEWProduction::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Retained remainder"), Progress, 2.f);
 	TestEqual(TEXT("Exact boundary"), EW::Production::Advance(Progress, 3.f, 5.f), 1);
 	TestEqual(TEXT("New cycle"), Progress, 0.f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FEWPurchase, "EntireWorld.Run.Purchase",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FEWPurchase::RunTest(const FString& Parameters)
+{
+	UBVRunStateSubsystem* State = NewObject<UBVRunStateSubsystem>(NewObject<UGameInstance>());
+	State->InitializeGold(100);
+	int32 Deliveries = 0, Notifications = 0;
+	State->OnGoldChanged().AddLambda([&](int32) { ++Notifications; });
+	auto Deliver = [&] { ++Deliveries; return true; };
+	TestFalse(TEXT("Insufficient"), State->TryPurchase(101, Deliver));
+	TestFalse(TEXT("Negative price"), State->TryPurchase(-1, Deliver));
+	TestFalse(TEXT("Site creation failed"), State->TryPurchase(60, [] { return false; }));
+	TestEqual(TEXT("No debit"), State->GetResourceAmount(EBVResourceType::Gold), 100);
+	TestEqual(TEXT("No transient wallet event"), Notifications, 0);
+	TestTrue(TEXT("Site created"), State->TryPurchase(60, [&]
+	{
+		TestFalse(TEXT("Nested confirmation"), State->TryPurchase(1, Deliver));
+		return Deliver();
+	}));
+	TestEqual(TEXT("Exactly one delivery"), Deliveries, 1);
+	TestEqual(TEXT("One debit"), State->GetResourceAmount(EBVResourceType::Gold), 40);
+	TestEqual(TEXT("One event"), Notifications, 1);
 	return true;
 }
 #endif

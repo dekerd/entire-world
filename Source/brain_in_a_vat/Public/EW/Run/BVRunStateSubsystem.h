@@ -13,6 +13,13 @@ struct BRAIN_IN_A_VAT_API FBVRunBattleResult
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Battle Result")
 	FName EncounterId = NAME_None;
 
+private:
+	friend class UBVRunStateSubsystem;
+	UPROPERTY()
+	FGuid BattleInstanceId;
+
+public:
+
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Battle Result")
 	bool bVictory = false;
 
@@ -44,6 +51,7 @@ class BRAIN_IN_A_VAT_API UBVRunStateSubsystem : public UGameInstanceSubsystem
 	GENERATED_BODY()
 
 public:
+	bool TryPurchase(int32 GoldCost, TFunctionRef<bool()> Deliver);
 	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
 	virtual void Deinitialize() override;
 
@@ -133,6 +141,9 @@ public:
 	void ClearWorldMapReturnState();
 
 	UFUNCTION(BlueprintCallable, Category = "BV|Run State|Battle")
+	FBVRunBattleResult BeginBattleResult();
+
+	UFUNCTION(BlueprintCallable, Category = "BV|Run State|Battle")
 	void SetLastBattleResult(const FBVRunBattleResult& BattleResult);
 
 	UFUNCTION(BlueprintPure, Category = "BV|Run State|Battle")
@@ -157,6 +168,8 @@ protected:
 private:
 	FBVGoldChanged GoldChanged;
 	bool bGoldInitialized = false;
+	TSet<FGuid> PendingBattles;
+	bool bPurchaseActive = false;
 	bool bArmyApplied = false;
 	bool bRewardsApplied = false;
 	void PublishGold(int32 Previous);

@@ -41,7 +41,7 @@ void UBVShopSlotWidget::NativeConstruct()
 	if (ItemButton)
 	{
 		// Bind the click event
-		ItemButton->OnClicked.AddDynamic(this, &UBVShopSlotWidget::OnItemButtonClicked);
+		ItemButton->OnClicked.AddUniqueDynamic(this, &UBVShopSlotWidget::OnItemButtonClicked);
 	}
 }
 
@@ -55,18 +55,8 @@ void UBVShopSlotWidget::OnItemButtonClicked()
 	ABVPlayerState* PS = PC->GetPlayerState<ABVPlayerState>();
 	ABVHero* Character = PC->HeroCharacter;
 
-	if (PS && Character)
+	if (PS && Character && !Character->PurchaseItem(ItemData, PS))
 	{
-		if (PS->TrySpendGold(ItemData->ItemPrice))
-		{
-			Character->AddItemToInventory(ItemData);
-		}
-		else
-		{
-			if (ABVPlayerController* BVPC = Cast<ABVPlayerController>(GetOwningPlayer()))
-			{
-				BVPC->PlayAnnouncerVoice(EBVAnnouncerEvent::NotEnoughGold);
-			}
-		}
+		PC->PlayAnnouncerVoice(EBVAnnouncerEvent::NotEnoughGold);
 	}
 }

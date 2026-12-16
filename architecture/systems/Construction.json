@@ -6,6 +6,7 @@
     "City",
     "Combat",
     "Contracts",
+    "Economy",
     "Feedback",
     "Forces",
     "Navigation",
@@ -18,9 +19,9 @@
       "parent": "FR-GROWTH",
       "requirement": "허용되는 위치에 건물을 건설한다",
       "dp": "DP-BUILD",
-      "choice": "배치 미리보기와 공사 현장을 구분하고 도시 경계를 검사한다",
+      "choice": "착공 시 소유권과 위치를 재검증하고 공사 현장 생성과 결제를 한 번에 처리한다",
       "implementation": [
-        "brain_in_a_vat/Private/Construction/BVBuildingConstructionComponent.cpp#UBVBuildingConstructionComponent::Configure",
+        "brain_in_a_vat/Private/Construction/BVBuildingConstructionComponent.cpp#UBVBuildingConstructionComponent::ConfirmBuild",
         "brain_in_a_vat/Public/EW/Construction/BVBuildingConstructionComponent.h",
         "brain_in_a_vat/Private/Construction/BVBuildingGhost.cpp",
         "brain_in_a_vat/Public/EW/Construction/BVBuildingGhost.h",
@@ -28,6 +29,12 @@
         "brain_in_a_vat/Public/EW/Construction/BVConstructionSite.h",
         "brain_in_a_vat/Public/EW/Construction/BVBuildingCatalog.h",
         "brain_in_a_vat/Public/EW/Construction/BuildingMenuData.h"
+      ],
+      "tests": [
+        "EntireWorld.Run.Purchase"
+      ],
+      "related": [
+        "DP-PAY"
       ]
     },
     {

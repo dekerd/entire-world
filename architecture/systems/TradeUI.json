@@ -29,7 +29,11 @@
       ],
       "related": [
         "DP-WALLET",
-        "DP-EQUIP"
+        "DP-EQUIP",
+        "DP-PAY"
+      ],
+      "tests": [
+        "EntireWorld.Run.Purchase"
       ]
     }
   ]

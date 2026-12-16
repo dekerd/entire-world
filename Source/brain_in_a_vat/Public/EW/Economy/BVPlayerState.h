@@ -16,6 +16,7 @@ class BRAIN_IN_A_VAT_API ABVPlayerState : public APlayerState
 {
 	GENERATED_BODY()
 public:
+	bool TryPurchase(int32 GoldCost, TFunctionRef<bool()> Deliver);
 	ABVPlayerState();
 
 	virtual void BeginPlay() override;

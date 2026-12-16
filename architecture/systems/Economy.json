@@ -20,7 +20,8 @@
         "DP-PAY"
       ],
       "tests": [
-        "EntireWorld.Run.SharedWallet"
+        "EntireWorld.Run.SharedWallet",
+        "EntireWorld.Run.Purchase"
       ]
     }
   ]

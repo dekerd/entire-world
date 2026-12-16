@@ -3,7 +3,6 @@
 
 #include "EW/CityUI/BVConstructionMenuSlotWidget.h"
 #include "EW/Orders/BVPlayerController.h"
-#include "EW/Economy/BVPlayerState.h"
 #include "EW/Construction/BVBuildingBase.h"
 #include "EW/City/BVCityBase.h"
 #include "Components/Button.h"
@@ -11,7 +10,6 @@
 #include "Components/TextBlock.h"
 #include "EW/Construction/BVBuildingData.h"
 
-class ABVPlayerState;
 
 void UBVConstructionMenuSlotWidget::InitSlot(UBVBuildingData* InData)
 {
@@ -45,7 +43,7 @@ void UBVConstructionMenuSlotWidget::NativeConstruct()
 
 	if (BuildButton)
 	{
-		BuildButton->OnClicked.AddDynamic(this, &UBVConstructionMenuSlotWidget::OnButtonClicked);
+		BuildButton->OnClicked.AddUniqueDynamic(this, &UBVConstructionMenuSlotWidget::OnButtonClicked);
 	}
 }
 
@@ -56,25 +54,8 @@ void UBVConstructionMenuSlotWidget::OnButtonClicked()
 	ABVPlayerController* PC = Cast<ABVPlayerController>(GetOwningPlayer());
 	if (!PC) return;
 
-	ABVPlayerState* PS = PC->GetPlayerState<ABVPlayerState>();
-	if (!PS) return;
-
-	ABVBuildingBase* BuildingCDO = BuildingClass->GetDefaultObject<ABVBuildingBase>();
-	if (!BuildingCDO) return;
-
-	// City-only 빌드: OwningCity가 없으면 이 슬롯은 동작하지 않는다.
-	// (Hero 주도 빌드 경로는 제거됨 — 글로벌 카탈로그를 쓰던 슬롯은 이 체크로 차단된다.)
-	ABVCityBase* City = OwningCity.Get();
-	if (!City)
+	if (ABVCityBase* City = OwningCity.Get())
 	{
-		return;
+		PC->EnterCityBuildMode(City, BuildingClass, SlotData->ConstructionTime);
 	}
-
-	if (!PS->TrySpendGold(SlotData->ConstructionCost))
-	{
-		PC->PlayAnnouncerVoice(EBVAnnouncerEvent::NotEnoughGold);
-		return;
-	}
-
-	PC->EnterCityBuildMode(City, BuildingClass, SlotData->ConstructionTime);
 }

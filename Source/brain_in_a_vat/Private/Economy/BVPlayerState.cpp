@@ -61,3 +61,9 @@ void ABVPlayerState::AddRewards(int32 InGold, float InExp)
 		State->AddResource(EBVResourceType::Gold, InGold);
 	}
 }
+
+bool ABVPlayerState::TryPurchase(int32 GoldCost, TFunctionRef<bool()> Deliver)
+{
+	UBVRunStateSubsystem* State = Run();
+	return State && State->TryPurchase(GoldCost, Deliver);
+}

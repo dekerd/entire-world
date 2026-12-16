@@ -7,7 +7,6 @@
     "Combat",
     "Construction",
     "Contracts",
-    "Economy",
     "Forces",
     "Hud",
     "Orders"
@@ -33,7 +32,7 @@
       "parent": "FR-GROWTH",
       "requirement": "건설 메뉴에서 건물을 선택한다",
       "dp": "DP-BUILDUI",
-      "choice": "선택 가능한 건물 슬롯이 비용 지불과 건설 모드 진입을 요청한다",
+      "choice": "도시가 제공하는 건물의 배치 미리보기만 요청한다",
       "implementation": [
         "brain_in_a_vat/Private/CityUI/BVConstructionMenuSlotWidget.cpp#UBVConstructionMenuSlotWidget::OnButtonClicked",
         "brain_in_a_vat/Public/EW/CityUI/BVConstructionMenuSlotWidget.h",

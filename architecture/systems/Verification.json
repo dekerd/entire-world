@@ -19,7 +19,8 @@
       "implementation": [
         "brain_in_a_vat/Private/Verification/EWRunTests.cpp#FEWSharedWallet::RunTest",
         "brain_in_a_vat/Private/Verification/EWRunTests.cpp#FEWReinforcements::RunTest",
-        "brain_in_a_vat/Private/Verification/EWRunTests.cpp#FEWProduction::RunTest"
+        "brain_in_a_vat/Private/Verification/EWRunTests.cpp#FEWProduction::RunTest",
+        "brain_in_a_vat/Private/Verification/EWRunTests.cpp#FEWPurchase::RunTest"
       ]
     },
     {

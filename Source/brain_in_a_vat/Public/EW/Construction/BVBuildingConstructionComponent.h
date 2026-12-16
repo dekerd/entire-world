@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
@@ -39,6 +39,7 @@ public:
 	void ClearBuildClickConsumed();
 
 private:
+	bool bConfirming = false;
 	bool BeginPlacement(ABVPlayerController* Controller, ABVCityBase* City, TSubclassOf<ABVBuildingBase> BuildingClass, float ConstructionTime);
 	bool SpawnGhostForBuilding(UWorld* World, TSubclassOf<ABVBuildingBase> BuildingClass);
 	bool ResolveBuildLocation(ABVPlayerController* Controller, FVector& OutLocation) const;

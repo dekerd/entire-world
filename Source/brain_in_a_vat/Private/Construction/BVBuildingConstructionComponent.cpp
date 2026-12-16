@@ -5,6 +5,7 @@
 #include "EW/Construction/BVConstructionSite.h"
 #include "EW/City/BVCityBase.h"
 #include "EW/Orders/BVPlayerController.h"
+#include "EW/Economy/BVPlayerState.h"
 #include "Components/StaticMeshComponent.h"
 #include "EW/Construction/BVBuildingData.h"
 #include "EnhancedInputSubsystems.h"
@@ -33,7 +34,7 @@ void UBVBuildingConstructionComponent::Configure(UInputMappingContext* InBuildMa
 
 bool UBVBuildingConstructionComponent::BeginCityBuildMode(ABVPlayerController* Controller, ABVCityBase* City, TSubclassOf<ABVBuildingBase> BuildingClass, float ConstructionTime)
 {
-	if (!Controller || !City || !BuildingClass)
+	if (bConfirming || !Controller || !IsValid(City) || !BuildingClass)
 	{
 		return false;
 	}
@@ -44,7 +45,7 @@ bool UBVBuildingConstructionComponent::BeginCityBuildMode(ABVPlayerController* C
 		return false;
 	}
 
-	if (City->BuildableBuildings.Num() > 0 && !City->BuildableBuildings.Contains(BuildingClass))
+	if (!City->BuildableBuildings.Contains(BuildingClass))
 	{
 		UE_LOG(LogBVConstruction, Warning, TEXT("City %s cannot build %s"), *GetNameSafe(City), *GetNameSafe(BuildingClass));
 		return false;
@@ -137,6 +138,8 @@ bool UBVBuildingConstructionComponent::ConfirmBuild(ABVPlayerController* Control
 {
 	OutConstructionSite = nullptr;
 	OutCityToReselect = nullptr;
+	if (bConfirming || !bIsConstructionMode || !IsValid(Controller)) return false;
+	TGuardValue<bool> Guard(bConfirming, true);
 
 	UWorld* World = Controller ? Controller->GetWorld() : nullptr;
 	if (World && BuildModeEnterTime > 0.f && World->GetTimeSeconds() - BuildModeEnterTime < 0.10f)
@@ -166,10 +169,26 @@ bool UBVBuildingConstructionComponent::ConfirmBuild(ABVPlayerController* Control
 	const TSubclassOf<ABVBuildingBase> BuildingClass = CurrentBuildingClass;
 	const float ConstructionTime = PendingConstructionTime;
 
-	OutConstructionSite = SpawnConstructionSite(World, BuildLocation, BuildingClass, TeamId, ConstructionTime);
-	if (!OutConstructionSite)
+	ABVPlayerState* Buyer = Controller->GetPlayerState<ABVPlayerState>();
+	const ABVBuildingBase* Defaults = BuildingClass->GetDefaultObject<ABVBuildingBase>();
+	const UBVBuildingData* Data = Defaults ? Defaults->BuildingData.Get() : nullptr;
+	if (!IsValid(Buyer) || !IsValid(Data) || !IsValid(BuildCity) ||
+		BuildCity->GetGenericTeamId() != TeamId || !BuildCity->BuildableBuildings.Contains(BuildingClass))
 	{
-		UE_LOG(LogBVConstruction, Warning, TEXT("Failed to spawn construction site for %s"), *GetNameSafe(BuildingClass));
+		MarkBuildClickConsumed(World);
+		Cancel(Controller);
+		return false;
+	}
+
+	const int32 Price = Data->ConstructionCost;
+	const bool bPurchased = Buyer->TryPurchase(Price, [&]
+	{
+		OutConstructionSite = SpawnConstructionSite(World, BuildLocation, BuildingClass, TeamId, ConstructionTime);
+		return IsValid(OutConstructionSite);
+	});
+	if (!bPurchased)
+	{
+		if (Buyer->GetGold() < Price) Controller->PlayAnnouncerVoice(EBVAnnouncerEvent::NotEnoughGold);
 		MarkBuildClickConsumed(World);
 		Cancel(Controller);
 		return false;
