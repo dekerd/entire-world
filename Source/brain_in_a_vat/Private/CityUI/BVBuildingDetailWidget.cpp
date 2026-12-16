@@ -2,6 +2,7 @@
 
 
 #include "EW/CityUI/BVBuildingDetailWidget.h"
+#include "EW/Hud/BVWidgetVisibility.h"
 
 #include "Components/Image.h"
 #include "Components/ProgressBar.h"
@@ -14,14 +15,6 @@
 #include "GenericTeamAgentInterface.h"
 #include "Kismet/GameplayStatics.h"
 
-namespace
-{
-	static void SetWidgetCollapsed(UWidget* W, bool bCollapsed)
-	{
-		if (!W) return;
-		W->SetVisibility(bCollapsed ? ESlateVisibility::Collapsed : ESlateVisibility::Visible);
-	}
-}
 
 void UBVBuildingDetailWidget::SetFromBuilding(ABVBuildingBase* InBuilding)
 {
@@ -42,9 +35,9 @@ void UBVBuildingDetailWidget::SetFromBuilding(ABVBuildingBase* InBuilding)
 		if (DescriptionText)     { DescriptionText->SetText(FText::GetEmpty()); }
 		if (HealthText)          { HealthText->SetText(FText::GetEmpty()); }
 		if (HealthBar)           { HealthBar->SetPercent(0.f); }
-		SetWidgetCollapsed(SpawnUnitIconImage, true);
-		SetWidgetCollapsed(SpawnUnitNameText, true);
-		SetWidgetCollapsed(RespawnProgressBar, true);
+		EW::UI::SetCollapsed(SpawnUnitIconImage, true);
+		EW::UI::SetCollapsed(SpawnUnitNameText, true);
+		EW::UI::SetCollapsed(RespawnProgressBar, true);
 		return;
 	}
 
@@ -131,16 +124,16 @@ void UBVBuildingDetailWidget::SetFromBuilding(ABVBuildingBase* InBuilding)
 
 	if (!bHasSpawnUnit)
 	{
-		SetWidgetCollapsed(SpawnUnitIconImage, true);
-		SetWidgetCollapsed(SpawnUnitNameText, true);
-		SetWidgetCollapsed(RespawnProgressBar, true);
+		EW::UI::SetCollapsed(SpawnUnitIconImage, true);
+		EW::UI::SetCollapsed(SpawnUnitNameText, true);
+		EW::UI::SetCollapsed(RespawnProgressBar, true);
 		return;
 	}
 
 	// 스폰 유닛 존재 → 관련 위젯 표시
-	SetWidgetCollapsed(SpawnUnitIconImage, false);
-	SetWidgetCollapsed(SpawnUnitNameText, false);
-	SetWidgetCollapsed(RespawnProgressBar, false);
+	EW::UI::SetCollapsed(SpawnUnitIconImage, false);
+	EW::UI::SetCollapsed(SpawnUnitNameText, false);
+	EW::UI::SetCollapsed(RespawnProgressBar, false);
 
 	if (SpawnUnitIconImage)
 	{

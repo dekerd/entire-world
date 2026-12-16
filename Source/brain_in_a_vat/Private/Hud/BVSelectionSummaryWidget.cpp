@@ -2,6 +2,7 @@
 
 
 #include "EW/Hud/BVSelectionSummaryWidget.h"
+#include "EW/Hud/BVWidgetVisibility.h"
 
 #include "EW/City/BVCityBase.h"
 #include "EW/Construction/BVBuildingBase.h"
@@ -23,11 +24,6 @@
 
 namespace
 {
-	static void SetWidgetCollapsed(UWidget* Widget, bool bCollapsed)
-	{
-		if (!Widget) return;
-		Widget->SetVisibility(bCollapsed ? ESlateVisibility::Collapsed : ESlateVisibility::Visible);
-	}
 
 	static FText ActorFallbackName(const AActor* Actor)
 	{
@@ -164,10 +160,10 @@ void UBVSelectionSummaryWidget::SetFromActor(AActor* InActor)
 	if (DescriptionText)
 	{
 		DescriptionText->SetText(Description);
-		SetWidgetCollapsed(DescriptionText, Description.IsEmpty());
+		EW::UI::SetCollapsed(DescriptionText, Description.IsEmpty());
 	}
-	SetWidgetCollapsed(HealthBar, !bHasHealth);
-	SetWidgetCollapsed(HealthText, !bHasHealth);
+	EW::UI::SetCollapsed(HealthBar, !bHasHealth);
+	EW::UI::SetCollapsed(HealthText, !bHasHealth);
 
 	RefreshLiveStats();
 	SetVisibility(ESlateVisibility::Visible);

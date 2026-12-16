@@ -17,6 +17,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "EW/Combat/BVLaserBeamBase.h"
 #include "Particles/ParticleSystem.h"
+#include "CascadeFunctionLibrary.h"
 #include "EW/Combat/BVProjectileData.h"
 #include "NiagaraComponent.h"
 #include "NiagaraFunctionLibrary.h"
@@ -195,7 +196,7 @@ void ABVProjectileBase::SpawnHitVFX(AActor* HitActor, const FHitResult* SurfaceH
 	}
 	else if (HitEffect)
 	{
-		UGameplayStatics::SpawnEmitterAtLocation(
+		UCascadeFunctionLibrary::SpawnEmitterAtLocation(
 			GetWorld(), HitEffect, SpawnLoc, SpawnRot);
 	}
 }
@@ -397,4 +398,3 @@ void ABVProjectileBase::OnCollisionHit(UPrimitiveComponent* HitComponent, AActor
 
 	Destroy();
 }
-

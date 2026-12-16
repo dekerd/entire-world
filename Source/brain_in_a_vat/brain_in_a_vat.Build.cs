@@ -1,4 +1,4 @@
-﻿// Copyright Epic Games, Inc. All Rights Reserved.
+// Copyright Epic Games, Inc. All Rights Reserved.
 
 using UnrealBuildTool;
 
@@ -12,7 +12,7 @@ public class brain_in_a_vat : ModuleRules
 			"Core", "CoreUObject", "Engine", "InputCore",
 			"EnhancedInput", "NavigationSystem", "AIModule",
 			"GameplayTasks", "GameplayAbilities", "GameplayTags",
-			"UMG", "Niagara", "NiagaraCore",
+			"UMG", "Niagara", "NiagaraCore", "CascadeRuntime",
 			"DeveloperSettings", "Foliage"
 		});
 
