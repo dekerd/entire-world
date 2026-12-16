@@ -1,18 +1,29 @@
 {
   "system": "Hud",
   "name": "전략 화면",
-  "owns": "미니맵과 정보 패널의 표시",
+  "owns": [
+    "미니맵",
+    "정보 패널"
+  ],
   "uses": [
     "Camera",
     "City",
     "Combat",
-    "Construction",
     "Contracts",
     "Economy",
     "Forces",
     "Hero",
-    "Orders",
     "World"
+  ],
+  "exports": [
+    "BVGoldPopupWidget.h",
+    "BVHUDShortcutBarWidget.h",
+    "BVMainHUDWidget.h",
+    "BVMinimapWidget.h",
+    "BVSelectionSummaryWidget.h",
+    "BVTimeOfDayWidget.h",
+    "BVUnitDetailWidget.h",
+    "BVWidgetVisibility.h"
   ],
   "decisions": [
     {
@@ -21,6 +32,15 @@
       "requirement": "자원과 시간, 주요 명령을 한 화면에서 확인한다",
       "dp": "DP-HUD",
       "choice": "HUD에 시간, 잔액, 획득 알림, 단축키 위젯을 조합한다",
+      "related": [
+        "DP-WALLET",
+        "DP-DAY",
+        "DP-PANELS"
+      ],
+      "contract": {
+        "when": "화면이 생성되고 데이터가 연결된다",
+        "failure": "표시가 불가능해도 게임 상태를 변경하지 않는다"
+      },
       "implementation": [
         "brain_in_a_vat/Private/Hud/BVMainHUDWidget.cpp#UBVMainHUDWidget::NativeConstruct",
         "brain_in_a_vat/Public/EW/Hud/BVMainHUDWidget.h",
@@ -33,10 +53,6 @@
         "brain_in_a_vat/Private/Hud/BVGoldPopupWidget.cpp",
         "brain_in_a_vat/Public/EW/Hud/BVGoldPopupWidget.h",
         "brain_in_a_vat/Public/EW/Hud/BVWidgetVisibility.h#SetCollapsed"
-      ],
-      "related": [
-        "DP-WALLET",
-        "DP-DAY"
       ]
     },
     {
@@ -45,6 +61,15 @@
       "requirement": "미니맵과 현재 선택한 병력 정보를 확인한다",
       "dp": "DP-MAP",
       "choice": "지도와 부대의 읽기 결과를 별도 패널에 표시한다",
+      "related": [
+        "DP-SELECT",
+        "DP-FOG",
+        "DP-CAMERA"
+      ],
+      "contract": {
+        "when": "현재 월드와 지도 영역이 준비된다",
+        "failure": "선택이나 카메라 정보가 없으면 해당 표시를 생략한다"
+      },
       "implementation": [
         "brain_in_a_vat/Private/Hud/BVMinimapWidget.cpp#UBVMinimapWidget::NativeConstruct",
         "brain_in_a_vat/Public/EW/Hud/BVMinimapWidget.h",
@@ -52,9 +77,6 @@
         "brain_in_a_vat/Public/EW/Hud/BVSelectionSummaryWidget.h",
         "brain_in_a_vat/Private/Hud/BVUnitDetailWidget.cpp",
         "brain_in_a_vat/Public/EW/Hud/BVUnitDetailWidget.h"
-      ],
-      "related": [
-        "DP-SELECT"
       ]
     }
   ]

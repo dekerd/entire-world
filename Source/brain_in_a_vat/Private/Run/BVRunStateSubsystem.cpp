@@ -14,6 +14,7 @@ void UBVRunStateSubsystem::Deinitialize()
 	Super::Deinitialize();
 }
 
+// EW: DP-LIFETIME
 void UBVRunStateSubsystem::ResetRunState()
 {
 	const int32 OldGold = GetResourceAmount(EBVResourceType::Gold);
@@ -23,6 +24,7 @@ void UBVRunStateSubsystem::ResetRunState()
 	CurrentWaveIndex = FMath::Max(1, InitialWaveIndex);
 	WaveTimeRemaining = FMath::Max(0.0f, DefaultWaveIntervalSeconds);
 	ClearWorldMapReturnState();
+	PendingBattles.Reset();
 	ClearLastBattleResult();
 	PublishGold(OldGold);
 }

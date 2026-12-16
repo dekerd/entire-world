@@ -60,6 +60,7 @@ void ABVHabitat::SetProductionEnabled(bool bEnabled)
 	bProductionEnabled = bEnabled;
 }
 
+// EW: DP-POPULATION
 float ABVHabitat::GetEffectiveProductionCooldown() const
 {
 	if (!RecruitData)
@@ -87,6 +88,7 @@ void ABVHabitat::ProduceUnits(int32 ProductionCycles)
 	StoredUnitCount = static_cast<int32>(FMath::Min<int64>(MAX_int32, StoredUnitCount + Produced));
 }
 
+// EW: DP-RECRUIT
 bool ABVHabitat::ClaimProducedUnits()
 {
 	if (!RecruitData || StoredUnitCount <= 0)
@@ -113,12 +115,13 @@ bool ABVHabitat::ClaimProducedUnits()
 
 bool ABVHabitat::TryGrowPopulation()
 {
-	if (Population >= MaxPopulation)
+	if (bGrowing || Population >= MaxPopulation)
 	{
 		return false;
 	}
 
 	UBVRunStateSubsystem* RunState = GetRunStateSubsystem();
+	TGuardValue<bool> Guard(bGrowing, true);
 	if (!RunState || !RunState->TrySpendResources(PopulationGrowthCosts))
 	{
 		return false;

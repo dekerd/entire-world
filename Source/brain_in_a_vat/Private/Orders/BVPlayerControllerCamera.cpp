@@ -4,7 +4,7 @@
 #include "EW/Forces/BVUnitBase.h"
 #include "EW/Contracts/BVCollision.h"
 #include "EW/Hero/BVHero.h"
-#include "EW/Construction/BVBuildingBase.h"
+#include "EW/City/BVBuildingBase.h"
 #include "Components/BoxComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/ShapeComponent.h"
@@ -89,6 +89,7 @@ void ABVPlayerController::ClearCameraLock()
 	}
 }
 
+// EW: DP-FOCUS
 void ABVPlayerController::OnFocusLastCombatPressed()
 {
 	if (!bHasLastCombatLocation)
@@ -119,7 +120,7 @@ AActor* ABVPlayerController::GetCameraCenterTargetFromSelection() const
 	for (const TWeakObjectPtr<ABVUnitBase>& WeakUnit : SelectedUnits)
 	{
 		ABVUnitBase* Unit = WeakUnit.Get();
-		if (!IsValid(Unit) || Unit->bIsDead)
+		if (!IsValid(Unit) || Unit->IsUnitDead())
 		{
 			continue;
 		}
@@ -169,7 +170,7 @@ AActor* ABVPlayerController::GetCameraCenterTargetFromSelection() const
 
 	if (ABVUnitBase* Unit = DetailUnit.Get())
 	{
-		if (IsValid(Unit) && !Unit->bIsDead)
+		if (IsValid(Unit) && !Unit->IsUnitDead())
 		{
 			return Unit;
 		}

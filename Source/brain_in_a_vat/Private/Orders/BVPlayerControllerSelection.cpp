@@ -5,7 +5,7 @@
 #include "EW/Forces/BVUnitBase.h"
 #include "EW/Contracts/BVCollision.h"
 #include "EW/Hero/BVHero.h"
-#include "EW/Construction/BVBuildingBase.h"
+#include "EW/City/BVBuildingBase.h"
 #include "EW/Forces/BVNPCBase.h"
 #include "Components/BoxComponent.h"
 #include "Components/CapsuleComponent.h"
@@ -441,7 +441,7 @@ void ABVPlayerController::UpdateBoxHover()
 			IBVCombatTargetInterface::Execute_IsCombatTargetDestroyed(A)) return;
 		if (ABVUnitBase* Bot = Cast<ABVUnitBase>(A))
 		{
-			if (Bot->bIsDead) return;
+			if (Bot->IsUnitDead()) return;
 		}
 
 		// 아군만 선택 ? 팀이 없거나(NoTeam) 다른 팀이면 제외
@@ -536,6 +536,7 @@ void ABVPlayerController::ClearBoxSelection()
 	BoxSelectedActors.Reset();
 }
 
+// EW: DP-SELECT
 AActor* ABVPlayerController::ResolveBoxSelection(const TArray<TWeakObjectPtr<AActor>>& Candidates) const
 {
 	if (Candidates.Num() == 0) return nullptr;

@@ -11,6 +11,7 @@ void UBVRunStateSubsystem::ClearArmyRoster()
 	ArmyRoster.Clear();
 }
 
+// EW: DP-ROSTER
 int32 UBVRunStateSubsystem::AddUnitStack(const FBVUnitStack& UnitStack)
 {
 	return ArmyRoster.AddStack(UnitStack);

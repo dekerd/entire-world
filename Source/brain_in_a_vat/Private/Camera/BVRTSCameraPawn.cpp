@@ -3,7 +3,7 @@
 
 #include "EW/Camera/BVRTSCameraPawn.h"
 
-#include "EW/Orders/BVPlayerController.h"
+#include "EW/Contracts/BVPlayerPorts.h"
 #include "Camera/CameraComponent.h"
 #include "GameFramework/SpringArmComponent.h"
 
@@ -88,7 +88,7 @@ bool ABVRTSCameraPawn::HandleEdgePanning(float DeltaTime)
 	APlayerController* PC = Cast<APlayerController>(GetController());
 	if (!PC) return false;
 
-	const ABVPlayerController* BVPC = Cast<ABVPlayerController>(PC);
+	const IBVPlayerView* BVPC = Cast<IBVPlayerView>(PC);
 	const bool bShouldEdgeScroll = BVPC ? BVPC->IsEdgeScrollEnabled() : bEnableEdgeScroll;
 	if (!bShouldEdgeScroll)
 	{

@@ -44,15 +44,6 @@ int32 ABVPlayerState::GetGold() const
 	return State ? State->GetResourceAmount(EBVResourceType::Gold) : 0;
 }
 
-bool ABVPlayerState::TrySpendGold(int32 Cost)
-{
-	UBVRunStateSubsystem* State = Run();
-	FBVResourceCost Payment;
-	Payment.ResourceType = EBVResourceType::Gold;
-	Payment.Amount = Cost;
-	return State && State->TrySpendResources({Payment});
-}
-
 void ABVPlayerState::AddRewards(int32 InGold, float InExp)
 {
 	if (UBVRunStateSubsystem* State = Run())
@@ -60,4 +51,11 @@ void ABVPlayerState::AddRewards(int32 InGold, float InExp)
 		Experience += InExp;
 		State->AddResource(EBVResourceType::Gold, InGold);
 	}
+}
+
+// EW: DP-WALLET
+bool ABVPlayerState::TryPurchase(int32 GoldCost, TFunctionRef<bool()> Deliver)
+{
+	UBVRunStateSubsystem* State = Run();
+	return State && State->TryPurchase(GoldCost, Deliver);
 }

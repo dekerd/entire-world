@@ -1,9 +1,19 @@
 {
   "system": "Run",
   "name": "한 판의 상태",
-  "owns": "병력 명부, 공유 자원, 공세 시계, 전투 정산",
+  "owns": [
+    "병력 명부",
+    "공유 자원",
+    "공세 시계",
+    "전투 정산",
+    "귀환 위치"
+  ],
   "uses": [
     "Forces"
+  ],
+  "exports": [
+    "BVRunDataTypes.h",
+    "BVRunStateSubsystem.h"
   ],
   "decisions": [
     {
@@ -12,17 +22,22 @@
       "requirement": "전투 맵을 오갈 때 같은 판의 상태를 유지한다",
       "dp": "DP-LIFETIME",
       "choice": "GameInstance 서브시스템이 판의 수명과 귀환 위치를 소유한다",
-      "implementation": [
-        "brain_in_a_vat/Private/Run/BVRunStateSubsystem.cpp#UBVRunStateSubsystem::ResetRunState",
-        "brain_in_a_vat/Public/EW/Run/BVRunStateSubsystem.h",
-        "brain_in_a_vat/Private/Run/BVRunDataBlueprintLibrary.cpp",
-        "brain_in_a_vat/Public/EW/Run/BVRunDataBlueprintLibrary.h"
-      ],
       "related": [
         "DP-TRAVEL"
       ],
       "tests": [
         "EntireWorld.Run.SharedWallet"
+      ],
+      "contract": {
+        "when": "한 판 안에서 전투 맵을 오간다",
+        "failure": "판을 초기화하면 귀환 위치와 미정산 결과를 폐기한다",
+        "automated": true
+      },
+      "implementation": [
+        "brain_in_a_vat/Private/Run/BVRunStateSubsystem.cpp#UBVRunStateSubsystem::ResetRunState",
+        "brain_in_a_vat/Public/EW/Run/BVRunStateSubsystem.h",
+        "brain_in_a_vat/Private/Run/BVRunDataBlueprintLibrary.cpp",
+        "brain_in_a_vat/Public/EW/Run/BVRunDataBlueprintLibrary.h"
       ]
     },
     {
@@ -31,16 +46,21 @@
       "requirement": "같은 자원에 대한 여러 비용을 전부 낼 수 있을 때만 지불한다",
       "dp": "DP-PAY",
       "choice": "자원별로 합산한 비용을 검증한 뒤 잔액을 한 번에 변경한다",
+      "tests": [
+        "EntireWorld.Run.SharedWallet",
+        "EntireWorld.Run.Purchase"
+      ],
+      "contract": {
+        "when": "같은 자원의 모든 비용을 합산한다",
+        "failure": "음수 비용 또는 한 종류라도 잔액이 부족하면 전액을 보존한다",
+        "automated": true
+      },
       "implementation": [
         "brain_in_a_vat/Private/Run/BVRunDataTypes.cpp#FBVResourceInventory::TrySpend",
         "brain_in_a_vat/Public/EW/Run/BVRunDataTypes.h",
-        "brain_in_a_vat/Private/Run/BVRunEconomy.cpp#UBVRunStateSubsystem::TrySpendResources"
-      ],
-      "related": [
-        "DP-WALLET"
-      ],
-      "tests": [
-        "EntireWorld.Run.SharedWallet"
+        "brain_in_a_vat/Private/Run/BVRunEconomy.cpp#UBVRunStateSubsystem::TrySpendResources",
+        "brain_in_a_vat/Public/EW/Run/BVSettlement.h",
+        "brain_in_a_vat/Private/Run/BVRunEconomy.cpp#UBVRunStateSubsystem::TryPurchase"
       ]
     },
     {
@@ -49,12 +69,16 @@
       "requirement": "같은 병종과 등급의 병력을 묶고 증감한다",
       "dp": "DP-ROSTER",
       "choice": "병종, 데이터, 등급, 속성이 같은 묶음을 명부에서 관리한다",
+      "tests": [
+        "EntireWorld.Run.Reinforcements"
+      ],
+      "contract": {
+        "when": "유효한 병종 식별자와 양수 수량이 주어진다",
+        "failure": "수량 초과 또는 부족이면 기존 명부를 유지한다"
+      },
       "implementation": [
         "brain_in_a_vat/Private/Run/BVArmyRoster.cpp#FBVArmyRoster::AddStack",
         "brain_in_a_vat/Private/Run/BVRunArmy.cpp#UBVRunStateSubsystem::AddUnitStack"
-      ],
-      "tests": [
-        "EntireWorld.Run.Reinforcements"
       ]
     },
     {
@@ -62,12 +86,19 @@
       "parent": "FR-ARMY",
       "requirement": "전투 중 들어온 증원은 남고 참전 병력의 손실과 보상만 한 번 반영된다",
       "dp": "DP-LOSSES",
-      "choice": "참전 기록에서 사망 수를 집계하고 손실·보상의 적용 여부를 따로 기록한다",
-      "implementation": [
-        "brain_in_a_vat/Private/Run/BVRunBattle.cpp#UBVRunStateSubsystem::ApplyLastBattleResultToRunState"
-      ],
+      "choice": "판에서 발급한 전투별 출전 명부로 손실을 제한하고 손실과 보상은 각각 최초 한 번만 반영한다",
       "tests": [
         "EntireWorld.Run.Reinforcements"
+      ],
+      "contract": {
+        "when": "현재 판이 발급한 전투 결과와 참전 손실이 제출된다",
+        "failure": "중복 등록, 재적용, 삭제 후 재전송, 이전 판 결과는 재정산하지 않는다",
+        "automated": true
+      },
+      "implementation": [
+        "brain_in_a_vat/Private/Run/BVRunBattle.cpp#UBVRunStateSubsystem::ApplyLastBattleResultToRunState",
+        "brain_in_a_vat/Public/EW/Run/BVSettlement.h",
+        "brain_in_a_vat/Private/Run/BVRunBattle.cpp#UBVRunStateSubsystem::SetLastBattleResult"
       ]
     },
     {
@@ -76,6 +107,14 @@
       "requirement": "현재 공세 번호와 다음 공세까지 남은 시간을 유지한다",
       "dp": "DP-CLOCK",
       "choice": "판마다 초 단위로 남은 시간을 차감한다",
+      "tests": [
+        "EntireWorld.Run.WaveClock"
+      ],
+      "contract": {
+        "when": "판이 진행되는 동안 경과 시간을 받는다",
+        "failure": "음수 시간은 무시하고 남은 시간은 0초 아래로 내려가지 않는다",
+        "automated": true
+      },
       "implementation": [
         "brain_in_a_vat/Private/Run/BVRunWaves.cpp#UBVRunStateSubsystem::ConsumeWaveTime"
       ]

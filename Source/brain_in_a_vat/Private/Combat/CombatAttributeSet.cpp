@@ -22,6 +22,7 @@ UCombatAttributeSet::UCombatAttributeSet()
 
 }
 
+// EW: DP-HEALTH
 void UCombatAttributeSet::PreAttributeChange(const FGameplayAttribute& Attribute, float& NewValue)
 {
 	Super::PreAttributeChange(Attribute, NewValue);

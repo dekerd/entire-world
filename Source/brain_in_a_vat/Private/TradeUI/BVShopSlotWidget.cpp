@@ -3,7 +3,7 @@
 
 #include "EW/TradeUI/BVShopSlotWidget.h"
 
-#include "EW/Orders/BVPlayerController.h"
+#include "EW/Contracts/BVPlayerPorts.h"
 #include "EW/Economy/BVPlayerState.h"
 #include "EW/Hero/BVHero.h"
 #include "Components/Button.h"
@@ -41,32 +41,23 @@ void UBVShopSlotWidget::NativeConstruct()
 	if (ItemButton)
 	{
 		// Bind the click event
-		ItemButton->OnClicked.AddDynamic(this, &UBVShopSlotWidget::OnItemButtonClicked);
+		ItemButton->OnClicked.AddUniqueDynamic(this, &UBVShopSlotWidget::OnItemButtonClicked);
 	}
 }
 
+// EW: DP-SHOP
 void UBVShopSlotWidget::OnItemButtonClicked()
 {
 	if (!ItemData) return;
 
-	ABVPlayerController* PC = Cast<ABVPlayerController>(GetOwningPlayer());
+	IBVMenuActions* PC = Cast<IBVMenuActions>(GetOwningPlayer());
 	if (!PC) return;
 
-	ABVPlayerState* PS = PC->GetPlayerState<ABVPlayerState>();
-	ABVHero* Character = PC->HeroCharacter;
+	ABVPlayerState* PS = GetOwningPlayer()->GetPlayerState<ABVPlayerState>();
+	ABVHero* Character = PC->GetControlledHero();
 
-	if (PS && Character)
+	if (PS && Character && !Character->PurchaseItem(ItemData, PS))
 	{
-		if (PS->TrySpendGold(ItemData->ItemPrice))
-		{
-			Character->AddItemToInventory(ItemData);
-		}
-		else
-		{
-			if (ABVPlayerController* BVPC = Cast<ABVPlayerController>(GetOwningPlayer()))
-			{
-				BVPC->PlayAnnouncerVoice(EBVAnnouncerEvent::NotEnoughGold);
-			}
-		}
+		if (IBVWorldEvents* Events = Cast<IBVWorldEvents>(GetOwningPlayer())) Events->PlayAnnouncerVoice(EBVAnnouncerEvent::NotEnoughGold);
 	}
 }

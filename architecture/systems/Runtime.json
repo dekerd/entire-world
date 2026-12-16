@@ -1,11 +1,17 @@
 {
   "system": "Runtime",
   "name": "실행 환경",
-  "owns": "게임 모드와 세션 초기화",
+  "owns": [
+    "게임 모드",
+    "세션 초기화"
+  ],
   "uses": [
     "Economy",
     "Hero",
     "Orders"
+  ],
+  "exports": [
+    "BVGameModeBase.h"
   ],
   "decisions": [
     {
@@ -14,6 +20,10 @@
       "requirement": "한 판을 시작하고 패배 시 플레이를 멈춘다",
       "dp": "DP-BOOT",
       "choice": "기본 게임 모드가 플레이어 상태를 만들고 게임을 일시 정지한다",
+      "contract": {
+        "when": "게임 모드가 시작되거나 패배가 확정된다",
+        "failure": "패배가 확정되면 게임 시간을 정지한다"
+      },
       "implementation": [
         "brain_in_a_vat/Private/Runtime/BVGameInstance.cpp",
         "brain_in_a_vat/Public/EW/Runtime/BVGameInstance.h",

@@ -1,5 +1,6 @@
+#include "EW/Economy/BVPlayerState.h"
 #include "EW/Hero/BVHero.h"
-#include "EW/Orders/BVPlayerController.h"
+#include "EW/Contracts/BVPlayerPorts.h"
 #include "Components/PrimitiveComponent.h"
 #include "AIController.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -22,6 +23,7 @@
 #include "Blueprint/UserWidget.h"
 #include "Blueprint/AIBlueprintHelperLibrary.h"
 
+// EW: DP-EQUIP
 bool ABVHero::EquipItem(class UBVItemData* ItemToEquip)
 {
 	if (!ItemToEquip || EquippedWeapons.Num() >= MAX_EQUIP_ITEM) return false;
@@ -70,11 +72,18 @@ bool ABVHero::AddItemToInventory(class UBVItemData* ItemData)
 		InventoryItems.Add(ItemData);
 	}
 
-	if (ABVPlayerController* PlayerController = Cast<ABVPlayerController>(UGameplayStatics::GetPlayerController(this, 0)))
+	if (IBVWorldEvents* PlayerController = Cast<IBVWorldEvents>(UGameplayStatics::GetPlayerController(this, 0)))
 	{
 		PlayerController->PlayRandomItemPickupSound();
 	}
 	OnInventoryUpdated.Broadcast();
 
 	return true;
+}
+
+// EW: DP-EQUIP
+bool ABVHero::PurchaseItem(UBVItemData* Item, ABVPlayerState* Buyer)
+{
+	return IsValid(Item) && IsValid(Buyer) && Buyer->TryPurchase(Item->ItemPrice,
+		[this, Item] { return AddItemToInventory(Item); });
 }

@@ -95,6 +95,7 @@ bool FBVResourceInventory::CanAfford(const TArray<FBVResourceCost>& Costs) const
 	return BuildPayment(*this, Costs, Totals);
 }
 
+// EW: DP-PAY
 bool FBVResourceInventory::TrySpend(const TArray<FBVResourceCost>& Costs)
 {
 	TMap<EBVResourceType, int32> Totals;

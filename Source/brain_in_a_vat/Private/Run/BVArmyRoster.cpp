@@ -54,6 +54,7 @@ int32 FBVArmyRoster::FindStackIndex(const FBVUnitStack& Stack) const
 	return INDEX_NONE;
 }
 
+// EW: DP-ROSTER
 int32 FBVArmyRoster::AddStack(const FBVUnitStack& Stack)
 {
 	if (!Stack.IsValidStack())

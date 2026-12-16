@@ -5,7 +5,7 @@
 #include "EW/CityUI/BVConstructionMenuWidget.h"
 #include "EW/CityUI/BVCityDetailWidget.h"
 #include "EW/Contracts/BVCollision.h"
-#include "EW/Construction/BVBuildingBase.h"
+#include "EW/City/BVBuildingBase.h"
 #include "Components/BoxComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/ShapeComponent.h"
@@ -43,7 +43,7 @@ void ABVPlayerController::OnBuildKeyPressed()
 	}
 
 	// 적군/중립 거점은 패널은 보여도 빌드 액션은 막는다 (정보 열람만 허용).
-	if (ContextCity->TeamType != static_cast<EBVTeam>(GetGenericTeamId().GetId()))
+	if (ContextCity->GetTeam() != static_cast<EBVTeam>(GetGenericTeamId().GetId()))
 	{
 		return;
 	}
@@ -86,6 +86,7 @@ void ABVPlayerController::EnterConstructionMode(TSubclassOf<ABVBuildingBase> InB
 	EnterCityBuildMode(ContextCity, InBuildingClass, InConstructionTime);
 }
 
+// EW: DP-PLACEMENT
 void ABVPlayerController::EnterCityBuildMode(ABVCityBase* City, TSubclassOf<ABVBuildingBase> InBuildingClass, float InConstructionTime)
 {
 	if (!BuildingConstructionComponent)

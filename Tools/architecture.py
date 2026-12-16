@@ -1,6 +1,8 @@
 """Validate the FR → DP → system → implementation index and render an offline view."""
 from pathlib import Path
 import argparse
+from collections import defaultdict
+from graphlib import CycleError, TopologicalSorter
 import json
 import os
 import re
@@ -52,11 +54,43 @@ def locate(code, symbol):
                r"\s*\([^;{}]*\)\s*(?:const\s*)?(?:override\s*)?\{")
     found = list(re.finditer(pattern, without_comments(code)))
     require(len(found) == 1, f"missing or ambiguous definition: {symbol}")
-    return code.count("\n", 0, found[0].start()) + 1
+    return without_comments(code).count("\n", 0, found[0].start()) + 1
+
+
+def impact_index(rows, imports):
+    by_source = defaultdict(set)
+    by_dp = {row["dp"]: row for row in rows if row["system"]}
+    for key, row in by_dp.items():
+        for ref in row["refs"]:
+            by_source[ref["path"]].add(key)
+    consumers = defaultdict(set)
+    for key, row in by_dp.items():
+        inputs = set()
+        for ref in row["refs"]:
+            for header in imports[ref["path"]]:
+                inputs.update(by_source[header])
+        inputs.discard(key)
+        row["imports"] = sorted(inputs)
+        for upstream in inputs:
+            consumers[upstream].add(key)
+    for key, row in by_dp.items():
+        seen = {key}
+        pending = [key]
+        while pending:
+            for next_key in consumers[pending.pop()] - seen:
+                seen.add(next_key)
+                pending.append(next_key)
+        row["consumers"] = sorted(consumers[key])
+        row["indirect"] = sorted(seen - {key} - consumers[key])
+        row["review"] = sorted({other for other, model in by_dp.items()
+                                if key in model.get("related", []) or other in row.get("related", [])})
+        row["shared"] = sorted({other for ref in row["refs"]
+                                for other in by_source[ref["path"]] if other != key})
 
 
 def validate(goals, systems, planned, files):
     ids = set()
+    state_owner, imports, bindings = {}, defaultdict(set), set()
     for key, title in goals.items():
         require(re.fullmatch("FR-[A-Z0-9_-]+", key) and title.strip(), f"invalid goal: {key}")
         ids.add(key)
@@ -65,6 +99,12 @@ def validate(goals, systems, planned, files):
         require(re.fullmatch(r"[A-Za-z][A-Za-z0-9]+", name), f"invalid system name: {name}")
         require(model["system"] == name and model["name"] and model["owns"], f"invalid system: {name}")
         require(model["decisions"], f"empty system: {name}")
+        require(isinstance(model["owns"], list), f"invalid ownership: {name}")
+        for state in model["owns"]:
+            require(isinstance(state, str) and state.strip(), f"invalid state: {name}")
+            key = " ".join(state.casefold().split())
+            require(key not in state_owner, f"duplicate state owner: {state_owner.get(key)}, {name}: {state}")
+            state_owner[key] = name
         includes[name] = set()
     for name, decisions in [(n, s["decisions"]) for n, s in systems.items()] + [(None, planned)]:
         for entry in decisions:
@@ -76,6 +116,11 @@ def validate(goals, systems, planned, files):
             used_goals.add(entry["parent"])
             require(entry["requirement"].strip() and entry["choice"].strip(), f"empty decision: {entry['fr']}")
             require(bool(name) == bool(entry.get("implementation")), f"invalid implementation: {entry['dp']}")
+            if name:
+                contract = entry.get("contract", {})
+                for field in ("when", "failure"):
+                    require(isinstance(contract.get(field), str) and contract[field].strip(),
+                            f"missing contract {field}: {entry['fr']}")
             refs = []
             for binding in entry.get("implementation", []):
                 path, _, symbol = binding.partition("#")
@@ -88,10 +133,18 @@ def validate(goals, systems, planned, files):
                 else:
                     require(name == "Runtime", f"only Runtime owns build files: {path}")
                 line = locate(files[path], symbol) if symbol else 1
+                if symbol:
+                    marker = (path, line - 1, entry["dp"])
+                    require(marker not in bindings, f"duplicate binding: {binding}")
+                    bindings.add(marker)
                 refs.append(dict(path=path, symbol=symbol, line=line))
             rows.append(dict(entry, system=name, refs=refs))
     require(set(goals) == used_goals, f"unused goals: {set(goals) - used_goals}")
     require(owners.keys() == files.keys(), f"unmapped source: {sorted(set(files)-set(owners))}")
+    markers = {(p, line, match[1]) for p, text in files.items()
+               for line, code in enumerate(text.splitlines(), 1)
+               if (match := re.fullmatch(r"\s*// EW: (DP-[A-Z0-9_-]+)\s*", code))}
+    require(markers == bindings, f"definition binding mismatch: {sorted(markers ^ bindings)}")
     implemented = {r["dp"] for r in rows if r["system"]}
     cases = set()
     for path, system in owners.items():
@@ -100,12 +153,20 @@ def validate(goals, systems, planned, files):
     for row in rows:
         for test in row.get("tests", []):
             require(test in cases, f"unknown automation test: {test}")
+        if row.get("contract", {}).get("automated"):
+            require(row.get("tests"), f"missing contract test: {row['fr']}")
         for linked in row.get("related", []):
+            require(linked != row["dp"], f"self reference: {linked}")
             require(linked in implemented, f"unknown related DP: {linked}")
     local_headers = {}
     for path in owners:
         if "/Public/EW/" in path:
             local_headers.setdefault(Path(path).name, set()).add(path.split("/Public/")[1])
+    for name, system in systems.items():
+        exports = system.get("exports")
+        require(isinstance(exports, list) and len(exports) == len(set(exports)), f"invalid exports: {name}")
+        for header in exports:
+            require(owners.get(f"{MODULE}/Public/EW/{name}/{header}") == name, f"unknown export: {name}/{header}")
     for path, name in owners.items():
         code = without_comments(files[path])
         for target in re.findall(r'(?m)^\s*#\s*include\s*["<]([^">]+)[">]', code):
@@ -116,12 +177,24 @@ def validate(goals, systems, planned, files):
                 header = f"{MODULE}/Public/{target}"
                 require(header in owners, f"unknown header: {target} in {path}")
                 require(owners[header] != "Verification" or name == "Verification", "production references tests")
+                imports[path].add(header)
                 if owners[header] != name:
                     includes[name].add(owners[header])
     for name, actual in includes.items():
         declared = systems[name]["uses"]
         require(sorted(actual) == sorted(declared), f"dependency mismatch: {name}, actual {sorted(actual)}, declared {declared}")
-    return dict(goals=goals, systems=systems, rows=rows, total=len(owners))
+    for path, headers in imports.items():
+        for header in headers:
+            other = owners[header]
+            if owners[path] != other:
+                relative = header.split(f"/EW/{other}/")[1]
+                require(relative in systems[other]["exports"], f"internal header: {path} → {header}")
+    try:
+        order = list(TopologicalSorter({k: sorted(v) for k, v in includes.items()}).static_order())
+    except CycleError as exc:
+        raise ValueError("dependency cycle: " + " → ".join(exc.args[1])) from exc
+    impact_index(rows, imports)
+    return dict(goals=goals, systems=systems, rows=rows, total=len(owners), order=order)
 
 
 def project_version(root):
@@ -153,6 +226,7 @@ def load():
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--trace", help="FR, DP, system, symbol or source path")
+    parser.add_argument("--impact", help="show decisions affected by a requirement, symbol or source")
     parser.add_argument("--html", type=Path, help="write an offline explorer")
     parser.add_argument("--tag", help="check a release tag against ProjectVersion")
     args = parser.parse_args()
@@ -163,18 +237,30 @@ def main():
     count = sum(bool(row["system"]) for row in view["rows"])
     print(f"v{version} / UE {view['engine']} / {len(view['systems'])} systems / {view['total']} files / "
           f"{count} mapped / {len(view['rows']) - count} planned")
-    if args.trace:
-        needle = args.trace.casefold()
+    if args.trace or args.impact:
+        needle = (args.impact or args.trace).casefold()
         results = [row for row in view["rows"] if needle in json.dumps(
             [row["fr"], row["dp"], row["parent"], row["system"], row["requirement"],
              row["choice"], row.get("implementation", []), row.get("tests", [])], ensure_ascii=False).casefold()]
-        require(results, f"no results: {args.trace}")
+        exact = [r for r in results if needle in (r["fr"].casefold(), r["dp"].casefold())]
+        results = exact or results
+        require(results, f"no results: {needle}")
         for r in results:
             print(r["fr"], r["requirement"], "→", r["dp"], r["choice"], "→", r["system"] or "계획")
             related = [row["dp"] for row in view["rows"] if row["dp"] in r.get("related", [])
                        or r["dp"] in row.get("related", [])]
             if related:
                 print("  Related:", ", ".join(related))
+            if r["system"]:
+                contract = r["contract"]
+                print("  When:", contract["when"], "/ Failure:", contract["failure"])
+                if args.impact:
+                    for field in ("imports", "consumers", "indirect", "shared"):
+                        print(" ", field, ", ".join(r[field]) or "-")
+                    affected = {r["dp"], *r["review"], *r["shared"], *r["consumers"], *r["indirect"]}
+                    tests = {t for row in view["rows"] if row["dp"] in affected for t in row.get("tests", [])}
+                    print("  Tests:", ", ".join(sorted(tests)) or "-")
+                    continue
             for ref in r["refs"]:
                 print(" ", ref["path"], ref["line"], ref["symbol"])
     if args.html:

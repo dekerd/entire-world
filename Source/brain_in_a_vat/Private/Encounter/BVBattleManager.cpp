@@ -51,7 +51,7 @@ void ABVBattleManager::Tick(float DeltaSeconds)
 
 bool ABVBattleManager::StartBattle(UBVEncounterData* EncounterData)
 {
-	if (!EncounterData)
+	if (bBattleRunning || !EncounterData)
 	{
 		return false;
 	}
@@ -63,6 +63,7 @@ bool ABVBattleManager::StartBattle(UBVEncounterData* EncounterData)
 		return false;
 	}
 
+	PendingResult = RunState->BeginBattleResult();
 	ActiveEncounterData = EncounterData;
 	PlayerUnitRecords.Reset();
 	EnemyUnits.Reset();
@@ -76,6 +77,7 @@ bool ABVBattleManager::StartBattle(UBVEncounterData* EncounterData)
 	return true;
 }
 
+// EW: DP-ENCOUNTER
 void ABVBattleManager::EndBattle(bool bVictory)
 {
 	if (!bBattleRunning)
@@ -89,7 +91,7 @@ void ABVBattleManager::EndBattle(bool bVictory)
 	{
 		if (UBVRunStateSubsystem* RunState = GameInstance->GetSubsystem<UBVRunStateSubsystem>())
 		{
-			FBVRunBattleResult Result;
+			FBVRunBattleResult Result = PendingResult;
 			Result.EncounterId = ActiveEncounterData ? ActiveEncounterData->EncounterId : NAME_None;
 			Result.bVictory = bVictory;
 			Result.WaveIndex = ActiveEncounterData ? ActiveEncounterData->WaveIndex : RunState->GetCurrentWaveIndex();
@@ -98,7 +100,7 @@ void ABVBattleManager::EndBattle(bool bVictory)
 			for (const FBVBattleSpawnedUnitRecord& Record : PlayerUnitRecords)
 			{
 				const ABVUnitBase* Unit = Record.Unit.Get();
-				FBVArmyRoster& Destination = IsValid(Unit) && !Unit->bIsDead
+				FBVArmyRoster& Destination = IsValid(Unit) && !Unit->IsUnitDead()
 					? Result.SurvivingArmy : Result.Casualties;
 				Destination.AddStack(Record.SourceStack);
 			}
@@ -107,12 +109,14 @@ void ABVBattleManager::EndBattle(bool bVictory)
 				Result.RewardResources = ActiveEncounterData->RewardResources;
 			}
 
-			RunState->SetLastBattleResult(Result);
-			RunState->ApplyLastBattleResultToRunState(true, bVictory);
-			if (bVictory && ActiveEncounterData && ActiveEncounterData->WaveIndex > 0)
+			if (RunState->SetLastBattleResult(Result))
 			{
-				RunState->AdvanceWaveIndex();
-				RunState->ResetWaveCountdown();
+				RunState->ApplyLastBattleResultToRunState(true, bVictory);
+				if (bVictory && ActiveEncounterData && ActiveEncounterData->WaveIndex > 0)
+				{
+					RunState->AdvanceWaveIndex();
+					RunState->ResetWaveCountdown();
+				}
 			}
 		}
 
@@ -202,7 +206,7 @@ ABVUnitBase* ABVBattleManager::SpawnUnitFromStack(const FBVUnitStack& Stack, EBV
 		return nullptr;
 	}
 
-	Unit->TeamType = Side == EBVBattleSide::Player ? EBVTeam::Player : EBVTeam::Enemy;
+	Unit->SetGenericTeamId(FGenericTeamId(static_cast<uint8>(Side == EBVBattleSide::Player ? EBVTeam::Player : EBVTeam::Enemy)));
 	if (Stack.UnitData)
 	{
 		Unit->UnitData = Stack.UnitData;
@@ -235,7 +239,7 @@ bool ABVBattleManager::HasLivingPlayerUnits() const
 	for (const FBVBattleSpawnedUnitRecord& Record : PlayerUnitRecords)
 	{
 		const ABVUnitBase* Unit = Record.Unit.Get();
-		if (IsValid(Unit) && !Unit->bIsDead)
+		if (IsValid(Unit) && !Unit->IsUnitDead())
 		{
 			return true;
 		}
@@ -249,7 +253,7 @@ bool ABVBattleManager::HasLivingEnemyUnits() const
 	for (const TWeakObjectPtr<ABVUnitBase>& WeakUnit : EnemyUnits)
 	{
 		const ABVUnitBase* Unit = WeakUnit.Get();
-		if (IsValid(Unit) && !Unit->bIsDead)
+		if (IsValid(Unit) && !Unit->IsUnitDead())
 		{
 			return true;
 		}

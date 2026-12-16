@@ -1,0 +1,38 @@
+{
+  "system": "Loot",
+  "name": "전리품",
+  "owns": [
+    "처치 보상 판정",
+    "전리품 생성"
+  ],
+  "uses": [
+    "Contracts",
+    "Economy",
+    "Forces",
+    "Hero"
+  ],
+  "exports": [],
+  "decisions": [
+    {
+      "fr": "FR-LOOT",
+      "parent": "FR-ARMY",
+      "requirement": "적 병력을 처치하면 해당 병종의 보상과 전리품을 얻는다",
+      "dp": "DP-LOOT",
+      "choice": "처치 보상과 아이템 드롭을 병종 데이터로 결정한다",
+      "related": [
+        "DP-UNITS",
+        "DP-WALLET"
+      ],
+      "contract": {
+        "when": "적대 병력의 사망이 확정된다",
+        "failure": "중복 사망 처리로 보상을 재지급하지 않는다"
+      },
+      "implementation": [
+        "brain_in_a_vat/Private/Loot/BVUnit.cpp#ABVUnit::HandleDeathRewards",
+        "brain_in_a_vat/Public/EW/Loot/BVUnit.h",
+        "brain_in_a_vat/Private/Loot/BVBoss.cpp",
+        "brain_in_a_vat/Public/EW/Loot/BVBoss.h"
+      ]
+    }
+  ]
+}

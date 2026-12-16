@@ -7,13 +7,13 @@ void UBVRunStateSubsystem::SetCurrentWaveIndex(int32 NewWaveIndex)
 
 int32 UBVRunStateSubsystem::AdvanceWaveIndex()
 {
-	++CurrentWaveIndex;
+	if (CurrentWaveIndex < MAX_int32) ++CurrentWaveIndex;
 	return CurrentWaveIndex;
 }
 
 void UBVRunStateSubsystem::SetWaveTimeRemaining(float NewTimeRemaining)
 {
-	WaveTimeRemaining = FMath::Max(0.0f, NewTimeRemaining);
+	WaveTimeRemaining = FMath::IsFinite(NewTimeRemaining) ? FMath::Max(0.0f, NewTimeRemaining) : 0.0f;
 }
 
 void UBVRunStateSubsystem::ResetWaveCountdown()
@@ -21,9 +21,10 @@ void UBVRunStateSubsystem::ResetWaveCountdown()
 	WaveTimeRemaining = FMath::Max(0.0f, DefaultWaveIntervalSeconds);
 }
 
+// EW: DP-CLOCK
 bool UBVRunStateSubsystem::ConsumeWaveTime(float DeltaSeconds)
 {
-	if (DeltaSeconds <= 0.0f)
+	if (!FMath::IsFinite(DeltaSeconds) || DeltaSeconds <= 0.0f)
 	{
 		return WaveTimeRemaining <= 0.0f;
 	}

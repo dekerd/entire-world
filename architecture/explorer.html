@@ -25,19 +25,29 @@ const label=r=>r.system?'<b>'+esc(r.system)+'</b><small>'+esc(systems[r.system].
 $('summary').textContent='v'+model.version+'　 /　UE '+model.engine+'　 /　'+Object.keys(systems).length+'개 시스템　 /　소스 '+model.total+'개　 /　'+model.commit.slice(0,8);
 for(const [id,text] of Object.entries(goals))$('goal').add(new Option(text,id));
 for(const [id,s] of Object.entries(systems))$('owner').add(new Option(id+' · '+s.name,id));
+function decisions(ids) {
+ return ids.map(id=>'<button class="chip" data-open="'+esc(id)+'" title="'+esc(rows.find(o=>o.dp===id)?.requirement)+'">'+esc(id)+'</button>').join('')||'없음';
+}
 function details(r){
  const sys=systems[r.system];
  const related=rows.filter(o=>r.related?.includes(o.dp)||o.related?.includes(r.dp));
+ const impact=sys?'<h3>계약 · 실행 조건</h3>'+esc(r.contract.when)+'<h3>실패 또는 예외 처리</h3>'+esc(r.contract.failure)+
+ '<h3>이 구현이 참조하는 설계</h3>'+decisions(r.imports)+
+ '<h3>변경 영향 · 직접 참조</h3>'+decisions(r.consumers)+
+ '<details><summary>간접 참조 '+r.indirect.length+'개</summary>'+decisions(r.indirect)+'</details>'+
+ '<h3>파일을 공유하는 설계</h3>'+decisions(r.shared):'';
  const sources=r.refs.map(f=>'<a target="_blank" rel="noopener noreferrer" class="source" href="'+base+f.path.split('/').map(encodeURIComponent).join('/')+'#L'+f.line+'">'+esc(f.path.split('/').pop())+(f.symbol?' · '+f.line+'행<br><b>'+esc(f.symbol)+'</b>':'')+'<small>'+esc(f.path)+'</small></a>').join('');
  return '<small>'+esc(goals[r.parent])+'</small><code>'+r.fr+'</code><h2>'+esc(r.requirement)+'</h2><code>'+r.dp+'</code><p>'+esc(r.choice)+'</p>'+
- (sys?'<div class="system">'+label(r)+'<div>'+esc(sys.owns)+'</div></div><h3>구현 위치 · GitHub</h3>'+sources+
+ (sys?'<div class="system">'+label(r)+'<div>'+esc(sys.owns.join(' · '))+'</div>'+
+ '<details><summary>공개 헤더 '+sys.exports.length+'개</summary>'+sys.exports.map(h=>'<code>'+esc(h)+'</code>').join('')+'</details></div>'+
+ impact+'<h3>구현 위치 · GitHub</h3>'+sources+
  '<h3>직접 참조하는 시스템</h3>'+links(sys.uses)+'<h3>이 시스템을 참조하는 곳</h3>'+links(Object.keys(systems).filter(id=>systems[id].uses.includes(r.system))):'<p class="muted">기획 단계이며 구현 위치가 아직 없습니다.</p>')+
  (r.tests?'<h3>연결된 회귀 테스트</h3>'+r.tests.map(t=>'<code>'+esc(t)+'</code>').join(''):'')+
  (related.length?'<h3>함께 확인할 설계 결정</h3>'+related.map(o=>'<button class="link" data-open="'+o.dp+'"><code>'+o.dp+'</code>'+esc(o.requirement)+'</button>').join(''):'');
 }
 function render(){
  const q=$('query').value.trim().toLowerCase();
- const visible=rows.filter(r=>(mode==='all'||(mode==='mapped')===!!r.system)&&(!$('owner').value||$('owner').value===r.system)&&(!$('goal').value||$('goal').value===r.parent)&&[r.fr,r.dp,r.choice,r.requirement,r.system,systems[r.system]?.name,goals[r.parent],...r.refs.map(f=>f.path+' '+f.symbol),...(r.tests||[])].join(' ').toLowerCase().includes(q));
+ const visible=rows.filter(r=>(mode==='all'||(mode==='mapped')===!!r.system)&&(!$('owner').value||$('owner').value===r.system)&&(!$('goal').value||$('goal').value===r.parent)&&[r.fr,r.dp,r.choice,r.requirement,r.contract?.when,r.contract?.failure,r.system,systems[r.system]?.owns,systems[r.system]?.name,goals[r.parent],...r.refs.map(f=>f.path+' '+f.symbol),...(r.tests||[])].join(' ').toLowerCase().includes(q));
  const chosen=visible.find(r=>r.dp===selected)||visible[0];selected=chosen?.dp;
  $('count').textContent=visible.length+' / '+rows.length+'개 · 행을 누르면 구현 위치와 변경 영향을 확인할 수 있습니다.';
  $('list').innerHTML=visible.map(r=>'<button type="button" class="row '+(r===chosen?'active':'')+'" aria-pressed="'+(r===chosen)+'" data-row="'+r.dp+'"><span><code>'+r.fr+'</code>'+esc(r.requirement)+'</span><span><code>'+r.dp+'</code>'+esc(r.choice)+'</span><span>'+label(r)+'</span></button>').join('')||'<p id="empty">검색 결과가 없습니다.</p>';

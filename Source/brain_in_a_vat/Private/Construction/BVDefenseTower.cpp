@@ -7,7 +7,7 @@
 #include "EW/Combat/GASTags.h"
 #include "EW/Contracts/BVCombatTargetInterface.h"
 #include "EW/Combat/BVLaserBeamBase.h"
-#include "EW/Orders/BVPlayerController.h"
+#include "EW/Contracts/BVPlayerPorts.h"
 #include "Kismet/GameplayStatics.h"
 
 
@@ -35,6 +35,7 @@ ABVDefenseTower::ABVDefenseTower()
 }
 
 // Called when the game starts or when spawned
+// EW: DP-TOWER
 void ABVDefenseTower::BeginPlay()
 {
 	Super::BeginPlay();
@@ -197,7 +198,7 @@ void ABVDefenseTower::ApplyDamage(AActor* Target)
 		// 전투 위치 기록
 		if (UWorld* World = GetWorld())
 		{
-			if (ABVPlayerController* PC = Cast<ABVPlayerController>(UGameplayStatics::GetPlayerController(World, 0)))
+			if (IBVWorldEvents* PC = Cast<IBVWorldEvents>(UGameplayStatics::GetPlayerController(World, 0)))
 			{
 				const FVector CombatMid = (GetActorLocation() + Target->GetActorLocation()) * 0.5f;
 				PC->ReportCombatLocation(CombatMid);

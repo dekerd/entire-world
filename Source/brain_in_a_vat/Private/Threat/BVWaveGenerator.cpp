@@ -152,6 +152,7 @@ ABVWaveSpawnPoint* ABVWaveGenerator::FindSpawnPoint(FName DirectionId) const
 	return nullptr;
 }
 
+// EW: DP-WAVES
 void ABVWaveGenerator::SpawnGroupUnits(const FBVWaveSpawnGroup& SpawnGroup)
 {
 	if (!SpawnGroup.UnitClass || SpawnGroup.Count <= 0)
@@ -210,9 +211,7 @@ void ABVWaveGenerator::SpawnOneUnit(FBVWaveSpawnGroup SpawnGroup)
 		return;
 	}
 
-	Unit->SetGenericTeamId(FGenericTeamId(static_cast<uint8>(SpawnTeam)));
-	Unit->bMoveOnlyByPlayerCommand = false;
-	Unit->AssignedLane = nullptr;
+	Unit->InitializeDeployment(FGenericTeamId(static_cast<uint8>(SpawnTeam)), false, nullptr);
 
 	UGameplayStatics::FinishSpawningActor(Unit, SpawnTransform);
 
@@ -243,7 +242,7 @@ FVector ABVWaveGenerator::ResolveTargetLocation(AActor* Target) const
 void ABVWaveGenerator::IssueInitialCommand(TWeakObjectPtr<ABVUnitBase> Unit, FVector TargetLocation)
 {
 	ABVUnitBase* UnitPtr = Unit.Get();
-	if (!UnitPtr || UnitPtr->bIsDead)
+	if (!UnitPtr || UnitPtr->IsUnitDead())
 	{
 		return;
 	}

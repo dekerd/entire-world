@@ -59,5 +59,42 @@ class Design(unittest.TestCase):
         self.reject("noncanonical include")
 
 
+    def test_duplicate_state(self):
+        self.systems["Hud"]["owns"].append(self.systems["Run"]["owns"][0])
+        self.reject("duplicate state owner")
+
+    def test_missing_failure_contract(self):
+        self.row["contract"].pop("failure")
+        self.reject("missing contract failure")
+
+    def test_removed_regression(self):
+        self.row.pop("tests")
+        self.reject("missing contract test")
+
+    def test_wrong_existing_function(self):
+        row = next(r for r in self.systems["Run"]["decisions"] if r["fr"] == "FR-LOSSES")
+        row["implementation"][0] = row["implementation"][0].replace(
+            "ApplyLastBattleResultToRunState", "ClearLastBattleResult")
+        self.reject("definition binding mismatch")
+
+    def test_export_boundary(self):
+        self.systems["Run"]["exports"].remove("BVRunStateSubsystem.h")
+        self.reject("internal header")
+
+    def test_declared_cycle(self):
+        self.source["brain_in_a_vat/Private/Run/BVRunBattle.cpp"] += '\n#include "EW/Economy/BVPlayerState.h"\n'
+        self.systems["Run"]["uses"].append("Economy")
+        self.reject("dependency cycle")
+
+    def test_impact(self):
+        rows = {r["dp"]: r for r in self.view["rows"]}
+        self.assertIn("DP-BUILD", rows["DP-PLACEMENT"]["imports"])
+        self.assertIn("DP-PLACEMENT", rows["DP-BUILD"]["consumers"])
+        self.assertIn("DP-BUILD", rows["DP-PAY"]["review"])
+        self.assertIn("DP-PAY", rows["DP-BUILD"]["review"])
+        self.assertIn("DP-RECRUIT", rows["DP-POPULATION"]["shared"])
+        self.assertNotIn("DP-PAY", rows["DP-PAY"]["indirect"])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -1,10 +1,16 @@
 {
   "system": "World",
   "name": "월드와 탐험",
-  "owns": "낮과 밤, 채집 지점의 상태",
+  "owns": [
+    "낮과 밤",
+    "채집 지점"
+  ],
   "uses": [
     "Encounter",
     "Run"
+  ],
+  "exports": [
+    "BVWorldTimeManager.h"
   ],
   "decisions": [
     {
@@ -13,6 +19,10 @@
       "requirement": "월드에서 시간대에 따라 빛이 달라진다",
       "dp": "DP-DAY",
       "choice": "월드 시계와 일주기 조명 액터를 연결한다",
+      "contract": {
+        "when": "월드 시간 관리자가 갱신된다",
+        "failure": "조명이 연결되지 않으면 해당 조명의 갱신을 생략한다"
+      },
       "implementation": [
         "brain_in_a_vat/Private/World/BVDayNightCycle.cpp",
         "brain_in_a_vat/Public/EW/World/BVDayNightCycle.h",
@@ -26,15 +36,20 @@
       "requirement": "수비대를 만난 자원지에서 전투하거나 자원을 얻는다",
       "dp": "DP-HARVEST",
       "choice": "경비 상태를 조회하고 채집 결과를 공용 자원 목록에 반영한다",
+      "related": [
+        "DP-PAY",
+        "DP-TRAVEL",
+        "DP-WALLET"
+      ],
+      "contract": {
+        "when": "자원지와 상호작용한다",
+        "failure": "수비대를 격파하기 전에는 자원을 지급하지 않는다"
+      },
       "implementation": [
         "brain_in_a_vat/Private/World/BVResourceSite.cpp#ABVResourceSite::Interact",
         "brain_in_a_vat/Public/EW/World/BVResourceSite.h",
         "brain_in_a_vat/Private/World/BVResourceSiteData.cpp",
         "brain_in_a_vat/Public/EW/World/BVResourceSiteData.h"
-      ],
-      "related": [
-        "DP-PAY",
-        "DP-TRAVEL"
       ]
     }
   ]

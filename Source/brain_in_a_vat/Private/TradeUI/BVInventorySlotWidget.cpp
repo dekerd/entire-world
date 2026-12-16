@@ -3,7 +3,7 @@
 
 #include "EW/TradeUI/BVInventorySlotWidget.h"
 
-#include "EW/Orders/BVPlayerController.h"
+#include "EW/Contracts/BVPlayerPorts.h"
 #include "EW/Hero/BVHero.h"
 #include "Components/Image.h"
 #include "EW/Hero/BVItemData.h"
@@ -23,16 +23,16 @@ FReply UBVInventorySlotWidget::NativeOnMouseButtonDown(const FGeometry& InGeomet
 {
 	if (InMouseEvent.GetEffectingButton() == EKeys::RightMouseButton)
 	{
-		ABVPlayerController* PC = Cast<ABVPlayerController>(GetOwningPlayer());
-		if (PC && PC->HeroCharacter)
+		IBVMenuActions* PC = Cast<IBVMenuActions>(GetOwningPlayer());
+		if (PC && PC->GetControlledHero())
 		{
 			if (bIsEquippedSlot)
 			{
-				PC->HeroCharacter->UnequipItem(ItemData);
+				PC->GetControlledHero()->UnequipItem(ItemData);
 			}
 			else
 			{
-				PC->HeroCharacter->EquipItem(ItemData);
+				PC->GetControlledHero()->EquipItem(ItemData);
 			}
 		}
 		return FReply::Handled();

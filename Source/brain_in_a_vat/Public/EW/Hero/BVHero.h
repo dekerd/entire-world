@@ -91,6 +91,7 @@ public:
 
 	UFUNCTION(BlueprintCallable, Category = "Inventory")
 	bool AddItemToInventory(UBVItemData* ItemData);
+	bool PurchaseItem(UBVItemData* Item, class ABVPlayerState* Buyer);
 
 	UPROPERTY(BlueprintAssignable, Category = "Inventory")
 	FOnInventoryUpdated OnInventoryUpdated;
@@ -151,7 +152,7 @@ protected:
 // Sound Effects
 public:
 	void PlayRandomMoveSound();
-	void PlayFootstepSound();
+	virtual void PlayFootstepSound() override;
 
 protected:
 	UPROPERTY(EditAnywhere, Category = "Audio")

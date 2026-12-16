@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
@@ -9,7 +9,7 @@ class ABVBuildingBase;
 class ABVBuildingGhost;
 class ABVCityBase;
 class ABVConstructionSite;
-class ABVPlayerController;
+class APlayerController;
 class UInputMappingContext;
 class UMaterialInterface;
 
@@ -27,10 +27,10 @@ public:
 		UMaterialInterface* InConstructionGhostMaterialBase,
 		TSubclassOf<ABVConstructionSite> InConstructionSiteClass);
 
-	bool BeginCityBuildMode(ABVPlayerController* Controller, ABVCityBase* City, TSubclassOf<ABVBuildingBase> BuildingClass, float ConstructionTime);
-	void Cancel(ABVPlayerController* Controller);
-	void TickPreview(ABVPlayerController* Controller);
-	bool ConfirmBuild(ABVPlayerController* Controller, ABVConstructionSite*& OutConstructionSite, ABVCityBase*& OutCityToReselect);
+	bool BeginCityBuildMode(APlayerController* Controller, ABVCityBase* City, TSubclassOf<ABVBuildingBase> BuildingClass, float ConstructionTime);
+	void Cancel(APlayerController* Controller);
+	void TickPreview(APlayerController* Controller);
+	bool ConfirmBuild(APlayerController* Controller, ABVConstructionSite*& OutConstructionSite, ABVCityBase*& OutCityToReselect);
 
 	bool IsConstructionMode() const { return bIsConstructionMode; }
 	bool CanBuild() const { return bCanBuild; }
@@ -39,13 +39,14 @@ public:
 	void ClearBuildClickConsumed();
 
 private:
-	bool BeginPlacement(ABVPlayerController* Controller, ABVCityBase* City, TSubclassOf<ABVBuildingBase> BuildingClass, float ConstructionTime);
+	bool bConfirming = false;
+	bool BeginPlacement(APlayerController* Controller, ABVCityBase* City, TSubclassOf<ABVBuildingBase> BuildingClass, float ConstructionTime);
 	bool SpawnGhostForBuilding(UWorld* World, TSubclassOf<ABVBuildingBase> BuildingClass);
-	bool ResolveBuildLocation(ABVPlayerController* Controller, FVector& OutLocation) const;
+	bool ResolveBuildLocation(APlayerController* Controller, FVector& OutLocation) const;
 	bool IsLocationAllowed(const FVector& Location) const;
 	ABVConstructionSite* SpawnConstructionSite(UWorld* World, const FVector& Location, TSubclassOf<ABVBuildingBase> BuildingClass, FGenericTeamId TeamId, float ConstructionTime) const;
-	void AddBuildMappingContext(ABVPlayerController* Controller) const;
-	void RemoveBuildMappingContext(ABVPlayerController* Controller) const;
+	void AddBuildMappingContext(APlayerController* Controller) const;
+	void RemoveBuildMappingContext(APlayerController* Controller) const;
 	void MarkBuildClickConsumed(UWorld* World);
 	void ResetRuntimeState();
 

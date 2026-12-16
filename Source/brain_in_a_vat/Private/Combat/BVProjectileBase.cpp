@@ -2,18 +2,16 @@
 
 
 #include "EW/Combat/BVProjectileBase.h"
+#include "GenericTeamAgentInterface.h"
 #include "Components/SphereComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "GameFramework/ProjectileMovementComponent.h"
 #include "EW/Contracts/BVCollision.h"
-#include "EW/Construction/BVBuildingBase.h"
-#include "EW/Forces/BVUnitBase.h"
 #include "AbilitySystemInterface.h"
 #include "AbilitySystemComponent.h"
 #include "EW/Combat/GASTags.h"
 #include "EW/Contracts/BVCombatTargetInterface.h"
 #include "Components/PrimitiveComponent.h"
-#include "EW/Hero/BVHero.h"
 #include "Kismet/GameplayStatics.h"
 #include "EW/Combat/BVLaserBeamBase.h"
 #include "Particles/ParticleSystem.h"
@@ -58,6 +56,7 @@ ABVProjectileBase::ABVProjectileBase()
 	
 }
 
+// EW: DP-PROJECTILE
 void ABVProjectileBase::OnConstruction(const FTransform& Transform)
 {
 	Super::OnConstruction(Transform);

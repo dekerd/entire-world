@@ -1,7 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "EW/Forces/BVUnit.h"
+#include "EW/Loot/BVUnit.h"
 #include "BVBoss.generated.h"
 
 UCLASS()

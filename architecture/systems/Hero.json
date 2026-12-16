@@ -1,15 +1,25 @@
 {
   "system": "Hero",
   "name": "영웅과 장비",
-  "owns": "영웅 이동, 보유 및 착용 아이템",
+  "owns": [
+    "영웅 이동",
+    "소지품",
+    "착용 장비"
+  ],
   "uses": [
+    "City",
     "Combat",
-    "Construction",
     "Contracts",
+    "Economy",
     "Feedback",
     "Forces",
-    "Orders",
     "Overhead"
+  ],
+  "exports": [
+    "BVHero.h",
+    "BVItemActor.h",
+    "BVItemData.h",
+    "BVPlayerData.h"
   ],
   "decisions": [
     {
@@ -18,12 +28,19 @@
       "requirement": "영웅이 명령에 따라 이동하고 능력치를 반영한다",
       "dp": "DP-HERO",
       "choice": "영웅 데이터와 능력치 컴포넌트를 캐릭터에 적용한다",
+      "contract": {
+        "when": "영웅에게 이동 명령을 내린다",
+        "failure": "이동할 수 없으면 명령을 실행하지 않는다"
+      },
       "implementation": [
         "brain_in_a_vat/Private/Hero/BVHero.cpp#ABVHero::IssueUnitMoveCommand",
         "brain_in_a_vat/Public/EW/Hero/BVHero.h",
         "brain_in_a_vat/Private/Hero/BVHeroData.cpp",
         "brain_in_a_vat/Public/EW/Hero/BVHeroData.h",
         "brain_in_a_vat/Public/EW/Hero/BVPlayerData.h"
+      ],
+      "related": [
+        "DP-ORDERS"
       ]
     },
     {
@@ -32,12 +49,17 @@
       "requirement": "아이템을 습득하고 장비를 바꾼다",
       "dp": "DP-EQUIP",
       "choice": "아이템 데이터를 보관 슬롯과 장착 슬롯 사이에서 이동한다",
+      "contract": {
+        "when": "가방에 아이템이 있고 장비 칸이 비어 있다",
+        "failure": "없는 아이템 또는 가득 찬 슬롯에는 장비와 대기시간을 바꾸지 않는다"
+      },
       "implementation": [
         "brain_in_a_vat/Private/Hero/BVHeroInventory.cpp#ABVHero::EquipItem",
         "brain_in_a_vat/Private/Hero/BVItemActor.cpp",
         "brain_in_a_vat/Public/EW/Hero/BVItemActor.h",
         "brain_in_a_vat/Private/Hero/BVItemData.cpp",
-        "brain_in_a_vat/Public/EW/Hero/BVItemData.h"
+        "brain_in_a_vat/Public/EW/Hero/BVItemData.h",
+        "brain_in_a_vat/Private/Hero/BVHeroInventory.cpp#ABVHero::PurchaseItem"
       ]
     },
     {
@@ -46,12 +68,17 @@
       "requirement": "근처 적과 영웅이 자동으로 전투한다",
       "dp": "DP-AUTO",
       "choice": "시야 안 대상을 선택하고 장착한 무기의 주기에 따라 전투한다",
-      "implementation": [
-        "brain_in_a_vat/Private/Hero/BVHeroCombat.cpp#ABVHero::AutoFire"
-      ],
       "related": [
         "DP-EQUIP",
-        "DP-PROJECTILE"
+        "DP-PROJECTILE",
+        "DP-HIT"
+      ],
+      "contract": {
+        "when": "사용 가능한 무기와 적이 있다",
+        "failure": "같은 진영에는 자동 사격하지 않는다"
+      },
+      "implementation": [
+        "brain_in_a_vat/Private/Hero/BVHeroCombat.cpp#ABVHero::AutoFire"
       ]
     }
   ]

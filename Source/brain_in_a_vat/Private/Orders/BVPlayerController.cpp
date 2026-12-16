@@ -2,7 +2,7 @@
 #include "EnhancedInputSubsystems.h"
 #include "EW/Hud/BVHUDShortcutBarWidget.h"
 #include "EW/Hud/BVSelectionSummaryWidget.h"
-#include "EW/Construction/BVBuildingData.h"
+#include "EW/City/BVBuildingData.h"
 #include "EW/Camera/BVRTSCameraPawn.h"
 #include "EW/City/BVCityBase.h"
 #include "EW/Hero/BVItemActor.h"
@@ -11,7 +11,7 @@
 #include "InputMappingContext.h"
 #include "EnhancedInputComponent.h"
 #include "EW/Hero/BVHero.h"
-#include "EW/Construction/BVBuildingBase.h"
+#include "EW/City/BVBuildingBase.h"
 #include "Components/BoxComponent.h"
 #include "EW/Construction/BVBuildingConstructionComponent.h"
 #include "EW/Feedback/BVPlayerAudioComponent.h"
@@ -298,7 +298,7 @@ void ABVPlayerController::PlayerTick(float DeltaTime)
 	{
 		if (ABVUnitBase* DetailU = DetailUnit.Get())
 		{
-			if (DetailU->bIsDead)
+			if (DetailU->IsUnitDead())
 			{
 				HideUnitDetail();
 			}
@@ -346,6 +346,7 @@ ETeamAttitude::Type ABVPlayerController::GetTeamAttitudeTowards(const AActor& Ot
 
 }
 
+// EW: DP-INPUT
 void ABVPlayerController::SetupInputComponent()
 {
 	Super::SetupInputComponent();

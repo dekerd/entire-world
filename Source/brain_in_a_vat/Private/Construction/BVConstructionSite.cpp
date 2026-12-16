@@ -3,8 +3,8 @@
 
 #include "EW/Construction/BVConstructionSite.h"
 
-#include "EW/Orders/BVPlayerController.h"
-#include "EW/Construction/BVBuildingBase.h"
+#include "EW/Contracts/BVPlayerPorts.h"
+#include "EW/City/BVBuildingBase.h"
 #include "EW/Contracts/BVCollision.h"
 #include "Components/BoxComponent.h"
 #include "EW/Combat/BVHealthComponent.h"
@@ -13,7 +13,7 @@
 #include "Perception/AIPerceptionStimuliSourceComponent.h"
 #include "Perception/AISense_Sight.h"
 #include "EW/Overhead/BVConstructionWidget.h"
-#include "EW/Construction/BVBuildingData.h"
+#include "EW/City/BVBuildingData.h"
 #include "Perception/AIPerceptionStimuliSourceComponent.h"
 #include "Perception/AISense_Sight.h"
 #include "EW/Combat/BVHealthComponent.h"
@@ -350,7 +350,7 @@ void ABVConstructionSite::SpawnRealBuilding()
 
 		if (TeamId.GetId() == 1) 
 		{
-			if (ABVPlayerController* BVPC = Cast<ABVPlayerController>(GetWorld()->GetFirstPlayerController()))
+			if (IBVWorldEvents* BVPC = Cast<IBVWorldEvents>(GetWorld()->GetFirstPlayerController()))
 			{
 				BVPC->PlayAnnouncerVoice(EBVAnnouncerEvent::ConstructionCompleted);
 			}

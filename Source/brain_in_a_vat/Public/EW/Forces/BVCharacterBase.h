@@ -34,10 +34,12 @@ protected:
 	virtual void Tick(float DeltaTime) override;
 
 // Team Setting
-public:
+protected:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Team")
 	EBVTeam TeamType = EBVTeam::Neutral;
 	
+	public:
+	EBVTeam GetTeam() const { return TeamType; }
 	virtual FGenericTeamId GetGenericTeamId() const override { return FGenericTeamId((uint8)TeamType); }
 	virtual void SetGenericTeamId(const FGenericTeamId& NewTeamID) override { TeamType = (EBVTeam)NewTeamID.GetId(); }
 	

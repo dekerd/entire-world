@@ -4,6 +4,7 @@
 
 namespace EW::UI
 {
+	// EW: DP-HUD
 	inline void SetCollapsed(UWidget* Widget, bool bCollapsed)
 	{
 		if (Widget)

@@ -3,7 +3,7 @@
 
 #include "EW/TradeUI/BVShopWidget.h"
 #include "EW/Forces/BVNPCBase.h"
-#include "EW/Orders/BVPlayerController.h"
+#include "EW/Contracts/BVPlayerPorts.h"
 #include "Components/Button.h"
 #include "Components/Image.h"
 #include "Components/WrapBox.h"
@@ -50,7 +50,7 @@ void UBVShopWidget::NativeConstruct()
 void UBVShopWidget::OnCloseButtonClicked()
 {
 	// Get the player controller and call CloseShopUI
-	if (ABVPlayerController* PC = Cast<ABVPlayerController>(GetOwningPlayer()))
+	if (IBVMenuActions* PC = Cast<IBVMenuActions>(GetOwningPlayer()))
 	{
 		PC->CloseShopUI();
 	}

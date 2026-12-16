@@ -62,6 +62,7 @@ void ABVWaveScheduleManager::StopSchedule()
 	bScheduleRunning = false;
 }
 
+// EW: DP-SCHEDULE
 bool ABVWaveScheduleManager::TriggerCurrentWave()
 {
 	UGameInstance* GameInstance = GetGameInstance();

@@ -1,11 +1,19 @@
 {
   "system": "Feedback",
   "name": "연출",
-  "owns": "애니메이션, 음향과 강조 효과",
+  "owns": [
+    "동작 이벤트",
+    "음향",
+    "강조 효과"
+  ],
   "uses": [
-    "Contracts",
-    "Forces",
-    "Hero"
+    "Contracts"
+  ],
+  "exports": [
+    "BVAnimInstance.h",
+    "BVPlayerAudioComponent.h",
+    "BVSelectionHighlightComponent.h",
+    "BVStaticHoverRingComponent.h"
   ],
   "decisions": [
     {
@@ -14,6 +22,10 @@
       "requirement": "전투와 이동 시점에 시각·청각 효과가 맞는다",
       "dp": "DP-MOTION",
       "choice": "애니메이션 상태와 노티파이로 타격 시점, 발소리와 소멸을 알린다",
+      "contract": {
+        "when": "유닛의 애니메이션 이벤트가 발생한다",
+        "failure": "소유자가 이벤트를 지원하지 않으면 호출하지 않는다"
+      },
       "implementation": [
         "brain_in_a_vat/Private/Feedback/BVAnimInstance.cpp#UBVAnimInstance::NativeInitializeAnimation",
         "brain_in_a_vat/Public/EW/Feedback/BVAnimInstance.h",
@@ -27,6 +39,9 @@
         "brain_in_a_vat/Public/EW/Feedback/BVAnimNotify_StartFadeOut.h",
         "brain_in_a_vat/Private/Feedback/UAnimNotify_PerformAttackHit.cpp",
         "brain_in_a_vat/Public/EW/Feedback/UAnimNotify_PerformAttackHit.h"
+      ],
+      "related": [
+        "DP-HIT"
       ]
     },
     {
@@ -35,6 +50,10 @@
       "requirement": "명령과 선택 결과를 확인한다",
       "dp": "DP-CUES",
       "choice": "플레이어 오디오와 선택 윤곽 컴포넌트를 갱신한다",
+      "contract": {
+        "when": "명령 또는 선택 상태가 바뀐다",
+        "failure": "효과가 없어도 원래 명령은 유지한다"
+      },
       "implementation": [
         "brain_in_a_vat/Private/Feedback/BVPlayerAudioComponent.cpp#UBVPlayerAudioComponent::BeginPlay",
         "brain_in_a_vat/Public/EW/Feedback/BVPlayerAudioComponent.h",
@@ -43,6 +62,9 @@
         "brain_in_a_vat/Private/Feedback/BVStaticHoverRingComponent.cpp",
         "brain_in_a_vat/Public/EW/Feedback/BVStaticHoverRingComponent.h",
         "brain_in_a_vat/Public/EW/Feedback/BVHoverRingSettings.h"
+      ],
+      "related": [
+        "DP-SELECT"
       ]
     }
   ]

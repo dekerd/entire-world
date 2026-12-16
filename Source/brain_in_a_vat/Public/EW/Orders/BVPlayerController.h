@@ -9,6 +9,7 @@
 #include "EW/Contracts/BVAnnouncerEvent.h"
 #include "EW/Contracts/BVTeam.h"
 #include "EW/Hud/BVHUDShortcutBarWidget.h"
+#include "EW/Contracts/BVPlayerPorts.h"
 #include "BVPlayerController.generated.h"
 
 class ABVNPCBase;
@@ -25,7 +26,8 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnSelectionChanged, AActor*, NewSel
  * 
  */
 UCLASS()
-class BRAIN_IN_A_VAT_API ABVPlayerController : public APlayerController, public IGenericTeamAgentInterface
+class BRAIN_IN_A_VAT_API ABVPlayerController : public APlayerController, public IGenericTeamAgentInterface,
+	public IBVPlayerView, public IBVWorldEvents, public IBVMenuActions
 {
 	GENERATED_BODY()
 
@@ -36,6 +38,12 @@ public:
 	virtual ETeamAttitude::Type GetTeamAttitudeTowards(const AActor& Other) const override;
 
 	ABVPlayerController();
+	virtual FVector2D GetMapCenter() const override { return MapCenter; }
+	virtual float GetMapSize() const override { return MapSize; }
+	virtual UTextureRenderTarget2D* GetDiscoveredMask() const override { return RT_Discovered; }
+	virtual FGenericTeamId GetViewerTeam() const override { return GetGenericTeamId(); }
+	virtual ABVHero* GetControlledHero() const override { return HeroCharacter; }
+
 	
 protected:
 	virtual void BeginPlay() override;
@@ -140,7 +148,7 @@ public:
 
 	// 새로 스폰되는 액터가 현재 토글 상태를 조회할 수 있도록 노출
 	UFUNCTION(BlueprintPure, Category = "UI")
-	bool AreOverheadWidgetsVisible() const { return bOverheadWidgetsVisible; }
+	virtual bool AreOverheadWidgetsVisible() const override { return bOverheadWidgetsVisible; }
 
 protected:
 	// 전체 오버헤드 위젯 표시 여부 (Tab 토글용)
@@ -202,11 +210,11 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Camera|Minimap", meta = (ClampMin = "1.0"))
 	float MinimapCameraMoveSpeed = 80000.0f;
 
-	float GetEdgeScrollPanSpeed() const { return EdgeScrollPanSpeed; }
-	float GetEdgeScrollMargin() const { return EdgeScrollMargin; }
-	bool IsEdgeScrollEnabled() const { return bEnableEdgeScroll; }
-	bool ShouldBlockCameraEdgeScroll() const;
-	float GetMinimapCameraMoveSpeed() const { return MinimapCameraMoveSpeed; }
+	virtual float GetEdgeScrollPanSpeed() const override { return EdgeScrollPanSpeed; }
+	virtual float GetEdgeScrollMargin() const override { return EdgeScrollMargin; }
+	virtual bool IsEdgeScrollEnabled() const override { return bEnableEdgeScroll; }
+	virtual bool ShouldBlockCameraEdgeScroll() const override;
+	virtual float GetMinimapCameraMoveSpeed() const override { return MinimapCameraMoveSpeed; }
 
 protected:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = Input)
@@ -264,14 +272,14 @@ protected:
 
 public:
 	// 도시가 팀 전환될 때 ABVCityBase가 호출. Slot 2(LastCapturedCity) 트래킹을 갱신.
-	void NotifyCityOwnershipChanged(ABVCityBase* City, EBVTeam PrevTeam, EBVTeam NewTeam);
+	virtual void NotifyCityOwnershipChanged(ABVCityBase* City, EBVTeam PrevTeam, EBVTeam NewTeam) override;
 
 protected:
 
 public:
 	// 전투 발생 시 유닛/타워가 호출. 가장 최근 전투 좌표를 기록한다.
 	UFUNCTION(BlueprintCallable, Category = "Camera|Combat")
-	void ReportCombatLocation(const FVector& WorldLocation);
+	virtual void ReportCombatLocation(const FVector& WorldLocation) override;
 
 	UFUNCTION(BlueprintPure, Category = "Camera|Combat")
 	bool HasLastCombatLocation() const { return bHasLastCombatLocation; }
@@ -330,7 +338,7 @@ public:
 
 	// 도시 패널의 "건설" 버튼이 호출. 도시 반경 안에서만 짓고 Hero 이동/도착 절차를 생략한다.
 	UFUNCTION(BlueprintCallable, Category = "Build")
-	void EnterCityBuildMode(ABVCityBase* City, TSubclassOf<ABVBuildingBase> InBuildingClass, float InConstructionTime);
+	virtual void EnterCityBuildMode(ABVCityBase* City, TSubclassOf<ABVBuildingBase> InBuildingClass, float InConstructionTime) override;
 
 protected:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Build")
@@ -357,9 +365,9 @@ protected:
 
 // Box Selection (drag-select)
 public:
-	bool IsBoxSelectActive() const { return bIsDragSelecting && bDragMovedBeyondThreshold; }
-	FVector2D GetBoxSelectStart() const { return DragStartScreenPos; }
-	FVector2D GetBoxSelectCurrent() const { return DragCurrentScreenPos; }
+	virtual bool IsBoxSelectActive() const override { return bIsDragSelecting && bDragMovedBeyondThreshold; }
+	virtual FVector2D GetBoxSelectStart() const override { return DragStartScreenPos; }
+	virtual FVector2D GetBoxSelectCurrent() const override { return DragCurrentScreenPos; }
 
 protected:
 	// 드래그 셀렉션 입력 핸들러
@@ -411,13 +419,13 @@ protected:
 // Player Audio
 public:
 	UFUNCTION(BlueprintCallable, Category = "Audio|Announcer")
-	void PlayAnnouncerVoice(EBVAnnouncerEvent EventType);
+	virtual void PlayAnnouncerVoice(EBVAnnouncerEvent EventType) override;
 
 	UFUNCTION(BlueprintCallable, Category = "Audio|Pickup")
-	void PlayRandomItemPickupSound();
+	virtual void PlayRandomItemPickupSound() override;
 
 	UFUNCTION(BlueprintCallable, Category = "Audio|Discovery")
-	void PlayCityDiscoveredSound();
+	virtual void PlayCityDiscoveredSound() override;
 
 	UFUNCTION(BlueprintPure, Category = "Audio")
 	UBVPlayerAudioComponent* GetPlayerAudioComponent() const { return PlayerAudioComponent; }
@@ -452,7 +460,7 @@ protected:
 	
 // Gold Popup Widget
 public:
-	void ShowGoldReward(int32 Amount, FVector WorldLocation);
+	virtual void ShowGoldReward(int32 Amount, FVector WorldLocation) override;
 
 protected:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "UI")
@@ -496,7 +504,7 @@ public:
 
 	// 중앙에 메시지를 띄운다. 3초 후 자동 숨김.
 	UFUNCTION(BlueprintCallable, Category = "UI")
-	void ShowCaptureAnnouncement(const FText& Message);
+	virtual void ShowCaptureAnnouncement(const FText& Message) override;
 
 protected:
 	FTimerHandle CaptureAnnouncementHideTimerHandle;
@@ -543,9 +551,9 @@ public:
 	TObjectPtr<class UUserWidget> ShopWidget;
 
 	UFUNCTION(BlueprintCallable, Category = "UI")
-	void OpenShopUI(ABVNPCBase* TargetNPC);
+	virtual void OpenShopUI(ABVNPCBase* TargetNPC) override;
 
 	UFUNCTION(BlueprintCallable, Category = "UI")
-	void CloseShopUI();
+	virtual void CloseShopUI() override;
 
 };

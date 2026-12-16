@@ -17,7 +17,6 @@ class UBVHealthComponent;
 class ABVLane;
 class UBVUnitData;
 
-DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnAttackFinished, AAIController*, AIController);
 
 UENUM(BlueprintType)
 enum class EBVUnitCommandMode : uint8
@@ -31,7 +30,7 @@ UCLASS()
 class BRAIN_IN_A_VAT_API ABVUnitBase : public ABVCharacterBase,
 										  public IAbilitySystemInterface,
 										  public IBVCombatTargetInterface,
-										  public IBVUnitInterface
+										  public IBVUnitInterface, public IBVUnitNavigation, public IBVUnitAnimation
 {
 	GENERATED_BODY()
 
@@ -133,10 +132,21 @@ public:
 	
 // Battle
 public:
+	protected:
 	bool bIsDead = false;
-	void Attack();
+
+public:
+	virtual bool IsManualUnit() const override { return bMoveOnlyByPlayerCommand; }
+	virtual ABVLane* GetAssignedLane() const override { return AssignedLane.Get(); }
+	virtual void ClearAssignedLane() override { AssignedLane = nullptr; }
+	virtual FVector GetCommandDestination() const override { return CommandDestination; }
+	virtual bool IsRangedUnit() const override;
+	virtual float GetProjectileRange() const override;
+	virtual FOnAttackFinished& AttackFinished() override { return OnAttackFinished; }
+	virtual void Attack() override;
 	void Dead();
-	void PerformAttackHit();
+	virtual void HandleHealthDepleted() override { Dead(); }
+	virtual void PerformAttackHit() override;
 	void ApplyDamageToTarget(AActor* TargetActor);
 
 	// 원거리 공격 시작: 몽타주만 재생하고, 실제 스폰은 PerformAttackHit 노티파이에서 수행.
@@ -176,6 +186,14 @@ public:
 	UPROPERTY(BlueprintAssignable)
 	FOnAttackFinished OnAttackFinished;
 
+	void InitializeDeployment(FGenericTeamId Team, bool bManual, ABVLane* Lane)
+	{
+		SetGenericTeamId(Team);
+		bMoveOnlyByPlayerCommand = bManual;
+		AssignedLane = bManual ? nullptr : Lane;
+	}
+
+protected:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Lane", meta = (ExposeOnSpawn = "true"))
 	TObjectPtr<ABVLane> AssignedLane;
 
@@ -196,6 +214,7 @@ public:
 	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Command")
 	FVector CommandDestination = FVector::ZeroVector;
 
+	public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Command", meta = (ClampMin = "1.0"))
 	float CommandArrivalRadius = 35.0f;
 
@@ -210,8 +229,8 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Command")
 	void StopCommand();
 
-	bool IsMoveCommandActive() const { return CurrentCommandMode == EBVUnitCommandMode::Move && bHasCommandDestination; }
-	bool IsAttackMoveCommandActive() const { return CurrentCommandMode == EBVUnitCommandMode::AttackMove && bHasCommandDestination; }
+	virtual bool IsMoveCommandActive() const override { return CurrentCommandMode == EBVUnitCommandMode::Move && bHasCommandDestination; }
+	virtual bool IsAttackMoveCommandActive() const override { return CurrentCommandMode == EBVUnitCommandMode::AttackMove && bHasCommandDestination; }
 
 	// ─── Dispatch (도시→도시 출격) ────────────────────────────
 	// City가 Dispatch()로 출격시킬 때 채워주는 목적지 도시.
@@ -248,7 +267,7 @@ public:
 // Fade-out effect when destroyed
 public:
 	UFUNCTION()
-	virtual void StartFadeOut();
+	virtual void StartFadeOut() override;
 
 protected:
 	UPROPERTY()
@@ -261,8 +280,8 @@ protected:
 // Sound Effects
 public:
 
-	void PlayFootstepSound();
-	void PlayAttackSound();
+	virtual void PlayFootstepSound() override;
+	virtual void PlayAttackSound() override;
 	
 protected:
 

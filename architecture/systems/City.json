@@ -1,15 +1,25 @@
 {
   "system": "City",
   "name": "도시",
-  "owns": "소유 세력, 점령 진척과 발견 여부",
+  "owns": [
+    "도시와 건물의 진영",
+    "점령 진척",
+    "발견 여부",
+    "건물별 병력 생산"
+  ],
   "uses": [
     "Combat",
-    "Construction",
     "Contracts",
+    "Feedback",
     "Forces",
     "Navigation",
-    "Orders",
     "Overhead"
+  ],
+  "exports": [
+    "BVBuildingBase.h",
+    "BVBuildingData.h",
+    "BVCityBase.h",
+    "BVCityData.h"
   ],
   "decisions": [
     {
@@ -18,13 +28,17 @@
       "requirement": "탐험한 도시의 위치와 이름을 확인한다",
       "dp": "DP-DISCOVER",
       "choice": "첫 발견 시 도시 액터에 기록하고 알림을 보낸다",
+      "related": [
+        "DP-FOG"
+      ],
+      "contract": {
+        "when": "미발견 도시가 탐험 범위에 들어온다",
+        "failure": "이미 발견한 도시는 중복 알리지 않는다"
+      },
       "implementation": [
         "brain_in_a_vat/Private/City/BVCityBase.cpp#ABVCityBase::MarkDiscoveredByPlayer",
         "brain_in_a_vat/Public/EW/City/BVCityBase.h",
         "brain_in_a_vat/Public/EW/City/BVCityData.h"
-      ],
-      "related": [
-        "DP-FOG"
       ]
     },
     {
@@ -33,12 +47,19 @@
       "requirement": "전투로 점령 진척이 임계점에 도달하면 도시 소유권이 변한다",
       "dp": "DP-CAPTURE",
       "choice": "도시에서 점령 진척을 판정하고 팀 변경 사건을 알린다",
-      "implementation": [
-        "brain_in_a_vat/Private/City/BVCityBaseCapture.cpp#ABVCityBase::ApplyCaptureDelta"
-      ],
       "related": [
         "DP-CITYSPAWN",
-        "DP-BUILDING"
+        "DP-BUILDING",
+        "DP-HEALTH"
+      ],
+      "contract": {
+        "when": "활성 도시가 점령 피해를 받는다",
+        "failure": "임계점 이전에는 소유 진영을 유지한다"
+      },
+      "implementation": [
+        "brain_in_a_vat/Private/City/BVCityBaseCapture.cpp#ABVCityBase::ApplyCaptureDelta",
+        "brain_in_a_vat/Private/City/BVCityCaptureWidget.cpp",
+        "brain_in_a_vat/Public/EW/City/BVCityCaptureWidget.h"
       ]
     },
     {
@@ -47,12 +68,67 @@
       "requirement": "중립 도시에서는 병력이 출발하지 않는다",
       "dp": "DP-CITYSPAWN",
       "choice": "진영 전환 시 타이머를 다시 설정하고 공통 생성 함수를 부른다",
-      "implementation": [
-        "brain_in_a_vat/Private/City/BVCityBaseProduction.cpp#ABVCityBase::ResetSpawnTimerForCurrentTeam"
-      ],
       "related": [
         "DP-SPAWN",
         "DP-LANE"
+      ],
+      "contract": {
+        "when": "도시 소유자가 결정되거나 바뀐다",
+        "failure": "중립이면 이전 생산 예약을 유지하지 않는다"
+      },
+      "implementation": [
+        "brain_in_a_vat/Private/City/BVCityBaseProduction.cpp#ABVCityBase::ResetSpawnTimerForCurrentTeam"
+      ]
+    },
+    {
+      "fr": "FR-BUILDING",
+      "parent": "FR-GROWTH",
+      "requirement": "도시와 건물이 진영과 파괴 상태를 표시한다",
+      "dp": "DP-BUILDING",
+      "choice": "기본 건물 액터가 소속 도시를 추적하고 진영 색상과 선택 효과를 반영한다",
+      "contract": {
+        "when": "소속 도시가 설정되거나 주변에서 발견된다",
+        "failure": "연결 대상이 없으면 없는 도시의 이벤트를 구독하지 않는다"
+      },
+      "implementation": [
+        "brain_in_a_vat/Private/City/BVBuildingBase.cpp#ABVBuildingBase::ResolveOwningCity",
+        "brain_in_a_vat/Public/EW/City/BVBuildingBase.h",
+        "brain_in_a_vat/Private/City/BVBuildingBasePresentation.cpp",
+        "brain_in_a_vat/Public/EW/City/BVBuildingData.h",
+        "brain_in_a_vat/Public/EW/City/BuildingStats.h"
+      ]
+    },
+    {
+      "fr": "FR-SPAWN",
+      "parent": "FR-ARMY",
+      "requirement": "새 병력이 진영에 맞는 명령을 받는다",
+      "dp": "DP-SPAWN",
+      "choice": "지연 생성 중 진영과 명령 정책을 지정한다. 아군은 수동 대기하고 적군은 지정 레인에 합류한다",
+      "contract": {
+        "when": "생산할 병종과 월드가 유효하다",
+        "failure": "생성하지 못한 병력에 명령을 주지 않는다"
+      },
+      "implementation": [
+        "brain_in_a_vat/Private/City/BVBuildingBaseProduction.cpp#ABVBuildingBase::SpawnProducedUnit"
+      ]
+    },
+    {
+      "fr": "FR-BUILDING-STATS",
+      "parent": "FR-GROWTH",
+      "requirement": "도시와 건물의 초기 체력과 방어력이 설정을 따르고 비전투 건물의 공격력은 0이다",
+      "dp": "DP-BUILDING-STATS",
+      "choice": "건물 초기화 효과에 최대 체력, 현재 체력, 방어력, 공격력을 모두 지정한다",
+      "related": [
+        "DP-BUILDING",
+        "DP-HEALTH"
+      ],
+      "contract": {
+        "when": "건물 능력치 데이터가 준비된다",
+        "failure": "비전투 건물의 공격력에는 이전 값을 남기지 않는다"
+      },
+      "implementation": [
+        "brain_in_a_vat/Private/City/BVBuildingBase.cpp#ABVBuildingBase::ApplyInitStatFromDataTable",
+        "brain_in_a_vat/Public/EW/City/BVBuildingData.h"
       ]
     }
   ]

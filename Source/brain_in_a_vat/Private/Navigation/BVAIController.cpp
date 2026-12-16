@@ -4,15 +4,12 @@
 #include "EW/Navigation/BVAIController.h"
 #include "EW/Navigation/BVLane.h"
 #include "EngineUtils.h"
-#include "EW/Forces/BVUnitBase.h"
+#include "EW/Contracts/BVUnitInterface.h"
 #include "BehaviorTree/BehaviorTree.h"
 #include "BehaviorTree/BlackboardComponent.h"
 #include "Navigation/CrowdFollowingComponent.h"
 #include "EW/Contracts/BVTeam.h"
-#include "EW/Forces/BVUnitData.h"
-#include "EW/Combat/BVProjectileBase.h"
-#include "EW/Combat/BVProjectileData.h"
-#include "EW/Orders/BVPlayerController.h"
+#include "EW/Contracts/BVPlayerPorts.h"
 #include "Kismet/GameplayStatics.h"
 
 
@@ -51,6 +48,7 @@ ABVAIController::ABVAIController(const FObjectInitializer& ObjectInitializer)
 
 }
 
+// EW: DP-LANE
 void ABVAIController::RunAI()
 {
 	UBlackboardComponent* BlackboardPtr  = Blackboard.Get();
@@ -103,11 +101,11 @@ void ABVAIController::OnPossess(APawn* InPawn)
 	bOnLane = false;
 	LaneJoinOffset = 0.f;
 
-	if (ABVUnitBase* Autobot = Cast<ABVUnitBase>(InPawn))
+	if (IBVUnitNavigation* Autobot = Cast<IBVUnitNavigation>(InPawn))
 	{
-		if (Autobot->bMoveOnlyByPlayerCommand)
+		if (Autobot->IsManualUnit())
 		{
-			Autobot->AssignedLane = nullptr;
+			Autobot->ClearAssignedLane();
 			if (BlackboardComponent)
 			{
 				BlackboardComponent->SetValueAsVector(TEXT("TargetLocation"), InPawn->GetActorLocation());
@@ -116,9 +114,9 @@ void ABVAIController::OnPossess(APawn* InPawn)
 			return;
 		}
 
-		if (Autobot->AssignedLane)
+		if (Autobot->GetAssignedLane())
 		{
-			AssignedLane = Autobot->AssignedLane;
+			AssignedLane = Autobot->GetAssignedLane();
 
 			// 같은 레인에 들어온 유닛들이 한 점에 모이지 않게, 합류 오프셋을 무작위로 한 번 정한다.
 			const float HalfWidth = AssignedLane->LaneWidth * 0.5f;
@@ -305,9 +303,9 @@ void ABVAIController::OnPerceptionUpdated(const TArray<AActor*>& UpdatedActors)
 	APawn* ControllingPawn = GetPawn();
 	if (!ControllingPawn) return;
 
-	if (ABVUnitBase* Autobot = Cast<ABVUnitBase>(ControllingPawn))
+	if (IBVUnitNavigation* Autobot = Cast<IBVUnitNavigation>(ControllingPawn))
 	{
-		if (Autobot->bMoveOnlyByPlayerCommand)
+		if (Autobot->IsManualUnit())
 		{
 			if (Autobot->IsMoveCommandActive())
 			{
@@ -315,7 +313,7 @@ void ABVAIController::OnPerceptionUpdated(const TArray<AActor*>& UpdatedActors)
 				{
 					BlackboardComponent->SetValueAsObject(TEXT("AttackTargetActor"), nullptr);
 					BlackboardComponent->SetValueAsBool(TEXT("bIsAttacking"), false);
-					BlackboardComponent->SetValueAsVector(TEXT("TargetLocation"), Autobot->CommandDestination);
+					BlackboardComponent->SetValueAsVector(TEXT("TargetLocation"), Autobot->GetCommandDestination());
 				}
 				return;
 			}
@@ -361,9 +359,9 @@ void ABVAIController::OnPerceptionUpdated(const TArray<AActor*>& UpdatedActors)
 		
 		if (Attitude != ETeamAttitude::Hostile) continue;
 
-		if (ABVUnitBase* TargetBot = Cast<ABVUnitBase>(Actor))
+		if (IBVUnitInterface* TargetBot = Cast<IBVUnitInterface>(Actor))
 		{
-			if (TargetBot->bIsDead) continue;
+			if (TargetBot->IsUnitDead()) continue;
 		}
 
 		const float distance = FVector::DistSquared(ControllingPawn->GetActorLocation(), Actor->GetActorLocation());
@@ -382,7 +380,7 @@ void ABVAIController::OnPerceptionUpdated(const TArray<AActor*>& UpdatedActors)
 		// 레인 전투 현장 보고: 플레이어 팀이 관여된 교전만 기록(아군 공격 or 아군 피격)
 		if (UWorld* World = GetWorld())
 		{
-			if (ABVPlayerController* PC = Cast<ABVPlayerController>(UGameplayStatics::GetPlayerController(World, 0)))
+			if (IBVWorldEvents* PC = Cast<IBVWorldEvents>(UGameplayStatics::GetPlayerController(World, 0)))
 			{
 				const FVector CombatMid = (ControllingPawn->GetActorLocation() + ClosestTarget->GetActorLocation()) * 0.5f;
 				PC->ReportCombatLocation(CombatMid);
@@ -391,12 +389,11 @@ void ABVAIController::OnPerceptionUpdated(const TArray<AActor*>& UpdatedActors)
 
 		// 원거리 유닛: DA의 ProjectileRange 기준으로 사정거리 바깥에서 멈춤
 		FVector TargetLoc = ClosestTarget->GetActorLocation();
-		if (ABVUnitBase* Autobot = Cast<ABVUnitBase>(ControllingPawn))
+		if (IBVUnitNavigation* Autobot = Cast<IBVUnitNavigation>(ControllingPawn))
 		{
-			if (Autobot->UnitData && Autobot->UnitData->WeaponData)
+			if (Autobot->IsRangedUnit())
 			{
-				float ProjRange = (Autobot->UnitData->WeaponData->ProjectileRange > 0.f)
-					? Autobot->UnitData->WeaponData->ProjectileRange : 0.f;
+				const float ProjRange = Autobot->GetProjectileRange();
 
 				if (ProjRange > 0.f)
 				{
@@ -425,10 +422,10 @@ void ABVAIController::OnPerceptionUpdated(const TArray<AActor*>& UpdatedActors)
 			// 레인 유닛: 합류 전이면 수선의 발, 합류 후면 적 베이스로 이동
 			SetTargetLocationFromLaneState(ControllingPawn);
 		}
-		else if (ABVUnitBase* AutoPawn = Cast<ABVUnitBase>(ControllingPawn);
+		else if (IBVUnitNavigation* AutoPawn = Cast<IBVUnitNavigation>(ControllingPawn);
 			AutoPawn && AutoPawn->IsAttackMoveCommandActive())
 		{
-			BlackboardComponent->SetValueAsVector(TEXT("TargetLocation"), AutoPawn->CommandDestination);
+			BlackboardComponent->SetValueAsVector(TEXT("TargetLocation"), AutoPawn->GetCommandDestination());
 		}
 		else if (IsValid(MoveTarget))
 		{

@@ -7,6 +7,7 @@
 #include "EW/Hud/BVHUDShortcutBarWidget.h"
 #include "EW/Hud/BVSelectionSummaryWidget.h"
 
+// EW: DP-HUD
 void UBVMainHUDWidget::NativeConstruct()
 {
 	Super::NativeConstruct();

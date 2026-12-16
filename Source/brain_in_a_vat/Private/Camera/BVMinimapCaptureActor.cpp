@@ -1,7 +1,7 @@
 #include "EW/Camera/BVMinimapCaptureActor.h"
 
-#include "EW/Orders/BVPlayerController.h"
-#include "EW/Construction/BVBuildingBase.h"
+#include "EW/Contracts/BVPlayerPorts.h"
+#include "EW/City/BVBuildingBase.h"
 #include "EW/Forces/BVUnitBase.h"
 #include "Components/SceneCaptureComponent2D.h"
 #include "Engine/TextureRenderTarget2D.h"
@@ -162,9 +162,9 @@ FVector2D ABVMinimapCaptureActor::GetResolvedMapCenter() const
 	{
 		if (UWorld* World = GetWorld())
 		{
-			if (const ABVPlayerController* BVPC = Cast<ABVPlayerController>(World->GetFirstPlayerController()))
+			if (const IBVPlayerView* BVPC = Cast<IBVPlayerView>(World->GetFirstPlayerController()))
 			{
-				return BVPC->MapCenter;
+				return BVPC->GetMapCenter();
 			}
 		}
 	}
@@ -178,9 +178,9 @@ float ABVMinimapCaptureActor::GetResolvedMapSize() const
 	{
 		if (UWorld* World = GetWorld())
 		{
-			if (const ABVPlayerController* BVPC = Cast<ABVPlayerController>(World->GetFirstPlayerController()))
+			if (const IBVPlayerView* BVPC = Cast<IBVPlayerView>(World->GetFirstPlayerController()))
 			{
-				return FMath::Max(BVPC->MapSize, 1.f);
+				return FMath::Max(BVPC->GetMapSize(), 1.f);
 			}
 		}
 	}

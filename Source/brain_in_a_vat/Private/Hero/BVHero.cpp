@@ -137,6 +137,7 @@ UBVHealthComponent* ABVHero::GetUnitHealthComponent() const
 	return HealthComponent.Get();
 }
 
+// EW: DP-HERO
 void ABVHero::IssueUnitMoveCommand(const FVector& Destination)
 {
 	if (bIsDead)
