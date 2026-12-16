@@ -10,7 +10,9 @@ LOCK = ROOT / "Content.revision"
 STORE = Path(subprocess.check_output(["git", "rev-parse", "--git-common-dir"],
                                     cwd=ROOT, text=True).strip())
 STORE = (ROOT / STORE / "ew-content.git").resolve()
-ENV = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+ENV = {k: v for k, v in os.environ.items()
+       if not k.startswith("GIT_") or k in ("GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL",
+                                           "GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL")}
 PATHS = ["Content", "Plugins/CyanSdk/CyanSdk.uplugin", "Plugins/CyanSdk/Source",
          "Plugins/CyanSdk/Resources", "Plugins/CyanSdk/Binaries/Win64"]
 
