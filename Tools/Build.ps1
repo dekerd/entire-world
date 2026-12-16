@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [ValidateSet("Editor", "Game", "ProjectFiles", "Tests", "StartMap")]
+    [ValidateSet("Editor", "Game", "ProjectFiles", "Tests", "StartMap", "Play")]
     [string] $Target = "Editor",
     [string] $EngineRoot,
     [string] $SdkRoot = $env:UE_SDKS_ROOT,
@@ -29,7 +29,18 @@ try {
         $SdkRoot = (Get-Content -Raw -LiteralPath $LocalSDK).Trim()
     }
     if ($SdkRoot) { $env:UE_SDKS_ROOT = (Resolve-Path -LiteralPath $SdkRoot).Path }
-    if ($Target -in @("Tests", "StartMap")) {
+    if ($Target -eq "Play") {
+        $Log = Join-Path $Root "Saved/Logs/EntireWorld-Play.log"
+        $Editor = Join-Path $Engine "Binaries/Win64/UnrealEditor-Cmd.exe"
+        & $Editor $Project /Game/Levels/StartMap -game -RenderOffscreen -d3d11 -sm5 -NoSound -NoSplash -unattended -NoP4 -NoLiveCoding -NoRestoreOpenAssets -ResX=640 -ResY=360 -NoAnalytics -NoAutoSave -NoSteam "-corelimit=$Jobs" -seconds=25 "-ExecCmds=t.MaxFPS 25" "-abslog=$Log"
+        if ($LASTEXITCODE -ne 0) { throw "UE failed. See $Log" }
+        $Text = Get-Content -Raw -LiteralPath $Log
+        if ($Text -match ': Error:|Ensure condition failed|Failed to find object' -or
+            $Text -notmatch 'LogWorld: Bringing World /Game/Levels/StartMap\.StartMap up for play' -or
+            $Text -notmatch "LogLoad: Game class is 'BP_GameMode_C'" -or
+            $Text -notmatch 'LogExit: Exiting\.') { throw "Runtime smoke test failed. See $Log" }
+        Write-Output "StartMap play smoke passed"
+    } elseif ($Target -in @("Tests", "StartMap")) {
         $Map = if ($Target -eq "StartMap") { "/Game/Levels/StartMap" } else { "/Engine/Maps/Entry" }
         $Log = Join-Path $Root "Saved/Logs/EntireWorld-$Target.log"
         $Editor = Join-Path $Engine "Binaries/Win64/UnrealEditor-Cmd.exe"

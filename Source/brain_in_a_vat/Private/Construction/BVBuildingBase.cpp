@@ -86,7 +86,7 @@ ABVBuildingBase::ABVBuildingBase()
 
 	// 기본 링 머티리얼(소프트 참조). 에셋 없으면 BeginPlay에서 조용히 스킵.
 	HoverRingMaterial = TSoftObjectPtr<UMaterialInterface>(
-		FSoftObjectPath(TEXT("/Game/Materials/M_HoverRingDecal.M_HoverRingDecal")));
+		FSoftObjectPath(TEXT("/Game/6-Materials/M_HoverRingDecal.M_HoverRingDecal")));
 
 	// 새 StaticMesh 기반 링 ? 실제 렌더링 담당. 위 HoverRingDecal은 BP 호환성을 위해 남아있지만 미사용.
 	StaticHoverRingComponent = CreateDefaultSubobject<UBVStaticHoverRingComponent>(TEXT("StaticHoverRingComponent"));
@@ -597,14 +597,10 @@ void ABVBuildingBase::ApplyInitStatFromDataTable()
 	FGameplayEffectSpecHandle GESpec = ASC->MakeOutgoingSpec(InitStatsEffect, 1.f, GEContext);
 	if (!GESpec.IsValid()) return;
 
-	GESpec.Data->SetSetByCallerMagnitude(FGameplayTag::RequestGameplayTag(TEXT("Data.MaxHealth")), BuildingData->MaxHealth);
+	GESpec.Data->SetSetByCallerMagnitude(TAG_Data_MaxHealth, BuildingData->MaxHealth);
 	GESpec.Data->SetSetByCallerMagnitude(FGameplayTag::RequestGameplayTag(TEXT("Data.Health")), BuildingData->MaxHealth);
-
-	// 공격력은 bCanAttack이 true일 때만 적용.
-	if (BuildingData->bCanAttack)
-	{
-		GESpec.Data->SetSetByCallerMagnitude(FGameplayTag::RequestGameplayTag(TEXT("Data.Damage")), BuildingData->Damage);
-	}
+	GESpec.Data->SetSetByCallerMagnitude(TAG_Data_Defense, BuildingData->Defense);
+	GESpec.Data->SetSetByCallerMagnitude(TAG_Data_Damage, BuildingData->bCanAttack ? BuildingData->Damage : 0.f);
 
 	ASC->ApplyGameplayEffectSpecToSelf(*GESpec.Data.Get());
 

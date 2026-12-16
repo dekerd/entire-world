@@ -305,7 +305,7 @@ public:
 	UPROPERTY(EditAnywhere, Category = "UI|Hover", meta=(ClampMin="0.5", ClampMax="30"))
 	float HoverEaseSpeed = 10.f;
 
-	// 바닥에 그릴 링 데칼 머티리얼. 생성자에서 /Game/Materials/M_HoverRingDecal을 기본 할당.
+	// 바닥에 그릴 링 데칼 머티리얼. 생성자에서 /Game/6-Materials/M_HoverRingDecal을 기본 할당.
 	// BP에서 개별 오버라이드 가능.
 	UPROPERTY(EditAnywhere, Category = "UI|Hover")
 	TSoftObjectPtr<UMaterialInterface> HoverRingMaterial;

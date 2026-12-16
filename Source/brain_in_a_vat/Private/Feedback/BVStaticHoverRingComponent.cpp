@@ -22,10 +22,6 @@ UBVStaticHoverRingComponent::UBVStaticHoverRingComponent()
 		SetStaticMesh(PlaneRef.Object);
 	}
 
-	// 기본 머티리얼 — 사용자가 M_HoverRing (Surface/Unlit/Translucent) 제작 후 BP에서 override.
-	HoverRingMaterial = TSoftObjectPtr<UMaterialInterface>(
-		FSoftObjectPath(TEXT("/Game/Materials/M_HoverRing.M_HoverRing")));
-
 	SetVisibility(false);
 	SetHiddenInGame(true);
 	SetCollisionEnabled(ECollisionEnabled::NoCollision);
