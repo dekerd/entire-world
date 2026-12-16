@@ -4,7 +4,7 @@ FBVRunBattleResult UBVRunStateSubsystem::BeginBattleResult()
 {
 	FBVRunBattleResult Result;
 	Result.BattleInstanceId = FGuid::NewGuid();
-	PendingBattles.Add(Result.BattleInstanceId);
+	PendingBattles.Add(Result.BattleInstanceId, ArmyRoster);
 	return Result;
 }
 
@@ -12,9 +12,23 @@ FBVRunBattleResult UBVRunStateSubsystem::BeginBattleResult()
 bool UBVRunStateSubsystem::SetLastBattleResult(const FBVRunBattleResult& BattleResult)
 {
 	const FGuid& Id = BattleResult.BattleInstanceId;
-	if (!Id.IsValid() || !PendingBattles.Remove(Id)) return false;
+	FBVArmyRoster Deployed;
+	if (!Id.IsValid() || !PendingBattles.RemoveAndCopyValue(Id, Deployed)) return false;
 	LastBattleResult = BattleResult;
 	LastBattleResult.SurvivingArmy.Compact();
+	if (BattleResult.bHasCasualtyReport)
+	{
+		// Only losses from the deployment can affect the live roster.
+		FBVArmyRoster Unaffected = Deployed;
+		Unaffected.ApplyLosses(BattleResult.Casualties);
+		Deployed.ApplyLosses(Unaffected);
+	}
+	else
+	{
+		Deployed.ApplyLosses(LastBattleResult.SurvivingArmy);
+	}
+	LastBattleResult.Casualties = MoveTemp(Deployed);
+	LastBattleResult.bHasCasualtyReport = true;
 	LastBattleResult.RewardResources.Compact();
 	bHasLastBattleResult = true;
 	Settlement = {};
@@ -37,15 +51,7 @@ void UBVRunStateSubsystem::ApplyLastBattleResultToRunState(bool bApplySurvivingA
 
 	Settlement.Apply(bApplySurvivingArmy, bApplyRewardResources, [this]
 	{
-		if (LastBattleResult.bHasCasualtyReport)
-		{
-			ArmyRoster.ApplyLosses(LastBattleResult.Casualties);
-		}
-		else
-		{
-			// Blueprint callers can also supply an explicit full roster snapshot.
-			SetArmyRoster(LastBattleResult.SurvivingArmy);
-		}
+		ArmyRoster.ApplyLosses(LastBattleResult.Casualties);
 	}, [this]
 	{
 		const int32 OldGold = GetResourceAmount(EBVResourceType::Gold);

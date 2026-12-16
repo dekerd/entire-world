@@ -41,6 +41,9 @@
         "brain_in_a_vat/Public/EW/Contracts/BVAnnouncerEvent.h",
         "brain_in_a_vat/Public/EW/Contracts/BVPlayerPorts.h",
         "brain_in_a_vat/Public/EW/Contracts/BVStructureTarget.h"
+      ],
+      "tests": [
+        "EntireWorld.Map.Startup"
       ]
     }
   ]

@@ -80,6 +80,23 @@ bool FEWReinforcements::RunTest(const FString& Parameters)
 	TestFalse(TEXT("Stale ticket"), State->SetLastBattleResult(Interrupted));
 	TestFalse(TEXT("No stale result"), State->HasLastBattleResult());
 	TestEqual(TEXT("Empty after reset"), State->GetTotalUnitCount(), 0);
+	Stack.Count = 3;
+	State->AddUnitStack(Stack);
+	FBVRunBattleResult Snapshot = State->BeginBattleResult();
+	Stack.Count = 2;
+	Snapshot.SurvivingArmy.AddStack(Stack);
+	State->AddUnitStack(Stack);
+	TestTrue(TEXT("Snapshot accepted"), State->SetLastBattleResult(Snapshot));
+	State->ApplyLastBattleResultToRunState();
+	TestEqual(TEXT("Snapshot keeps reinforcements"), State->GetTotalUnitCount(), 4);
+	FBVRunBattleResult Excess = State->BeginBattleResult();
+	State->AddUnitStack(Stack);
+	Excess.bHasCasualtyReport = true;
+	Stack.Count = 20;
+	Excess.Casualties.AddStack(Stack);
+	TestTrue(TEXT("Loss report"), State->SetLastBattleResult(Excess));
+	State->ApplyLastBattleResultToRunState();
+	TestEqual(TEXT("Losses bounded by deployment"), State->GetTotalUnitCount(), 2);
 	return true;
 }
 

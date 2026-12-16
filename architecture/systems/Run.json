@@ -86,7 +86,7 @@
       "parent": "FR-ARMY",
       "requirement": "전투 중 들어온 증원은 남고 참전 병력의 손실과 보상만 한 번 반영된다",
       "dp": "DP-LOSSES",
-      "choice": "전투 결과를 한 번만 등록하고 참전 손실과 보상의 적용을 각각 기록한다",
+      "choice": "판에서 발급한 전투별 출전 명부로 손실을 제한하고 손실과 보상은 각각 최초 한 번만 반영한다",
       "tests": [
         "EntireWorld.Run.Reinforcements"
       ],

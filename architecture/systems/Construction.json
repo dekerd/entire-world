@@ -28,7 +28,8 @@
       "dp": "DP-BUILD",
       "choice": "착공 시 소유권과 위치를 재검증하고 공사 현장 생성과 결제를 한 번에 처리한다",
       "tests": [
-        "EntireWorld.Run.Purchase"
+        "EntireWorld.Run.Purchase",
+        "EntireWorld.Map.Startup"
       ],
       "related": [
         "DP-PAY",

@@ -5,6 +5,8 @@
     "자동화 시나리오"
   ],
   "uses": [
+    "City",
+    "Contracts",
     "Forces",
     "Orders",
     "Production",

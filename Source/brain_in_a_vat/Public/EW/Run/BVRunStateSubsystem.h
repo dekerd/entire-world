@@ -169,7 +169,8 @@ protected:
 private:
 	FBVGoldChanged GoldChanged;
 	bool bGoldInitialized = false;
-	TSet<FGuid> PendingBattles;
+	UPROPERTY(Transient)
+	TMap<FGuid, FBVArmyRoster> PendingBattles;
 	EW::Run::FPurchase Purchase;
 	EW::Run::FBattleSettlement Settlement;
 	void PublishGold(int32 Previous);
