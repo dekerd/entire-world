@@ -3,9 +3,9 @@
 using UnrealBuildTool;
 using System.Collections.Generic;
 
-public class brain_in_a_vatTarget : TargetRules
+public class EntireWorldTarget : TargetRules
 {
-	public brain_in_a_vatTarget(TargetInfo Target) : base(Target)
+	public EntireWorldTarget(TargetInfo Target) : base(Target)
 	{
 		Type = TargetType.Game;
 		DefaultBuildSettings = BuildSettingsVersion.V5;
