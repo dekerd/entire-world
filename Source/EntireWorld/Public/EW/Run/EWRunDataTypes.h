@@ -16,7 +16,8 @@ enum class EEWResourceType : uint8
 	ManaStone UMETA(DisplayName = "Mana Stone"),
 	FlightStone UMETA(DisplayName = "Flight Stone"),
 	HolyWater UMETA(DisplayName = "Holy Water"),
-	SoulStone UMETA(DisplayName = "Soul Stone")
+	SoulStone UMETA(DisplayName = "Soul Stone"),
+	Research, Miracle, Talisman, Relic
 };
 
 UENUM(BlueprintType)

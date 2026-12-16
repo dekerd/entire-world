@@ -9,6 +9,7 @@
     "Construction",
     "Contracts",
     "Forces",
+    "Frontier",
     "Hero",
     "Hud",
     "Orders",
@@ -64,6 +65,27 @@
       "implementation": [
         "EntireWorld/Private/Verification/EWMapTests.cpp#FEWStartMap::RunTest",
         "EntireWorld/Private/Verification/EWMapTests.cpp#FEWScriptMigration::RunTest"
+      ]
+    },
+    {
+      "fr": "FR-FRONTIERTEST",
+      "parent": "FR-RUN",
+      "requirement": "저장된 전장을 불러와 명령만으로 승리와 패배를 재현한다",
+      "dp": "DP-FRONTIERTEST",
+      "choice": "자동화 테스트가 레벨의 실제 거점과 도로를 읽고 고정된 시드로 실행한다",
+      "related": [
+        "DP-FRONTIER"
+      ],
+      "tests": [
+        "EntireWorld.Map.Frontier"
+      ],
+      "contract": {
+        "when": "로컬 Frontier 자산이 있다",
+        "failure": "레벨 또는 명령 결과가 기대와 다르면 실패한다",
+        "automated": true
+      },
+      "implementation": [
+        "EntireWorld/Private/Verification/EWFrontierTests.cpp#FEWFrontierTest::RunTest"
       ]
     }
   ]

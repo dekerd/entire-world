@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [ValidateSet("Editor", "Game", "ProjectFiles", "Tests", "StartMap", "Play")]
+    [ValidateSet("Editor", "Game", "ProjectFiles", "Tests", "StartMap", "Frontier", "Play")]
     [string] $Target = "Editor",
     [string] $EngineRoot,
     [string] $SdkRoot = $env:UE_SDKS_ROOT,
@@ -40,11 +40,11 @@ try {
             $Text -notmatch "LogLoad: Game class is 'BP_GameMode_C'" -or
             $Text -notmatch 'LogExit: Exiting\.') { throw "Runtime smoke test failed. See $Log" }
         Write-Output "StartMap play smoke passed"
-    } elseif ($Target -in @("Tests", "StartMap")) {
-        $Map = if ($Target -eq "StartMap") { "/Game/Levels/StartMap" } else { "/Engine/Maps/Entry" }
+    } elseif ($Target -in @("Tests", "StartMap", "Frontier")) {
+        $Map = if ($Target -ne "Tests") { "/Game/Levels/$Target" } else { "/Engine/Maps/Entry" }
         $Log = Join-Path $Root "Saved/Logs/EntireWorld-$Target.log"
         $Editor = Join-Path $Engine "Binaries/Win64/UnrealEditor-Cmd.exe"
-        $Suite = if ($Target -eq "StartMap") { "EntireWorld.Run+EntireWorld.Map" } else { "EntireWorld.Run" }
+        $Suite = if ($Target -eq "StartMap") { "EntireWorld.Run+EntireWorld.Map" } elseif ($Target -eq "Frontier") { "EntireWorld.Map.Frontier" } else { "EntireWorld.Run" }
         & $Editor $Project $Map -unattended -nop4 -NoLiveCoding -nosound -NoSplash -NoRestoreOpenAssets -RenderOffscreen -d3d11 -sm5 -ResX=640 -ResY=360 "-corelimit=$Jobs" "-AbsLog=$Log" "-ExecCmds=Automation RunTests $Suite" "-TestExit=Automation Test Queue Empty" -seconds=300
         if ($LASTEXITCODE -ne 0) { throw "UE failed. See $Log" }
         $Text = Get-Content -Raw -LiteralPath $Log
@@ -52,6 +52,9 @@ try {
         if ($Target -eq "StartMap") {
             $Cases += Get-Content -Raw -LiteralPath (Join-Path $Root "Source/EntireWorld/Private/Verification/EWMapTests.cpp")
         }
+        $FrontierCases = Get-Content -Raw -LiteralPath (Join-Path $Root "Source/EntireWorld/Private/Verification/EWFrontierTests.cpp")
+        if ($Target -eq "StartMap") { $Cases += $FrontierCases }
+        if ($Target -eq "Frontier") { $Cases = $FrontierCases }
         $Expected = [regex]::Matches($Cases, '"(EntireWorld\.(?:Run|Map)\.\w+)"')
         if (!$Expected.Count -or $Text -match 'Result=\{Fail|: Error:') { throw "Automation failed. See $Log" }
         foreach ($Case in $Expected) {
@@ -60,9 +63,9 @@ try {
                 throw "Missing success for $Name. See $Log"
             }
         }
-        if ($Target -eq "StartMap" -and ($Text -notmatch 'Cmd: MAP LOAD FILE=".*Levels/StartMap\.umap"' -or
+        if ($Target -ne "Tests" -and ($Text -notmatch ('Cmd: MAP LOAD FILE=".*Levels/' + $Target + '\.umap"') -or
             $Text -notmatch 'MapCheck: Map check complete: 0 Error\(s\), 0 Warning\(s\)')) {
-            throw "StartMap load or map check failed. See $Log"
+            throw "$Target load or map check failed. See $Log"
         }
         Write-Output "$($Expected.Count) tests passed on $Map"
     } else {

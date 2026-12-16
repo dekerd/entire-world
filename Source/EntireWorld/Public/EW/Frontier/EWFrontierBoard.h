@@ -1,0 +1,89 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/GameModeBase.h"
+#include "GameFramework/PlayerController.h"
+#include "GameFramework/HUD.h"
+#include "EW/Frontier/EWCampaign.h"
+#include "EWFrontierBoard.generated.h"
+
+UCLASS()
+class ENTIREWORLD_API AEWFrontierBoard : public AActor
+{
+	GENERATED_BODY()
+public:
+	AEWFrontierBoard();
+	UPROPERTY(EditAnywhere, Category="Board") TArray<FVector2D> Places;
+	UPROPERTY(EditAnywhere, Category="Board") TArray<FVector2D> Sites;
+	UPROPERTY(EditAnywhere, Category="Board") TArray<FIntPoint> Routes;
+	UPROPERTY(EditAnywhere, Category="Board") TArray<TObjectPtr<USkeletalMesh>> Figures;
+	UPROPERTY(EditAnywhere, Category="Board") TArray<TObjectPtr<UAnimSequence>> Animations;
+	UPROPERTY(EditAnywhere, Category="Board") TArray<TObjectPtr<UTexture2D>> Portraits;
+	UPROPERTY(EditAnywhere, Category="Board") TArray<TObjectPtr<USoundBase>> Sounds;
+	virtual void BeginPlay() override;
+	virtual void Tick(float DeltaSeconds) override;
+	EW::Frontier::FMatch Match;
+	void Restart();
+	static FVector Ground(FVector2D P, double Z = 0) { return FVector(-P.Y,P.X,Z); }
+private:
+	UPROPERTY(Transient) TMap<int32,TObjectPtr<USkeletalMeshComponent>> Pieces;
+	void Piece(int32 Key, FVector2D Point, FVector2D Direction, int32 Style);
+};
+
+UCLASS()
+class ENTIREWORLD_API AEWFrontierMode : public AGameModeBase
+{
+	GENERATED_BODY()
+public:
+	AEWFrontierMode();
+};
+
+UCLASS()
+class ENTIREWORLD_API AEWFrontierController : public APlayerController
+{
+	GENERATED_BODY()
+public:
+	AEWFrontierController();
+	virtual void BeginPlay() override;
+	virtual void SetupInputComponent() override;
+	virtual void PlayerTick(float DeltaSeconds) override;
+private:
+	void Command(FKey Key);
+	FIntPoint LastSize = FIntPoint::ZeroValue;
+};
+
+UCLASS()
+class ENTIREWORLD_API AEWFrontierHUD : public AHUD
+{
+	GENERATED_BODY()
+public:
+	virtual void DrawHUD() override;
+	void Command(FKey Key, TOptional<FVector2D> Pointer = {});
+private:
+	struct FHit
+	{
+		FBox2D Box;
+		EW::Frontier::EOrder Action;
+		int32 Index;
+	};
+	TWeakObjectPtr<AEWFrontierBoard> Board;
+	TArray<FHit> Hits;
+	float Scale = 1, Left = 0, Top = 0, NoticeUntil = 0;
+	int32 LastEvent = 0;
+	bool bHelp = false, bResume = false;
+	FVector2D Mouse;
+	FString Hint;
+	FVector2D Screen(FVector2D Point);
+	void Label(float X, float Y, FString Text, float Size, FLinearColor Tint, float Align = 0);
+	void Rect(float X,float Y,float W,float H,FLinearColor Tint);
+	void Line(float X,float Y,float U,float V,FLinearColor Tint,float WidthPx = 1);
+	void Box(float X,float Y,float W,float H,FLinearColor Fill,FLinearColor Edge);
+	void Gem(float X,float Y,float Radius,FLinearColor Tint);
+	void Portrait(int32 Index,float X,float Y,float W);
+	bool Hit(float X,float Y,float W,float H,EW::Frontier::EOrder Action,int32 Index,FString Tooltip);
+	void Button(float X,float Y,float W,float H,FString Text,EW::Frontier::EOrder Action,int32 Index,FString Tooltip,bool Active=false,bool Enabled=true);
+	void Map();
+	void Banner();
+	void Deck();
+	void Overlay();
+};
