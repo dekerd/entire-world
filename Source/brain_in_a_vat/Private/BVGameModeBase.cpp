@@ -1,8 +1,8 @@
-﻿// Fill out your copyright notice in the Description page of Project Settings.
+// Fill out your copyright notice in the Description page of Project Settings.
 
 
 #include "BVGameModeBase.h"
-#include "MainCharacter.h"
+#include "BVHero.h"
 #include "BVPlayerController.h"
 #include "BVPlayerState.h"
 #include "Kismet/GameplayStatics.h"

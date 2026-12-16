@@ -18,10 +18,14 @@ public:
 
 	void MoveCamera(FVector2D PanDirection);
 	void CenterOnActor(AActor* TargetActor);
+	void ClearFollowTarget();
 	void ZoomCamera(float ZoomValue);
+	void ResetZoomToDefault(bool bInstant = false);
 
 	// 특정 월드 위치로 순간 이동(팔로우 해제). Space+1 같은 "전투 현장 보기" 용도.
 	void JumpToLocation(const FVector& WorldLocation);
+	void JumpToLocationWithSpeed(const FVector& WorldLocation, float MoveSpeed);
+	void JumpToLocationWithDuration(const FVector& WorldLocation, float Duration);
 
 protected:
 	virtual void BeginPlay() override;
@@ -48,13 +52,16 @@ protected:
 	bool bEnableEdgeScroll = true;
 
 	UPROPERTY(EditAnywhere, Category = "Camera|Zoom")
-	float TargetZoom = 6000.0f; // 목표 줌(스프링 암 길이). MinZoom ~ MaxZoom 범위 안에 있어야 함.
+	float TargetZoom = 5000.0f; // 목표 줌(스프링 암 길이). MinZoom ~ MaxZoom 범위 안에 있어야 함.
 
-	UPROPERTY(EditAnywhere, Category = "Camera|Zoom")
-	float MinZoom = 5000.0f; // 최대 줌인 거리
+	UPROPERTY(EditAnywhere, Category = "Camera|Zoom", meta = (ClampMin = "1000.0"))
+	float DefaultZoom = 5000.0f; // Space 등 포커스 입력 시 돌아갈 기본 줌 거리.
 
-	UPROPERTY(EditAnywhere, Category = "Camera|Zoom")
-	float MaxZoom = 7000.0f; // 최대 줌아웃 거리
+	UPROPERTY(EditAnywhere, Category = "Camera|Zoom", meta = (ClampMin = "1000.0"))
+	float MinZoom = 3750.0f; // 최대 줌인 거리
+
+	UPROPERTY(EditAnywhere, Category = "Camera|Zoom", meta = (ClampMin = "1000.0"))
+	float MaxZoom = 6250.0f; // 최대 줌아웃 거리
 
 	UPROPERTY(EditAnywhere, Category = "Camera|Zoom")
 	float ZoomStep = 200.0f; // 휠 1칸당 줌 이동량
@@ -80,8 +87,10 @@ protected:
 	FVector JumpStartLocation = FVector::ZeroVector;
 	FVector JumpTargetLocation = FVector::ZeroVector;
 	float JumpElapsed = 0.f;
+	float CurrentJumpDuration = 0.2f;
 
-	void HandleEdgePanning(float DeltaTime);
+	bool HandleEdgePanning(float DeltaTime);
+	void MoveCameraWithSpeed(FVector2D PanDirection, float PanSpeed);
 
 	// 현재 zoom/pitch/FOV 기준으로, 타겟을 화면 상단 FocusScreenOffsetRatio 지점에 두기 위해
 	// pawn 위치에서 "타겟 월드 위치 - 이 벡터" 로 쓰는 월드 offset.

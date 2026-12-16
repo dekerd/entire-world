@@ -1,7 +1,8 @@
 // Fill out your copyright notice in the Description page of Project Settings.
 
 
-#include "MainCharacter.h"
+#include "BVHero.h"
+#include "BVPlayerController.h"
 #include "Components/PrimitiveComponent.h"
 
 #include <ThirdParty/ShaderConductor/ShaderConductor/External/DirectXShaderCompiler/include/dxc/DXIL/DxilConstants.h>
@@ -9,37 +10,46 @@
 #include "AIController.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/CapsuleComponent.h"
+#include "Engine/SkeletalMesh.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "Camera/CameraComponent.h"
 #include "Buildings/BVBuildingBase.h"
-#include "Buildings/BVConstructionSite.h"
 #include "Components/SphereComponent.h"
-#include "Characters/BVAutobotBase.h"
+#include "Characters/BVUnitBase.h"
 #include "Weapons/Projectiles/BVLaserBeamBase.h"
 #include "Collision/BVCollision.h"
 #include "Item/BVItemData.h"
+#include "Interface/BVCombatTargetInterface.h"
 #include "Kismet/GameplayStatics.h"
+#include "Data/BVHeroData.h"
 #include "Data/BVProjectileData.h"
 #include "Data/BVPlayerData.h"
+#include "Data/BVUnitData.h"
 #include "Weapons/Projectiles/BVProjectileBase.h"
 #include "GameFramework/ProjectileMovementComponent.h"
 #include "AbilitySystemComponent.h"
 #include "GAS/CombatAttributeSet.h"
 #include "Components/BVHealthComponent.h"
 #include "Components/BVStaticHoverRingComponent.h"
+#include "Components/BVSelectionHighlightComponent.h"
 #include "Perception/AIPerceptionStimuliSourceComponent.h"
 #include "Perception/AISense_Sight.h"
 #include "Perception/AISense_Damage.h"
 #include "Components/WidgetComponent.h"
 #include "Widget/BVUnitOverheadWidget.h"
 #include "Blueprint/UserWidget.h"
+#include "Blueprint/AIBlueprintHelperLibrary.h"
 
 // Sets default values
-AMainCharacter::AMainCharacter()
+ABVHero::ABVHero()
 {
- 	// Set this character to call Tick() every frame.  You can turn this off to improve performance if you don't need it.
+	// Set this character to call Tick() every frame.  You can turn this off to improve performance if you don't need it.
 	PrimaryActorTick.bCanEverTick = true;
+	TeamType = EBVTeam::Player;
+	bMoveOnlyByPlayerCommand = true;
+	SupplyDecayPerSecond = 0.0f;
+	StarvationDamagePerSecond = 0.0f;
 
 	// Capsule — PlayerCharacter 프리셋 (Player 타입, Unit/Building Block, Projectile/Item Overlap 등)
 	GetCapsuleComponent()->InitCapsuleSize(42.f, 96.f);
@@ -104,17 +114,10 @@ AMainCharacter::AMainCharacter()
 	// Weapon Cooltime
 	// WeaponCoolTime.Init(0.0f, 5);
 
-	// --- GAS ---
-	ASC = CreateDefaultSubobject<UAbilitySystemComponent>(TEXT("AbilitySystemComponent"));
-	ASC->SetIsReplicated(false);
-	CombatAttributes = CreateDefaultSubobject<UCombatAttributeSet>(TEXT("CombatAttributes"));
-
-	// --- Health component ---
-	HealthComponent = CreateDefaultSubobject<UBVHealthComponent>(TEXT("HealthComponent"));
-
-	// --- Hover / Selection Ring ---
-	StaticHoverRingComponent = CreateDefaultSubobject<UBVStaticHoverRingComponent>(TEXT("StaticHoverRingComponent"));
-	StaticHoverRingComponent->SetupAttachment(RootComponent);
+	if (ASC)
+	{
+		ASC->SetIsReplicated(false);
+	}
 
 	// --- AI Perception Stimuli (적이 시야로 감지) ---
 	StimuliSourceComponent = CreateDefaultSubobject<UAIPerceptionStimuliSourceComponent>(TEXT("StimuliSource"));
@@ -122,31 +125,167 @@ AMainCharacter::AMainCharacter()
 	StimuliSourceComponent->RegisterForSense(UAISense_Sight::StaticClass());
 	StimuliSourceComponent->RegisterForSense(UAISense_Damage::StaticClass());
 
-	// --- Overhead Health Bar ---
-	OverheadWidgetComponent = CreateDefaultSubobject<UWidgetComponent>(TEXT("OverheadWidgetComponent"));
-	OverheadWidgetComponent->SetupAttachment(RootComponent);
-	OverheadWidgetComponent->SetWidgetSpace(EWidgetSpace::World);
-	OverheadWidgetComponent->SetDrawSize(FVector2D(150.f, 20.f));
-	OverheadWidgetComponent->SetRelativeScale3D(FVector(0.5f, 0.5f, 0.5f));
-	OverheadWidgetComponent->SetUsingAbsoluteRotation(true);
-	OverheadWidgetComponent->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	if (OverheadWidgetComponent)
+	{
+		OverheadWidgetComponent->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	}
 }
 
-UAbilitySystemComponent* AMainCharacter::GetAbilitySystemComponent() const
+UAbilitySystemComponent* ABVHero::GetAbilitySystemComponent() const
 {
 	return ASC;
 }
 
+bool ABVHero::IsUnitDead() const
+{
+	return bIsDead;
+}
+
+float ABVHero::GetUnitVisionRadius() const
+{
+	return VisionRadius;
+}
+
+UBVHealthComponent* ABVHero::GetUnitHealthComponent() const
+{
+	return HealthComponent.Get();
+}
+
+void ABVHero::IssueUnitMoveCommand(const FVector& Destination)
+{
+	if (bIsDead)
+	{
+		return;
+	}
+
+	if (AController* UnitController = GetController())
+	{
+		UAIBlueprintHelperLibrary::SimpleMoveToLocation(UnitController, Destination);
+	}
+}
+
+void ABVHero::IssueUnitAttackMoveCommand(const FVector& Destination)
+{
+	// Hero auto-fire is always active, so attack-move currently shares move behavior.
+	IssueUnitMoveCommand(Destination);
+}
+
+void ABVHero::StopUnitCommand()
+{
+	if (AController* UnitController = GetController())
+	{
+		UnitController->StopMovement();
+	}
+
+	if (UCharacterMovementComponent* Move = GetCharacterMovement())
+	{
+		Move->StopMovementImmediately();
+		Move->Velocity = FVector::ZeroVector;
+	}
+}
+
+void ABVHero::OnConstruction(const FTransform& Transform)
+{
+	Super::OnConstruction(Transform);
+
+	ApplyPresentationFromDataAsset();
+}
+
+const UBVPlayerData* ABVHero::GetResolvedHeroData() const
+{
+	return HeroData ? HeroData.Get() : PlayerData.Get();
+}
+
+void ABVHero::ApplyPresentationFromDataAsset()
+{
+	const UBVPlayerData* ResolvedHeroData = GetResolvedHeroData();
+	if (!ResolvedHeroData && !UnitData)
+	{
+		return;
+	}
+
+	if (!ResolvedHeroData)
+	{
+		if (UnitData->OverheadWidgetClass)
+		{
+			OverheadWidgetClass = UnitData->OverheadWidgetClass;
+		}
+
+		if (USkeletalMeshComponent* MeshComp = GetMesh())
+		{
+			if (UnitData->UnitMesh)
+			{
+				MeshComp->SetSkeletalMeshAsset(UnitData->UnitMesh);
+			}
+
+			if (UnitData->AnimClass)
+			{
+				MeshComp->SetAnimationMode(EAnimationMode::AnimationBlueprint);
+				MeshComp->SetAnimInstanceClass(UnitData->AnimClass);
+			}
+
+			if (const USkeletalMesh* MeshAsset = MeshComp->GetSkeletalMeshAsset())
+			{
+				if (const UCapsuleComponent* Capsule = GetCapsuleComponent())
+				{
+					const FBoxSphereBounds Bounds = MeshAsset->GetBounds();
+					const float MeshMinZ = Bounds.Origin.Z - Bounds.BoxExtent.Z;
+					const float ZOffset = -Capsule->GetUnscaledCapsuleHalfHeight() - MeshMinZ;
+					const FVector CurrentLocation = MeshComp->GetRelativeLocation();
+					MeshComp->SetRelativeLocation(FVector(CurrentLocation.X, CurrentLocation.Y, ZOffset));
+				}
+			}
+		}
+		return;
+	}
+
+	const float Scale = FMath::Max(ResolvedHeroData->CharacterScale, KINDA_SMALL_NUMBER);
+	const float ScaledCapsuleHalfHeight = ResolvedHeroData->CapsuleHalfHeight * Scale;
+
+	if (UCapsuleComponent* Capsule = GetCapsuleComponent())
+	{
+		Capsule->InitCapsuleSize(ResolvedHeroData->CapsuleRadius * Scale, ScaledCapsuleHalfHeight);
+	}
+
+	if (USkeletalMeshComponent* MeshComp = GetMesh())
+	{
+		if (ResolvedHeroData->CharacterMesh)
+		{
+			MeshComp->SetSkeletalMeshAsset(ResolvedHeroData->CharacterMesh);
+		}
+
+		if (ResolvedHeroData->AnimClass)
+		{
+			MeshComp->SetAnimationMode(EAnimationMode::AnimationBlueprint);
+			MeshComp->SetAnimInstanceClass(ResolvedHeroData->AnimClass);
+		}
+
+		FVector MeshRelativeLocation = ResolvedHeroData->MeshGroundOffset;
+		if (const USkeletalMesh* MeshAsset = MeshComp->GetSkeletalMeshAsset())
+		{
+			const FBoxSphereBounds Bounds = MeshAsset->GetBounds();
+			const FVector BottomCenterLocal(Bounds.Origin.X, Bounds.Origin.Y, Bounds.Origin.Z - Bounds.BoxExtent.Z);
+			const FVector BottomCenterAfterScaleAndRotation =
+				ResolvedHeroData->MeshRelativeRotation.RotateVector(BottomCenterLocal * Scale);
+			const FVector CapsuleBottom(0.f, 0.f, -ScaledCapsuleHalfHeight);
+			MeshRelativeLocation = CapsuleBottom - BottomCenterAfterScaleAndRotation + ResolvedHeroData->MeshGroundOffset;
+		}
+
+		MeshComp->SetRelativeLocationAndRotation(MeshRelativeLocation, ResolvedHeroData->MeshRelativeRotation);
+		MeshComp->SetRelativeScale3D(FVector(Scale));
+	}
+}
+
 // Called when the game starts or when spawned
-void AMainCharacter::BeginPlay()
+void ABVHero::BeginPlay()
 {
 	Super::BeginPlay();
 
 	if (VisionSphere)
 	{
 		VisionSphere->SetSphereRadius(VisionRadius);
-		VisionSphere->OnComponentBeginOverlap.AddDynamic(this, &AMainCharacter::OnVisionRadiusBeginOverlap);
-		VisionSphere->OnComponentEndOverlap.AddDynamic(this, &AMainCharacter::OnVisionRadiusEndOverlap);
+		VisionSphere->OnComponentBeginOverlap.AddDynamic(this, &ABVHero::OnVisionRadiusBeginOverlap);
+		VisionSphere->OnComponentEndOverlap.AddDynamic(this, &ABVHero::OnVisionRadiusEndOverlap);
 
 		// 바인딩 이전에 이미 겹쳐 있던 액터들(주로 레벨 배치 건물)은 초기 BeginOverlap
 		// 이벤트를 놓치므로 여기서 수동으로 처리.
@@ -169,6 +308,8 @@ void AMainCharacter::BeginPlay()
 
 	// --- PlayerData 스탯 주입 ---
 	ApplyInitStatFromDataAsset();
+	BindMovementSpeedAttribute();
+	ApplyMovementSpeedToMovementComponent(GetMovementSpeed());
 
 	// --- HealthComponent 바인딩 ---
 	if (HealthComponent)
@@ -177,9 +318,20 @@ void AMainCharacter::BeginPlay()
 	}
 
 	// --- Overhead Health Bar Widget ---
-	if (OverheadWidgetComponent && PlayerData && PlayerData->OverheadWidgetClass)
+	const UBVPlayerData* ResolvedHeroData = GetResolvedHeroData();
+	TSubclassOf<UUserWidget> HeroOverheadWidgetClass = nullptr;
+	if (ResolvedHeroData && ResolvedHeroData->OverheadWidgetClass)
 	{
-		OverheadWidgetComponent->SetWidgetClass(PlayerData->OverheadWidgetClass);
+		HeroOverheadWidgetClass = ResolvedHeroData->OverheadWidgetClass;
+	}
+	else if (UnitData && UnitData->OverheadWidgetClass)
+	{
+		HeroOverheadWidgetClass = UnitData->OverheadWidgetClass;
+	}
+
+	if (OverheadWidgetComponent && HeroOverheadWidgetClass)
+	{
+		OverheadWidgetComponent->SetWidgetClass(HeroOverheadWidgetClass);
 		OverheadWidgetComponent->InitWidget();
 
 		OverheadWidgetComponent->SetWidgetSpace(EWidgetSpace::World);
@@ -205,23 +357,42 @@ void AMainCharacter::BeginPlay()
 	}
 }
 
-void AMainCharacter::ApplyInitStatFromDataAsset()
+void ABVHero::ApplyInitStatFromDataAsset()
 {
 	if (!ASC || !CombatAttributes)
 	{
 		return;
 	}
 
-	// PlayerData가 없으면 클래스 기본값으로 폴백
-	const float MaxHP   = PlayerData ? PlayerData->MaxHealth     : 500.f;
-	const float HPRegen = PlayerData ? PlayerData->HealthRegen   : 0.f;
-	const float MaxMP   = PlayerData ? PlayerData->MaxMana       : 100.f;
-	const float MPRegen = PlayerData ? PlayerData->ManaRegen     : 0.f;
-	const float Dmg     = PlayerData ? PlayerData->Damage        : 20.f;
-	const float Def     = PlayerData ? PlayerData->Defense       : 5.f;
-	const float AS      = PlayerData ? PlayerData->AttackSpeed   : 1.f;
-	const float AR      = PlayerData ? PlayerData->AttackRange   : 1500.f;
-	const float MS      = PlayerData ? PlayerData->MovementSpeed : 600.f;
+	// Called when the game starts or when spawned
+	ApplyPresentationFromDataAsset();
+
+	const UBVPlayerData* ResolvedHeroData = GetResolvedHeroData();
+	const float MaxHP   = ResolvedHeroData ? ResolvedHeroData->MaxHealth     : (UnitData ? UnitData->MaxHealth     : 500.f);
+	const float HPRegen = ResolvedHeroData ? ResolvedHeroData->HealthRegen   : (UnitData ? UnitData->HealthRegen   : 0.f);
+	const float MaxMP   = ResolvedHeroData ? ResolvedHeroData->MaxMana       : (UnitData ? UnitData->MaxMana       : 100.f);
+	const float MPRegen = ResolvedHeroData ? ResolvedHeroData->ManaRegen     : (UnitData ? UnitData->ManaRegen     : 0.f);
+	const float Dmg     = ResolvedHeroData ? ResolvedHeroData->Damage        : (UnitData ? UnitData->Damage        : 20.f);
+	const float Def     = ResolvedHeroData ? ResolvedHeroData->Defense       : (UnitData ? UnitData->Defense       : 5.f);
+	const float AS      = ResolvedHeroData ? ResolvedHeroData->AttackSpeed   : (UnitData ? UnitData->AttackSpeed   : 1.f);
+	const float AR      = ResolvedHeroData ? ResolvedHeroData->AttackRange   : (UnitData ? UnitData->AttackRange   : 1500.f);
+	const float MS      = ResolvedHeroData ? ResolvedHeroData->MovementSpeed : (UnitData ? UnitData->MovementSpeed : 600.f);
+	VisionRadius        = ResolvedHeroData ? ResolvedHeroData->VisionRadius  : (UnitData ? UnitData->VisionRadius  : VisionRadius);
+
+	if (!ResolvedHeroData && UnitData)
+	{
+		if (UnitData->OverheadWidgetClass)
+		{
+			OverheadWidgetClass = UnitData->OverheadWidgetClass;
+		}
+		if (UnitData->TeamType != EBVTeam::Neutral)
+		{
+			TeamType = UnitData->TeamType;
+			SetGenericTeamId(FGenericTeamId(static_cast<uint8>(TeamType)));
+		}
+		AttackMontage = UnitData->AttackMontage;
+		DeathMontage = UnitData->DeathMontage;
+	}
 
 	ASC->SetNumericAttributeBase(UCombatAttributeSet::GetMaxHealthAttribute(),     MaxHP);
 	ASC->SetNumericAttributeBase(UCombatAttributeSet::GetHealthAttribute(),        MaxHP);
@@ -237,11 +408,70 @@ void AMainCharacter::ApplyInitStatFromDataAsset()
 
 	if (GetCharacterMovement())
 	{
-		GetCharacterMovement()->MaxWalkSpeed = MS;
+		ApplyMovementSpeedToMovementComponent(MS);
+		if (ResolvedHeroData)
+		{
+			GetCharacterMovement()->RotationRate = FRotator(0.f, ResolvedHeroData->RotationRateYaw, 0.f);
+			GetCharacterMovement()->JumpZVelocity = ResolvedHeroData->JumpZVelocity;
+			GetCharacterMovement()->AirControl = ResolvedHeroData->AirControl;
+			GetCharacterMovement()->BrakingDecelerationWalking = ResolvedHeroData->BrakingDecelerationWalking;
+			GetCharacterMovement()->MinAnalogWalkSpeed = ResolvedHeroData->MinAnalogWalkSpeed;
+		}
+	}
+
+	if (VisionSphere)
+	{
+		VisionSphere->SetSphereRadius(VisionRadius, true);
+		VisionSphere->UpdateOverlaps();
 	}
 }
 
-void AMainCharacter::HandleDeath()
+void ABVHero::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	UnbindMovementSpeedAttribute();
+
+	Super::EndPlay(EndPlayReason);
+}
+
+void ABVHero::BindMovementSpeedAttribute()
+{
+	if (!ASC || MovementSpeedChangedDelegateHandle.IsValid())
+	{
+		return;
+	}
+
+	MovementSpeedChangedDelegateHandle = ASC->GetGameplayAttributeValueChangeDelegate(
+		UCombatAttributeSet::GetMovementSpeedAttribute()).AddUObject(
+			this,
+			&ABVHero::HandleMovementSpeedChanged);
+}
+
+void ABVHero::UnbindMovementSpeedAttribute()
+{
+	if (!ASC || !MovementSpeedChangedDelegateHandle.IsValid())
+	{
+		return;
+	}
+
+	ASC->GetGameplayAttributeValueChangeDelegate(
+		UCombatAttributeSet::GetMovementSpeedAttribute()).Remove(MovementSpeedChangedDelegateHandle);
+	MovementSpeedChangedDelegateHandle.Reset();
+}
+
+void ABVHero::ApplyMovementSpeedToMovementComponent(float NewMovementSpeed)
+{
+	if (UCharacterMovementComponent* MoveComp = GetCharacterMovement())
+	{
+		MoveComp->MaxWalkSpeed = FMath::Max(NewMovementSpeed, 0.0f);
+	}
+}
+
+void ABVHero::HandleMovementSpeedChanged(const FOnAttributeChangeData& Data)
+{
+	ApplyMovementSpeedToMovementComponent(Data.NewValue);
+}
+
+void ABVHero::HandleDeath()
 {
 	if (bIsDead) return;
 	bIsDead = true;
@@ -264,7 +494,7 @@ void AMainCharacter::HandleDeath()
 }
 
 // Called every frame
-void AMainCharacter::Tick(float DeltaTime)
+void ABVHero::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
 
@@ -272,7 +502,7 @@ void AMainCharacter::Tick(float DeltaTime)
 
 }
 
-bool AMainCharacter::EquipItem(class UBVItemData* ItemToEquip)
+bool ABVHero::EquipItem(class UBVItemData* ItemToEquip)
 {
 	if (!ItemToEquip || EquippedWeapons.Num() >= MAX_EQUIP_ITEM) return false;
 
@@ -288,7 +518,7 @@ bool AMainCharacter::EquipItem(class UBVItemData* ItemToEquip)
 	return false;
 }
 
-bool AMainCharacter::UnequipItem(class UBVItemData* ItemToUnequip)
+bool ABVHero::UnequipItem(class UBVItemData* ItemToUnequip)
 {
 	if (!ItemToUnequip) return false;
 
@@ -305,7 +535,7 @@ bool AMainCharacter::UnequipItem(class UBVItemData* ItemToUnequip)
 	return false;
 }
 
-bool AMainCharacter::AddItemToInventory(class UBVItemData* ItemData)
+bool ABVHero::AddItemToInventory(class UBVItemData* ItemData)
 {
 
 	if (!ItemData) return false;
@@ -320,13 +550,16 @@ bool AMainCharacter::AddItemToInventory(class UBVItemData* ItemData)
 		InventoryItems.Add(ItemData);
 	}
 
-	PlayRandomPickupSound();
+	if (ABVPlayerController* PlayerController = Cast<ABVPlayerController>(UGameplayStatics::GetPlayerController(this, 0)))
+	{
+		PlayerController->PlayRandomItemPickupSound();
+	}
 	OnInventoryUpdated.Broadcast();
 
 	return true;
 }
 
-void AMainCharacter::OnVisionRadiusBeginOverlap(UPrimitiveComponent* OverlappedComp, AActor* OtherActor,
+void ABVHero::OnVisionRadiusBeginOverlap(UPrimitiveComponent* OverlappedComp, AActor* OtherActor,
                                                UPrimitiveComponent* OtherComp, int32 OtherBodyIndex, bool bFromSweep, const FHitResult& SweepResult)
 {
 
@@ -343,7 +576,7 @@ void AMainCharacter::OnVisionRadiusBeginOverlap(UPrimitiveComponent* OverlappedC
 
 }
 
-void AMainCharacter::OnVisionRadiusEndOverlap(UPrimitiveComponent* OverlappedComp, AActor* OtherActor,
+void ABVHero::OnVisionRadiusEndOverlap(UPrimitiveComponent* OverlappedComp, AActor* OtherActor,
 	UPrimitiveComponent* OtherComp, int32 OtherBodyIndex)
 {
 	if (OtherActor)
@@ -352,7 +585,7 @@ void AMainCharacter::OnVisionRadiusEndOverlap(UPrimitiveComponent* OverlappedCom
 	}
 }
 
-void AMainCharacter::AutoFire(float DeltaSecond)
+void ABVHero::AutoFire(float DeltaSecond)
 {
 	// This function will be called for every tick
 
@@ -370,7 +603,7 @@ void AMainCharacter::AutoFire(float DeltaSecond)
 	
 }
 
-void AMainCharacter::FireWeapons(float DeltaSecond, int32 WeaponIndex)
+void ABVHero::FireWeapons(float DeltaSecond, int32 WeaponIndex)
 {
 
 	UBVItemData* Weapon = EquippedWeapons[WeaponIndex];
@@ -409,7 +642,7 @@ void AMainCharacter::FireWeapons(float DeltaSecond, int32 WeaponIndex)
 
 }
 
-void AMainCharacter::FireDefaultMissile(UBVItemData* ItemData, AActor* Target)
+void ABVHero::FireDefaultMissile(UBVItemData* ItemData, AActor* Target)
 {
 	if (!ItemData || !Target || !ItemData->WeaponData) return;
 
@@ -455,7 +688,7 @@ void AMainCharacter::FireDefaultMissile(UBVItemData* ItemData, AActor* Target)
 		{
 			// CustomArc는 ArcValue와 중력만으로 속도를 결정하므로 ProjectileSpeed가 무시된다.
 			// 자연 속도를 ProjectileSpeed에 맞춰 스케일하고, 같은 착지점을 유지하려면
-			// 중력을 k^2 배로 스케일해야 포물선 모양이 보존된다 (시간이 1/k 로 줄어듦).
+			// Default Laser
 			const float NaturalSpeed = LaunchVelocity.Size();
 			if (NaturalSpeed > KINDA_SMALL_NUMBER && ProjectileSpeed > 0.f)
 			{
@@ -501,28 +734,7 @@ void AMainCharacter::FireDefaultMissile(UBVItemData* ItemData, AActor* Target)
 	}
 }
 
-void AMainCharacter::ConstructBuilding(FVector TargetLocation, TSubclassOf<ABVBuildingBase> BuildingClass, float InConstructionTime)
-{
-	
-	if (!BuildingClass || !ConstructionSiteClass) return;
-
-	FTransform SpawnTransform(FRotator::ZeroRotator, TargetLocation);
-
-	ABVConstructionSite* Site = GetWorld()->SpawnActorDeferred<ABVConstructionSite>(
-		ConstructionSiteClass,
-		SpawnTransform,
-		this,
-		this,
-		ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
-	
-	if (Site)
-	{
-		Site->InitConstruction(BuildingClass, GetGenericTeamId(), InConstructionTime);
-		UGameplayStatics::FinishSpawningActor(Site, SpawnTransform);
-	}
-}
-
-void AMainCharacter::PlayRandomMoveSound()
+void ABVHero::PlayRandomMoveSound()
 {
 	if (MoveSounds.Num() == 0) return;
 
@@ -537,18 +749,7 @@ void AMainCharacter::PlayRandomMoveSound()
 	}
 }
 
-void AMainCharacter::PlayRandomPickupSound()
-{
-	if (ItemPickupSounds.Num() == 0) return;
-	
-	int32 RandomIndex = FMath::RandRange(0, ItemPickupSounds.Num()-1);
-	if (ItemPickupSounds[RandomIndex])
-	{
-		UGameplayStatics::PlaySoundAtLocation(this, ItemPickupSounds[RandomIndex], GetActorLocation());
-	}
-}
-
-void AMainCharacter::PlayFootstepSound()
+void ABVHero::PlayFootstepSound()
 {
 	if (FootstepSounds.Num() > 0)
 	{
@@ -557,7 +758,7 @@ void AMainCharacter::PlayFootstepSound()
 	}
 }
 
-void AMainCharacter::FireDefaultLaserBeam(float DeltaSecond)
+void ABVHero::FireDefaultLaserBeam(float DeltaSecond)
 {
 
 	TimeSinceLastShot += DeltaSecond;
@@ -592,7 +793,7 @@ void AMainCharacter::FireDefaultLaserBeam(float DeltaSecond)
 }
 
 
-class AActor* AMainCharacter::FindNearestEnemyInRange() const
+class AActor* ABVHero::FindNearestEnemyInRange() const
 {
 	const FVector MyLocation = GetActorLocation();
 
@@ -603,8 +804,10 @@ class AActor* AMainCharacter::FindNearestEnemyInRange() const
 	{
 		AActor* TargetActor = WeakActor.Get();
 		if (!IsValid(TargetActor)) continue;
-		if (IBVDamageableInterface::Execute_GetTeamId(TargetActor) == GetGenericTeamId()) continue;
-		if (IBVDamageableInterface::Execute_IsDestroyed(TargetActor)) continue;
+		if (!TargetActor->Implements<UBVCombatTargetInterface>()) continue;
+		const IGenericTeamAgentInterface* TargetTeam = Cast<IGenericTeamAgentInterface>(TargetActor);
+		if (!TargetTeam || TargetTeam->GetGenericTeamId() == GetGenericTeamId()) continue;
+		if (IBVCombatTargetInterface::Execute_IsCombatTargetDestroyed(TargetActor)) continue;
 
 		const float DistSq = FVector::DistSquared(MyLocation, TargetActor->GetActorLocation());
 		if (DistSq < BestDistSq)
@@ -619,35 +822,25 @@ class AActor* AMainCharacter::FindNearestEnemyInRange() const
 
 }
 
-void AMainCharacter::SetSelected_Implementation(bool bInSelected)
+void ABVHero::SetSelected_Implementation(bool bInSelected)
 {
+	if (SelectionHighlightComponent)
+	{
+		SelectionHighlightComponent->SetSelected(bInSelected, TeamType);
+	}
+
 	// 선택 링 렌더링.
 	if (StaticHoverRingComponent)
 	{
-		StaticHoverRingComponent->SetHovered(bInSelected, TeamType);
+		StaticHoverRingComponent->SetHovered(false, TeamType);
 	}
 }
 
-void AMainCharacter::SetHovered_Implementation(bool bInHovered)
+void ABVHero::SetHovered_Implementation(bool bInHovered)
 {
-	USkeletalMeshComponent* CharacterMesh = GetMesh();
-	if (!CharacterMesh) return;
-
-	uint8 Stencil = 0;
-	if (bInHovered)
+	if (SelectionHighlightComponent)
 	{
-		EBVTeam ViewerTeam = EBVTeam::Player;
-		if (APlayerController* PC = UGameplayStatics::GetPlayerController(GetWorld(), 0))
-		{
-			if (const IGenericTeamAgentInterface* TeamAgentPC = Cast<IGenericTeamAgentInterface>(PC))
-			{
-				ViewerTeam = static_cast<EBVTeam>(TeamAgentPC->GetGenericTeamId().GetId());
-			}
-		}
-		Stencil = (TeamType == ViewerTeam) ? 1 : 2;
+		SelectionHighlightComponent->SetHovered(bInHovered, TeamType);
 	}
-
-	CharacterMesh->SetRenderCustomDepth(bInHovered);
-	CharacterMesh->SetCustomDepthStencilValue(Stencil);
 }
 

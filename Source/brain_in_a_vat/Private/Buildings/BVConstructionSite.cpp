@@ -131,13 +131,14 @@ void ABVConstructionSite::Tick(float DeltaTime)
 	if (bIsBuilding)
 	{
 		CurrentProgress += DeltaTime;
-		float ProgressRatio = FMath::Clamp(CurrentProgress / ConstructionTime, 0.0f, 1.0f);
+		const float SafeConstructionTime = FMath::Max(ConstructionTime, KINDA_SMALL_NUMBER);
+		float ProgressRatio = FMath::Clamp(CurrentProgress / SafeConstructionTime, 0.0f, 1.0f);
 
 		// Health
 		if (ASC && CombatAttributes)
 		{
 			float CurrentHealth = CombatAttributes->GetHealth();
-			float HealAmount = (MaxHealth / ConstructionTime) * DeltaTime;
+			float HealAmount = (MaxHealth / SafeConstructionTime) * DeltaTime;
 			
 			float NewHealth = FMath::Clamp(CurrentHealth + HealAmount, 0.0f, MaxHealth);
 			CombatAttributes->SetHealth(NewHealth);
@@ -150,11 +151,11 @@ void ABVConstructionSite::Tick(float DeltaTime)
 			if (ProgressWidget)
 			{
 				ProgressWidget->SetProgress(ProgressRatio);
-			}
 
-			if (HealthComponent)
-			{
-				ProgressWidget->SetHealth(HealthComponent->GetHealthRatio());
+				if (HealthComponent)
+				{
+					ProgressWidget->SetHealth(HealthComponent->GetHealthRatio());
+				}
 			}
 		}
 
@@ -175,7 +176,7 @@ void ABVConstructionSite::Tick(float DeltaTime)
 			// GhostMaterialDMI->SetScalarParameterValue(TEXT("EffectPhase"), Ratio); 
 		}
 
-		if (CurrentProgress >= ConstructionTime)
+		if (CurrentProgress >= SafeConstructionTime)
 		{
 			SpawnRealBuilding();
 		}
@@ -186,7 +187,7 @@ void ABVConstructionSite::InitConstruction(TSubclassOf<ABVBuildingBase> InBuildi
 {
 	TargetBuildingClass = InBuildingClass;
 	TeamId = InTeamId;
-	ConstructionTime = InConstructionTime;
+	ConstructionTime = FMath::Max(InConstructionTime, KINDA_SMALL_NUMBER);
 
 	if (TargetBuildingClass)
 	{

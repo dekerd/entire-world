@@ -1,4 +1,4 @@
-﻿// Fill out your copyright notice in the Description page of Project Settings.
+// Fill out your copyright notice in the Description page of Project Settings.
 
 #pragma once
 
@@ -8,25 +8,36 @@
 #include "AbilitySystemComponent.h"
 #include "Characters/BVCharacterBase.h"
 #include "GAS/CombatAttributeSet.h"
-#include "BVAutobotBase.generated.h"
+#include "Interface/BVCombatTargetInterface.h"
+#include "Interface/BVUnitInterface.h"
+#include "BVUnitBase.generated.h"
 
 class UWidgetComponent;
 class UBVHealthComponent;
 class ABVLane;
-class ABVCityBase;
 class UBVUnitData;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnAttackFinished, AAIController*, AIController);
 
+UENUM(BlueprintType)
+enum class EBVUnitCommandMode : uint8
+{
+	HoldPosition,
+	Move,
+	AttackMove
+};
+
 UCLASS()
-class BRAIN_IN_A_VAT_API ABVAutobotBase : public ABVCharacterBase,
-										  public IAbilitySystemInterface
+class BRAIN_IN_A_VAT_API ABVUnitBase : public ABVCharacterBase,
+										  public IAbilitySystemInterface,
+										  public IBVCombatTargetInterface,
+										  public IBVUnitInterface
 {
 	GENERATED_BODY()
 
 // Initialization
 public:
-	ABVAutobotBase();
+	ABVUnitBase();
 
 	virtual void OnConstruction(const FTransform& Transform) override;
 
@@ -43,6 +54,13 @@ protected:
 public:
 	virtual UAbilitySystemComponent* GetAbilitySystemComponent() const override;
 
+	virtual bool IsUnitDead() const override;
+	virtual float GetUnitVisionRadius() const override;
+	virtual UBVHealthComponent* GetUnitHealthComponent() const override;
+	virtual void IssueUnitMoveCommand(const FVector& Destination) override;
+	virtual void IssueUnitAttackMoveCommand(const FVector& Destination) override;
+	virtual void StopUnitCommand() override;
+
 	UFUNCTION(BlueprintPure, Category = "GAS|Attributes")
 	UCombatAttributeSet* GetCombatAttributeSet() const { return CombatAttributes; }
 
@@ -51,8 +69,8 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Unit Spec")
 	UBVUnitData* UnitData;
 
-	UPROPERTY(BlueprintReadOnly, Category = "Unit Spec")
-	float VisionRadius;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "FogOfWar", meta = (ClampMin = "0.0"))
+	float VisionRadius = 1200.0f;
 
 	UFUNCTION(BlueprintPure, Category = "GAS|Attributes")
 	float GetHealth() const { return CombatAttributes ? CombatAttributes->GetHealth() : 0.0f; }
@@ -105,10 +123,12 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
 	TObjectPtr<UBVHealthComponent> HealthComponent;
 
-// Damageable Interface Implementation
+// Combat Target Interface Implementation
 public:
-	virtual FGenericTeamId GetTeamId_Implementation() const override;
-	virtual bool IsDestroyed_Implementation() const override;
+	virtual bool IsSelectable_Implementation() const override;
+	virtual bool IsCombatTargetDestroyed_Implementation() const override;
+	virtual UBVHealthComponent* GetCombatTargetHealthComponent_Implementation() const override;
+	virtual void NotifyDamageReceived_Implementation(AActor* Attacker, float DamageAmount) override;
 
 	
 // Battle
@@ -139,7 +159,7 @@ public:
 
 protected:
 	// Tick에서 누적되는 쿨다운 타이머 (원거리 자동 발사용).
-	// MainCharacter의 GlobalFireTimer 패턴과 동일.
+	// BVHero의 GlobalFireTimer 패턴과 동일.
 	float FireCooldownTimer = 0.f;
 
 	// 원거리 자동 공격 루틴. Tick에서 호출됨.
@@ -163,34 +183,46 @@ public:
 	// City에서 스폰된 유닛이 모일 도시 내 한 지점 (월드 좌표).
 	// AssignedLane이 없을 때 AI가 BB의 TargetLocation으로 사용.
 	// 도시가 RallyPoint를 옮기면 SetRallyDestination을 다시 호출해 재이동시킬 수 있음.
-	UPROPERTY(BlueprintReadOnly, Category = "Garrison", meta = (ExposeOnSpawn = "true"))
-	bool bHasRallyDestination = false;
+	// Player-owned spawned units can opt out of lane/auto-chase movement.
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Control", meta = (ExposeOnSpawn = "true"))
+	bool bMoveOnlyByPlayerCommand = false;
 
-	UPROPERTY(BlueprintReadOnly, Category = "Garrison", meta = (ExposeOnSpawn = "true"))
-	FVector RallyDestination = FVector::ZeroVector;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Command")
+	EBVUnitCommandMode CurrentCommandMode = EBVUnitCommandMode::HoldPosition;
+
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Command")
+	bool bHasCommandDestination = false;
+
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Command")
+	FVector CommandDestination = FVector::ZeroVector;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Command", meta = (ClampMin = "1.0"))
+	float CommandArrivalRadius = 35.0f;
 
 	// 게리슨 재집결 갱신용. BB의 TargetLocation을 즉시 새 지점으로 덮어쓰고 MoveTo 재발행.
 	// bManualCommand=true 면 BB의 bManualMoveActive를 켜서 BT가 교전 선점해 수동 이동 분기로 전환.
-	UFUNCTION(BlueprintCallable, Category = "Garrison")
-	void SetRallyDestination(const FVector& NewRallyPoint, bool bManualCommand = false);
+	UFUNCTION(BlueprintCallable, Category = "Command")
+	void IssueMoveCommand(const FVector& Destination);
+
+	UFUNCTION(BlueprintCallable, Category = "Command")
+	void IssueAttackMoveCommand(const FVector& Destination);
+
+	UFUNCTION(BlueprintCallable, Category = "Command")
+	void StopCommand();
+
+	bool IsMoveCommandActive() const { return CurrentCommandMode == EBVUnitCommandMode::Move && bHasCommandDestination; }
+	bool IsAttackMoveCommandActive() const { return CurrentCommandMode == EBVUnitCommandMode::AttackMove && bHasCommandDestination; }
 
 	// ─── Dispatch (도시→도시 출격) ────────────────────────────
 	// City가 Dispatch()로 출격시킬 때 채워주는 목적지 도시.
 	// 도착 시 해당 도시 게리슨에 자기 자신을 등록하는 데 사용된다.
 	// 출격 중이 아닐 때는 nullptr.
-	UPROPERTY(BlueprintReadOnly, Category = "Garrison", meta = (HideInDetailPanel))
-	TWeakObjectPtr<ABVCityBase> DispatchedToCity;
-
 protected:
 	// 도착 폴링 누적 타이머 (매 프레임이 아니라 일정 간격으로만 체크해 부하를 줄임).
-	float DispatchArrivalCheckTimer = 0.f;
-
 	// 도착 폴링 간격 (초). 이 간격마다 DispatchedToCity 도착 판정 1회.
-	UPROPERTY(EditDefaultsOnly, Category = "Garrison", meta = (ClampMin = "0.05"))
-	float DispatchArrivalCheckInterval = 0.25f;
-
 	// DispatchedToCity가 유효하면 도착 판정 + 합류 시도. Tick에서 폴링 간격으로 호출.
-	void TickDispatchArrival(float DeltaTime);
+	void TickCommandArrival();
+	virtual void HandleDeathRewards();
 
 public:
 	

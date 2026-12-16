@@ -7,7 +7,7 @@
 #include "EngineUtils.h"
 
 #include "BVPlayerController.h"
-#include "Characters/BVAutobotBase.h"
+#include "Characters/BVUnitBase.h"
 #include "Components/WidgetComponent.h"
 #include "Components/BoxComponent.h"
 #include "Components/BVHealthComponent.h"
@@ -26,6 +26,7 @@
 #include "Weapons/Projectiles/BVLaserBeamBase.h"
 #include "Components/DecalComponent.h"
 #include "Components/BVStaticHoverRingComponent.h"
+#include "Components/BVSelectionHighlightComponent.h"
 #include "Materials/MaterialInterface.h"
 
 // Sets default values
@@ -95,9 +96,11 @@ ABVBuildingBase::ABVBuildingBase()
 	HoverRingMaterial = TSoftObjectPtr<UMaterialInterface>(
 		FSoftObjectPath(TEXT("/Game/Materials/M_HoverRingDecal.M_HoverRingDecal")));
 
-	// 새 StaticMesh 기반 링 — 실제 렌더링 담당. 위 HoverRingDecal은 BP 호환성을 위해 남아있지만 미사용.
+	// 새 StaticMesh 기반 링 ? 실제 렌더링 담당. 위 HoverRingDecal은 BP 호환성을 위해 남아있지만 미사용.
 	StaticHoverRingComponent = CreateDefaultSubobject<UBVStaticHoverRingComponent>(TEXT("StaticHoverRingComponent"));
 	StaticHoverRingComponent->SetupAttachment(RootComponent);
+
+	SelectionHighlightComponent = CreateDefaultSubobject<UBVSelectionHighlightComponent>(TEXT("SelectionHighlightComponent"));
 }
 
 void ABVBuildingBase::Tick(float DeltaTime)
@@ -355,14 +358,19 @@ void ABVBuildingBase::FixPivotToBottom()
 #endif
 }
 
-FGenericTeamId ABVBuildingBase::GetTeamId_Implementation() const
-{
-	return GetGenericTeamId();
-}
-
-bool ABVBuildingBase::IsDestroyed_Implementation() const
+bool ABVBuildingBase::IsCombatTargetDestroyed_Implementation() const
 {
 	return bIsDestroyed;
+}
+
+UBVHealthComponent* ABVBuildingBase::GetCombatTargetHealthComponent_Implementation() const
+{
+	return HealthComponent;
+}
+
+void ABVBuildingBase::NotifyDamageReceived_Implementation(AActor* Attacker, float DamageAmount)
+{
+	HandleDamageReceived(Attacker, DamageAmount);
 }
 
 // Called when the game starts or when spawned
@@ -522,7 +530,7 @@ void ABVBuildingBase::BeginPlay()
 		}
 	}
 
-	// City 반경 안에 들어와 있으면 OwningCity로 캐싱 — SpawnUnit이 이걸 보고 게리슨 라우팅 결정.
+	// City 반경 안에 들어와 있으면 OwningCity로 캐싱 ? SpawnUnit이 이걸 보고 게리슨 라우팅 결정.
 	// (도시 자신은 ResolveOwningCity 내부에서 자기 자신을 owning city로 갖지 않도록 가드.)
 	ResolveOwningCity();
 
@@ -596,7 +604,7 @@ void ABVBuildingBase::ResolveOwningCity()
 	const FVector MyLoc = GetActorLocation();
 
 	// 자기 위치를 BuildRadius 안에 포함하는 도시 중 가장 가까운 것을 선택.
-	// (반경이 겹치는 경우 발생 가능 — 가장 가까운 도시 = 가장 자연스러운 owner.)
+	// (반경이 겹치는 경우 발생 가능 ? 가장 가까운 도시 = 가장 자연스러운 owner.)
 	ABVCityBase* BestCity = nullptr;
 	float BestDistSq = TNumericLimits<float>::Max();
 
@@ -623,7 +631,7 @@ void ABVBuildingBase::ResolveOwningCity()
 void ABVBuildingBase::HandleOwningCityTeamChanged(EBVTeam /*PrevTeam*/, EBVTeam NewTeam)
 {
 	// 도시의 소유 팀이 바뀌었으니 자기 팀도 따라간다.
-	// TeamType은 GetGenericTeamId의 백킹 필드 — 이 대입 하나로 AI 인지/데미지 필터까지 반영됨.
+	// TeamType은 GetGenericTeamId의 백킹 필드 ? 이 대입 하나로 AI 인지/데미지 필터까지 반영됨.
 	TeamType = NewTeam;
 
 	// 도시 점령자 변경 → 산하 건물 emission도 새 팀 색으로 갱신.
@@ -634,9 +642,10 @@ void ABVBuildingBase::HandleOwningCityTeamChanged(EBVTeam /*PrevTeam*/, EBVTeam 
 void ABVBuildingBase::ApplyInitStatFromDataTable()
 {
 
-	if (!ASC || !InitStatsEffect || !BuildingData) return;
+	if (!BuildingData) return;
 
 	BuildingName = BuildingData->BuildingName;
+	VisionRadius = BuildingData->VisionRadius;
 
 	if (TeamType == EBVTeam::Neutral)
 	{
@@ -657,6 +666,8 @@ void ABVBuildingBase::ApplyInitStatFromDataTable()
 			RespawnInterval = BuildingData->SpawnInterval;
 		}
 	}
+
+	if (!ASC || !InitStatsEffect) return;
 
 	FGameplayEffectContextHandle GEContext = ASC->MakeEffectContext();
 	GEContext.AddSourceObject(this);
@@ -684,10 +695,7 @@ void ABVBuildingBase::SpawnUnit()
 	UWorld* World = GetWorld();
 	if (!World) return;
 
-	// City 산하 생산건물(barracks/factory 등): 도시 게리슨이 가득이면 생산 일시정지.
-	// 다음 타이머 틱에서 다시 평가. 게리슨이 줄어들면 자연스럽게 재개.
-	ABVCityBase* RoutedCity = OwningCity.Get();
-	if (RoutedCity && RoutedCity->IsGarrisonFull()) return;
+	const bool bPlayerOwnedSpawn = (TeamType == EBVTeam::Player);
 
 	// 스폰 반경 (건물 중심으로부터 허용되는 최대 거리)
 	float SpawnRadius = 200.f;
@@ -704,16 +712,28 @@ void ABVBuildingBase::SpawnUnit()
 	FVector SpawnLocation    = BuildingLoc + GetActorForwardVector() * SpawnRadius;
 	FVector SpawnDirection   = GetActorForwardVector();
 
-	if (RoutedCity)
+	if (bPlayerOwnedSpawn)
 	{
-		// City 산하 생산건물: 스폰 반경 위에서 RallyPoint와 가장 가까운 지점을 선택.
-		// (원의 중심=건물, 원 위의 점 중 RallyPoint까지 거리가 최소인 점 = 건물→랠리 방향 교차점.)
-		const FVector Rally = RoutedCity->RallyPoint;
-		const FVector ToRally2D(Rally.X - BuildingLoc.X, Rally.Y - BuildingLoc.Y, 0.f);
+		FVector CameraLoc = FVector::ZeroVector;
+		FRotator CameraRot = FRotator::ZeroRotator;
+		FVector Dir2D = FVector::ZeroVector;
 
-		FVector Dir2D = ToRally2D.IsNearlyZero(1.f)
-			? FVector(GetActorForwardVector().X, GetActorForwardVector().Y, 0.f).GetSafeNormal()
-			: ToRally2D.GetSafeNormal();
+		if (APlayerController* PC = UGameplayStatics::GetPlayerController(World, 0))
+		{
+			PC->GetPlayerViewPoint(CameraLoc, CameraRot);
+			Dir2D = FVector(CameraLoc.X - BuildingLoc.X, CameraLoc.Y - BuildingLoc.Y, 0.f).GetSafeNormal();
+
+			if (Dir2D.IsNearlyZero())
+			{
+				const FVector ViewDir = CameraRot.Vector();
+				Dir2D = FVector(-ViewDir.X, -ViewDir.Y, 0.f).GetSafeNormal();
+			}
+		}
+
+		if (Dir2D.IsNearlyZero())
+		{
+			Dir2D = FVector(GetActorForwardVector().X, GetActorForwardVector().Y, 0.f).GetSafeNormal();
+		}
 		if (Dir2D.IsNearlyZero())
 		{
 			Dir2D = FVector::ForwardVector;
@@ -760,7 +780,7 @@ void ABVBuildingBase::SpawnUnit()
 	const FTransform SpawnTransform(SpawnRotation, SpawnLocation);
 
 	// 1. 지연 스폰 (태어나기 직전, 메모리에만 올라간 일시정지 상태)
-	ABVAutobotBase* NewSpawnUnit = World->SpawnActorDeferred<ABVAutobotBase>(
+	ABVUnitBase* NewSpawnUnit = World->SpawnActorDeferred<ABVUnitBase>(
 		SpawnUnitClass,
 		SpawnTransform,
 		this,
@@ -772,16 +792,10 @@ void ABVBuildingBase::SpawnUnit()
 	{
 		// 2. 건물의 팀 정보를 유닛에게 그대로 물려줍니다!
 		NewSpawnUnit->SetGenericTeamId(GetGenericTeamId());
+		NewSpawnUnit->bMoveOnlyByPlayerCommand = bPlayerOwnedSpawn;
 
-		// 3. AI가 빙의하기 전에, 게리슨/레인 정보를 쏙 넣어줍니다.
-		//    City 산하 생산건물은 lane 대신 rally point으로 라우팅.
-		if (RoutedCity)
-		{
-			NewSpawnUnit->AssignedLane = nullptr;
-			NewSpawnUnit->bHasRallyDestination = true;
-			NewSpawnUnit->RallyDestination = RoutedCity->RallyPoint;
-		}
-		else if (AssignedLane)
+		// 3. AI가 빙의하기 전에 레인 정보를 주입합니다.
+		if (AssignedLane && !bPlayerOwnedSpawn)
 		{
 			NewSpawnUnit->AssignedLane = AssignedLane;
 		}
@@ -789,11 +803,6 @@ void ABVBuildingBase::SpawnUnit()
 		// 4. 자 이제 멈춰뒀던 스폰을 완료해라! (이때 AI가 빙의하면서 정보를 성공적으로 읽음)
 		NewSpawnUnit->FinishSpawning(SpawnTransform);
 
-		// 5. 도시 게리슨 등록은 FinishSpawning 후 (en-route 인원도 cap 산정에 포함).
-		if (RoutedCity)
-		{
-			RoutedCity->AddToGarrison(NewSpawnUnit);
-		}
 	}
 }
 
@@ -802,10 +811,14 @@ void ABVBuildingBase::SetSelected_Implementation(bool bInSelected)
 	bIsHovered = bInSelected;
 	HoverTargetValue = bInSelected ? 1.f : 0.f;
 
-	// 선택 링 호출 (BoxComponent 기반 AutoSize + Project Settings 값 사용).
+	if (SelectionHighlightComponent)
+	{
+		SelectionHighlightComponent->SetSelected(bInSelected, TeamType);
+	}
+
 	if (StaticHoverRingComponent)
 	{
-		StaticHoverRingComponent->SetHovered(bInSelected, TeamType);
+		StaticHoverRingComponent->SetHovered(false, TeamType);
 	}
 
 	if (!bInSelected) return;
@@ -848,25 +861,10 @@ void ABVBuildingBase::SetSelected_Implementation(bool bInSelected)
 
 void ABVBuildingBase::SetHovered_Implementation(bool bInHovered)
 {
-	if (!StaticMeshComponent) return;
-
-	uint8 Stencil = 0;
-	if (bInHovered)
+	if (SelectionHighlightComponent)
 	{
-		// 뷰어(Player) 팀 기준으로 스텐실 분기. 1=아군, 2=그 외(적/중립).
-		EBVTeam ViewerTeam = EBVTeam::Player;
-		if (APlayerController* PC = UGameplayStatics::GetPlayerController(GetWorld(), 0))
-		{
-			if (const IGenericTeamAgentInterface* TeamAgentPC = Cast<IGenericTeamAgentInterface>(PC))
-			{
-				ViewerTeam = static_cast<EBVTeam>(TeamAgentPC->GetGenericTeamId().GetId());
-			}
-		}
-		Stencil = (TeamType == ViewerTeam) ? 1 : 2;
+		SelectionHighlightComponent->SetHovered(bInHovered, TeamType);
 	}
-
-	StaticMeshComponent->SetRenderCustomDepth(bInHovered);
-	StaticMeshComponent->SetCustomDepthStencilValue(Stencil);
 }
 
 void ABVBuildingBase::UpdateHoverAnim(float DeltaTime)

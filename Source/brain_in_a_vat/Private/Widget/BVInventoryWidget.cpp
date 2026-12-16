@@ -1,9 +1,9 @@
-﻿// Fill out your copyright notice in the Description page of Project Settings.
+// Fill out your copyright notice in the Description page of Project Settings.
 
 
 #include "Widget/BVInventoryWidget.h"
 #include "BVPlayerController.h"
-#include "MainCharacter.h"
+#include "BVHero.h"
 #include "Components/WrapBox.h"
 #include "Widget/BVInventorySlotWidget.h"
 
@@ -18,7 +18,7 @@ void UBVInventoryWidget::RefreshInventory()
 	ABVPlayerController* PC = Cast<ABVPlayerController>(GetOwningPlayer());
 	if (!PC || !PC->HeroCharacter) return;
 
-	AMainCharacter* Character = PC->HeroCharacter;
+	ABVHero* Character = PC->HeroCharacter;
 
 	for (UBVItemData* Item : Character->GetEquippedWeapons())
 	{

@@ -1,4 +1,4 @@
-﻿// Fill out your copyright notice in the Description page of Project Settings.
+// Fill out your copyright notice in the Description page of Project Settings.
 
 #pragma once
 
@@ -8,12 +8,17 @@
 #include "GameFramework/PlayerController.h"
 #include "Headers/BVAnnouncerEvent.h"
 #include "Headers/BVTeam.h"
+#include "Widget/BVHUDShortcutBarWidget.h"
 #include "BVPlayerController.generated.h"
 
 class ABVNPCBase;
 class ABVBuildingGhost;
 class ABVBuildingBase;
 class ABVCityBase;
+class ABVConstructionSite;
+class ABVItemActor;
+class UBVBuildingConstructionComponent;
+class UBVPlayerAudioComponent;
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnSelectionChanged, AActor*, NewSelectedActor);
 
 /**
@@ -52,6 +57,12 @@ protected:
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = Input, Meta = (AllowPrivateAccess = "true"))
 	TObjectPtr<class UInputAction> SelectAction;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = Input, Meta = (AllowPrivateAccess = "true"))
+	TObjectPtr<class UInputAction> AttackMoveAction;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = Input, Meta = (AllowPrivateAccess = "true"))
+	TObjectPtr<class UInputAction> StopCommandAction;
 	
 	UPROPERTY(BlueprintReadOnly, Category = "Selection")
 	TObjectPtr<AActor> SelectedActor;
@@ -61,6 +72,16 @@ protected:
 
 	void MoveToLocation(const FInputActionValue& Value);
 	void SelectObject();
+	void OnAttackMovePressed();
+	void OnStopCommandPressed();
+	void IssueAttackMoveCommandUnderCursor();
+	bool ResolveMoveCommandDestination(const FVector& RequestedDestination, const FVector& SourceLocation, FVector& OutDestination) const;
+
+	UPROPERTY(Transient)
+	bool bPendingAttackMoveCommand = false;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Movement|Navigation")
+	FVector MoveCommandNavProjectionExtent = FVector(1500.0f, 1500.0f, 2500.0f);
 
 	// 2. IMC for building
 
@@ -77,23 +98,10 @@ protected:
 	void OnBuildKeyPressed();
 
 	// R 키: 현재 선택된 Player 소유 City가 있으면, 다음 좌클릭을 "랠리포인트 지정"으로 소비.
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = Input, Meta = (AllowPrivateAccess = "true"))
-	TObjectPtr<class UInputAction> SetRallyPointAction;
-
-	void OnSetRallyPointPressed();
-
 	// 다음 좌클릭이 랠리포인트 배치로 소비되어야 함을 나타냄 (R 키 활성 직후 True).
 	// 클릭이 소비되면 false로 복구.
-	UPROPERTY(Transient)
-	bool bPendingRallyPlacement = false;
-
 	// 랠리 배치 플로우를 유지하고 있는 대상 도시. SelectedActor가 바뀌어도 R 시점의 도시를 기억.
-	TWeakObjectPtr<class ABVCityBase> PendingRallyCity;
-
 	// OnSelectPressed에서 랠리 클릭을 소비했을 때 true. OnSelectReleased가 보고 SelectObject 스킵 후 클리어.
-	UPROPERTY(Transient)
-	bool bRallyClickConsumed = false;
-
 	// 3. Inputs for UIs
 
 public:
@@ -101,8 +109,13 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "UI")
 	void ToggleInventoryUI();
 
-	// ContextCity가 nullptr이면 글로벌 Hero 빌드 카탈로그(Player 빌딩 DA 목록)를 표시하고,
-	// 지정되면 해당 도시의 BuildableBuildings로 슬롯을 채워 도시-컨텍스트 빌드 흐름을 탄다.
+	UFUNCTION(BlueprintCallable, Category = "UI")
+	void ToggleQuestPageUI();
+
+	UFUNCTION(BlueprintCallable, Category = "UI")
+	void ToggleSkillTreeUI();
+
+	// 지정된 도시의 BuildableBuildings로 슬롯을 채워 도시-컨텍스트 빌드 흐름을 탄다.
 	UFUNCTION(BlueprintCallable, Category = "UI")
 	void ToggleConstructionMenuUI(ABVCityBase* ContextCity = nullptr);
 
@@ -141,10 +154,32 @@ protected:
 	TSubclassOf<class UUserWidget> InventoryWidgetClass;
 
 	UPROPERTY()
+	TObjectPtr<class UUserWidget> QuestPageWidget;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "UI")
+	TSubclassOf<class UUserWidget> QuestPageWidgetClass;
+
+	UPROPERTY()
+	TObjectPtr<class UUserWidget> SkillTreeWidget;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "UI")
+	TSubclassOf<class UUserWidget> SkillTreeWidgetClass;
+
+	UPROPERTY()
 	TObjectPtr<class UUserWidget> ConstructionMenuWidget;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "UI")
 	TSubclassOf<class UUserWidget> ConstructionMenuWidgetClass;
+
+	UFUNCTION()
+	void HandleHUDShortcutRequested(EBVHUDShortcut Shortcut);
+
+	void ToggleStandaloneUI(TObjectPtr<class UUserWidget>& Widget, TSubclassOf<class UUserWidget> WidgetClass);
+	void MarkUIClickConsumed();
+	bool IsCursorOverBlockingUI() const;
+
+	UPROPERTY(Transient)
+	bool bUIClickConsumed = false;
 
 	// Player Team setting
 private:
@@ -153,7 +188,25 @@ private:
 // Camera Moving
 public:
 	UPROPERTY(BlueprintReadWrite, Category = "Player")
-	TObjectPtr<class AMainCharacter> HeroCharacter;
+	TObjectPtr<class ABVHero> HeroCharacter;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Camera|Edge Scroll", meta = (ClampMin = "0.0"))
+	float EdgeScrollPanSpeed = 2000.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Camera|Edge Scroll", meta = (ClampMin = "0.0"))
+	float EdgeScrollMargin = 20.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Camera|Edge Scroll")
+	bool bEnableEdgeScroll = true;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Camera|Minimap", meta = (ClampMin = "1.0"))
+	float MinimapCameraMoveSpeed = 80000.0f;
+
+	float GetEdgeScrollPanSpeed() const { return EdgeScrollPanSpeed; }
+	float GetEdgeScrollMargin() const { return EdgeScrollMargin; }
+	bool IsEdgeScrollEnabled() const { return bEnableEdgeScroll; }
+	bool ShouldBlockCameraEdgeScroll() const;
+	float GetMinimapCameraMoveSpeed() const { return MinimapCameraMoveSpeed; }
 
 protected:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = Input)
@@ -195,6 +248,10 @@ protected:
 	void OnSelectHeroPressed();
 	void OnFocusFirstCityPressed();
 	void OnFocusSecondCityPressed();
+	AActor* GetCameraCenterTargetFromSelection() const;
+	void LockCameraToActor(AActor* TargetActor);
+	void LockCameraToCurrentSelection();
+	void ClearCameraLock();
 
 	// BeginPlay 후 한 틱 지연으로 시작 시점 소유 도시를 HomeCity로 캐시.
 	void CacheHomeCityIfNeeded();
@@ -246,39 +303,36 @@ public:
 	UPROPERTY(EditDefaultsOnly, Category = "FogOfWar")
 	FVector2D MapCenter = FVector2D(0.0f, 0.0f);
 
-	// 시야 반경
-	UPROPERTY(EditDefaultsOnly, Category = "FogOfWar")
-	float VisionRadius = 1500.0f;
-
 protected:
 	FTimerHandle FogTimerHandle;
 
 private:
 	void UpdateFogOfWar();
+	void UpdateCityDiscoveryByPlayerProximity();
+
+	UPROPERTY(EditDefaultsOnly, Category = "FogOfWar|Discovery", meta = (ClampMin = "0.0"))
+	float CityDiscoveryProximityRadius = 2500.0f;
 
 // Construction Mode
 public:
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Build")
 	TArray<TSubclassOf<class ABVBuildingBase>> AvailableBuildings;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "Build")
+	TSubclassOf<ABVConstructionSite> ConstructionSiteClass;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Build", meta = (AllowPrivateAccess = "true"))
+	TObjectPtr<UBVBuildingConstructionComponent> BuildingConstructionComponent;
 	
 	UFUNCTION(BlueprintCallable, Category = "Build")
 	void EnterConstructionMode(TSubclassOf<ABVBuildingBase> InBuildingClass, float InConstructionTime);
 
-	// 도시 패널의 "건설" 버튼이 호출. 도시 반경 안에서만 짓고 Hero 이동/도착 절차를 생략하는
-	// 즉시-건설 경로. 내부적으로 EnterConstructionMode를 재사용해 ghost/IMC 셋업을 공유한다.
-	// City가 nullptr이면 일반 EnterConstructionMode와 동치.
+	// 도시 패널의 "건설" 버튼이 호출. 도시 반경 안에서만 짓고 Hero 이동/도착 절차를 생략한다.
 	UFUNCTION(BlueprintCallable, Category = "Build")
 	void EnterCityBuildMode(ABVCityBase* City, TSubclassOf<ABVBuildingBase> InBuildingClass, float InConstructionTime);
 
 protected:
-	UPROPERTY()
-	TSubclassOf<ABVBuildingBase> CurrentBuildingClass;
-
-	// 현재 빌드 모드를 켠 도시. 일반 빌드 모드(Hero가 걸어가서 짓는 경로)에선 비어있음.
-	// 비어있으면: 기존 동작(Hero가 이동 후 건설). 유효하면: 도시 즉시-건설 + 반경 내 제한.
-	TWeakObjectPtr<ABVCityBase> CurrentBuildCity;
-
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Build")
 	TSubclassOf<class ABVBuildingBase> DefaultBuildingClass;
 
@@ -288,28 +342,13 @@ protected:
 	UPROPERTY(EditAnywhere, Category = "Build")
 	TObjectPtr<UMaterialInterface> GhostMaterialBase;
 
-	UPROPERTY()
-	TObjectPtr<ABVBuildingGhost> CurrentGhostActor;
+	UPROPERTY(EditAnywhere, Category = "Build")
+	TObjectPtr<UMaterialInterface> ConstructionGhostMaterialBase;
 
-	UPROPERTY()
-	TSubclassOf<ABVBuildingBase> PendingBuildingClass;
-
-	UPROPERTY()
-	float PendingConstructionTime;
-
-	FVector TargetBuildLocation;
-
-	bool bIsConstructionMode = false;
-	bool bCanBuild = false;
-
-	// 건설 모드 진입 시각. 슬롯 좌클릭의 "마우스 업" 이벤트가 새로 활성화된 Build IMC로 흘러들어
-	// 즉시 착공되는 유령 입력을 짧은 시간 창(BuildClickInputIgnoreWindow)으로 차단.
-	// 사용자의 실제 다음 클릭은 수백 ms 이후이므로 통과한다.
-	double BuildModeEnterTime = -1.0;
-	static constexpr double BuildClickInputIgnoreWindow = 0.10; // seconds
-
+	bool IsConstructionModeActive() const;
 	void ExitConstructionMode();
 	void UpdateGhostLocation();
+	void RestoreConstructionContextSelection();
 	
 // Mouse Hovering (외곽선 아웃라인용)
 protected:
@@ -364,34 +403,33 @@ protected:
 	// Hero/Building/ground 선택이 발생하면 ClearUnitMultiSelection에서 비워진다.
 	// 앞으로 이동 명령 등이 이 배열을 iterate 대상으로 삼음.
 	UPROPERTY()
-	TArray<TWeakObjectPtr<class ABVAutobotBase>> SelectedUnits;
+	TArray<TWeakObjectPtr<class ABVUnitBase>> SelectedUnits;
 
 	// 모든 선택된 유닛의 링을 끄고 배열을 비운다. 단일-패널(DetailUnit)은 건드리지 않음.
 	void ClearUnitMultiSelection();
 
-// Announce Sound
+// Player Audio
 public:
 	UFUNCTION(BlueprintCallable, Category = "Audio|Announcer")
 	void PlayAnnouncerVoice(EBVAnnouncerEvent EventType);
 
+	UFUNCTION(BlueprintCallable, Category = "Audio|Pickup")
+	void PlayRandomItemPickupSound();
+
+	UFUNCTION(BlueprintCallable, Category = "Audio|Discovery")
+	void PlayCityDiscoveredSound();
+
+	UFUNCTION(BlueprintPure, Category = "Audio")
+	UBVPlayerAudioComponent* GetPlayerAudioComponent() const { return PlayerAudioComponent; }
+
 protected:
-	UPROPERTY(EditDefaultsOnly, Category = "Audio|Announcer")
-	TMap<EBVAnnouncerEvent, TObjectPtr<class USoundBase>> AnnouncerVoices;
-	
-	float LastBaseAttackVoiceTime = -100.0f;
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Audio", meta = (AllowPrivateAccess = "true"))
+	TSubclassOf<UBVPlayerAudioComponent> PlayerAudioComponentClass;
 
-	UPROPERTY(EditDefaultsOnly, Category = "Audio|Announcer")
-	float BaseAttackVoiceCooldown = 10.0f;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Audio", meta = (AllowPrivateAccess = "true"))
+	TObjectPtr<UBVPlayerAudioComponent> PlayerAudioComponent;
 
-	// 이벤트별 쿨다운 (초). 여기 등록 안 된 이벤트는 쿨다운 없이 재생됨.
-	UPROPERTY(EditDefaultsOnly, Category = "Audio|Announcer")
-	TMap<EBVAnnouncerEvent, float> AnnouncerCooldowns;
-
-	// 이벤트별 마지막 재생 시각 (런타임에 갱신)
-	TMap<EBVAnnouncerEvent, float> LastAnnouncerPlayTime;
-
-	UPROPERTY(EditDefaultsOnly, Category = "Audio|Announcer")
-	float AnnouncerVolumeMultiplier = 2.0f;
+	void InitializePlayerAudioComponent();
 
 // <--------------- Widgets --------------->
 // Main HUD Widget
@@ -401,6 +439,16 @@ public:
 
 	UPROPERTY()
 	TObjectPtr<class UBVMainHUDWidget> MainHUDWidget;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "UI")
+	TSubclassOf<class UBVTimeOfDayWidget> TimeOfDayWidgetClass;
+
+	UPROPERTY()
+	TObjectPtr<class UBVTimeOfDayWidget> TimeOfDayWidget;
+
+protected:
+	void ShowSelectionSummary(AActor* InActor);
+	void ClearSelectionSummary(AActor* ExpectedActor = nullptr);
 	
 // Gold Popup Widget
 public:
@@ -462,22 +510,29 @@ public:
 	TObjectPtr<class UUserWidget> UnitDetailWidget;
 
 	UFUNCTION(BlueprintCallable, Category = "UI")
-	void ShowUnitDetail(class ABVAutobotBase* InUnit);
+	void ShowUnitDetail(class ABVUnitBase* InUnit);
 
 	UFUNCTION(BlueprintCallable, Category = "UI")
 	void HideUnitDetail();
 
 protected:
-	TWeakObjectPtr<class ABVAutobotBase> DetailUnit;
+	TWeakObjectPtr<class ABVUnitBase> DetailUnit;
 
 // Hero selection (ring under player character)
 protected:
 	// 클릭으로 선택된 Hero. 커서가 벗어나도 다음 선택 변경 전까지 HoverRing 유지.
 	// Hero가 선택된 경우에만 우클릭이 이동 명령으로 해석된다.
-	TWeakObjectPtr<class AMainCharacter> SelectedHero;
+	TWeakObjectPtr<class ABVHero> SelectedHero;
 
-	void SetHeroSelected(class AMainCharacter* Hero);
+	void SetHeroSelected(class ABVHero* Hero);
 	void ClearHeroSelection();
+
+// Item selection
+protected:
+	TWeakObjectPtr<ABVItemActor> SelectedItem;
+
+	void SetItemSelected(ABVItemActor* Item);
+	void ClearItemSelection();
 
 // NPC Interaction Widget
 public:
@@ -493,29 +548,4 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "UI")
 	void CloseShopUI();
 
-	
-// Background Music
-public:
-
-protected:
-	UPROPERTY(EditAnywhere, Category = "Audio")
-	TArray<TObjectPtr<class USoundBase>> BGMPlaylist;
-
-	UPROPERTY(EditAnywhere, Category = "Audio")
-	float Volume = 1.0f;
-	
-	UPROPERTY()
-	TObjectPtr<class UAudioComponent> BGMComponent;
-
-// Sound Effects
-public:
-
-protected:
-
-	UPROPERTY(EditAnywhere, Category = "Audio")
-	TObjectPtr<class USoundBase> GoldPickupSound;
-
-	UPROPERTY(EditAnywhere, Category = "Audio")
-	float GoldPickupSoundVolume = 1.0f;
-	
 };

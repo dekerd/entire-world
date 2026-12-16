@@ -1,12 +1,12 @@
-﻿// Fill out your copyright notice in the Description page of Project Settings.
+// Fill out your copyright notice in the Description page of Project Settings.
 
 
 #include "Components/BVHealthComponent.h"
 #include "GAS/CombatAttributeSet.h"
 #include "AbilitySystemComponent.h"
-#include "Characters/BVAutobotBase.h"
+#include "Characters/BVUnitBase.h"
 #include "Buildings/BVBuildingBase.h"
-#include "MainCharacter.h"
+#include "BVHero.h"
 
 
 // Sets default values for this component's properties
@@ -51,7 +51,7 @@ void UBVHealthComponent::OnHealthChanged(const FOnAttributeChangeData& Data)
 
 	if (GetCurrentHealth() <= 0.f)
 	{
-		if (ABVAutobotBase* OwnerAutobot = Cast<ABVAutobotBase>(GetOwner()))
+		if (ABVUnitBase* OwnerAutobot = Cast<ABVUnitBase>(GetOwner()))
 		{
 			OwnerAutobot->Dead();
 		}
@@ -60,7 +60,7 @@ void UBVHealthComponent::OnHealthChanged(const FOnAttributeChangeData& Data)
 			// 기본 구현은 DestroyBuilding 호출. 거점(ABVCityBase)은 팀 전환으로 오버라이드.
 			OwnerBuilding->HandleHealthDepleted();
 		}
-		else if (AMainCharacter* OwnerPlayer = Cast<AMainCharacter>(GetOwner()))
+		else if (ABVHero* OwnerPlayer = Cast<ABVHero>(GetOwner()))
 		{
 			OwnerPlayer->HandleDeath();
 		}

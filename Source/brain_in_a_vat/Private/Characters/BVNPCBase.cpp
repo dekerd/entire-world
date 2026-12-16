@@ -1,9 +1,9 @@
-﻿// Fill out your copyright notice in the Description page of Project Settings.
+// Fill out your copyright notice in the Description page of Project Settings.
 
 
 #include "Characters/BVNPCBase.h"
 #include "BVPlayerController.h"
-#include "MainCharacter.h"
+#include "BVHero.h"
 #include "Kismet/GameplayStatics.h"
 
 
@@ -16,7 +16,7 @@ ABVNPCBase::ABVNPCBase()
 	
 }
 
-void ABVNPCBase::Interact(class AMainCharacter* Interactor)
+void ABVNPCBase::Interact(class ABVHero* Interactor)
 {
 	PlayInteractionSound();
 

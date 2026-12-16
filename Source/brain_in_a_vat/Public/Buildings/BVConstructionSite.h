@@ -6,7 +6,7 @@
 #include "AbilitySystemInterface.h"
 #include "GenericTeamAgentInterface.h"
 #include "GameFramework/Actor.h"
-#include "Interface/BVDamageableInterface.h"
+#include "Interface/BVCombatTargetInterface.h"
 #include "BVConstructionSite.generated.h"
 
 class UWidgetComponent;
@@ -18,7 +18,7 @@ UCLASS()
 class BRAIN_IN_A_VAT_API ABVConstructionSite : public AActor,
 											   public IGenericTeamAgentInterface,
 											   public IAbilitySystemInterface,
-											   public IBVDamageableInterface
+											   public IBVCombatTargetInterface
 {
 	GENERATED_BODY()
 
@@ -90,8 +90,9 @@ public:
 	TObjectPtr<class UBVHealthComponent> HealthComponent;
 
 	virtual UAbilitySystemComponent* GetAbilitySystemComponent() const override {return ASC;}
-	virtual FGenericTeamId GetTeamId_Implementation() const override { return TeamId; }
-	virtual bool IsDestroyed_Implementation() const override { return bIsDestroyed; }
+	virtual bool IsCombatTargetDestroyed_Implementation() const override { return bIsDestroyed; }
+	virtual UBVHealthComponent* GetCombatTargetHealthComponent_Implementation() const override { return HealthComponent; }
+	virtual void NotifyDamageReceived_Implementation(AActor* Attacker, float DamageAmount) override {}
 
 private:
 	bool bIsDestroyed = false;

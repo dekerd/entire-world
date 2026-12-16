@@ -1,4 +1,4 @@
-#include "GAS/GASTags.h"
+﻿#include "GAS/GASTags.h"
 
 UE_DEFINE_GAMEPLAY_TAG(TAG_Data_Damage, "Data.Damage")
 UE_DEFINE_GAMEPLAY_TAG(TAG_Data_Defense, "Data.Defense")

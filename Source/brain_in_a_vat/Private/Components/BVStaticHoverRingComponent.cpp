@@ -1,4 +1,4 @@
-#include "Components/BVStaticHoverRingComponent.h"
+﻿#include "Components/BVStaticHoverRingComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 #include "Kismet/GameplayStatics.h"

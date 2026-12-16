@@ -3,7 +3,7 @@
 
 #include "AI/BTService/BTService_UpdateClosestEnemy.h"
 #include "AIController.h"
-#include "Characters/BVAutobotBase.h"
+#include "Characters/BVUnitBase.h"
 #include "Perception/AIPerceptionComponent.h"
 #include "Perception/AISense_Sight.h"
 #include "BehaviorTree/BlackboardComponent.h"
@@ -39,6 +39,26 @@ void UBTService_UpdateClosestEnemy::TickNode(UBehaviorTreeComponent& OwnerComp, 
 	// BT의 수동 이동 분기가 MoveTo 완료 후 이 키를 해제한다.
 	if (Blackboard->GetValueAsBool(TEXT("bManualMoveActive"))) return;
 
+	if (ABVUnitBase* Autobot = Cast<ABVUnitBase>(Pawn))
+	{
+		if (Autobot->bMoveOnlyByPlayerCommand)
+		{
+			if (Autobot->IsMoveCommandActive())
+			{
+				Blackboard->SetValueAsObject(TEXT("AttackTargetActor"), nullptr);
+				Blackboard->SetValueAsVector(TEXT("TargetLocation"), Autobot->CommandDestination);
+				return;
+			}
+
+			if (!Autobot->IsAttackMoveCommandActive())
+			{
+				Blackboard->SetValueAsObject(TEXT("AttackTargetActor"), nullptr);
+				Blackboard->SetValueAsVector(TEXT("TargetLocation"), Pawn->GetActorLocation());
+				return;
+			}
+		}
+	}
+
 	TArray<AActor*> Actors;
 	Perception->GetCurrentlyPerceivedActors(UAISense_Sight::StaticClass(), Actors);
 
@@ -48,7 +68,7 @@ void UBTService_UpdateClosestEnemy::TickNode(UBehaviorTreeComponent& OwnerComp, 
 	{
 		if (!Actor || Actor == Pawn) continue;
 		if (AIController->GetTeamAttitudeTowards(*Actor) != ETeamAttitude::Hostile) continue;
-		if (ABVAutobotBase* TargetBot = Cast<ABVAutobotBase>(Actor))
+		if (ABVUnitBase* TargetBot = Cast<ABVUnitBase>(Actor))
 		{
 			if (TargetBot->bIsDead) continue;
 		}
@@ -63,13 +83,25 @@ void UBTService_UpdateClosestEnemy::TickNode(UBehaviorTreeComponent& OwnerComp, 
 
 	Blackboard->SetValueAsObject(TEXT("AttackTargetActor"), ClosestActor);
 
+	if (!ClosestActor)
+	{
+		if (ABVUnitBase* Autobot = Cast<ABVUnitBase>(Pawn))
+		{
+			if (Autobot->IsAttackMoveCommandActive())
+			{
+				Blackboard->SetValueAsVector(TEXT("TargetLocation"), Autobot->CommandDestination);
+			}
+		}
+		return;
+	}
+
 	if (ClosestActor)
 	{
 		// 기본값: 적 위치로 이동 (멜리 유닛 / 원거리 폴백)
 		Blackboard->SetValueAsVector(TEXT("TargetLocation"), ClosestActor->GetActorLocation());
 
 		// 원거리 유닛: DA의 ProjectileRange 기준으로 사정거리 유지하도록 덮어쓰기
-		if (ABVAutobotBase* Autobot = Cast<ABVAutobotBase>(Pawn))
+		if (ABVUnitBase* Autobot = Cast<ABVUnitBase>(Pawn))
 		{
 			if (Autobot->UnitData && Autobot->UnitData->WeaponData)
 			{

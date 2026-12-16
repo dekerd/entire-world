@@ -1,4 +1,4 @@
-// Copyright Epic Games, Inc. All Rights Reserved.
+﻿// Copyright Epic Games, Inc. All Rights Reserved.
 
 using UnrealBuildTool;
 
@@ -13,13 +13,10 @@ public class brain_in_a_vat : ModuleRules
 			"EnhancedInput", "NavigationSystem", "AIModule",
 			"GameplayTasks", "GameplayAbilities", "GameplayTags",
 			"UMG", "Niagara", "NiagaraCore",
-			"DeveloperSettings"
+			"DeveloperSettings", "Foliage"
 		});
 
-		PrivateDependencyModuleNames.AddRange(new string[] {  });
-
-		// Uncomment if you are using Slate UI
-		// PrivateDependencyModuleNames.AddRange(new string[] { "Slate", "SlateCore" });
+		PrivateDependencyModuleNames.AddRange(new string[] { "Slate", "SlateCore" });
 		
 		// Uncomment if you are using online features
 		// PrivateDependencyModuleNames.Add("OnlineSubsystem");

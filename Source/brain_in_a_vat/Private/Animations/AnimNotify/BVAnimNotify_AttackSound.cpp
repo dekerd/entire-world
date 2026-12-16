@@ -3,7 +3,7 @@
 
 #include "BVAnimNotify_AttackSound.h"
 
-#include "Characters/BVAutobotBase.h"
+#include "Characters/BVUnitBase.h"
 
 
 void UBVAnimNotify_AttackSound::Notify(USkeletalMeshComponent* MeshComp, UAnimSequenceBase* Animation,
@@ -11,7 +11,7 @@ void UBVAnimNotify_AttackSound::Notify(USkeletalMeshComponent* MeshComp, UAnimSe
 {
 	if (!MeshComp) return;
 
-	if (ABVAutobotBase* Autobot = Cast<ABVAutobotBase>(MeshComp->GetOwner()))
+	if (ABVUnitBase* Autobot = Cast<ABVUnitBase>(MeshComp->GetOwner()))
 	{
 		Autobot->PlayAttackSound();
 	}

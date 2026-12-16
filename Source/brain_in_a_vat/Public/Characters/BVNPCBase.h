@@ -1,4 +1,4 @@
-﻿// Fill out your copyright notice in the Description page of Project Settings.
+// Fill out your copyright notice in the Description page of Project Settings.
 
 #pragma once
 
@@ -16,7 +16,7 @@ public:
 	ABVNPCBase();
 
 	UFUNCTION(BlueprintCallable, Category = "Interaction")
-	virtual void Interact(class AMainCharacter* Interactor);
+	virtual void Interact(class ABVHero* Interactor);
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Interaction|UI")
 	TObjectPtr<class UTexture2D> NPCPortrait;

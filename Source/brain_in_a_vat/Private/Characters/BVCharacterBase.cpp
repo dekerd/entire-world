@@ -14,6 +14,7 @@
 #include "BVPlayerController.h"
 #include "Kismet/GameplayStatics.h"
 #include "Components/BVStaticHoverRingComponent.h"
+#include "Components/BVSelectionHighlightComponent.h"
 
 
 // Sets default values
@@ -33,7 +34,7 @@ ABVCharacterBase::ABVCharacterBase()
 
 	// [Perf] fog로 숨겨진 유닛은 렌더링되지 않으므로 포즈/본 refresh를 스킵.
 	// OnlyTickMontagesWhenNotRendered: 몽타주(+노티파이)는 계속 tick해서
-	// PerformAttackHit / FireProjectile 같은 gameplay 노티파이는 정상 발동 — 대신 본 transform
+	// PerformAttackHit / FireProjectile 같은 gameplay 노티파이는 정상 발동 ? 대신 본 transform
 	// 업데이트는 스킵돼 큰 CPU 절약. URO는 화면에 보이되 멀리 있는 유닛의 tick 간격도 자동 조절.
 	GetMesh()->bEnableUpdateRateOptimizations = true;
 	GetMesh()->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::OnlyTickMontagesWhenNotRendered;
@@ -42,6 +43,8 @@ ABVCharacterBase::ABVCharacterBase()
 	// StaticMesh 기반 링. 캐릭터 Transform에 1:1 attach되어 잔상 없음.
 	StaticHoverRingComponent = CreateDefaultSubobject<UBVStaticHoverRingComponent>(TEXT("StaticHoverRingComponent"));
 	StaticHoverRingComponent->SetupAttachment(RootComponent);
+
+	SelectionHighlightComponent = CreateDefaultSubobject<UBVSelectionHighlightComponent>(TEXT("SelectionHighlightComponent"));
 
 	// <------------ Widgets ------------>
 	// UnitNameWidget
@@ -90,7 +93,7 @@ void ABVCharacterBase::BeginPlay()
 	// StaticHoverRingComponent의 크기/위치는 자체 BeginPlay에서 캡슐 기반으로 자동 계산됨.
 
 	// 보급 tick: 1초마다. ASC/CombatAttributeSet이 준비되지 않은 프레임엔 handler가 알아서 skip.
-	// (AutobotBase는 Super::BeginPlay 이후 ApplyInitStatFromDataAsset에서 Supply 초기값을 세팅)
+	// (UnitBase는 Super::BeginPlay 이후 ApplyInitStatFromDataAsset에서 Supply 초기값을 세팅)
 	if (SupplyDecayPerSecond > 0.f || StarvationDamagePerSecond > 0.f)
 	{
 		GetWorldTimerManager().SetTimer(
@@ -124,42 +127,31 @@ void ABVCharacterBase::Tick(float DeltaTime)
 	Super::Tick(DeltaTime);
 }
 
-FGenericTeamId ABVCharacterBase::GetTeamId_Implementation() const
+bool ABVCharacterBase::IsSelectable_Implementation() const
 {
-	return GetGenericTeamId();
+	return !IsActorBeingDestroyed();
 }
 
 void ABVCharacterBase::SetSelected_Implementation(bool bInSelected)
 {
 	bIsHovered = bInSelected;
-	// 선택 링만 실제 렌더링. Decal 버전은 호출하지 않아 visibility=false 유지.
+	if (SelectionHighlightComponent)
+	{
+		SelectionHighlightComponent->SetSelected(bInSelected, TeamType);
+	}
+
 	if (StaticHoverRingComponent)
 	{
-		StaticHoverRingComponent->SetHovered(bInSelected, TeamType);
+		StaticHoverRingComponent->SetHovered(false, TeamType);
 	}
 }
 
 void ABVCharacterBase::SetHovered_Implementation(bool bInHovered)
 {
-	USkeletalMeshComponent* CharacterMesh = GetMesh();
-	if (!CharacterMesh) return;
-
-	uint8 Stencil = 0;
-	if (bInHovered)
+	if (SelectionHighlightComponent)
 	{
-		EBVTeam ViewerTeam = EBVTeam::Player;
-		if (APlayerController* PC = UGameplayStatics::GetPlayerController(GetWorld(), 0))
-		{
-			if (const IGenericTeamAgentInterface* TeamAgentPC = Cast<IGenericTeamAgentInterface>(PC))
-			{
-				ViewerTeam = static_cast<EBVTeam>(TeamAgentPC->GetGenericTeamId().GetId());
-			}
-		}
-		Stencil = (TeamType == ViewerTeam) ? 1 : 2;
+		SelectionHighlightComponent->SetHovered(bInHovered, TeamType);
 	}
-
-	CharacterMesh->SetRenderCustomDepth(bInHovered);
-	CharacterMesh->SetCustomDepthStencilValue(Stencil);
 }
 
 void ABVCharacterBase::PlayInteractionSound()
@@ -168,7 +160,7 @@ void ABVCharacterBase::PlayInteractionSound()
 
 void ABVCharacterBase::HandleSupplyTick()
 {
-	// ASC는 서브클래스(AutobotBase 등)만 가짐. 런타임에 interface로 획득 — 없으면 no-op.
+	// ASC는 서브클래스(UnitBase 등)만 가짐. 런타임에 interface로 획득 ? 없으면 no-op.
 	IAbilitySystemInterface* ASI = Cast<IAbilitySystemInterface>(this);
 	if (!ASI) return;
 

@@ -6,7 +6,7 @@
 #include "BVBuildingData.generated.h"
 
 class ABVBuildingBase;
-class ABVAutobotBase;
+class ABVUnitBase;
 class ABVCityBase;
 class UUserWidget;
 
@@ -53,8 +53,8 @@ public:
 
 	// 이 건물이 속해 있는 거점(월드에 배치된 ABVCityBase 인스턴스).
 	// 에디터 드롭다운에서 현재 오픈된 레벨의 City 액터를 고를 수 있다.
-	// 비워두면 특정 거점 소속 없음 — 런타임 코드가 직접 판단.
-	// 주의: TSoftObjectPtr는 맵 종속적 — 다른 맵의 도시를 가리키면 그 맵이 로드되기 전까지 null.
+	// 비워두면 특정 거점 소속 없음 ? 런타임 코드가 직접 판단.
+	// 주의: TSoftObjectPtr는 맵 종속적 ? 다른 맵의 도시를 가리키면 그 맵이 로드되기 전까지 null.
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Construction")
 	TSoftObjectPtr<ABVCityBase> OwningCity;
 
@@ -64,6 +64,9 @@ public:
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Stats")
 	float Defense = 5.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Stats", meta = (ClampMin = "0.0"))
+	float VisionRadius = 5000.0f;
 
 	// ─── Attack ───────────────────────────────────────────────
 	// 이 건물이 능동적으로 공격하는지 여부. 체크하면 아래 공격 관련 필드 노출.
@@ -89,7 +92,7 @@ public:
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Spawn Unit",
 		meta = (EditCondition = "bCanSpawnUnits", EditConditionHides))
-	TSubclassOf<ABVAutobotBase> SpawnUnitClass;
+	TSubclassOf<ABVUnitBase> SpawnUnitClass;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Spawn Unit",
 		meta = (EditCondition = "bCanSpawnUnits", EditConditionHides, ClampMin = "0.1"))

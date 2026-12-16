@@ -1,17 +1,17 @@
-﻿// Fill out your copyright notice in the Description page of Project Settings.
+// Fill out your copyright notice in the Description page of Project Settings.
 
 
 #include "Widget/BVShopSlotWidget.h"
 
 #include "BVPlayerController.h"
 #include "BVPlayerState.h"
-#include "MainCharacter.h"
+#include "BVHero.h"
 #include "Components/Button.h"
 #include "Components/Image.h"
 #include "Item/BVItemData.h"
 #include "Widget/BVShopTooltipWidget.h"
 
-class AMainCharacter;
+class ABVHero;
 class ABVPlayerState;
 
 void UBVShopSlotWidget::UpdateSlot(class UBVItemData* InItemData)
@@ -53,7 +53,7 @@ void UBVShopSlotWidget::OnItemButtonClicked()
 	if (!PC) return;
 
 	ABVPlayerState* PS = PC->GetPlayerState<ABVPlayerState>();
-	AMainCharacter* Character = PC->HeroCharacter;
+	ABVHero* Character = PC->HeroCharacter;
 
 	if (PS && Character)
 	{

@@ -1,4 +1,29 @@
-// Fill out your copyright notice in the Description page of Project Settings.
+﻿// Fill out your copyright notice in the Description page of Project Settings.
 
 
 #include "Widget/BVMainHUDWidget.h"
+
+#include "Blueprint/WidgetTree.h"
+#include "Widget/BVHUDShortcutBarWidget.h"
+#include "Widget/BVSelectionSummaryWidget.h"
+
+void UBVMainHUDWidget::NativeConstruct()
+{
+	Super::NativeConstruct();
+
+	if ((!SelectionSummaryPanel || !ShortcutBarWidget) && WidgetTree)
+	{
+		WidgetTree->ForEachWidget([this](UWidget* Widget)
+		{
+			if (!SelectionSummaryPanel)
+			{
+				SelectionSummaryPanel = Cast<UBVSelectionSummaryWidget>(Widget);
+			}
+
+			if (!ShortcutBarWidget)
+			{
+				ShortcutBarWidget = Cast<UBVHUDShortcutBarWidget>(Widget);
+			}
+		});
+	}
+}

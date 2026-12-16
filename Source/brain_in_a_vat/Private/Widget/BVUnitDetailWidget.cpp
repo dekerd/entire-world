@@ -1,4 +1,4 @@
-// Fill out your copyright notice in the Description page of Project Settings.
+﻿// Fill out your copyright notice in the Description page of Project Settings.
 
 
 #include "Widget/BVUnitDetailWidget.h"
@@ -6,13 +6,13 @@
 #include "Components/Image.h"
 #include "Components/ProgressBar.h"
 #include "Components/TextBlock.h"
-#include "Characters/BVAutobotBase.h"
+#include "Characters/BVUnitBase.h"
 #include "Components/BVHealthComponent.h"
 #include "Data/BVUnitData.h"
 #include "GenericTeamAgentInterface.h"
 #include "Kismet/GameplayStatics.h"
 
-void UBVUnitDetailWidget::SetFromUnit(ABVAutobotBase* InUnit)
+void UBVUnitDetailWidget::SetFromUnit(ABVUnitBase* InUnit)
 {
 	// 이전 바인딩 해제
 	if (UBVHealthComponent* Prev = BoundHealth.Get())
@@ -101,13 +101,13 @@ void UBVUnitDetailWidget::SetFromUnit(ABVAutobotBase* InUnit)
 
 	UpdateHealthTextFromComponent();
 
-	// --- 스탯 (GAS Attribute) ---
+	// --- ?ㅽ꺈 (GAS Attribute) ---
 	RefreshLiveStats();
 }
 
 void UBVUnitDetailWidget::RefreshLiveStats()
 {
-	ABVAutobotBase* Unit = BoundUnit.Get();
+	ABVUnitBase* Unit = BoundUnit.Get();
 	if (!Unit) return;
 
 	if (DamageText)

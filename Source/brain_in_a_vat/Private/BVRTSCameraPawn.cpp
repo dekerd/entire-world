@@ -3,6 +3,7 @@
 
 #include "BVRTSCameraPawn.h"
 
+#include "BVPlayerController.h"
 #include "Camera/CameraComponent.h"
 #include "GameFramework/SpringArmComponent.h"
 
@@ -19,7 +20,7 @@ ABVRTSCameraPawn::ABVRTSCameraPawn()
 	CameraBoom = CreateDefaultSubobject<USpringArmComponent>(TEXT("CameraBoom"));
 	CameraBoom->SetupAttachment(RootComponent);
 	CameraBoom->bDoCollisionTest = false;
-	CameraBoom->TargetArmLength = 6000.0f; // TargetZoom 기본값과 일치시켜 시작 시 Tick 보간 튐 방지.
+	CameraBoom->TargetArmLength = 5000.0f; // TargetZoom 기본값과 일치시켜 시작 시 Tick 보간 튐 방지.
 	CameraBoom->SetRelativeRotation(FRotator(-65.f, 0.f, 0.f));
 	CameraBoom->bInheritPitch = false;
 	CameraBoom->bInheritYaw = false;
@@ -33,7 +34,13 @@ ABVRTSCameraPawn::ABVRTSCameraPawn()
 void ABVRTSCameraPawn::BeginPlay()
 {
 	Super::BeginPlay();
-	
+
+	DefaultZoom = FMath::Clamp(DefaultZoom, MinZoom, MaxZoom);
+	TargetZoom = DefaultZoom;
+	if (CameraBoom)
+	{
+		CameraBoom->TargetArmLength = TargetZoom;
+	}
 }
 
 FVector ABVRTSCameraPawn::ComputeFocusWorldOffset() const
@@ -76,30 +83,51 @@ FVector ABVRTSCameraPawn::ComputeFocusWorldOffset() const
 	return ForwardGround * GroundHitX;
 }
 
-void ABVRTSCameraPawn::HandleEdgePanning(float DeltaTime)
+bool ABVRTSCameraPawn::HandleEdgePanning(float DeltaTime)
 {
 	APlayerController* PC = Cast<APlayerController>(GetController());
-	if (!PC) return;
+	if (!PC) return false;
+
+	const ABVPlayerController* BVPC = Cast<ABVPlayerController>(PC);
+	const bool bShouldEdgeScroll = BVPC ? BVPC->IsEdgeScrollEnabled() : bEnableEdgeScroll;
+	if (!bShouldEdgeScroll)
+	{
+		return false;
+	}
+	if (BVPC && BVPC->ShouldBlockCameraEdgeScroll())
+	{
+		return false;
+	}
+
+	const float EffectiveMargin = FMath::Max(0.f, BVPC ? BVPC->GetEdgeScrollMargin() : EdgeScrollMargin);
+	const float EffectivePanSpeed = FMath::Max(0.f, BVPC ? BVPC->GetEdgeScrollPanSpeed() : CameraPanSpeed);
+	if (FMath::IsNearlyZero(EffectivePanSpeed))
+	{
+		return false;
+	}
 
 	int32 ViewportSizeX, ViewportSizeY;
 	PC->GetViewportSize(ViewportSizeX, ViewportSizeY);
 
 	float MouseX, MouseY;
-	if (!PC->GetMousePosition(MouseX, MouseY)) return;
+	if (!PC->GetMousePosition(MouseX, MouseY)) return false;
 
 	FVector2D PanDirection = FVector2D::ZeroVector;
 
-	if (MouseX <= EdgeScrollMargin) PanDirection.X = -1.f;
-	else if (MouseX >= ViewportSizeX - EdgeScrollMargin) PanDirection.X = 1.f;
+	if (MouseX <= EffectiveMargin) PanDirection.X = -1.f;
+	else if (MouseX >= ViewportSizeX - EffectiveMargin) PanDirection.X = 1.f;
 
-	if (MouseY <= EdgeScrollMargin) PanDirection.Y = 1.f;
-	else if (MouseY >= ViewportSizeY - EdgeScrollMargin) PanDirection.Y = -1.f;
+	if (MouseY <= EffectiveMargin) PanDirection.Y = 1.f;
+	else if (MouseY >= ViewportSizeY - EffectiveMargin) PanDirection.Y = -1.f;
 
 	if (!PanDirection.IsNearlyZero())
 	{
 		PanDirection.Normalize();
-		MoveCamera(PanDirection);
+		MoveCameraWithSpeed(PanDirection, EffectivePanSpeed);
+		return true;
 	}
+
+	return false;
 }
 
 // Called every frame
@@ -115,14 +143,14 @@ void ABVRTSCameraPawn::Tick(float DeltaTime)
 	{
 		// 타겟이 움직이는 actor(CenterOnActor로 진입한 경우)면 매 틱 타겟 위치 갱신.
 		// 그래야 Hero가 이동 중이어도 Jump 종료 시 Hero 위치와 정확히 일치.
-		if (AActor* Follow = TargetToFollow)
+		if (IsValid(TargetToFollow))
 		{
-			JumpTargetLocation = Follow->GetActorLocation() - ComputeFocusWorldOffset();
+			JumpTargetLocation = TargetToFollow->GetActorLocation() - ComputeFocusWorldOffset();
 			JumpTargetLocation.Z = JumpStartLocation.Z;
 		}
 
 		JumpElapsed += DeltaTime;
-		const float Alpha = FMath::Clamp(JumpElapsed / FMath::Max(JumpDuration, KINDA_SMALL_NUMBER), 0.f, 1.f);
+		const float Alpha = FMath::Clamp(JumpElapsed / FMath::Max(CurrentJumpDuration, KINDA_SMALL_NUMBER), 0.f, 1.f);
 		SetActorLocation(FMath::Lerp(JumpStartLocation, JumpTargetLocation, Alpha));
 
 		if (Alpha >= 1.f)
@@ -132,20 +160,31 @@ void ABVRTSCameraPawn::Tick(float DeltaTime)
 		return; // jump 중에는 tracking/edge-scroll 로직 중단.
 	}
 
-	// 3. 캐릭터 추적 로직 또는 엣지 스크롤 로직
-	if (bIsTracking && TargetToFollow)
+	// 3. 선택 대상 락온 추적.
+	if (bIsTracking && IsValid(TargetToFollow))
 	{
 		FVector CurrentLoc = GetActorLocation();
 		FVector TargetLoc = TargetToFollow->GetActorLocation() - ComputeFocusWorldOffset();
+		TargetLoc.Z = CurrentLoc.Z;
 		SetActorLocation(FMath::VInterpTo(CurrentLoc, TargetLoc, DeltaTime, CameraInterpSpeed));
+		return;
 	}
-	else if (bEnableEdgeScroll)
+	bIsTracking = false;
+	TargetToFollow = nullptr;
+
+	// 4. 락온 대상이 없을 때만 엣지 스크롤을 처리한다.
+	if (HandleEdgePanning(DeltaTime))
 	{
-		HandleEdgePanning(DeltaTime);
+		return;
 	}
 }
 
 void ABVRTSCameraPawn::MoveCamera(FVector2D PanDirection)
+{
+	MoveCameraWithSpeed(PanDirection, CameraPanSpeed);
+}
+
+void ABVRTSCameraPawn::MoveCameraWithSpeed(FVector2D PanDirection, float PanSpeed)
 {
 	if (PanDirection.X != 0.f || PanDirection.Y != 0.f)
 	{
@@ -160,14 +199,14 @@ void ABVRTSCameraPawn::MoveCamera(FVector2D PanDirection)
 		Right.Z = 0.f;
 		Right.Normalize();
 
-		FVector MoveDelta = (Forward * PanDirection.Y + Right * PanDirection.X) * CameraPanSpeed * GetWorld()->GetDeltaSeconds();
+		FVector MoveDelta = (Forward * PanDirection.Y + Right * PanDirection.X) * FMath::Max(0.f, PanSpeed) * GetWorld()->GetDeltaSeconds();
 		AddActorWorldOffset(MoveDelta);
 	}
 }
 
 void ABVRTSCameraPawn::CenterOnActor(AActor* TargetActor)
 {
-	if (!TargetActor) return;
+	if (!IsValid(TargetActor)) return;
 
 	// Jump interp로 부드럽게 이동. Jump가 끝나면 bIsJumping=false가 되고
 	// Tick의 tracking 루프(bIsTracking=true)가 이어서 actor를 따라간다.
@@ -175,13 +214,37 @@ void ABVRTSCameraPawn::CenterOnActor(AActor* TargetActor)
 	JumpTargetLocation = TargetActor->GetActorLocation() - ComputeFocusWorldOffset();
 	JumpTargetLocation.Z = JumpStartLocation.Z;
 	JumpElapsed = 0.f;
+	CurrentJumpDuration = FMath::Max(JumpDuration, KINDA_SMALL_NUMBER);
 	bIsJumping = true;
 
 	TargetToFollow = TargetActor;
 	bIsTracking = true;
 }
 
+void ABVRTSCameraPawn::ClearFollowTarget()
+{
+	bIsTracking = false;
+	bIsJumping = false;
+	TargetToFollow = nullptr;
+}
+
 void ABVRTSCameraPawn::JumpToLocation(const FVector& WorldLocation)
+{
+	JumpToLocationWithDuration(WorldLocation, JumpDuration);
+}
+
+void ABVRTSCameraPawn::JumpToLocationWithSpeed(const FVector& WorldLocation, float MoveSpeed)
+{
+	const float SafeMoveSpeed = FMath::Max(MoveSpeed, 1.f);
+	FVector TargetLocation = WorldLocation - ComputeFocusWorldOffset();
+	TargetLocation.Z = GetActorLocation().Z;
+
+	const float MoveDistance = FVector::Dist2D(GetActorLocation(), TargetLocation);
+	const float Duration = FMath::Max(MoveDistance / SafeMoveSpeed, 0.02f);
+	JumpToLocationWithDuration(WorldLocation, Duration);
+}
+
+void ABVRTSCameraPawn::JumpToLocationWithDuration(const FVector& WorldLocation, float Duration)
 {
 	// 캐릭터 추적과 이전 jump를 취소하고 이번 jump를 시작.
 	bIsTracking = false;
@@ -194,6 +257,7 @@ void ABVRTSCameraPawn::JumpToLocation(const FVector& WorldLocation)
 	JumpTargetLocation.Z = JumpStartLocation.Z;
 
 	JumpElapsed = 0.f;
+	CurrentJumpDuration = FMath::Max(Duration, KINDA_SMALL_NUMBER);
 	bIsJumping = true;
 }
 
@@ -203,6 +267,16 @@ void ABVRTSCameraPawn::ZoomCamera(float ZoomValue)
 	{
 		// 마우스 휠을 위로(양수) 굴리면 줌 인(거리 감소)이 되도록 빼줍니다.
 		TargetZoom = FMath::Clamp(TargetZoom - (ZoomValue * ZoomStep), MinZoom, MaxZoom);
+	}
+}
+
+void ABVRTSCameraPawn::ResetZoomToDefault(bool bInstant)
+{
+	TargetZoom = FMath::Clamp(DefaultZoom, MinZoom, MaxZoom);
+
+	if (bInstant && CameraBoom)
+	{
+		CameraBoom->TargetArmLength = TargetZoom;
 	}
 }
 

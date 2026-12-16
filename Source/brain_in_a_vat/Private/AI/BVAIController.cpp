@@ -4,7 +4,7 @@
 #include "AI/BVAIController.h"
 #include "AI/BVLane.h"
 #include "EngineUtils.h"
-#include "Characters/BVAutobotBase.h"
+#include "Characters/BVUnitBase.h"
 #include "BehaviorTree/BehaviorTree.h"
 #include "BehaviorTree/BlackboardComponent.h"
 #include "Navigation/CrowdFollowingComponent.h"
@@ -103,8 +103,19 @@ void ABVAIController::OnPossess(APawn* InPawn)
 	bOnLane = false;
 	LaneJoinOffset = 0.f;
 
-	if (ABVAutobotBase* Autobot = Cast<ABVAutobotBase>(InPawn))
+	if (ABVUnitBase* Autobot = Cast<ABVUnitBase>(InPawn))
 	{
+		if (Autobot->bMoveOnlyByPlayerCommand)
+		{
+			Autobot->AssignedLane = nullptr;
+			if (BlackboardComponent)
+			{
+				BlackboardComponent->SetValueAsVector(TEXT("TargetLocation"), InPawn->GetActorLocation());
+				BlackboardComponent->SetValueAsBool(TEXT("bManualMoveActive"), false);
+			}
+			return;
+		}
+
 		if (Autobot->AssignedLane)
 		{
 			AssignedLane = Autobot->AssignedLane;
@@ -131,21 +142,8 @@ void ABVAIController::OnPossess(APawn* InPawn)
 		}
 	}
 
-	// 레인 없는 유닛: City 게리슨이면 RallyDestination, 아니면 기존 TargetBuilding 태그 방식.
+	// 레인 없는 유닛: 기존 TargetBuilding 태그 방식.
 	MoveTarget = nullptr;
-
-	if (ABVAutobotBase* AutoPawn = Cast<ABVAutobotBase>(InPawn))
-	{
-		if (AutoPawn->bHasRallyDestination)
-		{
-			// City 게리슨 유닛 — 도시 내 rally point으로 이동 후 거기서 정지.
-			if (BlackboardComponent)
-			{
-				BlackboardComponent->SetValueAsVector(TEXT("TargetLocation"), AutoPawn->RallyDestination);
-			}
-			return;
-		}
-	}
 
 	for (TActorIterator<AActor> It(GetWorld()); It; ++It)
 	{
@@ -307,6 +305,34 @@ void ABVAIController::OnPerceptionUpdated(const TArray<AActor*>& UpdatedActors)
 	APawn* ControllingPawn = GetPawn();
 	if (!ControllingPawn) return;
 
+	if (ABVUnitBase* Autobot = Cast<ABVUnitBase>(ControllingPawn))
+	{
+		if (Autobot->bMoveOnlyByPlayerCommand)
+		{
+			if (Autobot->IsMoveCommandActive())
+			{
+				if (BlackboardComponent)
+				{
+					BlackboardComponent->SetValueAsObject(TEXT("AttackTargetActor"), nullptr);
+					BlackboardComponent->SetValueAsBool(TEXT("bIsAttacking"), false);
+					BlackboardComponent->SetValueAsVector(TEXT("TargetLocation"), Autobot->CommandDestination);
+				}
+				return;
+			}
+
+			if (!Autobot->IsAttackMoveCommandActive())
+			{
+				if (BlackboardComponent)
+				{
+					BlackboardComponent->SetValueAsObject(TEXT("AttackTargetActor"), nullptr);
+					BlackboardComponent->SetValueAsBool(TEXT("bIsAttacking"), false);
+					BlackboardComponent->SetValueAsVector(TEXT("TargetLocation"), ControllingPawn->GetActorLocation());
+				}
+				return;
+			}
+		}
+	}
+
 	TArray<AActor*> PerceivedActors;
 	AIPerception->GetCurrentlyPerceivedActors(UAISense_Sight::StaticClass(), PerceivedActors);
 	
@@ -335,7 +361,7 @@ void ABVAIController::OnPerceptionUpdated(const TArray<AActor*>& UpdatedActors)
 		
 		if (Attitude != ETeamAttitude::Hostile) continue;
 
-		if (ABVAutobotBase* TargetBot = Cast<ABVAutobotBase>(Actor))
+		if (ABVUnitBase* TargetBot = Cast<ABVUnitBase>(Actor))
 		{
 			if (TargetBot->bIsDead) continue;
 		}
@@ -365,7 +391,7 @@ void ABVAIController::OnPerceptionUpdated(const TArray<AActor*>& UpdatedActors)
 
 		// 원거리 유닛: DA의 ProjectileRange 기준으로 사정거리 바깥에서 멈춤
 		FVector TargetLoc = ClosestTarget->GetActorLocation();
-		if (ABVAutobotBase* Autobot = Cast<ABVAutobotBase>(ControllingPawn))
+		if (ABVUnitBase* Autobot = Cast<ABVUnitBase>(ControllingPawn))
 		{
 			if (Autobot->UnitData && Autobot->UnitData->WeaponData)
 			{
@@ -399,11 +425,10 @@ void ABVAIController::OnPerceptionUpdated(const TArray<AActor*>& UpdatedActors)
 			// 레인 유닛: 합류 전이면 수선의 발, 합류 후면 적 베이스로 이동
 			SetTargetLocationFromLaneState(ControllingPawn);
 		}
-		else if (ABVAutobotBase* AutoPawn = Cast<ABVAutobotBase>(ControllingPawn);
-			AutoPawn && AutoPawn->bHasRallyDestination)
+		else if (ABVUnitBase* AutoPawn = Cast<ABVUnitBase>(ControllingPawn);
+			AutoPawn && AutoPawn->IsAttackMoveCommandActive())
 		{
-			// 게리슨 유닛: 전투 종료 후 rally point로 복귀.
-			BlackboardComponent->SetValueAsVector(TEXT("TargetLocation"), AutoPawn->RallyDestination);
+			BlackboardComponent->SetValueAsVector(TEXT("TargetLocation"), AutoPawn->CommandDestination);
 		}
 		else if (IsValid(MoveTarget))
 		{

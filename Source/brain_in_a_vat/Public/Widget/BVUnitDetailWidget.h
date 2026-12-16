@@ -1,4 +1,4 @@
-// Fill out your copyright notice in the Description page of Project Settings.
+﻿// Fill out your copyright notice in the Description page of Project Settings.
 
 #pragma once
 
@@ -6,18 +6,18 @@
 #include "Blueprint/UserWidget.h"
 #include "BVUnitDetailWidget.generated.h"
 
-class ABVAutobotBase;
+class ABVUnitBase;
 class UImage;
 class UTextBlock;
 class UProgressBar;
 class UBVHealthComponent;
 
 /**
- * 유닛 상세 패널.
- * 클릭된 유닛의 아이콘 / 이름 / 체력 / 체력바 / 공격력 / 방어력 / 공격속도 /
- * 공격사거리 / 시야거리를 표시한다.
+ * ?좊떅 ?곸꽭 ?⑤꼸.
+ * ?대┃???좊떅???꾩씠肄?/ ?대쫫 / 泥대젰 / 泥대젰諛?/ 怨듦꺽??/ 諛⑹뼱??/ 怨듦꺽?띾룄 /
+ * 怨듦꺽?ш굅由?/ ?쒖빞嫄곕━瑜??쒖떆?쒕떎.
  *
- * UMG 바인드 이름 (BindWidget):
+ * UMG 諛붿씤???대쫫 (BindWidget):
  *  - UnitIconImage        (UImage)
  *  - UnitNameText         (UTextBlock)
  *  - HealthText           (UTextBlock)
@@ -63,10 +63,9 @@ public:
 
 public:
 	// 유닛 데이터로 UI 초기화 + HealthComponent에 바인딩
-	UFUNCTION(BlueprintCallable, Category = "Unit Detail")
-	void SetFromUnit(ABVAutobotBase* InUnit);
+	void SetFromUnit(ABVUnitBase* InUnit);
 
-	// 매 프레임 최신 스탯으로 갱신 (PlayerTick에서 호출)
+	// 유닛 데이터로 UI 초기화 + HealthComponent에 바인딩
 	UFUNCTION(BlueprintCallable, Category = "Unit Detail")
 	void RefreshLiveStats();
 
@@ -76,6 +75,6 @@ protected:
 
 	void UpdateHealthTextFromComponent();
 
-	TWeakObjectPtr<ABVAutobotBase> BoundUnit;
+	TWeakObjectPtr<ABVUnitBase> BoundUnit;
 	TWeakObjectPtr<UBVHealthComponent> BoundHealth;
 };

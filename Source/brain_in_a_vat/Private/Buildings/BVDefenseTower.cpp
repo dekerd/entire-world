@@ -5,6 +5,7 @@
 
 #include "Components/SphereComponent.h"
 #include "GAS/GAStags.h"
+#include "Interface/BVCombatTargetInterface.h"
 #include "Weapons/Projectiles/BVLaserBeamBase.h"
 #include "BVPlayerController.h"
 #include "Kismet/GameplayStatics.h"
@@ -157,7 +158,7 @@ AActor* ABVDefenseTower::FindNearestEnemy()
 		AActor* Target = EnemiesInRange[i].Get();
 
 		// If the target is invalid or destroyed, then remove from the list
-		if (!IsValid(Target) || (Target->Implements<UBVDamageableInterface>() && IBVDamageableInterface::Execute_IsDestroyed(Target)))
+		if (!IsValid(Target) || (Target->Implements<UBVCombatTargetInterface>() && IBVCombatTargetInterface::Execute_IsCombatTargetDestroyed(Target)))
 		{
 			EnemiesInRange.RemoveAt(i);
 			continue;

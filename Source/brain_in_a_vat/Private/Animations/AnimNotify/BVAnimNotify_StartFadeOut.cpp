@@ -2,7 +2,7 @@
 
 
 #include "Animations/AnimNotify/BVAnimNotify_StartFadeOut.h"
-#include "Characters/BVAutobotBase.h"
+#include "Characters/BVUnitBase.h"
 
 void UBVAnimNotify_StartFadeOut::Notify(USkeletalMeshComponent* MeshComp, UAnimSequenceBase* Animation, const FAnimNotifyEventReference& EventReference)
 {
@@ -10,7 +10,7 @@ void UBVAnimNotify_StartFadeOut::Notify(USkeletalMeshComponent* MeshComp, UAnimS
 
 	if (!MeshComp) return;
 
-	if (ABVAutobotBase* Autobot = Cast<ABVAutobotBase>(MeshComp->GetOwner()))
+	if (ABVUnitBase* Autobot = Cast<ABVUnitBase>(MeshComp->GetOwner()))
 	{
 		Autobot->StartFadeOut();
 	}

@@ -1,7 +1,7 @@
 ﻿// Fill out your copyright notice in the Description page of Project Settings.
 
 
-#include "Characters/BVAutobotBase.h"
+#include "Characters/BVUnitBase.h"
 #include "AI/BVAIController.h"
 #include "Navigation/PathFollowingComponent.h" // FPathFollowingRequestResult 완전 정의 (MoveTo 반환형)
 #include "GameFramework/CharacterMovementComponent.h"
@@ -12,7 +12,6 @@
 #include "GAS/GASTags.h"
 #include "BehaviorTree/BlackboardComponent.h"
 #include "BrainComponent.h"
-#include "BVPlayerState.h"
 #include "Animations/BVAnimInstance.h"
 #include "Collision/BVCollision.h"
 #include "Components/WidgetComponent.h"
@@ -22,9 +21,8 @@
 #include "Widget/BVHealthBarWidget.h"
 #include "BVPlayerController.h"
 #include "Buildings/BVBuildingBase.h"
-#include "Buildings/BVCityBase.h"
 #include "Data/BVUnitData.h"
-#include "Interface/BVDamageableInterface.h"
+#include "Interface/BVCombatTargetInterface.h"
 #include "Weapons/Projectiles/BVProjectileBase.h"
 #include "Widget/BVUnitOverheadWidget.h"
 #include "EngineUtils.h"
@@ -32,17 +30,17 @@
 
 
 // Sets default values
-ABVAutobotBase::ABVAutobotBase()
+ABVUnitBase::ABVUnitBase()
 {
 	// AI
 	AIControllerClass = ABVAIController::StaticClass();
 	AutoPossessAI = EAutoPossessAI::PlacedInWorldOrSpawned;
 
-	// Capsule — Unit 프리셋으로 통일 (Pawn 타입, Building/Player Block, Projectile Overlap 등)
+	// Capsule ? Unit 프리셋으로 통일 (Pawn 타입, Building/Player Block, Projectile Overlap 등)
 	GetCapsuleComponent()->InitCapsuleSize(30.f, 42.0f);
 	GetCapsuleComponent()->SetCollisionProfileName(TEXT("Unit"));
 
-	// Mesh — 마우스 호버 전용
+	// Mesh ? 마우스 호버 전용
 	float CapsuleHalfHeight = GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight();
 	GetMesh()->SetRelativeLocationAndRotation(FVector(0.0f, 0.0f, -CapsuleHalfHeight), FRotator(0.0f, -90.0f, 0.0f));
 	GetMesh()->SetAnimationMode(EAnimationMode::AnimationBlueprint);
@@ -100,7 +98,7 @@ ABVAutobotBase::ABVAutobotBase()
 
 }
 
-void ABVAutobotBase::FixPivotToBottom()
+void ABVUnitBase::FixPivotToBottom()
 {
 	USkeletalMeshComponent* MeshComp = GetMesh();
 	UCapsuleComponent* Capsule = GetCapsuleComponent();
@@ -120,7 +118,7 @@ void ABVAutobotBase::FixPivotToBottom()
 #endif
 }
 
-void ABVAutobotBase::OnConstruction(const FTransform& Transform)
+void ABVUnitBase::OnConstruction(const FTransform& Transform)
 {
 	Super::OnConstruction(Transform);
 
@@ -161,7 +159,7 @@ void ABVAutobotBase::OnConstruction(const FTransform& Transform)
 
 
 // Called when the game starts or when spawned
-void ABVAutobotBase::BeginPlay()
+void ABVUnitBase::BeginPlay()
 {
 	Super::BeginPlay();
 
@@ -272,7 +270,7 @@ void ABVAutobotBase::BeginPlay()
 	}
 }
 
-void ABVAutobotBase::Tick(float DeltaTime)
+void ABVUnitBase::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
 
@@ -289,14 +287,14 @@ void ABVAutobotBase::Tick(float DeltaTime)
 
 	}
 
+	TickCommandArrival();
+
 	// 원거리 유닛은 쿨다운 기반으로 자동 발사 (애님 노티파이와 무관)
 	TickRangedAttack(DeltaTime);
 
-	// 도시→도시 출격 중이면 도착 판정. (DispatchedToCity가 비어있으면 즉시 return해 거의 무비용.)
-	TickDispatchArrival(DeltaTime);
 }
 
-AActor* ABVAutobotBase::GetBBAttackTarget() const
+AActor* ABVUnitBase::GetBBAttackTarget() const
 {
 	ABVAIController* AIController = Cast<ABVAIController>(GetController());
 	if (!AIController) return nullptr;
@@ -308,14 +306,14 @@ AActor* ABVAutobotBase::GetBBAttackTarget() const
 	return Cast<AActor>(BB->GetValueAsObject(TargetKeyName));
 }
 
-void ABVAutobotBase::TickRangedAttack(float DeltaTime)
+void ABVUnitBase::TickRangedAttack(float DeltaTime)
 {
 	// 원거리 설정이 없는 유닛은 스킵 (기존 근접 플로우 유지)
 	if (!UnitData || !UnitData->WeaponData) return;
 
 	UBVAnimInstance* AnimInst = Cast<UBVAnimInstance>(GetMesh() ? GetMesh()->GetAnimInstance() : nullptr);
 
-	// 전투 포즈 해제 — ForceIdle만 OFF. 몽타주는 자연 완주하도록 건드리지 않는다.
+	// 전투 포즈 해제 ? ForceIdle만 OFF. 몽타주는 자연 완주하도록 건드리지 않는다.
 	// (Montage_Stop을 매 tick 걸어버리면 방금 시작된 공격 몽타주가 즉시 잘림)
 	auto ExitCombatPose = [&]()
 	{
@@ -339,6 +337,22 @@ void ABVAutobotBase::TickRangedAttack(float DeltaTime)
 		return;
 	}
 
+	if (IsMoveCommandActive())
+	{
+		if (ABVAIController* AICtl = Cast<ABVAIController>(GetController()))
+		{
+			AICtl->ClearFocus(EAIFocusPriority::Gameplay);
+			if (UBlackboardComponent* BB = AICtl->GetBlackboardComponent())
+			{
+				BB->SetValueAsObject(TEXT("AttackTargetActor"), nullptr);
+				BB->SetValueAsBool(TEXT("bIsAttacking"), false);
+				BB->SetValueAsVector(TEXT("TargetLocation"), CommandDestination);
+			}
+		}
+		ExitCombatPose();
+		return;
+	}
+
 	// --- 사거리: DA의 ProjectileRange (투사체 최대 비행 거리) ---
 	float ProjectileRange = 0.f;
 	if (UnitData->WeaponData && UnitData->WeaponData->ProjectileRange > 0.f)
@@ -353,9 +367,11 @@ void ABVAutobotBase::TickRangedAttack(float DeltaTime)
 	const auto IsValidTarget = [this](AActor* A) -> bool
 	{
 		if (!IsValid(A) || A == this) return false;
-		if (!A->Implements<UBVDamageableInterface>()) return false;
-		if (IBVDamageableInterface::Execute_IsDestroyed(A)) return false;
-		if (IBVDamageableInterface::Execute_GetTeamId(A) == GetGenericTeamId()) return false;
+		if (!A->Implements<UBVCombatTargetInterface>()) return false;
+		if (IBVCombatTargetInterface::Execute_IsCombatTargetDestroyed(A)) return false;
+
+		const IGenericTeamAgentInterface* TargetTeam = Cast<IGenericTeamAgentInterface>(A);
+		if (!TargetTeam || TargetTeam->GetGenericTeamId() == GetGenericTeamId()) return false;
 		return true;
 	};
 
@@ -383,9 +399,9 @@ void ABVAutobotBase::TickRangedAttack(float DeltaTime)
 
 		float BestDistSq = FLT_MAX;
 
-		for (TActorIterator<ABVAutobotBase> It(GetWorld()); It; ++It)
+		for (TActorIterator<ABVUnitBase> It(GetWorld()); It; ++It)
 		{
-			ABVAutobotBase* Other = *It;
+			ABVUnitBase* Other = *It;
 			if (!IsValidTarget(Other)) continue;
 			const float DistSq = FVector::DistSquared(MyLoc, Other->GetActorLocation());
 			if (DistSq <= ScanRangeSq && DistSq < BestDistSq)
@@ -426,7 +442,7 @@ void ABVAutobotBase::TickRangedAttack(float DeltaTime)
 	// 몽타주가 끝나면 다음 쿨다운까지 전진 → 산개 효과.
 	const bool bReady = (FireCooldownTimer >= FireInterval);
 
-	// 공격 몽타주 재생 여부 — 미끄러짐 방지의 핵심
+	// 공격 몽타주 재생 여부 ? 미끄러짐 방지의 핵심
 	bool bAttackMontagePlaying = false;
 	if (AttackMontage)
 	{
@@ -437,13 +453,64 @@ void ABVAutobotBase::TickRangedAttack(float DeltaTime)
 	}
 
 	// 몽타주가 재생 중이면 사거리/쿨다운과 무관하게 무조건 정지.
-	// (미끄러짐 방지 — 몽타주가 끝난 뒤에만 전진 가능)
+	// (미끄러짐 방지 ? 몽타주가 끝난 뒤에만 전진 가능)
 	const bool bShouldHold = bAttackMontagePlaying || (bInFireRange && bReady);
+
+	if (bMoveOnlyByPlayerCommand && !IsAttackMoveCommandActive())
+	{
+		bool bManualMoveActive = false;
+		if (ABVAIController* AICtl = Cast<ABVAIController>(GetController()))
+		{
+			if (UBlackboardComponent* BB = AICtl->GetBlackboardComponent())
+			{
+				bManualMoveActive = BB->GetValueAsBool(TEXT("bManualMoveActive"));
+			}
+		}
+
+		if (bManualMoveActive)
+		{
+			ExitCombatPose();
+			return;
+		}
+
+		if (ABVAIController* AICtl = Cast<ABVAIController>(GetController()))
+		{
+			if (bInFireRange)
+			{
+				AICtl->SetFocus(Target);
+			}
+			else
+			{
+				AICtl->ClearFocus(EAIFocusPriority::Gameplay);
+			}
+
+			AICtl->StopMovement();
+			if (UBlackboardComponent* BB = AICtl->GetBlackboardComponent())
+			{
+				BB->SetValueAsVector(TEXT("TargetLocation"), GetActorLocation());
+			}
+		}
+
+		if (UCharacterMovementComponent* Move = GetCharacterMovement())
+		{
+			Move->StopMovementImmediately();
+			Move->Velocity = FVector::ZeroVector;
+		}
+
+		if (AnimInst) AnimInst->SetForceIdle(false);
+
+		if (bReady && bInFireRange)
+		{
+			FireProjectile(Target);
+			FireCooldownTimer = 0.f;
+		}
+		return;
+	}
 
 	if (bShouldHold)
 	{
 		// 제자리 + 타겟 바라보기.
-		// ForceIdle은 쓰지 않는다 — 공격 몽타주 슬롯 출력을 막아버리기 때문.
+		// ForceIdle은 쓰지 않는다 ? 공격 몽타주 슬롯 출력을 막아버리기 때문.
 		if (ABVAIController* AICtl = Cast<ABVAIController>(GetController()))
 		{
 			AICtl->StopMovement();
@@ -460,7 +527,7 @@ void ABVAutobotBase::TickRangedAttack(float DeltaTime)
 		if (UCharacterMovementComponent* Move = GetCharacterMovement())
 		{
 			Move->StopMovementImmediately();
-			// 관성 제거 — 몽타주 재생 중에 미끄러지는 주 원인.
+			// 관성 제거 ? 몽타주 재생 중에 미끄러지는 주 원인.
 			Move->Velocity = FVector::ZeroVector;
 		}
 		if (AnimInst) AnimInst->SetForceIdle(false);
@@ -474,7 +541,7 @@ void ABVAutobotBase::TickRangedAttack(float DeltaTime)
 			AICtl->ClearFocus(EAIFocusPriority::Gameplay);
 			if (UBlackboardComponent* BB = AICtl->GetBlackboardComponent())
 			{
-				// 적 위치로 직접 이동 — perception의 hold-distance를 이 프레임에서 덮어쓴다.
+				// 적 위치로 직접 이동 ? perception의 hold-distance를 이 프레임에서 덮어쓴다.
 				BB->SetValueAsVector(TEXT("TargetLocation"), Target->GetActorLocation());
 			}
 		}
@@ -489,7 +556,7 @@ void ABVAutobotBase::TickRangedAttack(float DeltaTime)
 	FireCooldownTimer = 0.f;
 }
 
-void ABVAutobotBase::StartFadeOut()
+void ABVUnitBase::StartFadeOut()
 {
 	if (bIsFading) return;
 	
@@ -498,18 +565,18 @@ void ABVAutobotBase::StartFadeOut()
 	
 }
 
-void ABVAutobotBase::OnAttackMontageEnded(UAnimMontage* Montage, bool bInterrupted)
+void ABVUnitBase::OnAttackMontageEnded(UAnimMontage* Montage, bool bInterrupted)
 {
 	if (UAnimInstance* AnimInstance = GetMesh()->GetAnimInstance())
 	{
-		AnimInstance->OnMontageEnded.RemoveDynamic(this, &ABVAutobotBase::OnAttackMontageEnded);
+		AnimInstance->OnMontageEnded.RemoveDynamic(this, &ABVUnitBase::OnAttackMontageEnded);
 	}
 	
 	AAIController* AIController = Cast<AAIController>(GetController());
 	OnAttackFinished.Broadcast(AIController);
 }
 
-void ABVAutobotBase::PlayFootstepSound()
+void ABVUnitBase::PlayFootstepSound()
 {
 	if (FootstepSounds.Num() > 0)
 	{
@@ -518,7 +585,7 @@ void ABVAutobotBase::PlayFootstepSound()
 	}
 }
 
-void ABVAutobotBase::PlayAttackSound()
+void ABVUnitBase::PlayAttackSound()
 {
 	if (AttackSounds.Num() > 0)
 	{
@@ -527,22 +594,61 @@ void ABVAutobotBase::PlayAttackSound()
 	}
 }
 
-UAbilitySystemComponent* ABVAutobotBase::GetAbilitySystemComponent() const
+UAbilitySystemComponent* ABVUnitBase::GetAbilitySystemComponent() const
 {
 	return ASC;
 }
 
-FGenericTeamId ABVAutobotBase::GetTeamId_Implementation() const
-{
-	return GetGenericTeamId();
-}
-
-bool ABVAutobotBase::IsDestroyed_Implementation() const
+bool ABVUnitBase::IsUnitDead() const
 {
 	return bIsDead;
 }
 
-void ABVAutobotBase::ApplyInitStatFromDataAsset()
+float ABVUnitBase::GetUnitVisionRadius() const
+{
+	return VisionRadius;
+}
+
+UBVHealthComponent* ABVUnitBase::GetUnitHealthComponent() const
+{
+	return HealthComponent.Get();
+}
+
+void ABVUnitBase::IssueUnitMoveCommand(const FVector& Destination)
+{
+	IssueMoveCommand(Destination);
+}
+
+void ABVUnitBase::IssueUnitAttackMoveCommand(const FVector& Destination)
+{
+	IssueAttackMoveCommand(Destination);
+}
+
+void ABVUnitBase::StopUnitCommand()
+{
+	StopCommand();
+}
+
+bool ABVUnitBase::IsSelectable_Implementation() const
+{
+	return !bIsDead && !IsActorBeingDestroyed();
+}
+
+bool ABVUnitBase::IsCombatTargetDestroyed_Implementation() const
+{
+	return bIsDead;
+}
+
+UBVHealthComponent* ABVUnitBase::GetCombatTargetHealthComponent_Implementation() const
+{
+	return HealthComponent;
+}
+
+void ABVUnitBase::NotifyDamageReceived_Implementation(AActor* Attacker, float DamageAmount)
+{
+}
+
+void ABVUnitBase::ApplyInitStatFromDataAsset()
 {
 	if (!ASC || !UnitData || !CombatAttributes)
 	{
@@ -593,13 +699,13 @@ void ABVAutobotBase::ApplyInitStatFromDataAsset()
 	ASC->SetNumericAttributeBase(UCombatAttributeSet::GetMovementSpeedAttribute(), UnitData->MovementSpeed);
 }
 
-void ABVAutobotBase::Attack()
+void ABVUnitBase::Attack()
 {
 	if (!AttackMontage) return;
 	
 	UAnimInstance* AnimInstance = GetMesh()->GetAnimInstance();
 
-	AnimInstance->OnMontageEnded.AddDynamic(this, &ABVAutobotBase::OnAttackMontageEnded);
+	AnimInstance->OnMontageEnded.AddDynamic(this, &ABVUnitBase::OnAttackMontageEnded);
 	
 	if (AnimInstance && !AnimInstance->Montage_IsPlaying(AttackMontage))
 	{
@@ -617,14 +723,11 @@ void ABVAutobotBase::Attack()
 
 }
 
-void ABVAutobotBase::Dead()
+void ABVUnitBase::Dead()
 {
 
 	if (bIsDead) return;
 	bIsDead = true;
-
-	// 출격 중 사망 — 목표 도시 약참조 정리. (AddToGarrison이 bIsDead로도 막지만 명시 정리.)
-	DispatchedToCity.Reset();
 
 	// Stop Any playing montage
 	UAnimInstance* AnimInstance = GetMesh()->GetAnimInstance();
@@ -657,7 +760,7 @@ void ABVAutobotBase::Dead()
 		AIController->StopMovement();
 	}
 
-	// Hide Widget — 쓰러지는 즉시 제거
+	// Hide Widget ? 쓰러지는 즉시 제거
 	if (OverheadWidgetComponent)
 	{
 		OverheadWidgetComponent->SetVisibility(false, true);
@@ -668,6 +771,8 @@ void ABVAutobotBase::Dead()
 	
 	// 죽자마자 페이드 시작 → 2초 안에 사라짐
 	StartFadeOut();
+
+	HandleDeathRewards();
 
 	// Destroy this object
 	FTimerHandle DeadTimerHandle;
@@ -680,26 +785,13 @@ void ABVAutobotBase::Dead()
 		UGameplayStatics::PlaySoundAtLocation(this, DeathSounds, GetActorLocation(), DeathSoundVolume);
 	}
 
-	// If Enemy, pay the rewards
-	ABVPlayerController* PC = Cast<ABVPlayerController>(GetWorld()->GetFirstPlayerController());
-
-	if (PC)
-	{
-		if (PC->GetTeamAttitudeTowards(*this) == ETeamAttitude::Hostile)
-		{
-			ABVPlayerState* PS = PC->GetPlayerState<ABVPlayerState>();
-			if (PS && UnitData)
-			{
-				FVector PopupLocation = GetActorLocation() + FVector(0.f, 0.f, 100.f);
-
-				PC->ShowGoldReward(UnitData->GoldReward, PopupLocation);
-				PS->AddRewards(UnitData->GoldReward, UnitData->ExpReward);
-			}
-		}
-	}
 }
 
-void ABVAutobotBase::PerformAttackHit()
+void ABVUnitBase::HandleDeathRewards()
+{
+}
+
+void ABVUnitBase::PerformAttackHit()
 {
 	// This function is called by anim montage notifier
 	// This function finds and validates the attack target
@@ -748,7 +840,7 @@ void ABVAutobotBase::PerformAttackHit()
 	ApplyDamageToTarget(BBTarget);
 }
 
-void ABVAutobotBase::FireProjectile(AActor* TargetActor)
+void ABVUnitBase::FireProjectile(AActor* TargetActor)
 {
 	if (!TargetActor || !UnitData || !UnitData->WeaponData) return;
 
@@ -783,7 +875,7 @@ void ABVAutobotBase::FireProjectile(AActor* TargetActor)
 			GetWorldTimerManager().SetTimer(
 				FireFallbackTimerHandle,
 				this,
-				&ABVAutobotBase::FireFallbackSpawn,
+				&ABVUnitBase::FireFallbackSpawn,
 				FMath::Max(FallbackDelay, 0.05f),
 				false);
 		}
@@ -796,7 +888,7 @@ void ABVAutobotBase::FireProjectile(AActor* TargetActor)
 	}
 }
 
-void ABVAutobotBase::FireFallbackSpawn()
+void ABVUnitBase::FireFallbackSpawn()
 {
 	// 노티파이가 이미 처리했으면 PendingFireTarget은 비어있다.
 	if (!PendingFireTarget.IsValid()) return;
@@ -809,7 +901,7 @@ void ABVAutobotBase::FireFallbackSpawn()
 	PendingFireTarget.Reset();
 }
 
-void ABVAutobotBase::SpawnProjectileAtTarget(AActor* TargetActor)
+void ABVUnitBase::SpawnProjectileAtTarget(AActor* TargetActor)
 {
 	if (!IsValid(TargetActor) || !IsValid(UnitData) || !IsValid(UnitData->WeaponData)) return;
 	if (bIsDead) return;
@@ -917,7 +1009,7 @@ void ABVAutobotBase::SpawnProjectileAtTarget(AActor* TargetActor)
 	}
 }
 
-void ABVAutobotBase::ApplyDamageToTarget(AActor* TargetActor)
+void ABVUnitBase::ApplyDamageToTarget(AActor* TargetActor)
 {
 	
 	if (!ASC || !DamageEffect || !CombatAttributes || !TargetActor) return;
@@ -944,6 +1036,11 @@ void ABVAutobotBase::ApplyDamageToTarget(AActor* TargetActor)
 
 	SpecHandle.Data->SetSetByCallerMagnitude(TAG_Data_Damage, -Damage);
 
+	if (TargetActor->Implements<UBVCombatTargetInterface>())
+	{
+		IBVCombatTargetInterface::Execute_NotifyDamageReceived(TargetActor, this, Damage);
+	}
+
 	ASC->ApplyGameplayEffectSpecToTarget(*SpecHandle.Data.Get(), TargetASC);
 
 	// 레인 전투 위치 기록: 공격자/피격자 중간 지점을 "전투 현장"으로 PC에 보고
@@ -959,94 +1056,109 @@ void ABVAutobotBase::ApplyDamageToTarget(AActor* TargetActor)
 	}
 }
 
-void ABVAutobotBase::TickDispatchArrival(float DeltaTime)
+void ABVUnitBase::IssueMoveCommand(const FVector& Destination)
 {
-	// 출격 중이 아니면 비용 0.
-	ABVCityBase* TargetCity = DispatchedToCity.Get();
-	if (!TargetCity)
-	{
-		// GC됐을 수 있으니 약참조도 확실히 비워둠.
-		if (DispatchedToCity.IsStale()) DispatchedToCity.Reset();
-		return;
-	}
-
-	if (bIsDead)
-	{
-		DispatchedToCity.Reset();
-		return;
-	}
-
-	// 폴링 간격 누적.
-	DispatchArrivalCheckTimer += DeltaTime;
-	if (DispatchArrivalCheckTimer < DispatchArrivalCheckInterval) return;
-	DispatchArrivalCheckTimer = 0.f;
-
-	// 목표 도시 팀 변경 감지 → 출격 자체 무효화.
-	// (Neutral도 합류 불가 — AddToGarrison이 어차피 false 반환할 텐데 미리 차단해 lingering 방지.)
-	if (TargetCity->GetGenericTeamId() != GetGenericTeamId())
-	{
-		DispatchedToCity.Reset();
-		return;
-	}
-
-	// 도착 판정: 목표 도시 BuildRadius 안 진입 = 도착.
-	if (!TargetCity->IsLocationWithinBuildRadius(GetActorLocation()))
-	{
-		return; // 아직 도착 안 함 — 다음 폴링에 재체크.
-	}
-
-	// 등록 시도.
-	const bool bRegistered = TargetCity->AddToGarrison(this);
-
-	if (bRegistered)
-	{
-		// 합류 성공 — 도시 내부 RallyPoint로 자연스럽게 흡수.
-		DispatchedToCity.Reset();
-		SetRallyDestination(TargetCity->RallyPoint);
-	}
-	// else: 게리슨 Full / 팀 변동 등 — DispatchedToCity 유지하고 다음 폴링에 재시도.
-	//       유닛은 도시 영역 안에서 lingering 상태로 머무름.
-}
-
-void ABVAutobotBase::SetRallyDestination(const FVector& NewRallyPoint, bool bManualCommand)
-{
-	bHasRallyDestination = true;
-	RallyDestination = NewRallyPoint;
+	CurrentCommandMode = EBVUnitCommandMode::Move;
+	bHasCommandDestination = true;
+	CommandDestination = Destination;
 
 	ABVAIController* AICon = Cast<ABVAIController>(GetController());
 	if (!AICon) return;
 
-	// 플레이어의 수동 명령: BB 키만 세팅하고 BT가 흐름을 전담.
-	// BT에 bManualMoveActive 조건의 최상위 분기가 있어, 이 키가 true면 공격/이동 모두 중단하고
-	// 수동 이동 분기로 선점 전환. MoveTo 완료 후 ClearManualMoveFlag 태스크가 키를 해제.
-	if (bManualCommand)
+	if (UBlackboardComponent* BB = AICon->GetBlackboardComponent())
 	{
+		BB->SetValueAsObject(TEXT("AttackTargetActor"), nullptr);
+		BB->SetValueAsBool(TEXT("bIsAttacking"), false);
+		BB->SetValueAsBool(TEXT("bManualMoveActive"), true);
+		BB->SetValueAsVector(TEXT("TargetLocation"), Destination);
+	}
+
+	FAIMoveRequest Req;
+	Req.SetGoalLocation(Destination);
+	Req.SetAcceptanceRadius(CommandArrivalRadius);
+	Req.SetUsePathfinding(true);
+	Req.SetAllowPartialPath(true);
+	AICon->MoveTo(Req);
+}
+
+void ABVUnitBase::IssueAttackMoveCommand(const FVector& Destination)
+{
+	CurrentCommandMode = EBVUnitCommandMode::AttackMove;
+	bHasCommandDestination = true;
+	CommandDestination = Destination;
+
+	ABVAIController* AICon = Cast<ABVAIController>(GetController());
+	if (!AICon) return;
+
+	AICon->ClearFocus(EAIFocusPriority::Gameplay);
+	if (UBlackboardComponent* BB = AICon->GetBlackboardComponent())
+	{
+		BB->SetValueAsObject(TEXT("AttackTargetActor"), nullptr);
+		BB->SetValueAsBool(TEXT("bIsAttacking"), false);
+		BB->SetValueAsBool(TEXT("bManualMoveActive"), false);
+		BB->SetValueAsVector(TEXT("TargetLocation"), Destination);
+	}
+
+	FAIMoveRequest Req;
+	Req.SetGoalLocation(Destination);
+	Req.SetAcceptanceRadius(CommandArrivalRadius);
+	Req.SetUsePathfinding(true);
+	Req.SetAllowPartialPath(true);
+	AICon->MoveTo(Req);
+}
+
+void ABVUnitBase::StopCommand()
+{
+	CurrentCommandMode = EBVUnitCommandMode::HoldPosition;
+	bHasCommandDestination = false;
+
+	if (ABVAIController* AICon = Cast<ABVAIController>(GetController()))
+	{
+		AICon->StopMovement();
+		AICon->ClearFocus(EAIFocusPriority::Gameplay);
 		if (UBlackboardComponent* BB = AICon->GetBlackboardComponent())
 		{
 			BB->SetValueAsObject(TEXT("AttackTargetActor"), nullptr);
 			BB->SetValueAsBool(TEXT("bIsAttacking"), false);
-			BB->SetValueAsBool(TEXT("bManualMoveActive"), true);
-			BB->SetValueAsVector(TEXT("TargetLocation"), NewRallyPoint);
+			BB->SetValueAsBool(TEXT("bManualMoveActive"), false);
+			BB->SetValueAsVector(TEXT("TargetLocation"), GetActorLocation());
 		}
+	}
+
+	if (UCharacterMovementComponent* Move = GetCharacterMovement())
+	{
+		Move->StopMovementImmediately();
+		Move->Velocity = FVector::ZeroVector;
+	}
+}
+
+void ABVUnitBase::TickCommandArrival()
+{
+	if (!bHasCommandDestination)
+	{
 		return;
 	}
 
-	// 자동 경로: 전투 중이 아닐 때만 BB/MoveTo 갱신.
-	// 전투 중이라면 Perception이 끝나면서 자연스럽게 SetTargetLocationFromLaneState/Rally로 돌아오게 두자.
-	if (UBlackboardComponent* BB = AICon->GetBlackboardComponent())
+	if (CurrentCommandMode != EBVUnitCommandMode::Move &&
+		CurrentCommandMode != EBVUnitCommandMode::AttackMove)
 	{
-		const bool bAttacking = BB->GetValueAsBool(TEXT("bIsAttacking"));
-		if (!bAttacking)
-		{
-			BB->SetValueAsVector(TEXT("TargetLocation"), NewRallyPoint);
+		return;
+	}
 
-			// BT MoveTo가 latent 상태라면 즉시 갱신을 못 받을 수 있으니 명시적 MoveTo 한 번 더.
-			FAIMoveRequest Req;
-			Req.SetGoalLocation(NewRallyPoint);
-			Req.SetAcceptanceRadius(80.f);
-			Req.SetUsePathfinding(true);
-			Req.SetAllowPartialPath(true);
-			AICon->MoveTo(Req);
+	if (FVector::Dist2D(GetActorLocation(), CommandDestination) > CommandArrivalRadius)
+	{
+		return;
+	}
+
+	CurrentCommandMode = EBVUnitCommandMode::HoldPosition;
+	bHasCommandDestination = false;
+
+	if (ABVAIController* AICon = Cast<ABVAIController>(GetController()))
+	{
+		if (UBlackboardComponent* BB = AICon->GetBlackboardComponent())
+		{
+			BB->SetValueAsBool(TEXT("bManualMoveActive"), false);
+			BB->SetValueAsVector(TEXT("TargetLocation"), GetActorLocation());
 		}
 	}
 }

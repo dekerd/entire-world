@@ -1,4 +1,4 @@
-// Fill out your copyright notice in the Description page of Project Settings.
+﻿// Fill out your copyright notice in the Description page of Project Settings.
 
 
 #include "Widget/BVCityDetailWidget.h"
@@ -6,7 +6,7 @@
 #include "Blueprint/WidgetTree.h"
 #include "Buildings/BVBuildingBase.h"
 #include "Buildings/BVCityBase.h"
-#include "Characters/BVAutobotBase.h"
+#include "Characters/BVUnitBase.h"
 #include "Components/Image.h"
 #include "Components/PanelWidget.h"
 #include "Components/ProgressBar.h"
@@ -85,11 +85,11 @@ void UBVCityDetailWidget::SetFromCity(ABVCityBase* InCity)
 
 	// --- 스폰 유닛 정보 (도시가 점령되면 생산) ---
 	// 정적인 데이터(아이콘/이름)는 최초 1회 세팅. 표시 여부는 UpdateSpawnUnitVisibility가 담당.
-	TSubclassOf<ABVAutobotBase> UnitClass = InCity->SpawnUnitClass;
+	TSubclassOf<ABVUnitBase> UnitClass = InCity->SpawnUnitClass;
 	const UBVUnitData* UData = nullptr;
 	if (UnitClass)
 	{
-		if (const ABVAutobotBase* UnitCDO = UnitClass->GetDefaultObject<ABVAutobotBase>())
+		if (const ABVUnitBase* UnitCDO = UnitClass->GetDefaultObject<ABVUnitBase>())
 		{
 			UData = UnitCDO->UnitData;
 		}
@@ -178,7 +178,7 @@ void UBVCityDetailWidget::ApplyCaptureVisuals(float Progress)
 		}
 		else if (Progress < -KINDA_SMALL_NUMBER)
 		{
-			Label = FText::FromString(FString::Printf(TEXT("적 %d%%"), FMath::RoundToInt(AbsProgress * 100.f)));
+			Label = FText::FromString(FString::Printf(TEXT("??%d%%"), FMath::RoundToInt(AbsProgress * 100.f)));
 		}
 		else
 		{

@@ -7,7 +7,10 @@
 #include "UObject/Interface.h"
 #include "BVDamageableInterface.generated.h"
 
-// This class does not need to be modified.
+// Deprecated compatibility shell.
+// New code should use IGenericTeamAgentInterface for teams,
+// IBVCombatTargetInterface for combat/death/health, and
+// IBVSelectableInterface for selection/hover visuals.
 UINTERFACE()
 class UBVDamageableInterface : public UInterface
 {
@@ -24,19 +27,19 @@ class BRAIN_IN_A_VAT_API IBVDamageableInterface
 	// Add interface functions to this class. This is the class that will be inherited to implement this interface.
 public:
 
-	UFUNCTION(BlueprintNativeEvent, BlueprintCallable, Category = "Combat")
+	UFUNCTION(BlueprintNativeEvent, BlueprintCallable, Category = "Combat", meta = (DeprecatedFunction, DeprecationMessage = "Use IGenericTeamAgentInterface::GetGenericTeamId instead."))
 	FGenericTeamId GetTeamId() const;
 
-	UFUNCTION(BlueprintNativeEvent, BlueprintCallable, Category = "Combat")
+	UFUNCTION(BlueprintNativeEvent, BlueprintCallable, Category = "Combat", meta = (DeprecatedFunction, DeprecationMessage = "Use IBVCombatTargetInterface::IsCombatTargetDestroyed instead."))
 	bool IsDestroyed() const;
 
 	// 선택 상태(발밑 원 링). 실제 선택에 의해서만 토글.
-	UFUNCTION(BlueprintNativeEvent, BlueprintCallable, Category = "UI")
+	UFUNCTION(BlueprintNativeEvent, BlueprintCallable, Category = "UI", meta = (DeprecatedFunction, DeprecationMessage = "Use IBVSelectableInterface::SetSelected instead."))
 	void SetSelected(bool bInSelected);
 
 	// 호버 상태(외곽선 아웃라인). 마우스 커서가 올라가있거나 드래그 박스 안에 들어있을 때 ON.
 	// 선택과 독립적으로 동시 활성 가능.
-	UFUNCTION(BlueprintNativeEvent, BlueprintCallable, Category = "UI")
+	UFUNCTION(BlueprintNativeEvent, BlueprintCallable, Category = "UI", meta = (DeprecatedFunction, DeprecationMessage = "Use IBVSelectableInterface::SetHovered instead."))
 	void SetHovered(bool bInHovered);
 	
 };

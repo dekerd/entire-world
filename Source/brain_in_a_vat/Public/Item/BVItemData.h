@@ -6,6 +6,8 @@
 #include "Engine/DataAsset.h"
 #include "BVItemData.generated.h"
 
+class ABVItemActor;
+
 /**
  * 
  */
@@ -38,6 +40,45 @@ public:
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Item")
 	TObjectPtr<UStaticMesh> PickupMesh;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Pickup")
+	TSubclassOf<ABVItemActor> PickupActorClass;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Pickup")
+	FVector PickupMeshRelativeLocation = FVector::ZeroVector;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Pickup")
+	FRotator PickupMeshRelativeRotation = FRotator::ZeroRotator;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Pickup")
+	FVector PickupMeshScale = FVector::OneVector;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Pickup", meta = (ClampMin = "0.0"))
+	float PickupCollisionRadiusOverride = 0.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Pickup", meta = (ClampMin = "0.0"))
+	float PickupCollisionPadding = 10.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Pickup|Motion")
+	float BobbingAmplitude = 10.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Pickup|Motion", meta = (ClampMin = "0.0"))
+	float BobbingFrequency = 2.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Pickup|Motion")
+	float RotationRate = 45.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Pickup|Drop", meta = (ClampMin = "0.0"))
+	float DropPopHeight = 160.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Pickup|Drop", meta = (ClampMin = "0.01"))
+	float DropPopDuration = 0.45f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Pickup|Drop", meta = (ClampMin = "0.0"))
+	float DropScatterRadius = 120.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Pickup|Drop", meta = (ClampMin = "0.0"))
+	float DropPickupDelay = 0.35f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Item")
 	EItemType ItemType;

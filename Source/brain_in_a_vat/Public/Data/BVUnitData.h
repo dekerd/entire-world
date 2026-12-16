@@ -6,6 +6,25 @@
 #include "BVUnitData.generated.h"
 
 class UBVProjectileData;
+class UBVItemData;
+class ABVItemActor;
+
+USTRUCT(BlueprintType)
+struct FBVItemDropEntry
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Drop")
+	TObjectPtr<UBVItemData> ItemData;
+
+	// Optional override. If empty, ItemData->PickupActorClass is used, then ABVItemActor.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Drop")
+	TSubclassOf<ABVItemActor> ItemActorClass;
+
+	// 0.0 = never, 1.0 = always. Each entry rolls independently.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Drop", meta = (ClampMin = "0.0", ClampMax = "1.0"))
+	float DropChance = 1.0f;
+};
 
 UCLASS(BlueprintType)
 class BRAIN_IN_A_VAT_API UBVUnitData : public UPrimaryDataAsset
@@ -19,6 +38,9 @@ public:
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Info")
 	TObjectPtr<UTexture2D> UnitIcon;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Info", meta = (MultiLine = true))
+	FText Description;
 
 	// 무기 데이터 (투사체 DA). WeaponName / WeaponIcon은 여기서 읽어온다.
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Info")
@@ -92,4 +114,7 @@ public:
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Reward")
 	float ExpReward = 100.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Reward|Drops")
+	TArray<FBVItemDropEntry> ItemDrops;
 };

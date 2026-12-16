@@ -1,4 +1,4 @@
-﻿// Fill out your copyright notice in the Description page of Project Settings.
+// Fill out your copyright notice in the Description page of Project Settings.
 
 
 #include "Weapons/Projectiles/BVProjectileBase.h"
@@ -7,12 +7,13 @@
 #include "GameFramework/ProjectileMovementComponent.h"
 #include "Collision/BVCollision.h"
 #include "Buildings/BVBuildingBase.h"
-#include "Characters/BVAutobotBase.h"
+#include "Characters/BVUnitBase.h"
 #include "AbilitySystemInterface.h"
 #include "AbilitySystemComponent.h"
 #include "GAS/GAStags.h"
+#include "Interface/BVCombatTargetInterface.h"
 #include "Components/PrimitiveComponent.h"
-#include "MainCharacter.h"
+#include "BVHero.h"
 #include "Kismet/GameplayStatics.h"
 #include "Weapons/Projectiles/BVLaserBeamBase.h"
 #include "Particles/ParticleSystem.h"
@@ -27,7 +28,7 @@ ABVProjectileBase::ABVProjectileBase()
 {
 	PrimaryActorTick.bCanEverTick = true;
 
-	// Collision — Projectile 프리셋 (Pawn/Building/Player Overlap, WorldStatic Block)
+	// Collision ? Projectile 프리셋 (Pawn/Building/Player Overlap, WorldStatic Block)
 	CollisionComponent = CreateDefaultSubobject<USphereComponent>(TEXT("Collision"));
 	RootComponent = CollisionComponent;
 	CollisionComponent->InitSphereRadius(10.f);
@@ -214,7 +215,7 @@ void ABVProjectileBase::ApplyDataAsset()
 	if (!ProjectileData) return;
 	const UBVProjectileData* PData = ProjectileData;
 
-	// 중복 호출 가드 — 혹시라도 두 번 호출되면 Trail 이 두 번 스폰된다.
+	// 중복 호출 가드 ? 혹시라도 두 번 호출되면 Trail 이 두 번 스폰된다.
 	if (bDataAssetApplied)
 	{
 		return;
@@ -327,8 +328,8 @@ void ABVProjectileBase::OnCollisionBeginOverlap(UPrimitiveComponent* OverlappedC
                                                 UPrimitiveComponent* OtherComp, int32 OtherBodyIndex, bool bFromSweep, const FHitResult& SweepResult)
 {
 	if (!OtherActor || OtherActor == this || OtherActor == GetOwner()) return;
-	if (!OtherActor->Implements<UBVDamageableInterface>()) return;
-	if (IBVDamageableInterface::Execute_IsDestroyed(OtherActor)) return;
+	if (!OtherActor->Implements<UBVCombatTargetInterface>()) return;
+	if (IBVCombatTargetInterface::Execute_IsCombatTargetDestroyed(OtherActor)) return;
 
 	FGenericTeamId MyTeamId = FGenericTeamId::NoTeam;
 	if (IGenericTeamAgentInterface* OwnerAgent = Cast<IGenericTeamAgentInterface>(GetInstigator()))
@@ -364,12 +365,7 @@ void ABVProjectileBase::OnCollisionBeginOverlap(UPrimitiveComponent* OverlappedC
 	if (!SpecHandle.IsValid()) return;
 
 	SpecHandle.Data->SetSetByCallerMagnitude(TAG_Data_Damage, -DamageAmount);
-
-	// 빌딩이면 데미지 훅 호출(가해자 팀 기록 + 거점 점령 진행도 반영 등).
-	if (ABVBuildingBase* TargetBuilding = Cast<ABVBuildingBase>(OtherActor))
-	{
-		TargetBuilding->HandleDamageReceived(GetInstigator(), DamageAmount);
-	}
+	IBVCombatTargetInterface::Execute_NotifyDamageReceived(OtherActor, GetInstigator(), DamageAmount);
 
 	TargetASC->ApplyGameplayEffectSpecToSelf(*SpecHandle.Data.Get());
 

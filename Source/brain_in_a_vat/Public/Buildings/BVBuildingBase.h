@@ -7,7 +7,8 @@
 #include "AbilitySystemInterface.h"
 #include "AbilitySystemComponent.h"
 #include "GenericTeamAgentInterface.h"
-#include "Interface/BVDamageableInterface.h"
+#include "Interface/BVCombatTargetInterface.h"
+#include "Interface/BVSelectableInterface.h"
 #include "Data/BuildingStats.h"
 #include "Headers/BVTeam.h"
 #include "BVBuildingBase.generated.h"
@@ -26,7 +27,8 @@ UCLASS()
 class BRAIN_IN_A_VAT_API ABVBuildingBase :  public AActor,
 											public IGenericTeamAgentInterface,
 											public IAbilitySystemInterface,
-											public IBVDamageableInterface
+											public IBVCombatTargetInterface,
+											public IBVSelectableInterface
 {
 	GENERATED_BODY()
 
@@ -44,7 +46,7 @@ public:
 	virtual FGenericTeamId GetGenericTeamId() const override { return FGenericTeamId((uint8)TeamType); }
 	virtual void SetGenericTeamId(const FGenericTeamId& NewTeamID) override { TeamType = (EBVTeam)NewTeamID.GetId(); }
 
-	// OwningCity의 소유 팀이 전환됐을 때 호출 — 자기 TeamType을 도시에 맞춰 동기화.
+	// OwningCity의 소유 팀이 전환됐을 때 호출 ? 자기 TeamType을 도시에 맞춰 동기화.
 	// 파생 클래스에서 시각 반응(이미시브/파티클 등)을 추가하고 싶으면 오버라이드.
 	UFUNCTION()
 	virtual void HandleOwningCityTeamChanged(EBVTeam PrevTeam, EBVTeam NewTeam);
@@ -70,10 +72,11 @@ protected:
 	FVector CapsuleOffset = FVector::ZeroVector;
 	
 
-// Damageable Interface
+// Combat Target Interface
 public:
-	virtual FGenericTeamId GetTeamId_Implementation() const override;
-	virtual bool IsDestroyed_Implementation() const override;
+	virtual bool IsCombatTargetDestroyed_Implementation() const override;
+	virtual UBVHealthComponent* GetCombatTargetHealthComponent_Implementation() const override;
+	virtual void NotifyDamageReceived_Implementation(AActor* Attacker, float DamageAmount) override;
 
 protected:
 	virtual void BeginPlay() override;
@@ -115,6 +118,9 @@ public:
 
 	UPROPERTY(BlueprintReadOnly, Category="Data", meta = (HideInDetailPanel))
 	FText BuildingName = FText::FromString(TEXT("Default Building Name"));
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "FogOfWar", meta = (ClampMin = "0.0"))
+	float VisionRadius = 5000.0f;
 
 protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "GAS")
@@ -169,7 +175,7 @@ protected:
 // Unit Spawning
 public:
 	UPROPERTY(EditAnywhere, Category = "Spawn Unit")
-	TSubclassOf<class ABVAutobotBase> SpawnUnitClass;
+	TSubclassOf<class ABVUnitBase> SpawnUnitClass;
 
 	UPROPERTY(EditAnywhere, Category = "Spawn Unit")
 	float RespawnInterval = 10.f;
@@ -192,7 +198,7 @@ public:
 	TWeakObjectPtr<ABVCityBase> OwningCity;
 
 	// 자기 위치를 가장 가깝게 포함하는 도시를 찾아 OwningCity에 캐싱.
-	// (자신이 ABVCityBase면 검색하지 않고 종료 — 도시는 자기 자신을 owning city로 갖지 않는다.)
+	// (자신이 ABVCityBase면 검색하지 않고 종료 ? 도시는 자기 자신을 owning city로 갖지 않는다.)
 	void ResolveOwningCity();
 	
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Spawn Unit")
@@ -247,7 +253,7 @@ protected:
 	virtual void SetIsProducing(bool bIsProducing);
 
 	// 머티리얼의 EmissionColor 벡터 파라미터 설정.
-	// HDR(값 > 1) 허용 — bloom으로 번짐 강조하고 싶을 때 활용.
+	// HDR(값 > 1) 허용 ? bloom으로 번짐 강조하고 싶을 때 활용.
 	virtual void SetEmissionColor(const FLinearColor& InColor);
 
 	// OwningCity가 있을 때, 도시의 팀별 emission 팔레트에서 현재 TeamType에 맞는 색을 가져와 적용.
@@ -271,6 +277,8 @@ public:
 
 // Mouse-hovering effect (지상 데칼 링으로 표시)
 public:
+	virtual bool IsSelectable_Implementation() const override { return !bIsDestroyed && !IsActorBeingDestroyed(); }
+
 	UFUNCTION()
 	void SetSelected_Implementation(bool bInSelected) override;
 
@@ -330,6 +338,9 @@ protected:
 	// 새 StaticMesh 기반 hover ring. BoxComponent extent 기반으로 AutoSize.
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "UI|Hover")
 	TObjectPtr<class UBVStaticHoverRingComponent> StaticHoverRingComponent;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "UI|Selection")
+	TObjectPtr<class UBVSelectionHighlightComponent> SelectionHighlightComponent;
 
 	// Tick에서 HoverCurrentValue를 HoverTargetValue로 이징하면서 데칼 MID를 갱신.
 	void UpdateHoverAnim(float DeltaTime);

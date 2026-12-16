@@ -8,7 +8,7 @@
 #include "AbilitySystemInterface.h"
 #include "AbilitySystemComponent.h"
 #include "GAS/CombatAttributeSet.h"
-#include "Interface/BVDamageableInterface.h"
+#include "Interface/BVSelectableInterface.h"
 #include "Data/UnitStats.h"
 #include "Headers/BVTeam.h"
 #include "BVCharacterBase.generated.h"
@@ -17,11 +17,12 @@ class UWidgetComponent;
 class UBVHealthComponent;
 class UDataTable;
 class UBVStaticHoverRingComponent;
+class UBVSelectionHighlightComponent;
 
 UCLASS()
 class BRAIN_IN_A_VAT_API ABVCharacterBase : public ACharacter,
 											public IGenericTeamAgentInterface,
-											public IBVDamageableInterface
+											public IBVSelectableInterface
 {
 	GENERATED_BODY()
 
@@ -40,8 +41,6 @@ public:
 	virtual FGenericTeamId GetGenericTeamId() const override { return FGenericTeamId((uint8)TeamType); }
 	virtual void SetGenericTeamId(const FGenericTeamId& NewTeamID) override { TeamType = (EBVTeam)NewTeamID.GetId(); }
 	
-	virtual FGenericTeamId GetTeamId_Implementation() const override;
-
 // Name
 public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Data")
@@ -50,12 +49,16 @@ protected:
 
 // Mouse-hovering effect (지상 링으로 표시) — UBVStaticHoverRingComponent에 위임.
 public:
+	virtual bool IsSelectable_Implementation() const override;
 	virtual void SetSelected_Implementation(bool bInSelected) override;
 	virtual void SetHovered_Implementation(bool bInHovered) override;
 
 protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "UI|Hover")
 	TObjectPtr<UBVStaticHoverRingComponent> StaticHoverRingComponent;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "UI|Selection")
+	TObjectPtr<UBVSelectionHighlightComponent> SelectionHighlightComponent;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "UI")
 	bool bIsHovered = false;

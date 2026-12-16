@@ -2,7 +2,7 @@
 
 
 #include "Animations/AnimNotify/UAnimNotify_PerformAttackHit.h"
-#include "Characters/BVAutobotBase.h"
+#include "Characters/BVUnitBase.h"
 
 void UUAnimNotify_PerformAttackHit::Notify(USkeletalMeshComponent* MeshComp, UAnimSequenceBase* Animation, const FAnimNotifyEventReference& EventReference)
 {
@@ -15,7 +15,7 @@ void UUAnimNotify_PerformAttackHit::Notify(USkeletalMeshComponent* MeshComp, UAn
 	AActor* Owner = MeshComp->GetOwner();
 	if (!IsValid(Owner)) return;
 
-	if (ABVAutobotBase* Autobot = Cast<ABVAutobotBase>(Owner))
+	if (ABVUnitBase* Autobot = Cast<ABVUnitBase>(Owner))
 	{
 		Autobot->PerformAttackHit();
 	}

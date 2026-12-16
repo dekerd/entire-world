@@ -1,4 +1,4 @@
-// Fill out your copyright notice in the Description page of Project Settings.
+﻿// Fill out your copyright notice in the Description page of Project Settings.
 
 
 #include "Widget/BVBuildingDetailWidget.h"
@@ -7,7 +7,7 @@
 #include "Components/ProgressBar.h"
 #include "Components/TextBlock.h"
 #include "Buildings/BVBuildingBase.h"
-#include "Characters/BVAutobotBase.h"
+#include "Characters/BVUnitBase.h"
 #include "Components/BVHealthComponent.h"
 #include "Data/BVBuildingData.h"
 #include "Data/BVUnitData.h"
@@ -117,11 +117,11 @@ void UBVBuildingDetailWidget::SetFromBuilding(ABVBuildingBase* InBuilding)
 	// --- Spawn unit icon / name ---
 	// SpawnUnitClass의 CDO에서 UnitData를 읽어 아이콘/이름을 가져온다.
 	// 스폰 유닛이 없거나 UnitData/아이콘이 없으면 스폰 관련 위젯 전부 숨김.
-	TSubclassOf<ABVAutobotBase> UnitClass = InBuilding->SpawnUnitClass;
+	TSubclassOf<ABVUnitBase> UnitClass = InBuilding->SpawnUnitClass;
 	const UBVUnitData* UData = nullptr;
 	if (UnitClass)
 	{
-		if (const ABVAutobotBase* UnitCDO = UnitClass->GetDefaultObject<ABVAutobotBase>())
+		if (const ABVUnitBase* UnitCDO = UnitClass->GetDefaultObject<ABVUnitBase>())
 		{
 			UData = UnitCDO->UnitData;
 		}
