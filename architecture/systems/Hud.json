@@ -1,0 +1,61 @@
+{
+  "system": "Hud",
+  "name": "전략 화면",
+  "owns": "미니맵과 정보 패널의 표시",
+  "uses": [
+    "Camera",
+    "City",
+    "Combat",
+    "Construction",
+    "Contracts",
+    "Economy",
+    "Forces",
+    "Hero",
+    "Orders",
+    "World"
+  ],
+  "decisions": [
+    {
+      "fr": "FR-HUD",
+      "parent": "FR-COMMAND",
+      "requirement": "자원과 시간, 주요 명령을 한 화면에서 확인한다",
+      "dp": "DP-HUD",
+      "choice": "HUD에 시간, 잔액, 획득 알림, 단축키 위젯을 조합한다",
+      "implementation": [
+        "brain_in_a_vat/Private/Hud/BVMainHUDWidget.cpp#UBVMainHUDWidget::NativeConstruct",
+        "brain_in_a_vat/Public/EW/Hud/BVMainHUDWidget.h",
+        "brain_in_a_vat/Private/Hud/BVHUDShortcutBarWidget.cpp",
+        "brain_in_a_vat/Public/EW/Hud/BVHUDShortcutBarWidget.h",
+        "brain_in_a_vat/Private/Hud/BVTimeOfDayWidget.cpp",
+        "brain_in_a_vat/Public/EW/Hud/BVTimeOfDayWidget.h",
+        "brain_in_a_vat/Private/Hud/BVResourceHUDWidget.cpp",
+        "brain_in_a_vat/Public/EW/Hud/BVResourceHUDWidget.h",
+        "brain_in_a_vat/Private/Hud/BVGoldPopupWidget.cpp",
+        "brain_in_a_vat/Public/EW/Hud/BVGoldPopupWidget.h",
+        "brain_in_a_vat/Public/EW/Hud/BVWidgetVisibility.h#SetCollapsed"
+      ],
+      "related": [
+        "DP-WALLET",
+        "DP-DAY"
+      ]
+    },
+    {
+      "fr": "FR-MAP",
+      "parent": "FR-COMMAND",
+      "requirement": "미니맵과 현재 선택한 병력 정보를 확인한다",
+      "dp": "DP-MAP",
+      "choice": "지도와 부대의 읽기 결과를 별도 패널에 표시한다",
+      "implementation": [
+        "brain_in_a_vat/Private/Hud/BVMinimapWidget.cpp#UBVMinimapWidget::NativeConstruct",
+        "brain_in_a_vat/Public/EW/Hud/BVMinimapWidget.h",
+        "brain_in_a_vat/Private/Hud/BVSelectionSummaryWidget.cpp",
+        "brain_in_a_vat/Public/EW/Hud/BVSelectionSummaryWidget.h",
+        "brain_in_a_vat/Private/Hud/BVUnitDetailWidget.cpp",
+        "brain_in_a_vat/Public/EW/Hud/BVUnitDetailWidget.h"
+      ],
+      "related": [
+        "DP-SELECT"
+      ]
+    }
+  ]
+}

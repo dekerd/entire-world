@@ -1,0 +1,29 @@
+{
+  "system": "Contracts",
+  "name": "공통 계약",
+  "owns": "진영과 대상 판별 규약",
+  "uses": [],
+  "decisions": [
+    {
+      "fr": "FR-TARGET",
+      "parent": "FR-COMMAND",
+      "requirement": "부대와 건물을 동일한 선택·표적 규칙으로 구분한다",
+      "dp": "DP-TARGET",
+      "choice": "진영 ID, 충돌 채널과 선택·피격·명령 인터페이스를 공유한다",
+      "implementation": [
+        "brain_in_a_vat/Public/EW/Contracts/BVCollision.h",
+        "brain_in_a_vat/Public/EW/Contracts/BVTeam.h",
+        "brain_in_a_vat/Private/Contracts/BVCombatTargetInterface.cpp",
+        "brain_in_a_vat/Public/EW/Contracts/BVCombatTargetInterface.h",
+        "brain_in_a_vat/Private/Contracts/BVDamageableInterface.cpp",
+        "brain_in_a_vat/Public/EW/Contracts/BVDamageableInterface.h",
+        "brain_in_a_vat/Private/Contracts/BVSelectableInterface.cpp",
+        "brain_in_a_vat/Public/EW/Contracts/BVSelectableInterface.h",
+        "brain_in_a_vat/Public/EW/Contracts/BVUnitInterface.h",
+        "brain_in_a_vat/Private/Contracts/HealthBarInterface.cpp",
+        "brain_in_a_vat/Public/EW/Contracts/HealthBarInterface.h",
+        "brain_in_a_vat/Public/EW/Contracts/BVAnnouncerEvent.h"
+      ]
+    }
+  ]
+}

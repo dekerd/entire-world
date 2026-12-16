@@ -12,14 +12,11 @@ public class brain_in_a_vat : ModuleRules
 			"Core", "CoreUObject", "Engine", "InputCore",
 			"EnhancedInput", "NavigationSystem", "AIModule",
 			"GameplayTasks", "GameplayAbilities", "GameplayTags",
-			"UMG", "Niagara", "NiagaraCore",
-			"DeveloperSettings"
+			"UMG", "Niagara", "NiagaraCore", "CascadeRuntime",
+			"DeveloperSettings", "Foliage"
 		});
 
-		PrivateDependencyModuleNames.AddRange(new string[] {  });
-
-		// Uncomment if you are using Slate UI
-		// PrivateDependencyModuleNames.AddRange(new string[] { "Slate", "SlateCore" });
+		PrivateDependencyModuleNames.AddRange(new string[] { "Slate", "SlateCore" });
 		
 		// Uncomment if you are using online features
 		// PrivateDependencyModuleNames.Add("OnlineSubsystem");

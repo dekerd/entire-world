@@ -1,0 +1,49 @@
+{
+  "system": "CityUI",
+  "name": "도시 화면",
+  "owns": "도시 상세와 건설 메뉴",
+  "uses": [
+    "City",
+    "Combat",
+    "Construction",
+    "Contracts",
+    "Economy",
+    "Forces",
+    "Hud",
+    "Orders"
+  ],
+  "decisions": [
+    {
+      "fr": "FR-DETAIL",
+      "parent": "FR-GROWTH",
+      "requirement": "도시 소유권과 건물 상태를 확인한다",
+      "dp": "DP-DETAIL",
+      "choice": "도시·건물별 상세 보기와 점령 알림을 표시한다",
+      "implementation": [
+        "brain_in_a_vat/Private/CityUI/BVCityDetailWidget.cpp#UBVCityDetailWidget::SetFromCity",
+        "brain_in_a_vat/Public/EW/CityUI/BVCityDetailWidget.h",
+        "brain_in_a_vat/Private/CityUI/BVBuildingDetailWidget.cpp",
+        "brain_in_a_vat/Public/EW/CityUI/BVBuildingDetailWidget.h",
+        "brain_in_a_vat/Private/CityUI/BVCaptureAnnouncementWidget.cpp",
+        "brain_in_a_vat/Public/EW/CityUI/BVCaptureAnnouncementWidget.h"
+      ]
+    },
+    {
+      "fr": "FR-BUILDUI",
+      "parent": "FR-GROWTH",
+      "requirement": "건설 메뉴에서 건물을 선택한다",
+      "dp": "DP-BUILDUI",
+      "choice": "선택 가능한 건물 슬롯이 비용 지불과 건설 모드 진입을 요청한다",
+      "implementation": [
+        "brain_in_a_vat/Private/CityUI/BVConstructionMenuSlotWidget.cpp#UBVConstructionMenuSlotWidget::OnButtonClicked",
+        "brain_in_a_vat/Public/EW/CityUI/BVConstructionMenuSlotWidget.h",
+        "brain_in_a_vat/Private/CityUI/BVConstructionMenuWidget.cpp",
+        "brain_in_a_vat/Public/EW/CityUI/BVConstructionMenuWidget.h"
+      ],
+      "related": [
+        "DP-WALLET",
+        "DP-PLACEMENT"
+      ]
+    }
+  ]
+}

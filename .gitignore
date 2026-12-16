@@ -1,9 +1,19 @@
-# Ignore everything at the project root...
+# Publish game code and reproducible project settings only.
 /*
-
-# ...except Source/ (and this .gitignore itself)
 !/.gitignore
+!/.gitattributes
+!/EntireWorld.uproject
+!/Config/
+/Config/*
+!/Config/Default*.ini
+!/Content.revision
 !/Source/
-
-# But never track IDE/agent scratch folders anywhere under Source/
+!/Tools/
+!/architecture/
+!/.github/
+!/README.md
+!/CHANGELOG.md
 .claude/
+__pycache__/
+*.pyc
+/UserEngine.ini

@@ -1,0 +1,44 @@
+{
+  "system": "Combat",
+  "name": "피해 판정",
+  "owns": "전투 능력치와 투사체 수명",
+  "uses": [
+    "Construction",
+    "Contracts",
+    "Forces",
+    "Hero"
+  ],
+  "decisions": [
+    {
+      "fr": "FR-HEALTH",
+      "parent": "FR-ARMY",
+      "requirement": "타격을 받으면 방어력과 체력에 따라 생존이 결정된다",
+      "dp": "DP-HEALTH",
+      "choice": "게임플레이 능력 시스템의 속성 집합과 체력 컴포넌트를 연결한다",
+      "implementation": [
+        "brain_in_a_vat/Private/Combat/CombatAttributeSet.cpp#UCombatAttributeSet::PreAttributeChange",
+        "brain_in_a_vat/Public/EW/Combat/CombatAttributeSet.h",
+        "brain_in_a_vat/Private/Combat/BVHealthComponent.cpp",
+        "brain_in_a_vat/Public/EW/Combat/BVHealthComponent.h",
+        "brain_in_a_vat/Private/Combat/GASTags.cpp",
+        "brain_in_a_vat/Public/EW/Combat/GASTags.h"
+      ]
+    },
+    {
+      "fr": "FR-PROJECTILE",
+      "parent": "FR-ARMY",
+      "requirement": "원거리 공격이 목표에 도달한다",
+      "dp": "DP-PROJECTILE",
+      "choice": "투사체 데이터와 미사일·빔 액터로 공격을 표현한다",
+      "implementation": [
+        "brain_in_a_vat/Private/Combat/BVProjectileBase.cpp#ABVProjectileBase::OnConstruction",
+        "brain_in_a_vat/Public/EW/Combat/BVProjectileBase.h",
+        "brain_in_a_vat/Public/EW/Combat/BVProjectileData.h",
+        "brain_in_a_vat/Private/Combat/BVDefaultMissile.cpp",
+        "brain_in_a_vat/Public/EW/Combat/BVDefaultMissile.h",
+        "brain_in_a_vat/Private/Combat/BVLaserBeamBase.cpp",
+        "brain_in_a_vat/Public/EW/Combat/BVLaserBeamBase.h"
+      ]
+    }
+  ]
+}
