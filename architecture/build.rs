@@ -12,6 +12,21 @@ fn main() {
     ];
     let names = programs.each_ref().map(|(name, _)| *name);
     let graph = Blueprint::connect(programs).unwrap_or_else(|error| panic!("{error}"));
+    let flow = graph
+        .pipeline(&[("Frontier.Campaign", "CampaignState")])
+        .unwrap_or_else(|error| panic!("{error}"));
+    fs::write(out.join("pipeline.txt"), flow.text()).unwrap();
+    fs::write(out.join("pipeline.mmd"), flow.mermaid()).unwrap();
+    fs::write(
+        out.join("frontier.sources.txt"),
+        flow.sources("Frontier.CampaignState"),
+    )
+    .unwrap();
+    fs::write(
+        out.join("frontier.impact.txt"),
+        flow.impact("Frontier.Allocate.in"),
+    )
+    .unwrap();
     let mut summary = String::new();
     for name in names {
         let program = graph.get(name).unwrap();

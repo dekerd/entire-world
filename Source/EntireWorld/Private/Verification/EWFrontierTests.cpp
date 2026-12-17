@@ -121,7 +121,8 @@ bool FEWFrontierTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("In-flight units secure first city"),M.Towns()[1].Friendly && M.Owned()==2);
 	TestTrue(TEXT("New production stays home"),M.Towns()[0].Guard>BeforeMarch-8 && M.Marches().IsEmpty());
 	TestTrue(TEXT("Only capture lays the road"),M.BuiltRoads().Num()==1 && M.BuiltRoads()[0]==FIntPoint(0,1));
-	TestEqual(TEXT("Pressure grows"),M.Incoming(),14);
+	TestEqual(TEXT("Capturing the assembly point disrupts half the wave"),M.Disrupted(),6);
+	TestEqual(TEXT("Survivors regroup without adding occupation pressure"),M.Incoming(),6);
 	TestTrue(TEXT("Manual reinforcement"),Session.Dispatch(1,1));
 	Session.Submit(EOrder::Travel,-1,M.Camps()[0].At);
 	Until([&]{return M.Leader().Fighting==0;},7);
@@ -136,8 +137,10 @@ bool FEWFrontierTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Local doctrine"),M.Stock(Kind)==1 && M.Towns()[1].School==-1);
 	Session.Submit(EOrder::Travel,-1,M.Towns()[3].At);
 	Session.Advance(10);
-	Session.Submit(EOrder::Travel,-1,M.Camps().Last().At);
-	Until([&]{return M.Leader().Recovery>0;},16);
+	// The first wave may reach the hero at the gate before the next expedition.
+	Until([&]{return !M.Leader().Busy();},10);
+	TestTrue(TEXT("Expedition to the last camp"),Session.Submit(EOrder::Travel,-1,M.Camps().Last().At));
+	Until([&]{return M.Leader().Recovery>0;},20);
 	TestTrue(TEXT("Discovery persists after retreat"),M.Map().Known(M.Camps().Last().At) && M.Map().Known(M.Towns()[3].At));
 	TestFalse(TEXT("No skipping front"),Dispatch(TEXT("disconnected"),3,1));
 	TestTrue(TEXT("Defeat and return"),M.Leader().Recovery>0 && M.Leader().Retinue==0 && M.Leader().Gear==0);
@@ -160,6 +163,41 @@ bool FEWFrontierTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("New campaign"),M.Stock()==150 && M.Owned()==1 && M.Leader().Gear==0 && M.Wave()==1);
 	TestFalse(TEXT("Restart clears discoveries"),M.Map().Known(M.Towns()[1].At));
 	TestTrue(TEXT("Restart clears roads"),M.BuiltRoads().IsEmpty() && M.Links().IsEmpty());
+	Session.Submit(EOrder::Travel,-1,M.Towns()[1].At);
+	Session.Advance(5);
+	TestTrue(TEXT("Scout reveals the assembly but not the troop class"),M.Assembly(1)==12 &&
+		M.MainReport().IsSet() && M.MainReport()->From==1 && M.MainReport()->Kind==ERaidKind::Unknown);
+	const int HomeGuard=M.Towns()[0].Guard;
+	TestFalse(TEXT("No split beyond one hundred percent"),Session.Allocate(1,11));
+	TestFalse(TEXT("No allocation to a hidden route"),Session.Allocate(3,2));
+	TestTrue(TEXT("Assign half of future recruits"),Session.Allocate(1,5) && Session.Status().reserve.value()==5);
+	TestTrue(TEXT("Existing garrison untouched"),M.Towns()[0].Guard==HomeGuard && M.Marches().IsEmpty());
+	Session.Advance(6.3f);
+	TestTrue(TEXT("One recruit per destination"),M.Towns()[0].Guard==HomeGuard+1 &&
+		M.Marches().Num()==1 && M.Marches()[0].To==1 && M.Marches()[0].Troops==1);
+	TestTrue(TEXT("Cancel auto dispatch"),Session.Allocate(1,0) && M.Towns()[0].Reserve()==10);
+	Session.Restart(94);
+	TestTrue(TEXT("No early disclosure"),!M.MainReport().IsSet() && M.Assembly(1)==INDEX_NONE);
+	TestTrue(TEXT("Build a shared watch"),Session.Submit(EOrder::Watch) && Session.Status().watch && M.Stock()==100);
+	TestFalse(TEXT("No double purchase"),Session.Submit(EOrder::Watch));
+	Session.Advance(M.UntilWave()-18.f);
+	TestTrue(TEXT("Watch warns early without revealing origin"),M.Target()==0 && M.MainReport()->From==INDEX_NONE);
+	Session.Restart(94);
+	TestFalse(TEXT("Watch reset"),M.HasWatch());
+	Session.Submit(EOrder::Travel,-1,M.Towns()[1].At);
+	Session.Advance(5);
+	Session.Submit(EOrder::Travel,-1,M.Towns()[2].At);
+	Session.Advance(7);
+	TestTrue(TEXT("No overcommit across fronts"),Session.Allocate(1,6) && !Session.Allocate(2,5) && Session.Allocate(1,0));
+	TestTrue(TEXT("Scouted forces share a fixed budget"),M.Assembly(1)+M.Assembly(2)==12 && M.Incoming()==12);
+	Session.Advance(M.UntilWave()+.1f);
+	if (!TestEqual(TEXT("All open fronts launch"),M.Marches().Num(),2)) return false;
+	const auto& A=M.Marches()[0];
+	const auto& B=M.Marches()[1];
+	TestTrue(TEXT("Main thrust and diversion"),!A.Friendly && !B.Friendly && A.From!=B.From &&
+		A.To==0 && B.To==0 && A.Troops==7 && B.Troops==5);
+	TestTrue(TEXT("Next wave grows on schedule"),M.Wave()==2 && M.Incoming()==16 && !M.Disrupted());
+	Session.Restart(94);
 	Session.Submit(EOrder::Travel,-1,M.Towns()[1].At);
 	Session.Advance(5);
 	TestTrue(TEXT("One commanded assault"),Session.Dispatch(1,8));

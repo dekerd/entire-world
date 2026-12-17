@@ -12,6 +12,22 @@ fn main() -> io::Result<()> {
             for (name, data) in [
                 ("architecture.txt", view),
                 (
+                    "pipeline.txt",
+                    include_str!(concat!(env!("OUT_DIR"), "/pipeline.txt")),
+                ),
+                (
+                    "pipeline.mmd",
+                    include_str!(concat!(env!("OUT_DIR"), "/pipeline.mmd")),
+                ),
+                (
+                    "frontier.sources.txt",
+                    include_str!(concat!(env!("OUT_DIR"), "/frontier.sources.txt")),
+                ),
+                (
+                    "frontier.impact.txt",
+                    include_str!(concat!(env!("OUT_DIR"), "/frontier.impact.txt")),
+                ),
+                (
                     "Frontier.plan",
                     include_str!(concat!(env!("OUT_DIR"), "/Frontier.plan")),
                 ),

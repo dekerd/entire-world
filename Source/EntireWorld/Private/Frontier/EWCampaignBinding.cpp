@@ -44,7 +44,9 @@ public:
 		return CampaignState(CampaignState::Arg_occupied{Match.Owned()},
 			CampaignState::Arg_selected{CityIndex::parse(Match.Selected)},
 			CampaignState::Arg_attack{Match.Incoming()},CampaignState::Arg_income{Match.Income()},
-			CampaignState::Arg_time{Seconds::parse(Match.Elapsed)});
+			CampaignState::Arg_time{Seconds::parse(Match.Elapsed)},
+			CampaignState::Arg_reserve{Tenths::parse(Match.Cities[Match.Selected].Reserve())},
+			CampaignState::Arg_watch{Match.HasWatch()});
 	}
 
 	CampaignState Advance(const Frame& Input) override
@@ -97,6 +99,11 @@ public:
 		});
 	}
 
+	OrderResult AssignProduction(const Deployment& Input) override
+	{
+		return Play([&]{ return Match.Allocate(int32(Input.destination.value()),int32(Input.share.value())); });
+	}
+	OrderResult EstablishWatch() override { return Play([&]{ return Match.Buy(EOrder::Watch,-1); }); }
 	OrderResult IncreasePopulation() override { return Play([&]{ return Match.Buy(EOrder::Grow,-1); }); }
 	OrderResult Fortify() override { return Play([&]{ return Match.Buy(EOrder::Wall,-1); }); }
 	OrderResult Recruit() override { return Play([&]{ return Match.Buy(EOrder::Train,-1); }); }
@@ -157,6 +164,17 @@ bool FSession::Dispatch(int32 Target,int32 Troops)
 	}
 }
 
+bool FSession::Allocate(int32 Target,int32 Share)
+{
+	if (!Bindings) return false;
+	try
+	{
+		return Bindings->Deck.Split(Deployment(Deployment::Arg_destination{CityIndex::parse(Target)},
+			Deployment::Arg_share{Tenths::parse(Share)})).accepted;
+	}
+	catch (const std::range_error&) { return false; }
+}
+
 bool FSession::Submit(EOrder Action, int32 Index, FVector2D Point)
 {
 	if (!Bindings) return false;
@@ -170,6 +188,7 @@ bool FSession::Submit(EOrder Action, int32 Index, FVector2D Point)
 		case EOrder::Resume: return Deck.MarchToggle(MarchControl(MarchControl::Arg_id{Index},
 			MarchControl::Arg_halted{Action==EOrder::Hold})).accepted;
 		case EOrder::Grow: return Deck.Population().accepted;
+		case EOrder::Watch: return Deck.Watchtower().accepted;
 		case EOrder::Wall: return Deck.Rampart().accepted;
 		case EOrder::Train: return Deck.Retinue().accepted;
 		case EOrder::School: return Deck.School(SchoolChoice(SchoolChoice::Arg_school{Doctrine::parse(Index)})).accepted;

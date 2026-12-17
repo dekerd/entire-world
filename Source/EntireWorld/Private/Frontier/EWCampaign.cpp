@@ -95,7 +95,7 @@ int32 FMatch::Owned() const
 int32 FMatch::Stock(int32 Kind) const { return Run->GetResourceAmount(Currency(Kind)); }
 int32 FMatch::Wave() const { return Run->GetCurrentWaveIndex(); }
 float FMatch::UntilWave() const { return Run->GetWaveTimeRemaining(); }
-int32 FMatch::Incoming() const { return 8 + 4 * Wave() + 2 * (Owned() - 1); }
+int32 FMatch::Incoming() const { return 8 + 4 * Wave() - WaveLoss; }
 int32 FMatch::Income() const { return 6 + Owned() * 2 + (Region(0) ? 4 : 0); }
 bool FMatch::Region(int32 Side) const
 {
@@ -136,6 +136,7 @@ int32 FMatch::Price(EOrder Action) const
 	case EOrder::Grow: return 30 + 20*C.Population;
 	case EOrder::Wall: return 35 + 25*C.Fort;
 	case EOrder::Train: return 25;
+	case EOrder::Watch: return 50;
 	case EOrder::School: return 30;
 	default: return 0;
 	}
@@ -158,6 +159,7 @@ bool FMatch::Buy(EOrder Action, int32 School)
 		return Tell(TEXT("최고 단계에 도달했습니다"), true);
 	if (Action == EOrder::Train && (Hero.Busy() || Hero.Retinue >= MaxRetinue))
 		return Tell(TEXT("전투·회복 중이거나 직속대가 가득 찼습니다"), true);
+	if (Action==EOrder::Watch && bWatch) return false;
 	FEWResourceCost Gold;
 	Gold.Amount = Price(Action);
 	TArray<FEWResourceCost> Costs{Gold};
@@ -175,6 +177,7 @@ bool FMatch::Buy(EOrder Action, int32 School)
 	{
 	case EOrder::Grow: ++C.Population; return true;
 	case EOrder::Wall: ++C.Fort; C.Health += FCity::WallHP; return true;
+	case EOrder::Watch: bWatch = true; return true;
 	case EOrder::Train: Hero.Retinue = FMath::Min(MaxRetinue, Hero.Retinue+3); return true;
 	case EOrder::School: C.School = School; return true;
 	default: return false;

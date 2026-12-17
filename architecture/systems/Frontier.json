@@ -283,7 +283,7 @@
       "parent": "FR-THREAT",
       "requirement": "예고된 시간 범위에서 불규칙한 침공에 대응한다",
       "dp": "DP-MARCH",
-      "choice": "시간 범위와 남은 거점으로 배분할 공세 총량을 따로 결정한다",
+      "choice": "28~40초 간격으로 웨이브 총량을 정하고 열린 모든 적대 전선에 배분한다. 무작위 주공에 약 60%를 집중하고 다른 전선에는 최소 한 명을 보낸다. 열린 전선이 없으면 안개 너머 가장 가까운 적이 접근한다",
       "related": [
         "DP-SCHEDULE",
         "DP-WAVES"
@@ -292,15 +292,72 @@
         "EntireWorld.Map.Frontier"
       ],
       "contract": {
-        "when": "공세마다 전선 도시 중 하나를 선택한다",
-        "failure": "전선이 바뀌면 시간을 초기화하지 않고 목표를 재지정한다",
+        "when": "출정 시각까지 탐험과 점령에 따라 전선이 바뀐다",
+        "failure": "전선 수가 증가해도 총량과 시각은 유지한다. 집결지를 선점하면 해당 병력의 절반을 잃고 나머지만 다시 나눈다",
         "automated": true
       },
       "implementation": [
-        "EntireWorld/Private/Frontier/EWFronts.cpp#FMatch::PlanWave"
+        "EntireWorld/Private/Frontier/EWInvasion.cpp#FMatch::PlanWave",
+        "EntireWorld/Private/Frontier/EWInvasion.cpp#FMatch::RebuildWave",
+        "EntireWorld/Private/Frontier/EWInvasion.cpp#FMatch::Invade",
+        "EntireWorld/Private/Frontier/EWInvasion.cpp#FMatch::OnConquest"
       ],
       "actions": [
         "Frontier.Simulate"
+      ]
+    },
+    {
+      "fr": "FR-FRONTIERSPLIT",
+      "parent": "FR-ARMY",
+      "requirement": "생산 도시별로 신병을 주둔군과 여러 전선에 배분한다",
+      "dp": "DP-FRONTIERSPLIT",
+      "choice": "10% 단위로 지정한 비율의 누적 오차를 다음 신병 배치에 반영한다. 잔여 비율은 주둔하며 도착 병력은 재배치하지 않는다",
+      "related": [
+        "DP-DEPLOY",
+        "DP-FRONTIERLINK"
+      ],
+      "tests": [
+        "EntireWorld.Map.Frontier"
+      ],
+      "contract": {
+        "when": "연결된 도시에 자동 출정 비율을 지정한다",
+        "failure": "총합이 100%를 넘거나 미발견 경로이면 거절한다. 기존 주둔군은 유지하며 도시를 잃으면 관련 명령을 해제한다",
+        "automated": true
+      },
+      "implementation": [
+        "EntireWorld/Private/Frontier/EWInvasion.cpp#FMatch::Allocate",
+        "EntireWorld/Private/Frontier/EWInvasion.cpp#FMatch::Produce"
+      ],
+      "actions": [
+        "Frontier.Allocate",
+        "Frontier.Simulate"
+      ]
+    },
+    {
+      "fr": "FR-FRONTIERINTEL",
+      "parent": "FR-THREAT",
+      "requirement": "탐험과 정찰망 투자로 주공을 미리 파악한다",
+      "dp": "DP-FRONTIERINTEL",
+      "choice": "영웅이 접근한 집결지의 규모를 밝힌다. 기본 예고는 10초 전, 정찰망은 20초 전이며 마법 도시가 있으면 주공 병종도 식별한다",
+      "related": [
+        "DP-MARCH",
+        "DP-FRONTIERSCOUT"
+      ],
+      "tests": [
+        "EntireWorld.Map.Frontier"
+      ],
+      "contract": {
+        "when": "영웅이 집결지에 접근하거나 정찰망을 구입한다",
+        "failure": "미발견 출발지를 노출하지 않는다. 다음 웨이브에는 집결지 정찰을 초기화하며 정찰망은 한 판에 한 번만 구입한다",
+        "automated": true
+      },
+      "implementation": [
+        "EntireWorld/Private/Frontier/EWInvasion.cpp#FMatch::ScoutWave",
+        "EntireWorld/Private/Frontier/EWInvasion.cpp#FMatch::MainReport"
+      ],
+      "actions": [
+        "Frontier.Recon",
+        "Frontier.Observe"
       ]
     },
     {

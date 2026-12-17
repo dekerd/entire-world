@@ -29,6 +29,7 @@ void Hurt(int& Count, int& Wounds, int Damage)
 int32 FMatch::StrikeDamage(const FColumn& G) const
 {
 	int Attack = Melee(G.Troops);
+	if (G.Kind==ERaidKind::Breakers && G.Combat==FColumn::ECombat::Siege) Attack+=4;
 	if (G.Friendly)
 	{
 		Attack += Cities[G.From].Assault;
@@ -49,6 +50,7 @@ void FMatch::Capture(FColumn& G)
 {
 	auto& C = Cities[G.To];
 	C.Friendly = G.Friendly;
+	OnConquest(G.To);
 	C.Guard = G.Troops;
 	C.Wounds = G.Wounds;
 	G.Troops = 0;

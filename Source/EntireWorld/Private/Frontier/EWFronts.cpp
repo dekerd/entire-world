@@ -65,6 +65,7 @@ void FMatch::Discover(int32 City)
 {
 	// Connect once to the nearest known town in each reachable component.
 	// Previously scouted connections remain stable when a closer town appears.
+	bFrontsChanged = true;
 	Components[City] = City;
 	Unrolled[City] = Cities[City].At.X;
 	for (;;)
@@ -117,42 +118,6 @@ void FMatch::Explore()
 bool FMatch::Visible(const FColumn& Group) const
 {
 	return Group.Friendly || Territory.Known(Location(Group));
-}
-
-int32 FMatch::EnemyOrigin(int32 Goal) const
-{
-	int Source = INDEX_NONE;
-	double Best = Reach;
-	for (int I=0; I<Cities.Num(); ++I)
-	{
-		if (Cities[I].Friendly || (Components[I]>=0 && !Adjacent(Goal,I))) continue;
-		const double Distance = FGlobe::Distance(Cities[Goal].At,Cities[I].At);
-		if (Distance<=Best) { Best=Distance; Source=I; }
-
-	}
-	return Source;
-}
-
-// EW: DP-MARCH
-void FMatch::PlanWave()
-{
-	TArray<int32> Edges;
-	for (int32 I = 0; I < Cities.Num(); ++I)
-		if (Cities[I].Friendly && EnemyOrigin(I) >= 0) Edges.Add(I);
-	Warning = Edges.IsEmpty() ? -1 : Edges[Random.RandRange(0, Edges.Num()-1)];
-	if (UntilWave() <= 0 || Elapsed == 0)
-		Run->SetWaveTimeRemaining(Random.FRandRange(28.f,40.f));
-}
-
-void FMatch::Invade()
-{
-	if (Warning < 0) { PlanWave(); return; }
-	const int32 Origin = EnemyOrigin(Warning);
-	if (Origin < 0) return;
-	Launch(Origin, Warning, Incoming(), false);
-	Tell(FString::Printf(TEXT("제%d파  ·  %s 방면 적군 %d 출현"),Wave(),*Cities[Warning].Name,Incoming()));
-	Run->AdvanceWaveIndex();
-	PlanWave();
 }
 
 FVector2D FMatch::Location(const FColumn& Group) const
@@ -239,12 +204,14 @@ void FMatch::Step(float Seconds)
 		auto& C = Cities[I];
 		if (!C.Friendly) continue;
 		const int32 Produced = Production::Advance(C.Production, Seconds, Period(I));
-		C.Guard += Produced * (C.School == 3 ? 2 : 1);
+		if (Produced>0) Produce(I,Produced*(C.School==3 ? 2 : 1));
 	}
 	if (Run->ConsumeWaveTime(Seconds)) Invade();
 	ResolveRoads(Seconds);
 	Explore();
-	if (State==EPhase::Playing && (Warning<0 || !Cities[Warning].Friendly || EnemyOrigin(Warning)<0)) PlanWave();
+	if (State!=EPhase::Playing) return;
+	if (bFrontsChanged) RebuildWave();
+	ScoutWave();
 }
 
 void FMatch::Advance(float Seconds)

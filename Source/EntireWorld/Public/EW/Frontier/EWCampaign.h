@@ -11,7 +11,7 @@ namespace ga_Frontier { struct CampaignState; }
 namespace EW::Frontier
 {
 enum class EPhase : uint8 { Ready, Playing, Paused, Won, Lost };
-enum class EOrder : uint8 { Pick, Target, Adjust, Dispatch, Cancel, Hold, Resume, Grow, Wall, Train, School, Travel, Pace, Restart, Help, Close, InspectHero, InspectColumn, InspectEnemy, PrepareFrom };
+enum class EOrder : uint8 { Pick, Target, Adjust, Dispatch, Cancel, Hold, Resume, Grow, Wall, Train, School, Travel, Pace, Restart, Help, Close, InspectHero, InspectColumn, InspectEnemy, PrepareFrom, Less, More, Watch };
 
 inline constexpr int SoldierHP = 10;
 inline constexpr float StrikePeriod = 1.f;
@@ -22,6 +22,13 @@ struct FImpact
 	bool Friendly;
 	float Age = 0;
 };
+enum class ERaidKind : uint8 { Unknown, Infantry, Raiders, Breakers };
+struct FRaid
+{
+	int32 From, To, Troops;
+	ERaidKind Kind = ERaidKind::Unknown;
+};
+
 struct FCity
 {
 	FVector2D At;
@@ -36,6 +43,15 @@ struct FCity
 	float Volley = 0;
 	bool Besieged = false;
 	int32 MaxHealth() const { return 60 + Fort*WallHP; }
+	// Destination shares in tenths. The remainder belongs to the garrison.
+	TMap<int32,int32> Shares;
+	TMap<int32,int32> Credit;
+	int32 Reserve() const
+	{
+		int Total=10;
+		for (const auto& Pair : Shares) Total-=Pair.Value;
+		return Total;
+	}
 };
 struct FColumn
 {
@@ -50,6 +66,7 @@ struct FColumn
 	ECombat Combat = ECombat::None;
 	bool Attacking() const { return Combat!=ECombat::None; }
 	int32 InitialTroops = Troops;
+	ERaidKind Kind = ERaidKind::Unknown;
 	int32 MaxHealth() const { return InitialTroops*SoldierHP; }
 	int32 Health() const { return Troops*SoldierHP-Wounds; }
 };
@@ -118,7 +135,12 @@ public:
 	int32 Owned() const;
 	int32 Stock(int32 Kind = -1) const;
 	int32 Wave() const;
-	int32 Target() const { return Warning; }
+	int32 Target() const;
+	bool HasWatch() const { return bWatch; }
+	int32 Disrupted() const { return WaveLoss; }
+	TOptional<FRaid> MainReport() const;
+	int32 Assembly(int32 City) const;
+	static FString UnitName(ERaidKind Kind);
 	int32 Incoming() const;
 	float UntilWave() const;
 	float Time() const { return Elapsed; }
@@ -153,7 +175,7 @@ private:
 	FHero Hero;
 	FRandomStream Random;
 	EPhase State = EPhase::Ready;
-	int32 Selected = 0, Rate = 1, Warning = -1, NextId = 1, Event = 0;
+	int32 Selected = 0, Rate = 1, NextId = 1, Event = 0;
 	float Elapsed = 0, IncomeTime = 0;
 	FString Message;
 	bool bError = false;
@@ -163,10 +185,18 @@ private:
 	void Capture(FColumn& Group);
 	void ResolveRoads(float Seconds);
 	void StepHero(float Seconds);
+	TArray<FRaid> Raids;
+	TSet<int32> Scouted;
+	int32 WaveLoss = 0;
+	bool bWatch = false, bFrontsChanged = true;
+	bool Allocate(int32 To,int32 Share);
+	void Produce(int32 From,int32 Count);
 	void PlanWave();
+	void RebuildWave();
+	void ScoutWave();
+	void OnConquest(int32 City);
 	void Invade();
 	void Step(float Seconds);
-	int32 EnemyOrigin(int32 Goal) const;
 	void Fall();
 };
 
@@ -184,6 +214,7 @@ public:
 		std::function<void(const char*)> ObserveWrite = {});
 	bool Restart(int32 Seed);
 	bool Dispatch(int32 Target,int32 Troops);
+	bool Allocate(int32 Target,int32 Share);
 	bool Submit(EOrder Action, int32 Index = -1, FVector2D Point = FVector2D::ZeroVector);
 	void Advance(float Delta);
 	const FMatch& View() const { return Match; }
