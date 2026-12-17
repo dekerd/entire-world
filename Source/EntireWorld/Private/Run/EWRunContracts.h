@@ -16,6 +16,7 @@ public:
 	ga_Run::Balance Credit(const ga_Run::Amount&) override;
 	ga_Run::Receipt CanPay(const ga_Run::Portfolio&) const override;
 	ga_Run::Receipt Debit(const ga_Run::Portfolio&) override;
+	ga_Run::Publication_CompareGold CompareGold(const ga_Run::Balance&) const override;
 	ga_Run::Receipt Reward(const ga_Run::Portfolio&) override;
 };
 
@@ -36,7 +37,7 @@ public:
 struct UEWRunStateSubsystem::FBindings
 {
 	ga_Run::Actions Api;
-	explicit FBindings(UEWRunStateSubsystem& Owner)
-		: Api(ga_Run::bind({std::make_shared<EW::Run::FTreasury>(Owner.ResourceInventory),
-			std::make_shared<EW::Run::FWaveClock>(Owner.CurrentWaveIndex, Owner.WaveTimeRemaining)})) {}
+	explicit FBindings(UEWRunStateSubsystem& Owner);
+	FBindings(const FBindings&) = delete;
+	FBindings& operator=(const FBindings&) = delete;
 };

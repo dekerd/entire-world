@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include <functional>
 #include "EW/Run/EWRunDataTypes.h"
 
 class UEWRunStateSubsystem;
@@ -123,7 +124,8 @@ public:
 	FSession(const FSession&) = delete;
 	FSession& operator=(const FSession&) = delete;
 	bool Start(UEWRunStateSubsystem* Owner, const TArray<FVector2D>& Places,
-		const TArray<FIntPoint>& Routes, const TArray<FVector2D>& Sites, int32 Seed);
+		const TArray<FIntPoint>& Routes, const TArray<FVector2D>& Sites, int32 Seed,
+		std::function<void(const char*)> ObserveWrite = {});
 	bool Restart(int32 Seed);
 	bool Submit(EOrder Action, int32 Index = -1, FVector2D Point = FVector2D::ZeroVector);
 	void Advance(float Delta);

@@ -52,11 +52,11 @@ public:
 	Delivery FinishSelection() override { return Send([](auto& P) { P.OnSelectReleased(); }); }
 	Delivery ChooseBuilding() override { return Send([](auto& P) { P.OnBuildKeyPressed(); }); }
 	Delivery PlaceBuilding() override { return Send([](auto& P) { P.OnBuildClick(); }); }
-	Delivery ToggleBag() override { return Send([](auto& P) { P.ToggleInventoryUI(); }); }
-	Delivery ToggleQuest() override { return Send([](auto& P) { P.ToggleQuestPageUI(); }); }
-	Delivery ToggleSkills() override { return Send([](auto& P) { P.ToggleSkillTreeUI(); }); }
-	Delivery Dismiss() override { return Send([](auto& P) { P.CloseCurrentUI(); }); }
-	Delivery ToggleLabels() override { return Send([](auto& P) { P.ToggleOverheadWidgets(); }); }
+	Delivery ToggleBag() override { return Send([](auto& P) { P.ApplyToggleInventoryUI(); }); }
+	Delivery ToggleQuest() override { return Send([](auto& P) { P.ApplyToggleQuestPageUI(); }); }
+	Delivery ToggleSkills() override { return Send([](auto& P) { P.ApplyToggleSkillTreeUI(); }); }
+	Delivery Dismiss() override { return Send([](auto& P) { P.ApplyCloseCurrentUI(); }); }
+	Delivery ToggleLabels() override { return Send([](auto& P) { P.ApplyToggleOverheadWidgets(); }); }
 };
 
 static void Bind(UEnhancedInputComponent& Input, const UInputAction* Action, ETriggerEvent Trigger,
@@ -74,11 +74,21 @@ struct AEWPlayerController::FWorldBindings
 		: Map(ga_World::screen_WorldMap(ga_World::bind({std::make_shared<EW::Orders::FPlayerOrders>(Player)}))) {}
 };
 
-const AEWPlayerController::FWorldBindings& AEWPlayerController::Controls()
+void AEWPlayerController::InitializeControls()
 {
-	if (!WorldBindings) WorldBindings = MakeShared<FWorldBindings>(*this);
-	return *WorldBindings;
+	WorldBindings = MakeShared<FWorldBindings>(*this);
 }
+
+bool AEWPlayerController::AreOverheadWidgetsVisible() const
+{
+	return Controls().Map.Status().labels;
+}
+
+void AEWPlayerController::ToggleInventoryUI() { Controls().Map.InventoryButton(); }
+void AEWPlayerController::ToggleQuestPageUI() { Controls().Map.QuestButton(); }
+void AEWPlayerController::ToggleSkillTreeUI() { Controls().Map.SkillButton(); }
+void AEWPlayerController::CloseCurrentUI() { Controls().Map.CloseButton(); }
+void AEWPlayerController::ToggleOverheadWidgets() { Controls().Map.LabelsButton(); }
 
 // EW: DP-INPUT
 void AEWPlayerController::SetupInputComponent()

@@ -16,6 +16,9 @@ pub fn run() -> Blueprint {
             WaveNumber { index:I32 }
             Duration { seconds:Seconds }
         }
+        events { GoldChanged(Balance); }
+        external_resources { UnrealHud; }
+        ports { BroadcastGold(Balance)->Receipt [Write UnrealHud]; }
         engines {
             Treasury [owns Portfolio] {
                 ReadBalance(Currency)->Balance [Read];
@@ -25,6 +28,10 @@ pub fn run() -> Blueprint {
                 CanPay(Portfolio)->Receipt [Read];
                 Debit(Portfolio)->Receipt [Write];
                 Reward(Portfolio)->Receipt [Write];
+                CompareGold(Balance)->Balance [Read] emits [GoldChanged];
+            }
+            Notifications {
+                UpdateDisplay(Balance)->Receipt uses [BroadcastGold];
             }
             WaveClock [owns WaveState] {
                 Now()->WaveState [Read];
@@ -42,6 +49,8 @@ pub fn run() -> Blueprint {
             Quote [User ReadOnly] via CanPay;
             Pay [User MayWrite] via Debit;
             Grant [Lifecycle MayWrite] via Reward;
+            SettleGold [Lifecycle MayWrite] via CompareGold;
+            RefreshGold [Event(GoldChanged) MayWrite] via UpdateDisplay;
             Clock [User ReadOnly] via Now;
             LoadWave [Lifecycle MayWrite] via SetIndex;
             NextWave [Tick MayWrite] via Increment;
@@ -49,7 +58,7 @@ pub fn run() -> Blueprint {
             Countdown [Tick MayWrite] via Elapse;
         }
         groups {
-            Economy [Stock, LoadInventory, Assign, Deposit, Quote, Pay, Grant];
+            Economy [Stock, LoadInventory, Assign, Deposit, Quote, Pay, Grant, SettleGold, RefreshGold];
             Invasion [Clock, LoadWave, NextWave, PlanWave, Countdown];
         }
     }

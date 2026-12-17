@@ -72,12 +72,51 @@ Receipt FTreasury::Debit(const Portfolio& Input)
 	return Receipt(Receipt::Arg_accepted{Inventory.TrySpend(Unpack<FEWResourceCost>(Input))});
 }
 
+Publication_CompareGold FTreasury::CompareGold(const Balance& Previous) const
+{
+	const auto Current = ReadBalance(Currency(Currency::Arg_kind{Id(EEWResourceType::Gold)}));
+	Publication_CompareGold Change{Current,{}};
+	if (Current.amount != Previous.amount) Change.events.emplace_back(Event_GoldChanged{Current});
+	return Change;
+}
+
+class FNotifications final : public Engine_Notifications
+{
+public:
+	Receipt UpdateDisplay(const Balance& Value, const Deps_UpdateDisplay& Deps) const override
+	{
+		return Deps.BroadcastGold(Value);
+	}
+};
+
+class FGoldAdapter final : public Adapter_BroadcastGold
+{
+	FEWGoldChanged& Listener;
+public:
+	explicit FGoldAdapter(FEWGoldChanged& InListener) : Listener(InListener) {}
+	Receipt run(const Balance& Value) override
+	{
+		Listener.Broadcast(Value.amount);
+		return Receipt(Receipt::Arg_accepted{true});
+	}
+};
+
 Receipt FTreasury::Reward(const Portfolio& Input)
 {
 	Inventory.AddResources(Unpack<FEWResourceAmount>(Input));
 	return Receipt(Receipt::Arg_accepted{true});
 }
 }
+
+UEWRunStateSubsystem::FBindings::FBindings(UEWRunStateSubsystem& Owner)
+	: Api(ga_Run::bind({
+		std::make_shared<EW::Run::FGoldAdapter>(Owner.GoldChanged),
+		std::make_shared<EW::Run::FTreasury>(Owner.ResourceInventory),
+		std::make_shared<EW::Run::FNotifications>(),
+		std::make_shared<EW::Run::FWaveClock>(Owner.CurrentWaveIndex,Owner.WaveTimeRemaining)},
+		[this](ga_Run::Published Event) {
+			Api.RefreshGold(std::get<ga_Run::Event_GoldChanged>(Event).payload);
+		})) {}
 
 UEWRunStateSubsystem::UEWRunStateSubsystem()
 {
@@ -96,8 +135,7 @@ void UEWRunStateSubsystem::InitializeGold(int32 InitialAmount)
 
 void UEWRunStateSubsystem::PublishGold(int32 Previous)
 {
-	const int32 Gold = GetResourceAmount(EEWResourceType::Gold);
-	if (Previous != Gold) GoldChanged.Broadcast(Gold);
+	Contracts().Api.SettleGold(ga_Run::Balance(ga_Run::Balance::Arg_amount{Previous}));
 }
 
 void UEWRunStateSubsystem::SetResourceInventory(const FEWResourceInventory& NewResourceInventory)

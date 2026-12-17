@@ -29,9 +29,26 @@ bool FEWFrontierTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Hero and column animation"),Board->Animations.Num(),3);
 	TestEqual(TEXT("HUD portraits"),Board->Portraits.Num(),5);
 	auto* Run = NewObject<UEWRunStateSubsystem>(NewObject<UGameInstance>());
+	TArray<FString> Writes;
 	FSession Session;
 	const FMatch& M = Session.View();
-	auto Reset = [&](){ return Session.Start(Run,Board->Places,Board->Routes,Board->Sites,94); };
+	auto RouteState = [&] {
+		const auto& City = M.Towns()[M.Chosen()];
+		return FString::Printf(TEXT("%d,%d,%d,%d,%d,%d,%d"),M.Chosen(),City.Route,City.Guard,
+			M.Marches().Num(),M.Stock(),M.Owned(),int32(M.Phase()));
+	};
+	auto Dispatch = [&](const TCHAR* Case, int32 Target) {
+		Writes.Reset();
+		const FString Before = RouteState();
+		const bool Applied = Session.Submit(EOrder::Dispatch,Target);
+		const FString After = RouteState();
+		TestEqual(TEXT("Exactly one write attempt"), Writes.Num(), 1);
+		UE_LOG(LogTemp,Display,TEXT("EW_SCENARIO %s %s %s %s %s %s"), Case, Applied ? TEXT("Routed") : TEXT("Refused"),
+			*FString::Join(Writes,TEXT(",")), Applied ? TEXT("+") : TEXT("-"), *Before,*After);
+		return Applied;
+	};
+	auto Reset = [&](){ return Session.Start(Run,Board->Places,Board->Routes,Board->Sites,94,
+		[&](const char* Operation){ Writes.Add(UTF8_TO_TCHAR(Operation)); }); };
 	if (!TestTrue(TEXT("Connected graph"),Reset())) return false;
 	TestFalse(TEXT("Broken graph"),Session.Start(Run,Board->Places,{},Board->Sites,94));
 	TestFalse(TEXT("City outside contract"),Session.Submit(EOrder::Pick,7));
@@ -40,7 +57,7 @@ bool FEWFrontierTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Rejected commands preserve ownership"),Session.Status().occupied,1);
 	Session.Advance(20);
 	TestEqual(TEXT("Ready waits for input"),M.Time(),0.f);
-	TestFalse(TEXT("No skipping front"),Session.Submit(EOrder::Dispatch,6));
+	TestFalse(TEXT("No skipping front"),Dispatch(TEXT("disconnected"),6));
 	TestFalse(TEXT("No token"),Session.Submit(EOrder::School,1));
 	TestEqual(TEXT("Atomic payment"),M.Stock(),150);
 	TestTrue(TEXT("Grow"),Session.Submit(EOrder::Grow));
@@ -49,7 +66,7 @@ bool FEWFrontierTest::RunTest(const FString& Parameters)
 	Session.Advance(10);
 	TestEqual(TEXT("Paused"),M.Time(),0.f);
 	Session.Submit(EOrder::Pace,1);
-	Session.Submit(EOrder::Dispatch,1);
+	TestTrue(TEXT("Neighbor can receive troops"),Dispatch(TEXT("adjacent"),1));
 	TestEqual(TEXT("Reserve"),M.Towns()[0].Guard,2);
 	Session.Submit(EOrder::Hold);
 	Session.Advance(7);
@@ -58,7 +75,7 @@ bool FEWFrontierTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Pressure grows"),M.Incoming(),14);
 	Session.Submit(EOrder::Dispatch,1);
 	Session.Submit(EOrder::Pick,1);
-	TestFalse(TEXT("Never relay in circles"),Session.Submit(EOrder::Dispatch,0));
+	TestFalse(TEXT("Never relay in circles"),Dispatch(TEXT("cycle"),0));
 	Session.Submit(EOrder::Pick,0);
 	Session.Submit(EOrder::Hold);
 	Session.Submit(EOrder::Travel,-1,M.Camps()[0].At);

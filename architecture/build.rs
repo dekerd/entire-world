@@ -18,6 +18,8 @@ fn main() {
         summary.push_str(&format!("[{name}]\n{}\n", program.summary()));
         fs::write(out.join(format!("EW{name}.hpp")), graph.cpp(name).unwrap()).unwrap();
     }
+    let frontier = graph.get("Frontier").unwrap();
+    fs::write(out.join("Frontier.plan"), frontier.scenario_plan()).unwrap();
     fs::write(out.join("architecture.txt"), graph.view()).unwrap();
     fs::write(out.join("summary.txt"), summary).unwrap();
 }

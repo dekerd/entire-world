@@ -1,4 +1,4 @@
-use general_architecture::{blueprint, Blueprint};
+use general_architecture::{blueprint, Blueprint, Scenario};
 
 pub fn campaign() -> Blueprint {
     blueprint! {
@@ -9,6 +9,7 @@ pub fn campaign() -> Blueprint {
             Coordinate: Real(-1.0e15,1.0e15);
             Seconds: Real(0.0,3.403e38);
         }
+        variants { RouteDecision { Routed; Refused; } }
         records {
             Seed { value:I32 }
             CityTarget { index:CityIndex }
@@ -25,7 +26,7 @@ pub fn campaign() -> Blueprint {
                 Advance(Frame)->CampaignState [Write];
                 Inspect()->CampaignState [Read];
                 SelectCity(CityTarget)->OrderResult [Write];
-                SetRoute(CityTarget)->OrderResult [Write];
+                SetRoute(CityTarget)->RouteDecision [Write];
                 Garrison()->OrderResult [Write];
                 IncreasePopulation()->OrderResult [Write];
                 Fortify()->OrderResult [Write];
@@ -72,4 +73,13 @@ pub fn campaign() -> Blueprint {
             }
         }
     }
+    .scenarios(&[
+        Scenario::new("adjacent", "Dispatch", ()).expects("Routed"),
+        Scenario::new("disconnected", "Dispatch", ())
+            .expects("Refused")
+            .preserves(),
+        Scenario::new("cycle", "Dispatch", ())
+            .expects("Refused")
+            .preserves(),
+    ])
 }

@@ -39,6 +39,7 @@ namespace
 
 AEWPlayerController::AEWPlayerController()
 {
+	InitializeControls();
 	bShowMouseCursor = true;
 	DefaultMouseCursor = EMouseCursor::Default;
 	PlayerAudioComponentClass = UEWPlayerAudioComponent::StaticClass();

@@ -132,7 +132,8 @@ bool FEWPurchase::RunTest(const FString& Parameters)
 	UEWRunStateSubsystem* State = NewObject<UEWRunStateSubsystem>(NewObject<UGameInstance>());
 	State->InitializeGold(100);
 	int32 Deliveries = 0, Notifications = 0;
-	State->OnGoldChanged().AddLambda([&](int32) { ++Notifications; });
+	int32 LastAmount = 0;
+	State->OnGoldChanged().AddLambda([&](int32 Value) { ++Notifications; LastAmount = Value; });
 	auto Deliver = [&] { ++Deliveries; return true; };
 	TestFalse(TEXT("Insufficient"), State->TryPurchase(101, Deliver));
 	TestFalse(TEXT("Negative price"), State->TryPurchase(-1, Deliver));
@@ -147,6 +148,13 @@ bool FEWPurchase::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Exactly one delivery"), Deliveries, 1);
 	TestEqual(TEXT("One debit"), State->GetResourceAmount(EEWResourceType::Gold), 40);
 	TestEqual(TEXT("One event"), Notifications, 1);
+	TestEqual(TEXT("Published committed balance"), LastAmount, 40);
+	State->SetResourceAmount(EEWResourceType::Gold,40);
+	State->AddResource(EEWResourceType::Research,1);
+	TestEqual(TEXT("No event for unchanged gold"), Notifications, 1);
+	State->ResetRunState();
+	TestEqual(TEXT("Reset notifies once"), Notifications, 2);
+	TestEqual(TEXT("Reset balance"), LastAmount, 0);
 	return true;
 }
 

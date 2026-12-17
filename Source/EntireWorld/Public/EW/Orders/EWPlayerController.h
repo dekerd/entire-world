@@ -35,7 +35,13 @@ class ENTIREWORLD_API AEWPlayerController : public APlayerController, public IGe
 	friend class EW::Orders::FPlayerOrders;
 	struct FWorldBindings;
 	TSharedPtr<FWorldBindings> WorldBindings;
-	const FWorldBindings& Controls();
+	void InitializeControls();
+	const FWorldBindings& Controls() const { return *WorldBindings; }
+	void ApplyToggleInventoryUI();
+	void ApplyToggleQuestPageUI();
+	void ApplyToggleSkillTreeUI();
+	void ApplyCloseCurrentUI();
+	void ApplyToggleOverheadWidgets();
 
 public:
 	virtual FGenericTeamId GetGenericTeamId() const override { return TeamID; }
@@ -154,7 +160,7 @@ public:
 
 	// 새로 스폰되는 액터가 현재 토글 상태를 조회할 수 있도록 노출
 	UFUNCTION(BlueprintPure, Category = "UI")
-	virtual bool AreOverheadWidgetsVisible() const override { return bOverheadWidgetsVisible; }
+	virtual bool AreOverheadWidgetsVisible() const override;
 
 protected:
 	// 전체 오버헤드 위젯 표시 여부 (Tab 토글용)

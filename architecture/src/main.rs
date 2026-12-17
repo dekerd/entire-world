@@ -11,6 +11,10 @@ fn main() -> io::Result<()> {
             fs::create_dir_all(&dir)?;
             for (name, data) in [
                 ("architecture.txt", view),
+                (
+                    "Frontier.plan",
+                    include_str!(concat!(env!("OUT_DIR"), "/Frontier.plan")),
+                ),
                 ("summary.txt", summary),
                 (
                     "EWFrontier.hpp",

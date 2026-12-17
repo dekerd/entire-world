@@ -42,6 +42,9 @@
       "related": [
         "DP-MOVE",
         "DP-SELECT"
+      ],
+      "actions": [
+        "World.Inspect"
       ]
     },
     {
@@ -59,6 +62,11 @@
       ],
       "related": [
         "DP-TARGET"
+      ],
+      "actions": [
+        "World.Press",
+        "World.Release",
+        "World.Hero"
       ]
     },
     {
@@ -76,6 +84,11 @@
       ],
       "related": [
         "DP-SELECT"
+      ],
+      "actions": [
+        "World.Move",
+        "World.Attack",
+        "World.Stop"
       ]
     },
     {
@@ -93,6 +106,12 @@
       ],
       "related": [
         "DP-CAMERA"
+      ],
+      "actions": [
+        "World.Center",
+        "World.LastBattle",
+        "World.FirstCity",
+        "World.SecondCity"
       ]
     },
     {
@@ -127,6 +146,10 @@
       },
       "implementation": [
         "EntireWorld/Private/Orders/EWPlayerControllerConstruction.cpp#AEWPlayerController::EnterCityBuildMode"
+      ],
+      "actions": [
+        "World.Build",
+        "World.Place"
       ]
     },
     {
@@ -140,10 +163,17 @@
         "failure": "비어 있는 위젯은 조작하지 않는다"
       },
       "implementation": [
-        "EntireWorld/Private/Orders/EWPlayerControllerPanels.cpp#AEWPlayerController::CloseCurrentUI"
+        "EntireWorld/Private/Orders/EWPlayerControllerPanels.cpp#AEWPlayerController::ApplyCloseCurrentUI"
       ],
       "related": [
         "DP-DETAIL"
+      ],
+      "actions": [
+        "World.Inventory",
+        "World.Quest",
+        "World.Skill",
+        "World.Labels",
+        "World.Close"
       ]
     }
   ]

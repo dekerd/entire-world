@@ -71,9 +71,11 @@ public:
 		return Result(true);
 	}
 
-	OrderResult SetRoute(const CityTarget& Input) override
+	RouteDecision SetRoute(const CityTarget& Input) override
 	{
-		return Play([&]{ return Match.Dispatch(static_cast<int32>(Input.index.value())); });
+		const auto ResultCode = Play([&]{ return Match.Dispatch(static_cast<int32>(Input.index.value())); });
+		if (ResultCode.accepted) return Case_RouteDecision_Routed{};
+		return Case_RouteDecision_Refused{};
 	}
 
 	OrderResult Garrison() override
@@ -108,14 +110,15 @@ struct FSession::FBindings
 {
 	Actions Api;
 	Screen_CommandDeck Deck;
-	explicit FBindings(std::shared_ptr<FCampaignEngine> Engine)
-		: Api(ga_Frontier::bind({std::move(Engine)})), Deck(screen_CommandDeck(Api)) {}
+	FBindings(std::shared_ptr<FCampaignEngine> Engine, std::function<void(const char*)> Observe)
+		: Api(ga_Frontier::bind({std::move(Engine)},std::move(Observe))), Deck(screen_CommandDeck(Api)) {}
 };
 
 bool FSession::Start(UEWRunStateSubsystem* Run, const TArray<FVector2D>& Places,
-	const TArray<FIntPoint>& Routes, const TArray<FVector2D>& Sites, int32 RandomSeed)
+	const TArray<FIntPoint>& Routes, const TArray<FVector2D>& Sites, int32 RandomSeed,
+	std::function<void(const char*)> ObserveWrite)
 {
-	auto Candidate = MakeShared<FBindings>(std::make_shared<FCampaignEngine>(Match,Run,Places,Routes,Sites));
+	auto Candidate = MakeShared<FBindings>(std::make_shared<FCampaignEngine>(Match,Run,Places,Routes,Sites),std::move(ObserveWrite));
 	if (!Candidate->Api.BeginMatch(Seed(Seed::Arg_value{RandomSeed})).accepted) return false;
 	Bindings = MoveTemp(Candidate);
 	return true;
@@ -147,7 +150,9 @@ bool FSession::Submit(EOrder Action, int32 Index, FVector2D Point)
 		switch (Action)
 		{
 		case EOrder::Pick: return Deck.City(CityTarget(CityTarget::Arg_index{CityIndex::parse(Index)})).accepted;
-		case EOrder::Dispatch: return Deck.Route(CityTarget(CityTarget::Arg_index{CityIndex::parse(Index)})).accepted;
+		case EOrder::Dispatch:
+			return match_RouteDecision(Deck.Route(CityTarget(CityTarget::Arg_index{CityIndex::parse(Index)})),
+				[]{ return true; },[]{ return false; });
 		case EOrder::Hold: return Deck.Reserve().accepted;
 		case EOrder::Grow: return Deck.Population().accepted;
 		case EOrder::Wall: return Deck.Rampart().accepted;

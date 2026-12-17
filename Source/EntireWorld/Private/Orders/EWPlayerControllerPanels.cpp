@@ -64,7 +64,7 @@ void AEWPlayerController::ClearSelectionSummary(AActor* ExpectedActor)
 	MainHUDWidget->SelectionSummaryPanel->Clear();
 }
 
-void AEWPlayerController::ToggleOverheadWidgets()
+void AEWPlayerController::ApplyToggleOverheadWidgets()
 {
 	bOverheadWidgetsVisible = !bOverheadWidgetsVisible;
 
@@ -87,7 +87,7 @@ void AEWPlayerController::ToggleOverheadWidgets()
 	}
 }
 
-void AEWPlayerController::ToggleInventoryUI()
+void AEWPlayerController::ApplyToggleInventoryUI()
 {
 	if (!InventoryWidget && InventoryWidgetClass)
 	{
@@ -116,7 +116,7 @@ void AEWPlayerController::ToggleInventoryUI()
 	}
 	else
 	{
-		CloseCurrentUI();
+		ApplyCloseCurrentUI();
 
 		if (UEWInventoryWidget* InvWidget = Cast<UEWInventoryWidget>(InventoryWidget))
 		{
@@ -135,12 +135,12 @@ void AEWPlayerController::ToggleInventoryUI()
 	}
 }
 
-void AEWPlayerController::ToggleQuestPageUI()
+void AEWPlayerController::ApplyToggleQuestPageUI()
 {
 	ToggleStandaloneUI(QuestPageWidget, QuestPageWidgetClass);
 }
 
-void AEWPlayerController::ToggleSkillTreeUI()
+void AEWPlayerController::ApplyToggleSkillTreeUI()
 {
 	ToggleStandaloneUI(SkillTreeWidget, SkillTreeWidgetClass);
 }
@@ -186,7 +186,7 @@ void AEWPlayerController::ToggleStandaloneUI(TObjectPtr<UUserWidget>& Widget, TS
 	}
 	else
 	{
-		CloseCurrentUI();
+		ApplyCloseCurrentUI();
 
 		Widget->SetVisibility(ESlateVisibility::Visible);
 		if (PlayerAudioComponent)
@@ -266,7 +266,7 @@ void AEWPlayerController::ToggleConstructionMenuUI(AEWCityBase* ContextCity)
 	else
 	{
 		AEWCityBase* CityToRestore = ContextCity;
-		CloseCurrentUI();
+		ApplyCloseCurrentUI();
 
 		// CloseCurrentUI는 다른 상세 패널 정리까지 수행한다. 건설 메뉴를 열 때는
 		// 컨텍스트 거점 선택이 계속 살아 있어야 B로 메뉴를 닫았다가 다시 열 수 있다.
@@ -297,7 +297,7 @@ void AEWPlayerController::ToggleConstructionMenuUI(AEWCityBase* ContextCity)
 }
 
 // EW: DP-PANELS
-void AEWPlayerController::CloseCurrentUI()
+void AEWPlayerController::ApplyCloseCurrentUI()
 {
 	const bool bWasConstructionMode = IsConstructionModeActive();
 
@@ -553,7 +553,7 @@ void AEWPlayerController::OpenShopUI(AEWNPCBase* TargetNPC)
 	{
 		if (ShopWidget->GetVisibility() == ESlateVisibility::Visible) return;
 
-		CloseCurrentUI();
+		ApplyCloseCurrentUI();
 		UEWShopWidget* MyShopWidget = Cast<UEWShopWidget>(ShopWidget);
 		if (MyShopWidget)
 		{

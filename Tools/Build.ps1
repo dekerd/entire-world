@@ -67,6 +67,10 @@ try {
             $Text -notmatch 'MapCheck: Map check complete: 0 Error\(s\), 0 Warning\(s\)')) {
             throw "$Target load or map check failed. See $Log"
         }
+        if ($Target -in @("StartMap", "Frontier")) {
+            & node (Join-Path $Root "Tools/check_frontier.mjs") $Log
+            if ($LASTEXITCODE -ne 0) { throw "Frontier contract scenarios failed. See $Log" }
+        }
         Write-Output "$($Expected.Count) tests passed on $Map"
     } else {
         $Build = Join-Path $Engine "Build/BatchFiles/Build.bat"
