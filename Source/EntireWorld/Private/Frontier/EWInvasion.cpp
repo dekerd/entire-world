@@ -74,6 +74,15 @@ void FMatch::RebuildWave()
 			}
 		if (Nearest.X>=0) Open.Add(Nearest);
 	}
+	// Keep each open road's cadence across discoveries. A force already ordered
+	// out of the fog finishes marching unless one of its endpoints changes hands.
+	EnemyLines.RemoveAll([&](const FEnemyLine& Line) {
+		return Cities[Line.From].Friendly || !Cities[Line.To].Friendly ||
+			(!Line.Remaining && !Open.Contains(FIntPoint(Line.From,Line.To)));
+	});
+	for (const auto& Edge : Open)
+		if (!EnemyLines.ContainsByPredicate([&](const FEnemyLine& Line){return Line.From==Edge.X && Line.To==Edge.Y;}))
+			EnemyLines.Add(FEnemyLine{Edge.X,Edge.Y});
 	const int N=Open.Num();
 	if (!N) { Raids.Reset(); return; }
 	// Keep the reported main front stable until it closes. Discovery never resets the clock.
@@ -116,16 +125,41 @@ void FMatch::OnConquest(int32 City)
 void FMatch::Invade()
 {
 	if (Raids.IsEmpty()) return;
-	for (const auto& Raid : Raids)
+	for (int I=0; I<Raids.Num(); ++I)
 	{
-		Launch(Raid.From,Raid.To,Raid.Troops,false);
-		auto& G=Columns.Last();
-		G.Kind=Raid.Kind;
-		if (G.Kind==ERaidKind::Raiders) G.Travel/=1.25f;
+		const auto& Raid = Raids[I];
+		auto* Line = EnemyLines.FindByPredicate([&](const FEnemyLine& L){return L.From==Raid.From && L.To==Raid.To;});
+		check(Line && !Line->Remaining);
+		Line->Remaining = Raid.Troops;
+		Line->Kind = Raid.Kind;
+		Line->WaveNumber = Wave();
+		Line->Delay = 0;
+		// Complete the current wave within 16 seconds even on a single long-running front.
+		Line->Interval = FMath::Min(I==0 ? .75f : 1.25f,16.f/Raid.Troops);
 	}
 	Tell(FString::Printf(TEXT("제%d파  ·  %d개 전선  ·  총 %d명"),Wave(),Raids.Num(),Incoming()));
 	Run->AdvanceWaveIndex();
 	PlanWave();
+}
+
+// EW: DP-MARCH
+void FMatch::Reinforce(float Seconds)
+{
+	for (auto& Line : EnemyLines)
+	{
+		if (!Line.Remaining && !Adjacent(Line.From,Line.To)) continue;
+		Line.Delay -= Seconds;
+		while (Line.Delay<=0)
+		{
+			Launch(Line.From,Line.To,1,false);
+			auto& G = Columns.Last();
+			G.WaveNumber = Line.Remaining ? Line.WaveNumber : 0;
+			G.Kind = Line.Remaining ? Line.Kind : ERaidKind::Infantry;
+			if (G.Kind==ERaidKind::Raiders) G.Travel/=1.25f;
+			if (Line.Remaining) --Line.Remaining;
+			Line.Delay += Line.Remaining ? Line.Interval : FEnemyLine::Period;
+		}
+	}
 }
 
 // EW: DP-FRONTIERINTEL

@@ -32,6 +32,7 @@ bool FEWFrontierTest::RunTest(const FString& Parameters)
 	TArray<FString> Writes;
 	FSession Session;
 	const FMatch& M = Session.View();
+	auto Friendlies = [&] { return M.Marches().FilterByPredicate([](const FColumn& G){return G.Friendly;}); };
 	auto RouteState = [&] {
 		const auto& City = M.Towns()[M.Chosen()];
 		return FString::Printf(TEXT("%d,%d,%d,%d,%d,%d,%d"),M.Chosen(),M.Marches().IsEmpty() ? -1 : M.Marches()[0].To,City.Guard,
@@ -98,24 +99,31 @@ bool FEWFrontierTest::RunTest(const FString& Parameters)
 	const float BeforeStop = M.Time();
 	Session.Advance(2);
 	TestTrue(TEXT("Stop holds position while time advances"),M.Time()>BeforeStop &&
-		M.Marches().Num()==1 && M.Marches()[0].Halted && M.Location(M.Marches()[0]).Equals(Position,0.01));
+		Friendlies().Num()==1 && M.Marches()[0].Halted && M.Location(M.Marches()[0]).Equals(Position,0.01));
 	TestTrue(TEXT("Resume marching column"),Session.Submit(EOrder::Resume,March));
-	if (!TestTrue(TEXT("Reaches the outer wall"),Until([&]{return M.Towns()[1].Besieged;},10))) return false;
+	if (!TestTrue(TEXT("First enemy soldier meets the column before siege"),Until([&]{
+		return M.Marches().Num()>=2 && M.Marches()[0].Combat==FColumn::ECombat::Field &&
+			M.Marches()[1].Combat==FColumn::ECombat::Field && !M.Towns()[1].Besieged;},6))) return false;
+	const auto& Lead = M.Marches()[0];
+	TestTrue(TEXT("Battle in the open, away from both keeps"),Lead.Progress>.2f && Lead.Progress<.8f &&
+		M.Marches()[1].Troops==1 && M.Marches()[1].WaveNumber==0);
+	if (!TestTrue(TEXT("Breaking through the patrol reaches the outer wall"),Until([&]{return M.Towns()[1].Besieged;},10))) return false;
 	const auto& Siege = M.Towns()[1];
 	if (!TestTrue(TEXT("Arrival starts a siege without changing ownership"),Siege.Besieged && !Siege.Friendly &&
 		Siege.Guard==5 && Siege.Health==Siege.MaxHealth() && M.BuiltRoads().IsEmpty())) return false;
+	const int AssaultHP = M.Marches()[0].Health();
 	Session.Advance(1);
-	TestTrue(TEXT("Both ranks exchange a first volley"),Siege.Guard==3 && M.Marches()[0].Troops==6 && Siege.Health==Siege.MaxHealth());
-	Session.Advance(2);
+	TestTrue(TEXT("Both ranks exchange a first volley"),Siege.Guard==3 && M.Marches()[0].Health()==AssaultHP-20 && Siege.Health==Siege.MaxHealth());
+	Until([&]{return Siege.Guard==0;},5);
 	TestTrue(TEXT("No instant capture after the last defender"),!Siege.Guard && !Siege.Friendly && Siege.Health==Siege.MaxHealth());
-	Session.Advance(1);
+	Until([&]{return Siege.Health<Siege.MaxHealth();},3);
 	const int Damaged = Siege.Health;
 	TestTrue(TEXT("Occupied only at zero HP"),Damaged>0 && Damaged<Siege.MaxHealth() && !Siege.Friendly && M.BuiltRoads().IsEmpty());
 	Session.Submit(EOrder::Pace,0);
 	Session.Advance(4);
 	TestEqual(TEXT("Pause freezes castle damage"),Siege.Health,Damaged);
 	Session.Submit(EOrder::Pace,1);
-	Session.Advance(2.5f);
+	Until([&]{return Siege.Friendly;},7);
 	TestTrue(TEXT("New garrison repairs half of the captured keep"),Siege.Health==Siege.MaxHealth()/2);
 	TestFalse(TEXT("Cannot stop an arrived group"),Session.Submit(EOrder::Hold,March));
 	TestTrue(TEXT("In-flight units secure first city"),M.Towns()[1].Friendly && M.Owned()==2);
@@ -174,7 +182,7 @@ bool FEWFrontierTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Existing garrison untouched"),M.Towns()[0].Guard==HomeGuard && M.Marches().IsEmpty());
 	Session.Advance(6.3f);
 	TestTrue(TEXT("One recruit per destination"),M.Towns()[0].Guard==HomeGuard+1 &&
-		M.Marches().Num()==1 && M.Marches()[0].To==1 && M.Marches()[0].Troops==1);
+		Friendlies().Num()==1 && Friendlies()[0].To==1 && Friendlies()[0].Troops==1);
 	TestTrue(TEXT("Cancel auto dispatch"),Session.Allocate(1,0) && M.Towns()[0].Reserve()==10);
 	Session.Restart(94);
 	TestTrue(TEXT("No early disclosure"),!M.MainReport().IsSet() && M.Assembly(1)==INDEX_NONE);
@@ -190,58 +198,89 @@ bool FEWFrontierTest::RunTest(const FString& Parameters)
 	Session.Advance(7);
 	TestTrue(TEXT("No overcommit across fronts"),Session.Allocate(1,6) && !Session.Allocate(2,5) && Session.Allocate(1,0));
 	TestTrue(TEXT("Scouted forces share a fixed budget"),M.Assembly(1)+M.Assembly(2)==12 && M.Incoming()==12);
+	const auto Report=M.MainReport();
+	if (!TestTrue(TEXT("Scouts locate main front"),Report.IsSet())) return false;
+	Session.Submit(EOrder::Travel,-1,M.Towns()[0].At-FVector2D(0,1300));
 	Session.Advance(M.UntilWave()+.1f);
-	if (!TestEqual(TEXT("All open fronts launch"),M.Marches().Num(),2)) return false;
-	const auto& A=M.Marches()[0];
-	const auto& B=M.Marches()[1];
-	TestTrue(TEXT("Main thrust and diversion"),!A.Friendly && !B.Friendly && A.From!=B.From &&
-		A.To==0 && B.To==0 && A.Troops==7 && B.Troops==5);
+	auto Launched = [&](int City) {
+		return M.Marches().FilterByPredicate([&](const FColumn& G){return G.WaveNumber==1 &&
+			G.From==City && G.To==0 && !G.Friendly && G.Troops==1;}).Num();
+	};
+	TestTrue(TEXT("All fronts start with a single soldier"),Launched(1)==1 && Launched(2)==1);
+	const int Main=Report->From, Other=Main==1 ? 2 : 1;
+	Session.Advance(.8f);
+	TestTrue(TEXT("Main front reinforced first"),Launched(Main)==2 && Launched(Other)==1);
+	Session.Advance(4.3f);
+	TestTrue(TEXT("Whole wave arrives in staggered 7 and 5 streams"),Launched(Main)==7 && Launched(Other)==5);
 	TestTrue(TEXT("Next wave grows on schedule"),M.Wave()==2 && M.Incoming()==16 && !M.Disrupted());
 	Session.Restart(94);
 	Session.Submit(EOrder::Travel,-1,M.Towns()[1].At);
 	Session.Advance(5);
 	TestTrue(TEXT("One commanded assault"),Session.Dispatch(1,8));
-	Session.Advance(17);
-	TestTrue(TEXT("No departing reinforcements or relays"),M.Towns()[1].Friendly && M.Towns()[0].Guard>8 &&
-		M.Towns()[1].Guard>3 && M.Marches().IsEmpty());
+	if (!TestTrue(TEXT("Single assault breaks through before first wave"),
+		Until([&]{return M.Towns()[1].Friendly;},M.UntilWave()) && M.Wave()==1)) return false;
+	const int Survivors = M.Towns()[1].Guard;
+	Session.Advance(M.Period(1)+.1f);
+	TestTrue(TEXT("Both cities keep recruits and the captured base stops sending soldiers"),
+		M.Towns()[0].Guard>8 && M.Towns()[1].Guard==Survivors+1 && M.Marches().IsEmpty());
 	Session.Restart(94);
 	Session.Submit(EOrder::Travel,-1,M.Towns()[2].At);
 	Session.Advance(5);
 	Session.Submit(EOrder::Travel,-1,M.Towns()[0].At-FVector2D(0,1300));
-	Session.Advance(M.UntilWave()+.1f);
-	if (!TestEqual(TEXT("One enemy march"),M.Marches().Num(),1)) return false;
-	TestFalse(TEXT("Cannot stop enemies"),Session.Submit(EOrder::Hold,M.Marches()[0].Id));
-	TestTrue(TEXT("Countermarch"),Session.Dispatch(2,13));
-	Session.Advance(.6f);
-	if (!TestEqual(TEXT("Both forces on road"),M.Marches().Num(),2)) return false;
-	TestTrue(TEXT("Stop to intercept"),Session.Submit(EOrder::Hold,M.Marches()[1].Id));
-	Until([&]{return M.Marches().Num()==2 && M.Marches()[1].Attacking();},14);
-	if (!TestTrue(TEXT("Contact does not instantly cancel troops"),M.Marches().Num()==2 && M.Marches()[1].Attacking() &&
-		M.Marches()[0].Troops>0 && M.Marches()[1].Troops>0)) return false;
-	const auto Meeting = M.Location(M.Marches()[0]);
-	const int HP = M.Marches()[0].Health();
+	TestTrue(TEXT("Steady frontline order"),Session.Allocate(2,10));
+	if (!TestTrue(TEXT("Soldiers meet before the scheduled invasion"),Until([&]{
+		return M.Marches().ContainsByPredicate([](const FColumn& G){return G.Friendly && G.Combat==FColumn::ECombat::Field;});
+	},12))) return false;
+	const auto* Enemy=M.Marches().FindByPredicate([](const FColumn& G){return !G.Friendly && G.Attacking();});
+	if (!TestNotNull(TEXT("Enemy fights on road"),Enemy)) return false;
+	TestFalse(TEXT("Cannot stop enemies"),Session.Submit(EOrder::Hold,Enemy->Id));
+	const auto Meeting = M.Location(*Enemy);
+	const int HP = Enemy->Health(), Id = Enemy->Id;
+	TestTrue(TEXT("Engagement is well clear of the gates"),Enemy->Progress>.2f && Enemy->Progress<.8f &&
+		M.Wave()==1 && M.UntilWave()>0 && !M.Towns()[2].Besieged && !M.Towns()[0].Besieged);
 	Session.Advance(1);
-	TestTrue(TEXT("Field combat holds the line and chips health"),M.Marches().Num()==2 &&
-		M.Location(M.Marches()[0]).Equals(Meeting,.01) && M.Marches()[0].Health()<HP);
-	Session.Advance(8);
-	TestTrue(TEXT("Stopped survivors remain at their post"),M.Marches().Num()==1 && M.Marches()[0].Halted && M.Marches()[0].Troops>0);
+	const auto* Wounded=M.Marches().FindByPredicate([&](const FColumn& G){return G.Id==Id;});
+	TestTrue(TEXT("Field combat holds the line and chips health"),Wounded && M.Location(*Wounded).Equals(Meeting,.01) &&
+		Wounded->Health()==HP-4);
+	TestTrue(TEXT("Reinforcements follow both sides"),Friendlies().Num()>=2 && M.Marches().Num()-Friendlies().Num()>=2);
+	Session.Restart(94);
+	Session.Submit(EOrder::Travel,-1,M.Towns()[2].At);
+	Session.Advance(5);
+	TestTrue(TEXT("Countermarch"),Session.Dispatch(2,13));
+	Session.Advance(3);
+	const int Post = Friendlies()[0].Id;
+	TestTrue(TEXT("Stop to intercept"),Session.Submit(EOrder::Hold,Post));
+	const auto PostLocation = M.Location(Friendlies()[0]);
+	TestTrue(TEXT("Stopped soldiers engage"),Until([&]{return Friendlies().Num()==1 && Friendlies()[0].Attacking();},10));
+	Session.Advance(5);
+	TestTrue(TEXT("Stopped survivors remain at their post"),Friendlies().Num()==1 && Friendlies()[0].Halted &&
+		Friendlies()[0].Health()<130 && M.Location(Friendlies()[0]).Equals(PostLocation,.01));
 	Session.Restart(94);
 	TestTrue(TEXT("Fortification increases current and maximum health"),Session.Submit(EOrder::Wall) &&
 		M.Towns()[0].Health==85 && M.Towns()[0].MaxHealth()==85);
 	Session.Submit(EOrder::Travel,-1,M.Towns()[2].At);
 	Session.Advance(5);
 	Session.Submit(EOrder::Travel,-1,FGlobe::Along(M.Towns()[2].At,M.Towns()[0].At,.5));
-	Session.Advance(M.UntilWave());
 	Until([&]{return M.Leader().Duel>=0;},10);
-	if (!TestTrue(TEXT("The hero intercepts a column before the first strike"),M.Marches().Num()==1 &&
-		M.Leader().Duel==M.Marches()[0].Id && M.Marches()[0].Health()==M.Marches()[0].MaxHealth())) return false;
+	const auto DuelId = M.Leader().Duel;
+	if (!TestTrue(TEXT("Hero intercepts a fresh soldier"),M.Marches().ContainsByPredicate([&](const FColumn& G){
+		return G.Id==DuelId && G.Health()==G.MaxHealth() && G.Combat==FColumn::ECombat::Hero;
+	}))) return false;
 	TestFalse(TEXT("Cannot flee while trading blows"),Session.Submit(EOrder::Travel,-1,M.Towns()[0].At));
 	Session.Advance(1);
-	TestTrue(TEXT("Hero and column take simultaneous damage"),M.Leader().Wounds>0 &&
-		M.Marches().Num()==1 && M.Marches()[0].Health()<M.Marches()[0].MaxHealth());
-	Session.Advance(2);
-	TestTrue(TEXT("Defeated hero releases the surviving column"),M.Leader().Recovery>0 &&
-		M.Leader().Duel==INDEX_NONE && M.Marches().Num()==1 && !M.Marches()[0].Attacking());
+	TestTrue(TEXT("Hero defeats one soldier and others are still marching"),M.Leader().XP==1 &&
+		M.Leader().Duel==INDEX_NONE && !M.Marches().IsEmpty() && !M.Marches().ContainsByPredicate([&](const FColumn& G){return G.Id==DuelId;}));
+	// Reinforcements already in contact keep the same fight alive.
+	if (!TestTrue(TEXT("Hero holds off the first wave"),Until([&]{
+		return M.Marches().ContainsByPredicate([&](const FColumn& G){return G.WaveNumber==1 && G.Id==M.Leader().Duel;});
+	},M.UntilWave()+10))) return false;
+	const int FirstOpponent = M.Leader().Duel, BeforeDuel = M.Leader().XP;
+	Session.Advance(1);
+	TestTrue(TEXT("Another attacker keeps the hero engaged and wounded"),M.Leader().Duel>=0 &&
+		M.Leader().Duel!=FirstOpponent && M.Leader().Wounds>=4 && M.Leader().XP==BeforeDuel);
+	TestTrue(TEXT("Massed attacks defeat the hero and release surviving soldiers"),
+		Until([&]{return M.Leader().Recovery>0;},14) && M.Leader().Duel==INDEX_NONE &&
+		M.Marches().ContainsByPredicate([](const FColumn& G){return !G.Friendly && G.WaveNumber==1 && G.Troops>0;}));
 	Session.Restart(94);
 	// The projected map has one physical surface across the date line.
 	const double Half = FGlobe::Circumference*.5;
@@ -261,13 +300,16 @@ bool FEWFrontierTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("No reveal across center"),M.Map().Known(M.Towns()[3].At));
 	TestTrue(TEXT("Seam expedition"),Session.Dispatch(6,12));
 	Session.Advance(6);
-	if (!TestEqual(TEXT("One seam march"),M.Marches().Num(),1)) return false;
-	TestTrue(TEXT("Column crossed west, not center"),M.Location(M.Marches()[0]).X>8000);
-	Session.Advance(5);
-	TestTrue(TEXT("Siege across seam"),M.Towns()[6].Besieged && M.Towns()[6].Guard<24 && M.Towns()[6].Guard>12);
-	Session.Advance(7);
+	if (!TestEqual(TEXT("One seam march"),Friendlies().Num(),1)) return false;
+	TestTrue(TEXT("Column crossed west, not center"),M.Location(Friendlies()[0]).X>8000);
+	TestTrue(TEXT("Defenders intercept across the seam"),Until([&]{
+		return M.Marches().ContainsByPredicate([](const FColumn& G){return G.Friendly && G.Combat==FColumn::ECombat::Field;});
+	},5));
+	TestTrue(TEXT("Siege across seam"),Until([&]{return M.Towns()[6].Besieged && M.Towns()[6].Guard<24;},10) &&
+		M.Towns()[6].Guard==22);
+	Until([&]{return Friendlies().IsEmpty();},10);
 	TestTrue(TEXT("Failed assault leaves the castle intact"),!M.Towns()[6].Friendly && M.Towns()[6].Guard>0 &&
-		M.Towns()[6].Health==M.Towns()[6].MaxHealth() && M.Marches().IsEmpty());
+		M.Towns()[6].Health==M.Towns()[6].MaxHealth() && Friendlies().IsEmpty());
 	Session.Submit(EOrder::Travel,-1,M.Towns()[0].At);
 	Session.Advance(7);
 	TestTrue(TEXT("Hero crosses east into west"),M.Leader().At.Equals(M.Towns()[0].At,1));

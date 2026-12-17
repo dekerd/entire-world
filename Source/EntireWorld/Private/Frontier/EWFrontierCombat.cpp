@@ -115,7 +115,9 @@ void FMatch::ResolveRoads(float Seconds)
 			if (FGlobe::Distance(At,Location(Other))<=Contact) Target=J;
 		}
 		if (Target!=INDEX_NONE) G.Combat = ECombat::Field;
-		else if (!G.Friendly && Hero.Fighting<0 && Hero.Recovery<=0 && FGlobe::Distance(At,Hero.At)<=400)
+		// A scout standing on the spawn point cannot pin the whole army inside its keep.
+		else if (!G.Friendly && Hero.Fighting<0 && Hero.Recovery<=0 &&
+			FGlobe::Distance(At,Cities[G.From].At)>SiegeRange && FGlobe::Distance(At,Hero.At)<=400)
 		{
 			G.Combat = ECombat::Hero;
 			if (Duel<0 || G.Id==Hero.Duel) Duel=I;
@@ -178,10 +180,17 @@ void FMatch::ResolveRoads(float Seconds)
 	{
 		auto& G = Columns[I];
 		Hurt(G.Troops,G.Wounds,Damage[I]);
-		if (G.Troops==0 && G.Id==Hero.Duel)
+	}
+	// A continuous fight counts as one interception even when soldiers arrive separately.
+	if (Duel>=0 && Hero.Duel>=0 && !Columns[Duel].Troops)
+	{
+		const auto* Next = Columns.FindByPredicate([](const FColumn& G){
+			return G.Combat==ECombat::Hero && G.Troops>0;
+		});
+		Hero.Duel = Next ? Next->Id : INDEX_NONE;
+		Hero.Swing = 0;
+		if (!Next)
 		{
-			Hero.Duel = INDEX_NONE;
-			Hero.Swing = 0;
 			Hero.Retinue = FMath::Max(0,Hero.Retinue-Hero.Wounds/SoldierHP);
 			Hero.Wounds = 0;
 			++Hero.XP;

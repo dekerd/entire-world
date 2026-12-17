@@ -66,6 +66,7 @@ struct FColumn
 	ECombat Combat = ECombat::None;
 	bool Attacking() const { return Combat!=ECombat::None; }
 	int32 InitialTroops = Troops;
+	int32 WaveNumber = 0;
 	ERaidKind Kind = ERaidKind::Unknown;
 	int32 MaxHealth() const { return InitialTroops*SoldierHP; }
 	int32 Health() const { return Troops*SoldierHP-Wounds; }
@@ -185,6 +186,16 @@ private:
 	void Capture(FColumn& Group);
 	void ResolveRoads(float Seconds);
 	void StepHero(float Seconds);
+	struct FEnemyLine
+	{
+		int32 From, To;
+		static constexpr float Period = 3.6f;
+		float Delay = Period, Interval = Period;
+		int32 Remaining = 0, WaveNumber = 0;
+		ERaidKind Kind = ERaidKind::Infantry;
+	};
+	TArray<FEnemyLine> EnemyLines;
+	void Reinforce(float Seconds);
 	TArray<FRaid> Raids;
 	TSet<int32> Scouted;
 	int32 WaveLoss = 0;

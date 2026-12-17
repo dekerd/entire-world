@@ -505,14 +505,8 @@ void AEWFrontierHUD::Map()
 		if (A.Friendly==B.Friendly || M.BuiltRoads().Contains(FIntPoint(FMath::Min(Link.X,Link.Y),FMath::Max(Link.X,Link.Y)))) continue;
 		DrawRoute(A.At,B.At,false);
 	}
-	TSet<FIntPoint> Marked;
-	for (const auto& G : M.Marches())
-	{
-		const FIntPoint Link(G.From,G.To);
-		if (!G.Friendly || G.Halted || G.Attacking() || Marked.Contains(Link)) continue;
-		Marked.Add(Link);
-		DrawRoute(Cities[G.From].At,Cities[G.To].At,true);
-	}
+	if (const auto* G = SelectedColumn(); G && G->Friendly && !G->Halted && !G->Attacking())
+		DrawRoute(Cities[G->From].At,Cities[G->To].At,true);
 	for (int32 I=0; I<Cities.Num(); ++I)
 	{
 		const auto& C = Cities[I];
@@ -584,8 +578,15 @@ void AEWFrontierHUD::Map()
 		const auto P = Screen(M.Location(G));
 		const float Y = P.Y-58;
 		const bool Hover = Hit(P.X-42,Y-17,84,90,EOrder::InspectColumn,G.Id,{});
-		if (Hover || (Subject==ESubject::Column && SubjectId==G.Id))
-			SelectionFrame(P-FVector2D(0,12),39,24,Hover);
+		const bool Focused = Hover || (Subject==ESubject::Column && SubjectId==G.Id);
+		if (G.Troops==1 && !Focused && !G.Halted)
+		{
+			Rect(P.X-15,Y+14,30,7,Dark);
+			Rect(P.X-14,Y+15,28.f*G.Health()/G.MaxHealth(),5,G.Friendly ? Ally : Enemy);
+			if (G.Attacking()) Icon(14,P.X,Y+2,18);
+			continue;
+		}
+		if (Focused) SelectionFrame(P-FVector2D(0,12),39,24,Hover);
 		if (G.Friendly)
 		{
 			Plate(P.X-41,Y-16,82,32,G.Halted ? Ink(0x834413) : Teal,Hover ? Gold : Paper);
@@ -902,6 +903,7 @@ void AEWFrontierHUD::ColumnPanel(float X, float W, const FColumn& G)
 	Icon(14,X+20,36,38);
 	Label(X+48,35,G.Friendly ? Source.Unit : TEXT("외부신 ")+FMatch::UnitName(G.Kind),27,Tint);
 	if (G.Friendly) Label(X+W-101,36,TEXT("제")+Num(G.Id)+TEXT("부대"),16,Muted,1);
+	else Label(X+W-101,36,G.WaveNumber ? TEXT("제")+Num(G.WaveNumber)+TEXT("파") : TEXT("선발대"),16,Red,1);
 	const int Picture = Known ? G.From : G.To;
 	DrawTexture(CitiesAtlas,Left+X*Scale,Top+61*Scale,W*Scale,156*Scale,
 		(Picture%2)*.5f+.002f,(Picture/2)*.25f+.003f,.496f,.244f);
@@ -1259,17 +1261,45 @@ void AEWFrontierHUD::DrawHUD()
 			++Step;
 		}
 	}
+	if (FParse::Param(FCommandLine::Get(),TEXT("EWLineOrders")))
+	{
+		const auto& M = Board->Session.View();
+		if (M.Phase()==EPhase::Ready && GetWorld()->GetTimeSeconds()>1)
+			Command(EKeys::RightMouseButton,Screen(M.Towns()[1].At));
+		if (M.Time()>5 && M.Towns()[0].Reserve()>0)
+		{
+			if (!bPanel) Command(EKeys::LeftMouseButton,Screen(M.Towns()[0].At));
+			else
+			{
+				for (int I=0; I<10; ++I) Command(EKeys::LeftMouseButton,FVector2D(1562,450));
+				ensure(M.Towns()[0].Reserve()==0);
+				Command(EKeys::LeftMouseButton,FVector2D(1564,34));
+			}
+		}
+		static bool bField = false;
+		if (!bField && M.Marches().ContainsByPredicate([](const FColumn& G){
+			return G.Friendly && G.Combat==FColumn::ECombat::Field && G.Health()<G.MaxHealth();
+		}))
+		{
+			bField = true;
+			ensure(!M.Towns()[0].Besieged && !M.Towns()[1].Besieged);
+			UE_LOG(LogTemp,Display,TEXT("Recruits trading blows on road at %.1fs"),M.Time());
+			FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("Frontline.png"),false,false);
+		}
+	}
 	if (FParse::Param(FCommandLine::Get(),TEXT("EWGlobeOrders")))
 	{
 		const auto& M = Board->Session.View();
 		const auto& West = M.Towns().Last();
+		TArray<const FColumn*> Allies;
+		for (const auto& G : M.Marches()) if (G.Friendly) Allies.Add(&G);
 		if (M.Phase()==EPhase::Ready && GetWorld()->GetTimeSeconds()>1)
 		{
 			const auto Target = Screen(West.At);
 			ensure(Target.X>0 && Target.X<Screen(M.Towns()[0].At).X);
 			Command(EKeys::RightMouseButton,Target);
 		}
-		if (M.Time()>7 && M.Time()<10 && M.Marches().IsEmpty() && M.Leader().At.Equals(M.Leader().Goal,1.))
+		if (M.Time()>7 && M.Time()<10 && Allies.IsEmpty() && M.Leader().At.Equals(M.Leader().Goal,1.))
 		{
 			ensureMsgf(M.Adjacent(0,6) && FGlobe::Distance(M.Leader().At,West.At)<10.,TEXT("Scouting at %s expected %s"),*M.Leader().At.ToString(),*West.At.ToString());
 			if (Subject==ESubject::EnemyCity) Command(EKeys::LeftMouseButton,FVector2D(1360,688));
@@ -1280,17 +1310,17 @@ void AEWFrontierHUD::DrawHUD()
 				ensure(Board->Session.Dispatch(6,2));
 			}
 		}
-		if (M.Marches().Num()==2 && !M.Marches()[0].Halted && M.Marches()[0].Progress>.6)
+		if (Allies.Num()==2 && !Allies[0]->Halted && Allies[0]->Progress>.6)
 		{
-			const auto& G = M.Marches()[0];
+			const auto& G = *Allies[0];
 			ensure(G.To==6 && M.Location(G).X>8000 && Screen(M.Location(G)).X<Screen(M.Towns()[0].At).X);
 			const auto P = Screen(M.Location(G));
 			Command(EKeys::LeftMouseButton,P);
-			ensure(SelectedColumn()==&M.Marches()[1]);
+			ensure(SelectedColumn()==Allies[1]);
 			Command(EKeys::LeftMouseButton,P);
 			ensure(SelectedColumn()==&G);
 			Command(EKeys::E);
-			ensure(G.Halted && !M.Marches()[1].Halted);
+			ensure(G.Halted && !Allies[1]->Halted);
 			UE_LOG(LogTemp,Display,TEXT("Globe crossing verified at %.1f"),M.Location(G).X);
 		}
 	}
@@ -1377,23 +1407,24 @@ void AEWFrontierHUD::DrawHUD()
 				Command(EKeys::RightMouseButton,Screen(M.Camps()[0].At));
 			}
 		}
-		if (M.Marches().Num()==1 && M.Time()>7.4f && M.Time()<8.9f && !M.Marches()[0].Halted)
+		const auto* March = M.Marches().FindByPredicate([](const FColumn& G){return G.Friendly;});
+		if (March && M.Time()>7.4f && M.Time()<8.9f && !March->Halted)
 		{
 			if (Subject!=ESubject::Column)
 			{
-				Command(EKeys::LeftMouseButton,Screen(M.Location(M.Marches()[0])));
-				ensure(SelectedColumn()==&M.Marches()[0] && !M.Marches()[0].Halted);
+				Command(EKeys::LeftMouseButton,Screen(M.Location(*March)));
+				ensure(SelectedColumn()==March && !March->Halted);
 				return;
 			}
 			Command(EKeys::LeftMouseButton,FVector2D(1400,732));
-			ensure(M.Marches()[0].Halted);
+			ensure(March->Halted);
 		}
-		if (M.Marches().Num()==1 && M.Time()>=8.9f && M.Marches()[0].Halted)
+		if (March && M.Time()>=8.9f && March->Halted)
 		{
 			if (FParse::Param(FCommandLine::Get(),TEXT("EWFrontierPreview")))
 				FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("ScoutHalted.png"),false,false);
 			Command(EKeys::E);
-			ensure(!M.Marches()[0].Halted);
+			ensure(!March->Halted);
 		}
 		if (M.Towns()[1].Besieged && M.Towns()[1].Health<M.Towns()[1].MaxHealth() && FParse::Param(FCommandLine::Get(),TEXT("EWFrontierPreview")))
 		{

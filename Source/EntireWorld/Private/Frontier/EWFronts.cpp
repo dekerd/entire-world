@@ -207,6 +207,7 @@ void FMatch::Step(float Seconds)
 		if (Produced>0) Produce(I,Produced*(C.School==3 ? 2 : 1));
 	}
 	if (Run->ConsumeWaveTime(Seconds)) Invade();
+	Reinforce(Seconds);
 	ResolveRoads(Seconds);
 	Explore();
 	if (State!=EPhase::Playing) return;
