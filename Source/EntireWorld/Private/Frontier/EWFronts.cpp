@@ -203,8 +203,7 @@ void FMatch::Step(float Seconds)
 	{
 		auto& C = Cities[I];
 		if (!C.Friendly) continue;
-		const int32 Produced = Production::Advance(C.Production, Seconds, Period(I));
-		if (Produced>0) Produce(I,Produced*(C.School==3 ? 2 : 1));
+		if (Production::Advance(C.Production,Seconds,1.f)>0) Recruit(I);
 	}
 	if (Run->ConsumeWaveTime(Seconds)) Invade();
 	Reinforce(Seconds);

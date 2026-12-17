@@ -75,8 +75,9 @@ bool FEWFrontierTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("No blind orders"),Dispatch(TEXT("unexplored"),1,8));
 	TestFalse(TEXT("No token"),Session.Submit(EOrder::School,1));
 	TestEqual(TEXT("Atomic payment"),M.Stock(),150);
+	const float BaseRate = M.RecruitsPerSecond(0);
 	TestTrue(TEXT("Grow"),Session.Submit(EOrder::Grow));
-	TestTrue(TEXT("Faster production"),M.Period(0)<3.1f);
+	TestTrue(TEXT("Faster production"),M.RecruitsPerSecond(0)>BaseRate);
 	Session.Submit(EOrder::Pace,0);
 	Session.Advance(10);
 	TestEqual(TEXT("Paused"),M.Time(),0.f);
@@ -175,15 +176,28 @@ bool FEWFrontierTest::RunTest(const FString& Parameters)
 	Session.Advance(5);
 	TestTrue(TEXT("Scout reveals the assembly but not the troop class"),M.Assembly(1)==12 &&
 		M.MainReport().IsSet() && M.MainReport()->From==1 && M.MainReport()->Kind==ERaidKind::Unknown);
-	const int HomeGuard=M.Towns()[0].Guard;
-	TestFalse(TEXT("No split beyond one hundred percent"),Session.Allocate(1,11));
-	TestFalse(TEXT("No allocation to a hidden route"),Session.Allocate(3,2));
-	TestTrue(TEXT("Assign half of future recruits"),Session.Allocate(1,5) && Session.Status().reserve.value()==5);
-	TestTrue(TEXT("Existing garrison untouched"),M.Towns()[0].Guard==HomeGuard && M.Marches().IsEmpty());
-	Session.Advance(6.3f);
-	TestTrue(TEXT("One recruit per destination"),M.Towns()[0].Guard==HomeGuard+1 &&
-		Friendlies().Num()==1 && Friendlies()[0].To==1 && Friendlies()[0].Troops==1);
-	TestTrue(TEXT("Cancel auto dispatch"),Session.Allocate(1,0) && M.Towns()[0].Reserve()==10);
+	TestEqual(TEXT("Five seconds of recruits wait in the garrison"),M.Towns()[0].Guard,20);
+	TestFalse(TEXT("Empty batch refused"),Session.SetRepeat(1,0));
+	TestFalse(TEXT("No repeat to a hidden route"),Session.SetRepeat(3,2));
+	TestTrue(TEXT("Wait for more than the current garrison"),Session.SetRepeat(1,22) &&
+		Session.Status().batch==22 && Session.Status().garrison==20);
+	Session.Advance(1.05f);
+	TestTrue(TEXT("No premature order"),M.Towns()[0].Guard==21 && Friendlies().IsEmpty());
+	Session.Submit(EOrder::Pace,0);
+	Session.Advance(5);
+	TestTrue(TEXT("Pause freezes repeat orders"),M.Towns()[0].Guard==21 && Friendlies().IsEmpty());
+	Session.Submit(EOrder::Pace,1);
+	Session.Advance(1);
+	TestTrue(TEXT("Entire batch leaves together"),M.Towns()[0].Guard==0 && Friendlies().Num()==1 &&
+		Friendlies()[0].To==1 && Friendlies()[0].Troops==22);
+	TestTrue(TEXT("Replace with small batches"),Session.SetRepeat(1,3));
+	Session.Advance(3);
+	TestTrue(TEXT("Surplus stays at home"),M.Towns()[0].Guard==1 && Friendlies().Num()==2 && Friendlies()[1].Troops==3);
+	Session.Advance(2);
+	TestTrue(TEXT("Same order repeats"),M.Towns()[0].Guard==0 && Friendlies().Num()==3 && Friendlies()[2].Troops==3);
+	TestTrue(TEXT("Cancel auto dispatch"),Session.Submit(EOrder::StopRepeat) && !M.Towns()[0].Repeat.IsSet());
+	Session.Advance(3);
+	TestTrue(TEXT("No dispatch after cancel"),M.Towns()[0].Guard==3 && Friendlies().Num()==3);
 	Session.Restart(94);
 	TestTrue(TEXT("No early disclosure"),!M.MainReport().IsSet() && M.Assembly(1)==INDEX_NONE);
 	TestTrue(TEXT("Build a shared watch"),Session.Submit(EOrder::Watch) && Session.Status().watch && M.Stock()==100);
@@ -196,7 +210,8 @@ bool FEWFrontierTest::RunTest(const FString& Parameters)
 	Session.Advance(5);
 	Session.Submit(EOrder::Travel,-1,M.Towns()[2].At);
 	Session.Advance(7);
-	TestTrue(TEXT("No overcommit across fronts"),Session.Allocate(1,6) && !Session.Allocate(2,5) && Session.Allocate(1,0));
+	TestTrue(TEXT("New direction replaces old order"),Session.SetRepeat(1,50) && Session.SetRepeat(2,55) &&
+		M.Towns()[0].Repeat->Destination==2 && Session.Status().batch==55 && Session.Submit(EOrder::StopRepeat));
 	TestTrue(TEXT("Scouted forces share a fixed budget"),M.Assembly(1)+M.Assembly(2)==12 && M.Incoming()==12);
 	const auto Report=M.MainReport();
 	if (!TestTrue(TEXT("Scouts locate main front"),Report.IsSet())) return false;
@@ -220,14 +235,16 @@ bool FEWFrontierTest::RunTest(const FString& Parameters)
 	if (!TestTrue(TEXT("Single assault breaks through before first wave"),
 		Until([&]{return M.Towns()[1].Friendly;},M.UntilWave()) && M.Wave()==1)) return false;
 	const int Survivors = M.Towns()[1].Guard;
-	Session.Advance(M.Period(1)+.1f);
+	Session.Advance(1.05f);
 	TestTrue(TEXT("Both cities keep recruits and the captured base stops sending soldiers"),
 		M.Towns()[0].Guard>8 && M.Towns()[1].Guard==Survivors+1 && M.Marches().IsEmpty());
 	Session.Restart(94);
 	Session.Submit(EOrder::Travel,-1,M.Towns()[2].At);
 	Session.Advance(5);
 	Session.Submit(EOrder::Travel,-1,M.Towns()[0].At-FVector2D(0,1300));
-	TestTrue(TEXT("Steady frontline order"),Session.Allocate(2,10));
+	const int BeforeRepeat = M.Towns()[0].Guard;
+	TestTrue(TEXT("Immediate single batch with surplus"),Session.SetRepeat(2,1) && Friendlies().Num()==1 &&
+		M.Towns()[0].Guard==BeforeRepeat-1 && !Session.SetRepeat(2,1));
 	if (!TestTrue(TEXT("Soldiers meet before the scheduled invasion"),Until([&]{
 		return M.Marches().ContainsByPredicate([](const FColumn& G){return G.Friendly && G.Combat==FColumn::ECombat::Field;});
 	},12))) return false;

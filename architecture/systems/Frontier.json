@@ -53,7 +53,7 @@
       "parent": "FR-COMMAND",
       "requirement": "도시, 영웅과 시야 안의 부대를 선택해 상태를 확인하고 대상별로 명령한다",
       "dp": "DP-FRONTIERHUD",
-      "choice": "도시 이름과 주둔 인원은 상세 패널에 표시한다. 적 도시를 열람해도 출발지는 유지하며 연결된 아군 도시를 직접 고르면 출정을 준비한다. 시작과 재시작, 빈 땅 클릭, 선택 부대 소멸 시 패널을 닫는다",
+      "choice": "아군 도시의 기본 탭에서 주둔 병력, 모집 속도, 출정 방향과 인원을 확인한다. 도시 관리는 별도 탭에 둔다. 적 도시를 열람해도 출발지는 유지하며 연결된 아군 도시를 고르면 출정을 준비한다.",
       "related": [
         "DP-FRONTIER"
       ],
@@ -308,11 +308,11 @@
       ]
     },
     {
-      "fr": "FR-FRONTIERSPLIT",
+      "fr": "FR-FRONTIERREPEAT",
       "parent": "FR-ARMY",
-      "requirement": "생산 도시별로 신병을 주둔군과 여러 전선에 배분한다",
-      "dp": "DP-FRONTIERSPLIT",
-      "choice": "10% 단위로 지정한 비율의 누적 오차를 다음 신병 배치에 반영한다. 잔여 비율은 주둔하며 도착 병력은 재배치하지 않는다",
+      "requirement": "도시마다 병력을 모으고 지정 인원이 찰 때마다 한 방향으로 한 부대를 출정시킨다",
+      "dp": "DP-FRONTIERREPEAT",
+      "choice": "매초 인구와 사상을 반영한 신병을 주둔군에 더하고 소수점 이하는 이월한다. 자동 출정을 켠 순간과 매초 모집 직후에 인원이 충분하면 지정한 인원만 한 부대로 보낸다. 방향과 인원은 도시별로 한 건만 유지한다",
       "related": [
         "DP-DEPLOY",
         "DP-FRONTIERLINK"
@@ -321,16 +321,19 @@
         "EntireWorld.Map.Frontier"
       ],
       "contract": {
-        "when": "연결된 도시에 자동 출정 비율을 지정한다",
-        "failure": "총합이 100%를 넘거나 미발견 경로이면 거절한다. 기존 주둔군은 유지하며 도시를 잃으면 관련 명령을 해제한다",
+        "when": "도시에서 발견한 이웃 도시와 양수 인원을 지정하거나 자동 출정을 해제한다",
+        "failure": "인원이 모자라면 기다린다. 미발견 경로와 같은 명령의 중복 등록은 거절한다. 도시를 잃으면 해당 도시로 오가는 반복 명령을 취소한다",
         "automated": true
       },
       "implementation": [
-        "EntireWorld/Private/Frontier/EWInvasion.cpp#FMatch::Allocate",
-        "EntireWorld/Private/Frontier/EWInvasion.cpp#FMatch::Produce"
+        "EntireWorld/Private/Frontier/EWCampaign.cpp#FMatch::SetRepeat",
+        "EntireWorld/Private/Frontier/EWCampaign.cpp#FMatch::ClearRepeat",
+        "EntireWorld/Private/Frontier/EWCampaign.cpp#FMatch::SendReady",
+        "EntireWorld/Private/Frontier/EWCampaign.cpp#FMatch::Recruit"
       ],
       "actions": [
-        "Frontier.Allocate",
+        "Frontier.Repeat",
+        "Frontier.StopRepeat",
         "Frontier.Simulate"
       ]
     },

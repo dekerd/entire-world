@@ -61,11 +61,11 @@ bool FMatch::Start(UEWRunStateSubsystem* Owner, const TArray<FVector2D>& Places,
 		Town.Guard = Guard[I];
 		switch (I)
 		{
-		case 0: Town.BasePeriod = 3.1f; Town.Trait = TEXT("빠른 모집"); break;
+		case 0: Town.BasePeriod = .9f; Town.Trait = TEXT("빠른 모집"); break;
 		case 1: Town.Assault = 1; Town.Trait = TEXT("공격 +1"); break;
 		case 2: Town.Armor = 2; Town.Trait = TEXT("방어 +2"); break;
 		case 3: Town.Speed = 720; Town.Trait = TEXT("행군 +50%"); break;
-		case 4: Town.BasePeriod = 2.8f; Town.Trait = TEXT("빠른 모집"); break;
+		case 4: Town.BasePeriod = .8f; Town.Trait = TEXT("빠른 모집"); break;
 		case 5: Town.Assault = 3; Town.Speed = 360; Town.Trait = TEXT("공격 +3, 감속"); break;
 		case 6: Town.Trait = TEXT("통일"); break;
 		}
@@ -122,10 +122,11 @@ int32 FMatch::Defense(int32 Town) const
 	return (C.Friendly ? C.Armor : 0) + C.Fort * 3 + (C.School == 1 ? 3 : 0) + (C.Friendly && Nearby ? Hero.Power()/2 : 0);
 }
 
-float FMatch::Period(int32 Town) const
+float FMatch::RecruitsPerSecond(int32 Town) const
 {
 	const auto& C = Cities[Town];
-	return Production::Cooldown(C.BasePeriod, C.Population, .42f) * (C.School == 2 ? .70f : 1.f);
+	const float Period = Production::Cooldown(C.BasePeriod, C.Population, .42f) * (C.School == 2 ? .70f : 1.f);
+	return (C.School==3 ? 2.f : 1.f)/Period;
 }
 
 int32 FMatch::Price(EOrder Action) const
@@ -184,17 +185,68 @@ bool FMatch::Buy(EOrder Action, int32 School)
 	}
 }
 
+bool FMatch::CanRoute(int32 From,int32 To) const
+{
+	return Cities[From].Friendly && Cities.IsValidIndex(To) && Adjacent(From,To) && Territory.Known(Cities[To].At);
+}
+
 // EW: DP-DEPLOY
 bool FMatch::Dispatch(int32 Index,int32 Troops)
 {
-	auto& C = Cities[Selected];
-	if (!C.Friendly || !Cities.IsValidIndex(Index) || !Adjacent(Selected,Index) || !Territory.Known(Cities[Index].At))
-		return Tell(TEXT("정찰을 마친 인접 도시를 선택하세요"),true);
-	if (Troops<1 || Troops>C.Guard) return Tell(TEXT("주둔 병력 수를 확인하세요"),true);
-	C.Guard -= Troops;
-	Launch(Selected,Index,Troops,true);
+	if (!CanRoute(Selected,Index)) return Tell(TEXT("정찰을 마친 인접 도시를 선택하세요"),true);
+	if (Troops<1 || Troops>Cities[Selected].Guard) return Tell(TEXT("주둔 병력 수를 확인하세요"),true);
+	Send(Selected,Index,Troops);
+	return true;
+}
+
+void FMatch::Send(int32 From,int32 To,int32 Count)
+{
+	auto& C = Cities[From];
+	C.Guard -= Count;
+	Launch(From,To,Count,true);
 	// Wounded soldiers leave last. Splitting a garrison cannot heal them.
 	if (!C.Guard) { Columns.Last().Wounds = C.Wounds; C.Wounds = 0; }
+}
+
+// EW: DP-FRONTIERREPEAT
+bool FMatch::SetRepeat(int32 To,int32 Count)
+{
+	if (Count<1 || !CanRoute(Selected,To)) return false;
+	auto& Order = Cities[Selected].Repeat;
+	if (Order.IsSet() && Order->Destination==To && Order->Count==Count) return false;
+	Order = FRepeatOrder{To,Count};
+	SendReady(Selected);
 	return true;
+}
+
+// EW: DP-FRONTIERREPEAT
+bool FMatch::ClearRepeat()
+{
+	auto& Order = Cities[Selected].Repeat;
+	if (!Order.IsSet()) return false;
+	Order.Reset();
+	return true;
+}
+
+// EW: DP-FRONTIERREPEAT
+void FMatch::SendReady(int32 From)
+{
+	auto& C = Cities[From];
+	if (!C.Repeat.IsSet()) return;
+	const auto Order = C.Repeat.GetValue();
+	if (!CanRoute(From,Order.Destination)) { C.Repeat.Reset(); return; }
+	// At most one batch per muster, even if a large garrison was already waiting.
+	if (C.Guard>=Order.Count) Send(From,Order.Destination,Order.Count);
+}
+
+// EW: DP-FRONTIERREPEAT
+void FMatch::Recruit(int32 From)
+{
+	auto& C = Cities[From];
+	C.RecruitCredit += RecruitsPerSecond(From);
+	const int32 Count = FMath::FloorToInt(C.RecruitCredit);
+	C.RecruitCredit -= Count;
+	C.Guard += Count;
+	SendReady(From);
 }
 }

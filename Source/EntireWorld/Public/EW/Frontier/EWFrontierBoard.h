@@ -88,7 +88,7 @@ private:
 	};
 	UPROPERTY() TObjectPtr<UTexture2D> CitiesAtlas;
 	UPROPERTY() TObjectPtr<UTexture2D> IconsAtlas;
-	bool bPanel = false;
+	bool bPanel = false, bManage = false;
 	UPROPERTY() TObjectPtr<UTexture2D> MiniTerrain;
 	bool bMiniDrag = false;
 	void Minimap();
@@ -103,6 +103,7 @@ private:
 	const EW::Frontier::FColumn* SelectedColumn() const;
 	void SelectionFrame(FVector2D Center, float HalfW, float HalfH, bool Hover);
 	void HeroPanel(float X, float W);
+	void OrdersPanel(float X,float W);
 	void EnemyPanel(float X, float W, int32 City);
 	void ColumnPanel(float X, float W, const EW::Frontier::FColumn& Group);
 	void Section(float X, float W, float Y, const TCHAR* Name);

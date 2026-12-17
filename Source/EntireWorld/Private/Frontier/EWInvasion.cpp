@@ -3,42 +3,6 @@
 
 namespace EW::Frontier
 {
-// EW: DP-FRONTIERSPLIT
-bool FMatch::Allocate(int32 To,int32 Share)
-{
-	auto& C = Cities[Selected];
-	if (!C.Friendly || !Cities.IsValidIndex(To) || !Adjacent(Selected,To) || !Territory.Known(Cities[To].At)) return false;
-	const int Old = C.Shares.FindRef(To);
-	if (Share<0 || Share>Old+C.Reserve() || Share==Old) return false;
-	if (Share) C.Shares.Add(To,Share);
-	else C.Shares.Remove(To);
-	C.Credit.Reset();
-	return true;
-}
-
-// EW: DP-FRONTIERSPLIT
-void FMatch::Produce(int32 From,int32 Count)
-{
-	auto& C = Cities[From];
-	if (C.Shares.IsEmpty()) { C.Guard+=Count; return; }
-	// Smooth weighted round robin. Only newly produced soldiers are assigned.
-	while (Count-- > 0)
-	{
-		int Winner = From, Best = MIN_int32;
-		for (int I=0; I<Cities.Num(); ++I)
-		{
-			const int Weight = I==From ? C.Reserve() : C.Shares.FindRef(I);
-			if (!Weight) continue;
-			int& Score = C.Credit.FindOrAdd(I);
-			Score+=Weight;
-			if (Score>Best) { Best=Score; Winner=I; }
-		}
-		C.Credit[Winner]-=10;
-		if (Winner==From) ++C.Guard;
-		else Launch(From,Winner,1,true);
-	}
-}
-
 // EW: DP-MARCH
 void FMatch::PlanWave()
 {
@@ -107,12 +71,13 @@ void FMatch::OnConquest(int32 City)
 {
 	bFrontsChanged=true;
 	auto& C=Cities[City];
-	C.Shares.Reset();
-	C.Credit.Reset();
+	C.Repeat.Reset();
+	C.RecruitCredit = 0;
 	if (!C.Friendly)
 	{
 		// A supply order must not silently turn into an attack after the destination falls.
-		for (auto& Other : Cities) if (Other.Shares.Remove(City)) Other.Credit.Reset();
+		for (auto& Other : Cities)
+			if (Other.Repeat.IsSet() && Other.Repeat->Destination==City) Other.Repeat.Reset();
 		return;
 	}
 	int Gathered=0;

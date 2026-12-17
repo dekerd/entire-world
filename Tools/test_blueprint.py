@@ -31,8 +31,8 @@ class Blueprint(unittest.TestCase):
     def test_readonly_cannot_dispatch(self):
         self.reject("frontier.rs", "Dispatch [User MayWrite]", "Dispatch [User ReadOnly]", "EFFECT")
 
-    def test_readonly_cannot_allocate(self):
-        self.reject("frontier.rs", "Allocate [User MayWrite]", "Allocate [User ReadOnly]", "EFFECT")
+    def test_readonly_cannot_repeat(self):
+        self.reject("frontier.rs", " Repeat [User MayWrite]", " Repeat [User ReadOnly]", "EFFECT")
 
     def test_lifecycle_not_clickable(self):
         self.reject("frontier.rs", "Restart => RestartMatch", "Restart => BeginMatch", "SCREEN")

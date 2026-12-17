@@ -11,7 +11,7 @@ namespace ga_Frontier { struct CampaignState; }
 namespace EW::Frontier
 {
 enum class EPhase : uint8 { Ready, Playing, Paused, Won, Lost };
-enum class EOrder : uint8 { Pick, Target, Adjust, Dispatch, Cancel, Hold, Resume, Grow, Wall, Train, School, Travel, Pace, Restart, Help, Close, InspectHero, InspectColumn, InspectEnemy, PrepareFrom, Less, More, Watch };
+enum class EOrder : uint8 { Pick, Target, Adjust, Dispatch, Hold, Resume, Grow, Wall, Train, School, Travel, Pace, Restart, Help, Close, InspectHero, InspectColumn, InspectEnemy, PrepareFrom, Repeat, StopRepeat, Manage, Watch };
 
 inline constexpr int SoldierHP = 10;
 inline constexpr float StrikePeriod = 1.f;
@@ -29,12 +29,16 @@ struct FRaid
 	ERaidKind Kind = ERaidKind::Unknown;
 };
 
+struct FRepeatOrder
+{
+	int32 Destination, Count;
+};
 struct FCity
 {
 	FVector2D At;
 	FString Name, Unit, Trait;
 	int32 Assault = 0, Armor = 0;
-	float BasePeriod = 4.5f, Speed = 480;
+	float BasePeriod = 1.f, Speed = 480;
 	int32 Guard = 0, Population = 1, Fort = 0, School = -1;
 	float Production = 0;
 	bool Friendly = false;
@@ -43,15 +47,8 @@ struct FCity
 	float Volley = 0;
 	bool Besieged = false;
 	int32 MaxHealth() const { return 60 + Fort*WallHP; }
-	// Destination shares in tenths. The remainder belongs to the garrison.
-	TMap<int32,int32> Shares;
-	TMap<int32,int32> Credit;
-	int32 Reserve() const
-	{
-		int Total=10;
-		for (const auto& Pair : Shares) Total-=Pair.Value;
-		return Total;
-	}
+	float RecruitCredit = 0;
+	TOptional<FRepeatOrder> Repeat;
 };
 struct FColumn
 {
@@ -146,7 +143,7 @@ public:
 	float UntilWave() const;
 	float Time() const { return Elapsed; }
 	int32 Price(EOrder Action) const;
-	float Period(int32 Town) const;
+	float RecruitsPerSecond(int32 Town) const;
 	int32 Income() const;
 	int32 Defense(int32 Town) const;
 	bool Adjacent(int32 A, int32 B) const;
@@ -200,8 +197,12 @@ private:
 	TSet<int32> Scouted;
 	int32 WaveLoss = 0;
 	bool bWatch = false, bFrontsChanged = true;
-	bool Allocate(int32 To,int32 Share);
-	void Produce(int32 From,int32 Count);
+	bool SetRepeat(int32 To,int32 Count);
+	bool ClearRepeat();
+	bool CanRoute(int32 From,int32 To) const;
+	void Send(int32 From,int32 To,int32 Count);
+	void SendReady(int32 From);
+	void Recruit(int32 From);
 	void PlanWave();
 	void RebuildWave();
 	void ScoutWave();
@@ -225,7 +226,7 @@ public:
 		std::function<void(const char*)> ObserveWrite = {});
 	bool Restart(int32 Seed);
 	bool Dispatch(int32 Target,int32 Troops);
-	bool Allocate(int32 Target,int32 Share);
+	bool SetRepeat(int32 Target,int32 Troops);
 	bool Submit(EOrder Action, int32 Index = -1, FVector2D Point = FVector2D::ZeroVector);
 	void Advance(float Delta);
 	const FMatch& View() const { return Match; }

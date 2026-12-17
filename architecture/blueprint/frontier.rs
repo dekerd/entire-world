@@ -6,7 +6,6 @@ pub fn campaign() -> Blueprint {
             CityIndex: Int(0,6);
             TroopCount: Int(1,2147483647);
             Doctrine: Int(0,3);
-            Tenths: Int(0,10);
             Pace: Int(0,2);
             Coordinate: Real(-1.0e15,1.0e15);
             Seconds: Real(0.0,3.403e38);
@@ -17,13 +16,12 @@ pub fn campaign() -> Blueprint {
             CityTarget { index:CityIndex }
             MarchOrder { index:CityIndex, troops:TroopCount }
             MarchControl { id:I32, halted:Bool }
-            Deployment { destination:CityIndex, share:Tenths }
             SchoolChoice { school:Doctrine }
             SpeedChoice { rate:Pace }
             Destination { x:Coordinate, y:Coordinate }
             Frame { delta:Seconds }
             OrderResult { accepted:Bool }
-            CampaignState { occupied:I32, selected:CityIndex, attack:I32, income:I32, time:Seconds, reserve:Tenths, watch:Bool }
+            CampaignState { occupied:I32, selected:CityIndex, attack:I32, income:I32, time:Seconds, garrison:I32, batch:I32, watch:Bool }
         }
         engines {
             Campaign [owns CampaignState] {
@@ -35,7 +33,8 @@ pub fn campaign() -> Blueprint {
                 SetMarchHalt(MarchControl)->OrderResult [Write];
                 IncreasePopulation()->OrderResult [Write];
                 Fortify()->OrderResult [Write];
-                AssignProduction(Deployment)->OrderResult [Write];
+                SetRepeat(MarchOrder)->OrderResult [Write];
+                ClearRepeat()->OrderResult [Write];
                 EstablishWatch()->OrderResult [Write];
                 Recruit()->OrderResult [Write];
                 Adopt(SchoolChoice)->OrderResult [Write];
@@ -53,7 +52,8 @@ pub fn campaign() -> Blueprint {
             Hold [User MayWrite] via SetMarchHalt;
             Grow [User MayWrite] via IncreasePopulation;
             Wall [User MayWrite] via Fortify;
-            Allocate [User MayWrite] via AssignProduction;
+            Repeat [User MayWrite] via SetRepeat;
+            StopRepeat [User MayWrite] via ClearRepeat;
             Recon [User MayWrite] via EstablishWatch;
             Train [User MayWrite] via Recruit;
             ChooseSchool [User MayWrite] via Adopt;
@@ -62,7 +62,7 @@ pub fn campaign() -> Blueprint {
         }
         groups {
             Session [BeginMatch, RestartMatch, Simulate, Observe, SetPace];
-            Front [Pick, Dispatch, Hold, Allocate, Recon];
+            Front [Pick, Dispatch, Hold, Repeat, StopRepeat, Recon];
             Growth [Grow, Wall, ChooseSchool];
             Hero [Train, MoveHero];
         }
@@ -74,7 +74,8 @@ pub fn campaign() -> Blueprint {
                 MarchToggle => Hold;
                 Population => Grow;
                 Rampart => Wall;
-                Split => Allocate;
+                AutoRoute => Repeat;
+                CancelRoute => StopRepeat;
                 Watchtower => Recon;
                 Retinue => Train;
                 School => ChooseSchool;

@@ -24,7 +24,7 @@ fn main() {
     .unwrap();
     fs::write(
         out.join("frontier.impact.txt"),
-        flow.impact("Frontier.Allocate.in"),
+        flow.impact("Frontier.Repeat.in"),
     )
     .unwrap();
     let mut summary = String::new();

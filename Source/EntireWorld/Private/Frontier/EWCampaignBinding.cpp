@@ -45,7 +45,8 @@ public:
 			CampaignState::Arg_selected{CityIndex::parse(Match.Selected)},
 			CampaignState::Arg_attack{Match.Incoming()},CampaignState::Arg_income{Match.Income()},
 			CampaignState::Arg_time{Seconds::parse(Match.Elapsed)},
-			CampaignState::Arg_reserve{Tenths::parse(Match.Cities[Match.Selected].Reserve())},
+			CampaignState::Arg_garrison{Match.Cities[Match.Selected].Guard},
+			CampaignState::Arg_batch{Match.Cities[Match.Selected].Repeat.IsSet() ? Match.Cities[Match.Selected].Repeat->Count : 0},
 			CampaignState::Arg_watch{Match.HasWatch()});
 	}
 
@@ -99,10 +100,11 @@ public:
 		});
 	}
 
-	OrderResult AssignProduction(const Deployment& Input) override
+	OrderResult SetRepeat(const MarchOrder& Input) override
 	{
-		return Play([&]{ return Match.Allocate(int32(Input.destination.value()),int32(Input.share.value())); });
+		return Play([&]{ return Match.SetRepeat(int32(Input.index.value()),int32(Input.troops.value())); });
 	}
+	OrderResult ClearRepeat() override { return Play([&]{ return Match.ClearRepeat(); }); }
 	OrderResult EstablishWatch() override { return Play([&]{ return Match.Buy(EOrder::Watch,-1); }); }
 	OrderResult IncreasePopulation() override { return Play([&]{ return Match.Buy(EOrder::Grow,-1); }); }
 	OrderResult Fortify() override { return Play([&]{ return Match.Buy(EOrder::Wall,-1); }); }
@@ -164,13 +166,13 @@ bool FSession::Dispatch(int32 Target,int32 Troops)
 	}
 }
 
-bool FSession::Allocate(int32 Target,int32 Share)
+bool FSession::SetRepeat(int32 Target,int32 Troops)
 {
 	if (!Bindings) return false;
 	try
 	{
-		return Bindings->Deck.Split(Deployment(Deployment::Arg_destination{CityIndex::parse(Target)},
-			Deployment::Arg_share{Tenths::parse(Share)})).accepted;
+		return Bindings->Deck.AutoRoute(MarchOrder(MarchOrder::Arg_index{CityIndex::parse(Target)},
+			MarchOrder::Arg_troops{TroopCount::parse(Troops)})).accepted;
 	}
 	catch (const std::range_error&) { return false; }
 }
@@ -187,6 +189,7 @@ bool FSession::Submit(EOrder Action, int32 Index, FVector2D Point)
 		case EOrder::Hold:
 		case EOrder::Resume: return Deck.MarchToggle(MarchControl(MarchControl::Arg_id{Index},
 			MarchControl::Arg_halted{Action==EOrder::Hold})).accepted;
+		case EOrder::StopRepeat: return Deck.CancelRoute().accepted;
 		case EOrder::Grow: return Deck.Population().accepted;
 		case EOrder::Watch: return Deck.Watchtower().accepted;
 		case EOrder::Wall: return Deck.Rampart().accepted;
