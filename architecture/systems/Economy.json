@@ -33,6 +33,12 @@
       "implementation": [
         "EntireWorld/Public/EW/Economy/EWPlayerState.h",
         "EntireWorld/Private/Economy/EWPlayerState.cpp#AEWPlayerState::TryPurchase"
+      ],
+      "actions": [
+        "Run.Stock",
+        "Run.Deposit",
+        "Run.SettleGold",
+        "Run.RefreshGold"
       ]
     }
   ]

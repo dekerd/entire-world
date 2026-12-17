@@ -19,6 +19,23 @@ class Design(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, message):
             a.validate(self.view["goals"], self.systems, a.read_json(a.ARCH / "planned.json"), self.source)
 
+    def test_runtime_dispatch(self):
+        view = {"rows": [{"actions": ["Frontier.Dispatch"]}]}
+        a.attach_contracts(view, "[Frontier]\nFR Dispatch -> SetRoute(Campaign)",
+                           "Program Frontier\nFR [User MayWrite] via Dispatch(CityTarget) -> RouteDecision uses SetRoute\n"
+                           "Screen CommandDeck.Route -> Dispatch")
+        a.contract_sources(view, self.source)
+        self.assertEqual(view["rows"][0]["routes"], ["CommandDeck.Route → Frontier.Dispatch → SetRoute(Campaign)"])
+        self.assertEqual(view["rows"][0]["runtimeRefs"][0]["symbol"], "FCampaignEngine::SetRoute")
+        self.source["duplicate.cpp"] = "class Replica final : public Engine_Campaign {\n};"
+        with self.assertRaisesRegex(ValueError, "multiple runtime implementations"):
+            a.contract_sources(view, self.source)
+
+    def test_missing_runtime_action(self):
+        with self.assertRaisesRegex(ValueError, "unmapped actions"):
+            a.attach_contracts({"rows":[]}, "[Run]\nFR Pay -> Debit(Treasury)",
+                               "Program Run\nFR [User MayWrite] via Pay(Portfolio) -> Receipt uses Debit")
+
     def test_unmapped_file(self):
         self.source["unassigned.cpp"] = ""
         self.reject("unmapped source")

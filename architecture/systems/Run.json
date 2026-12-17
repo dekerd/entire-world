@@ -38,6 +38,10 @@
         "EntireWorld/Public/EW/Run/EWRunStateSubsystem.h",
         "EntireWorld/Private/Run/EWRunDataBlueprintLibrary.cpp",
         "EntireWorld/Public/EW/Run/EWRunDataBlueprintLibrary.h"
+      ],
+      "actions": [
+        "Run.LoadInventory",
+        "Run.Assign"
       ]
     },
     {
@@ -62,6 +66,10 @@
         "EntireWorld/Private/Run/EWRunEconomy.cpp#UEWRunStateSubsystem::TrySpendResources",
         "EntireWorld/Public/EW/Run/EWSettlement.h",
         "EntireWorld/Private/Run/EWRunEconomy.cpp#UEWRunStateSubsystem::TryPurchase"
+      ],
+      "actions": [
+        "Run.Quote",
+        "Run.Pay"
       ]
     },
     {
@@ -100,6 +108,9 @@
         "EntireWorld/Private/Run/EWRunBattle.cpp#UEWRunStateSubsystem::ApplyLastBattleResultToRunState",
         "EntireWorld/Public/EW/Run/EWSettlement.h",
         "EntireWorld/Private/Run/EWRunBattle.cpp#UEWRunStateSubsystem::SetLastBattleResult"
+      ],
+      "actions": [
+        "Run.Grant"
       ]
     },
     {
@@ -118,6 +129,13 @@
       },
       "implementation": [
         "EntireWorld/Private/Run/EWRunWaves.cpp#UEWRunStateSubsystem::ConsumeWaveTime"
+      ],
+      "actions": [
+        "Run.Clock",
+        "Run.LoadWave",
+        "Run.NextWave",
+        "Run.PlanWave",
+        "Run.Countdown"
       ]
     }
   ]

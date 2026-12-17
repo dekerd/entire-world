@@ -264,14 +264,114 @@ def load():
     return view
 
 
+def cpp_endpoints(files):
+    """Index concrete implementations of the generated engine and port interfaces."""
+    roles = {}
+    methods = defaultdict(list)
+    declaration = re.compile(
+        r"\b(?:class|struct)\s+(\w+)\s+final\s*:\s*public\s+(?:ga_\w+::)?(Engine|Adapter)_(\w+)\s*\{")
+    method = re.compile(
+        r"(?m)^[ \t]*(?:[\w:<>,*&]+[ \t]+)+(?:(\w+)::)?(\w+)"
+        r"\s*\([^;{}]*\)\s*(?:const\s*)?(override\s*)?\{")
+    for path, source in files.items():
+        if not path.endswith((".cpp", ".h")):
+            continue
+        code = without_comments(source)
+        if not (declaration.search(code) or "::" in code):
+            continue
+        scopes = []
+        for cls in declaration.finditer(code):
+            name, role, key = cls.groups()
+            require(key not in roles, f"multiple runtime implementations: {key}")
+            roles[key] = (name, role)
+            end = re.search(r"(?m)^};", code[cls.end():])
+            require(end, f"unclosed runtime class: {path}/{name}")
+            scopes.append((cls.end(), cls.end()+end.start(), name))
+        for member in method.finditer(code):
+            owner, symbol, override = member.groups()
+            if not owner and override:
+                owner = next((name for lo, hi, name in scopes if lo <= member.start() < hi), None)
+            if owner:
+                methods[owner, symbol].append(dict(path=path, symbol=f"{owner}::{symbol}",
+                                                  line=code.count("\n", 0, member.start())+1))
+    return roles, methods
+
+
+def contract_sources(view, files):
+    roles, methods = cpp_endpoints(files)
+    for row in view["rows"]:
+        refs = {}
+        for route in row["routes"]:
+            for op, role in re.findall(r"(\w+)\((\w+)(?:, (?:Read|Write))?\)", route.split(" → ")[-1]):
+                # Port implementations are named after the call, engines after the owner.
+                name = role if role in roles else op
+                require(name in roles, f"missing runtime implementation: {route}")
+                owner, kind = roles[name]
+                matches = methods[owner, "run" if kind == "Adapter" else op]
+                require(len(matches) == 1, f"missing or ambiguous operation: {owner}.{op}")
+                ref = matches[0]
+                refs[ref["symbol"]] = ref
+        row["runtimeRefs"] = list(refs.values())
+
+
+def attach_contracts(view, summary, structure):
+    """Join generated paths to design decisions. Multiple decisions can share an action."""
+    calls = defaultdict(list)
+    screens = defaultdict(list)
+    triggers = {}
+    program = None
+    for line in summary.splitlines():
+        if line.startswith("["):
+            program = line.strip("[]")
+        elif line.startswith("FR "):
+            action, path = line[3:].split(" -> ", 1)
+            calls[f"{program}.{action}"].append(path)
+
+    for raw in structure.splitlines():
+        line = raw.strip()
+        if line.startswith("Program "):
+            program = line.split()[1]
+        elif line.startswith("Screen "):
+            component, action = line[7:].split(" -> ")
+            screens[f"{program}.{action}"].append(component)
+        elif match := re.match(r"FR \[([^]]+)\] (?:via |using )?(\w+)\(", line):
+            triggers[f"{program}.{match[2]}"] = match[1]
+
+    declared = {key for row in view["rows"] for key in row.get("actions", [])}
+    require(calls and set(calls) == set(triggers), "generated action metadata mismatch")
+    require(declared == set(calls),
+            f"unmapped actions: {sorted(set(calls)-declared)}, unknown: {sorted(declared-set(calls))}")
+    view["actionCount"] = len(declared)
+    for row in view["rows"]:
+        paths = []
+        for key in row.get("actions", []):
+            for start in screens[key] or [triggers[key]]:
+                for path in calls[key]:
+                    paths.append(f"{start} → {key} → {path}")
+        row["routes"] = paths
+
+
+def generate_contracts(view):
+    subprocess.run(["cargo", "--config", "net.git-fetch-with-cli=true", "run", "--locked",
+                    "--manifest-path", str(ARCH / "Cargo.toml"), "--", "generate"], cwd=ROOT, check=True)
+    generated = ROOT / "Intermediate" / "Blueprint"
+    attach_contracts(view, (generated / "summary.txt").read_text(encoding="utf8"),
+                     (generated / "architecture.txt").read_text(encoding="utf8"))
+    contract_sources(view, source_files())
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--trace", help="FR, DP, system, symbol or source path")
     parser.add_argument("--impact", help="show decisions affected by a requirement, symbol or source")
     parser.add_argument("--html", type=Path, help="write an offline explorer")
     parser.add_argument("--tag", help="check a release tag against ProjectVersion")
+    parser.add_argument("--contracts", action="store_true", help="generate and join General Architecture runtime contracts")
     args = parser.parse_args()
     view = load()
+    if args.contracts:
+        generate_contracts(view)
+        print(f'{view["actionCount"]} General Architecture actions linked')
     version = view["version"]
     if args.tag:
         require(args.tag == "v" + version, f"tag must be v{version}")
@@ -282,12 +382,14 @@ def main():
         needle = (args.impact or args.trace).casefold()
         results = [row for row in view["rows"] if needle in json.dumps(
             [row["fr"], row["dp"], row["parent"], row["system"], row["requirement"],
-             row["choice"], row.get("implementation", []), row.get("tests", [])], ensure_ascii=False).casefold()]
+             row["choice"], row.get("actions", []), row.get("routes", []), row.get("runtimeRefs", []), row.get("implementation", []), row.get("tests", [])], ensure_ascii=False).casefold()]
         exact = [r for r in results if needle in (r["fr"].casefold(), r["dp"].casefold())]
         results = exact or results
         require(results, f"no results: {needle}")
         for r in results:
             print(r["fr"], r["requirement"], "→", r["dp"], r["choice"], "→", r["system"] or "계획")
+            for path in r.get("routes") or r.get("actions", []):
+                print(" ", path)
             related = [row["dp"] for row in view["rows"] if row["dp"] in r.get("related", [])
                        or r["dp"] in row.get("related", [])]
             if related:
@@ -302,10 +404,12 @@ def main():
                     tests = {t for row in view["rows"] if row["dp"] in affected for t in row.get("tests", [])}
                     print("  Tests:", ", ".join(sorted(tests)) or "-")
                     continue
-            for ref in r["refs"]:
+            for ref in r.get("runtimeRefs", []) + r["refs"]:
                 print(" ", ref["path"], ref["line"], ref["symbol"])
     if args.html:
         view["commit"] = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
+        if args.contracts:
+            view["sourceRoot"] = (ROOT / "Source").as_uri() + "/"
         template = (ARCH / "explorer.html").read_text(encoding="utf-8")
         data = json.dumps(view, ensure_ascii=False).replace("<", r"\u003c")
         args.html.parent.mkdir(parents=True, exist_ok=True)

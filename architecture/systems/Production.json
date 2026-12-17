@@ -36,6 +36,9 @@
         "EntireWorld/Private/Production/EWHabitatData.cpp",
         "EntireWorld/Public/EW/Production/EWHabitatData.h",
         "EntireWorld/Public/EW/Production/EWProductionRules.h#Cooldown"
+      ],
+      "actions": [
+        "Frontier.Grow"
       ]
     },
     {

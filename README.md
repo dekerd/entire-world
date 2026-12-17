@@ -23,10 +23,11 @@ UE 에디터에서 `/Game/Levels/Frontier`를 열고 **Play**를 누른다. 기�
 
 ## 설계도 열기
 
-저장소 루트에서 Python 3.10 이상으로 실행한다. 별도 Python 패키지는 필요 없다.
+[General Architecture v0.11.0](https://github.com/dekerd/general-architecture/tree/v0.11.0)에서 생성하는 C++ 계약을 사용한다. 저장소 루트에서 Python 3.10 이상으로 실행한다. `--contracts`는 Rust stable, Cargo와 비공개 라이브러리 읽기 권한이 필요하다. 이 옵션을 사용하면 화면에서 실제 C++ 함수까지 이어지는 경로와 로컬 파일 링크를 포함한다. 공개 소스의 FR·DP 색인만 보려면 옵션을 생략한다.
 
 ```powershell
-python -X utf8 Tools/architecture.py --html Saved/Architecture.html
+python -X utf8 Tools/architecture.py --contracts --html Saved/Architecture.html
+python -X utf8 Tools/architecture.py --contracts --trace CommandDeck.Route
 python -X utf8 Tools/architecture.py --trace FR-POPULATION
 python -X utf8 Tools/architecture.py --trace EWRunBattle.cpp
 python -X utf8 Tools/architecture.py --impact FR-BUILD
@@ -36,9 +37,12 @@ python -X utf8 Tools/architecture.py --impact FR-BUILD
 
 ## 빌드
 
+Win64 에디터와 게임 빌드는 `EntireWorld.uproject`의 PreBuildSteps에서 Cargo로 설계도를 검증하고 `Intermediate/Blueprint`에 헤더를 만든다. Git 인증은 개발 PC의 자격 증명 관리자를 사용한다. 첫 빌드 전에 아래 생성 명령으로 접근을 확인할 수 있다. `StartMap`과 `Frontier` 자동화 테스트는 Node.js 24로 공통 라이브러리의 실행 사례 검사기를 호출한다. 완성된 게임은 Rust나 Node.js를 실행하지 않는다.
+
 프로젝트 파일의 엔진 연결 버전과 일치하는 UE, Windows SDK, 해당 엔진이 지원하는 MSVC를 사용한다. PowerShell 7에서 아래 명령으로 프로젝트 파일, 에디터와 Win64 Development 실행 파일을 만든다.
 
 ```powershell
+cargo --config net.git-fetch-with-cli=true run --locked --manifest-path architecture/Cargo.toml -- generate
 ./Tools/Build.ps1 ProjectFiles
 ./Tools/Build.ps1 Editor
 ./Tools/Build.ps1 Game

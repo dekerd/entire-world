@@ -39,6 +39,12 @@
         "EntireWorld/Public/EW/Frontier/EWCampaign.h",
         "EntireWorld/Private/Frontier/EWFrontierBoard.cpp",
         "EntireWorld/Public/EW/Frontier/EWFrontierBoard.h"
+      ],
+      "actions": [
+        "Frontier.BeginMatch",
+        "Frontier.RestartMatch",
+        "Frontier.Wall",
+        "Frontier.Train"
       ]
     },
     {
@@ -56,6 +62,11 @@
       },
       "implementation": [
         "EntireWorld/Private/Frontier/EWFrontierHUD.cpp#AEWFrontierHUD::DrawHUD"
+      ],
+      "actions": [
+        "Frontier.Observe",
+        "Frontier.Pick",
+        "Frontier.SetPace"
       ]
     },
     {
@@ -79,6 +90,10 @@
       },
       "implementation": [
         "EntireWorld/Private/Frontier/EWCampaign.cpp#FMatch::Dispatch"
+      ],
+      "actions": [
+        "Frontier.Dispatch",
+        "Frontier.Hold"
       ]
     },
     {
@@ -103,6 +118,9 @@
       },
       "implementation": [
         "EntireWorld/Private/Frontier/EWFronts.cpp#FMatch::Step"
+      ],
+      "actions": [
+        "Frontier.Simulate"
       ]
     },
     {
@@ -126,6 +144,9 @@
       },
       "implementation": [
         "EntireWorld/Private/Frontier/EWCampaign.cpp#FMatch::Buy"
+      ],
+      "actions": [
+        "Frontier.ChooseSchool"
       ]
     },
     {
@@ -148,6 +169,9 @@
       },
       "implementation": [
         "EntireWorld/Private/Frontier/EWFronts.cpp#FMatch::PlanWave"
+      ],
+      "actions": [
+        "Frontier.Simulate"
       ]
     },
     {
@@ -170,6 +194,9 @@
       },
       "implementation": [
         "EntireWorld/Private/Frontier/EWFronts.cpp#FMatch::Fall"
+      ],
+      "actions": [
+        "Frontier.MoveHero"
       ]
     }
   ]

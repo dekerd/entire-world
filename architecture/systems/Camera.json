@@ -36,6 +36,10 @@
       ],
       "related": [
         "DP-SELECT"
+      ],
+      "actions": [
+        "World.Pan",
+        "World.Zoom"
       ]
     }
   ]
