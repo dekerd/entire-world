@@ -259,7 +259,8 @@ void AEWFrontierController::PlayerTick(float DeltaSeconds)
 	FIntPoint Size;
 	GetViewportSize(Size.X,Size.Y);
 	const auto* Hud = Cast<AEWFrontierHUD>(GetHUD());
-	const bool bPanel = Hud && Hud->PanelOpen();
+	const bool bSide = Hud && Hud->SideOpen();
+	const bool bCity = Hud && Hud->CityOpen();
 	auto* Camera = Cast<ACameraActor>(GetViewTarget());
 	if (Size.Y<=0 || !PlayerCameraManager || !Camera || !Board.IsValid()) return;
 	const auto& M = Board->Session.View();
@@ -313,7 +314,7 @@ void AEWFrontierController::PlayerTick(float DeltaSeconds)
 	if (bFollow)
 	{
 		const FVector2D Gap = FGlobe::Near(Hero.At,Center.X)-Center;
-		const FVector2D Rest(FMath::Clamp(Gap.X,-2600.,bPanel ? 1050. : 2600.),FMath::Clamp(Gap.Y,-1600.,1750.));
+		const FVector2D Rest(FMath::Clamp(Gap.X,-2600.,bSide ? 1050. : 2600.),FMath::Clamp(Gap.Y,-1600.,bCity ? 1000. : 1750.));
 		Center += (Gap-Rest)*FMath::Min(1.f,DeltaSeconds*8.f);
 	}
 	Center = FGlobe::Canonical(Center);

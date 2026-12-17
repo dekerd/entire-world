@@ -76,7 +76,10 @@ class ENTIREWORLD_API AEWFrontierHUD : public AHUD
 public:
 	AEWFrontierHUD();
 	static constexpr float PanelX = 1224.f;
-	bool PanelOpen() const { return bPanel; }
+	static constexpr float CityTop = 638.f;
+	static constexpr float CityLeft = 314.f;
+	bool CityOpen() const { return bPanel && (Subject==ESubject::City || Subject==ESubject::EnemyCity); }
+	bool SideOpen() const { return bPanel && !CityOpen(); }
 	bool ShowingHelp() const { return bHelp; }
 	virtual void DrawHUD() override;
 	void Command(FKey Key, TOptional<FVector2D> Pointer = {});
@@ -105,6 +108,7 @@ private:
 	void SelectionFrame(FVector2D Center, float HalfW, float HalfH, bool Hover);
 	void HeroPanel(float X, float W);
 	void OrdersPanel(float X,float W);
+	void ManagePanel(float X, float W);
 	void EnemyPanel(float X, float W, int32 City);
 	void ColumnPanel(float X, float W, const EW::Frontier::FColumn& Group);
 	void Section(float X, float W, float Y, const TCHAR* Name);

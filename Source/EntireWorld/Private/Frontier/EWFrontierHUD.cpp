@@ -682,7 +682,7 @@ void AEWFrontierHUD::Banner()
 {
 	const auto& M = Board->Session.View();
 	const auto Status = Board->Session.Status();
-	const float Right = bPanel ? PanelX : 1600;
+	const float Right = SideOpen() ? PanelX : 1600;
 	Chrome.Emplace(FVector2D(0,0),FVector2D(517,66));
 	Chrome.Emplace(FVector2D(16,66),FVector2D(298,108));
 	Plate(16,12,495,48,Base,Gold,13);
@@ -797,8 +797,9 @@ void AEWFrontierHUD::Minimap()
 		const FVector P = Origin - Ray*(Origin.Z/Ray.Z);
 		return FVector2D(P.Y,-P.X);
 	};
-	const float Right=bPanel ? PanelX : 1600;
-	const FVector2D View[] = {Corner(0,0),Corner(Right,0),Corner(Right,900),Corner(0,900)};
+	const float Right=SideOpen() ? PanelX : 1600;
+	const float Bottom=CityOpen() ? CityTop : 900;
+	const FVector2D View[] = {Corner(0,0),Corner(Right,0),Corner(Right,Bottom),Corner(0,Bottom)};
 	for (int I=0; I<4; ++I) Segment(View[I],View[(I+1)%4],Paper,1.6f);
 	for (const auto& Camp : M.Camps())
 		if (M.Map().Known(Camp.At) && (!Camp.Taken || Camp.LostGear))
@@ -953,41 +954,45 @@ void AEWFrontierHUD::EnemyPanel(float X, float W, int32 City)
 {
 	const auto& M = Board->Session.View();
 	const auto& C = M.Towns()[City];
-	Section(X,W,258,TEXT("방어 전력"));
-	Stat(X,W,307,12,TEXT("수비대"),Num(C.Guard)+TEXT("명"));
-	Stat(X,W,356,11,TEXT("수비대 체력"),Num(C.Guard*SoldierHP-C.Wounds)+TEXT(" / ")+Num(C.Guard*SoldierHP));
-	Stat(X,W,405,14,TEXT("초당 반격 피해"),Num(M.CounterDamage(City)));
-	Section(X,W,468,TEXT("점령 보상"));
-	Plate(X,499,W,91,Paper,Border);
-	Icon(City==1 ? 13 : 15,X+33,544,44);
-	Label(X+66,527,C.Unit,20,Teal);
-	Label(X+66,562,C.Trait,16,Muted);
-	Icon(8,X+W-87,544,28);
-	Label(X+W-66,544,TEXT("+")+Num(M.CaptureGold)+TEXT(" G"),17,Dark);
-	Section(X,W,635,TEXT("출정 준비"));
+	Section(X,290,674,TEXT("방어 전력"));
+	Stat(X,290,731,11,TEXT("수비대 체력"),Num(C.Guard*SoldierHP-C.Wounds)+TEXT(" / ")+Num(C.Guard*SoldierHP));
+	Stat(X,290,781,14,TEXT("초당 반격 피해"),Num(M.CounterDamage(City)));
 	const int Gathered = M.Assembly(City);
-	Plate(X+162,615,W-162,40,Paper,Border);
-	Label(X+251,635,Gathered<0 ? TEXT("집결 미확인") : TEXT("적군 집결  ")+Num(Gathered)+TEXT("명"),17,Gathered>0 ? Red : Muted,1);
+	Stat(X,290,831,12,TEXT("적군 집결"),Gathered<0 ? TEXT("미확인") : Num(Gathered)+TEXT("명"));
+
+	const float Reward=X+322;
+	Section(Reward,261,674,TEXT("점령 보상"));
+	Plate(Reward,710,261,148,Paper,Border);
+	Icon(City==1 ? 13 : 15,Reward+36,756,45);
+	Label(Reward+73,739,C.Unit,20,Teal);
+	Label(Reward+73,773,C.Trait,16,Muted);
+	Icon(8,Reward+36,821,29);
+	Label(Reward+73,821,TEXT("+")+Num(M.CaptureGold)+TEXT(" G"),18,Dark);
+
+	X+=615;
+	W-=615;
+	Section(X,W-58,674,TEXT("출정 준비"));
 	TArray<int32> Origins;
 	for (int I=0; I<M.Towns().Num(); ++I)
 		if (M.Towns()[I].Friendly && M.Adjacent(I,City)) Origins.Add(I);
 	if (Origins.IsEmpty())
 	{
-		Label(X+W/2,703,TEXT("연결된 아군 도시 없음"),17,Muted,1);
+		Label(X+W/2,779,TEXT("연결된 아군 도시 없음"),17,Muted,1);
 		return;
 	}
-	const float Step = FMath::Min(61.f,214.f/Origins.Num());
+	const int Cols=Origins.Num()>3 ? 2 : 1;
+	const float Span=(W+8)/Cols;
 	for (int N=0; N<Origins.Num(); ++N)
 	{
 		const int I=Origins[N];
 		const auto& Home = M.Towns()[I];
-		const float Y=663+N*Step, Mid=Y+(Step-5)/2;
-		const bool Hover=Hit(X,Y,W,Step-5,EOrder::PrepareFrom,I,{});
-		Plate(X,Y,W,Step-5,Hover ? Ink(0xffdf9b) : Paper,Border);
-		Icon(9,X+24,Mid,25);
-		Label(X+48,Mid,Home.Name,18,Dark);
-		Label(X+W-98,Mid,TEXT("주둔 ")+Num(Home.Guard)+TEXT("명"),16,Muted,1);
-		Label(X+W-22,Mid,TEXT(">"),19,Teal,1);
+		const float L=X+(N%Cols)*Span, Y=710+(N/Cols)*54;
+		const bool Hover=Hit(L,Y,Span-8,47,EOrder::PrepareFrom,I,{});
+		Plate(L,Y,Span-8,47,Hover ? Ink(0xffdf9b) : Paper,Border);
+		if (Cols==1) Icon(9,L+24,Y+23,25);
+		Label(L+(Cols==1 ? 48 : 12),Y+23,Home.Name,18,Dark);
+		Label(L+Span-(Cols==1 ? 106 : 47),Y+23,(Cols==1 ? TEXT("주둔 ") : TEXT(""))+Num(Home.Guard)+TEXT("명"),16,Muted,1);
+		if (Cols==1) Label(L+Span-30,Y+23,TEXT(">"),19,Teal,1);
 	}
 }
 
@@ -996,21 +1001,13 @@ void AEWFrontierHUD::OrdersPanel(float X,float W)
 	const auto& M = Board->Session.View();
 	const int Sel = M.Chosen();
 	const auto& C = M.Towns()[Sel];
-	Icon(Sel==1 ? 13 : 15,X+22,327,42);
-	Label(X+54,308,C.Unit+TEXT(" 주둔"),16,Muted);
-	Label(X+54,341,Num(C.Guard)+TEXT("명"),31,Teal);
-	Label(X+W-65,338,FString::Printf(TEXT("+%.1f명 / 초"),M.RecruitsPerSecond(Sel)),17,Dark,1);
-	Rect(X,366,W,6,Ink(0xd2c1a2));
-	Rect(X,366,W*C.Production,6,Teal);
-
-	Section(X,W,404,TEXT("출정 방향"));
 	TArray<int32> Routes;
 	for (int I=0; I<M.Towns().Num(); ++I)
 		if (M.Adjacent(Sel,I) && M.Map().Known(M.Towns()[I].At)) Routes.Add(I);
 	if (Routes.IsEmpty())
 	{
-		Icon(9,X+W/2,521,54);
-		Label(X+W/2,579,TEXT("연결된 도시 없음"),21,Muted,1);
+		Section(X,W,731,TEXT("출정 방향"));
+		Label(X+W/2,803,TEXT("연결된 도시 없음"),21,Muted,1);
 		return;
 	}
 	if (Draft.Source!=Sel)
@@ -1018,118 +1015,149 @@ void AEWFrontierHUD::OrdersPanel(float X,float W)
 		Draft = C.Repeat.IsSet() ? FDispatchDraft{Sel,C.Repeat->Destination,C.Repeat->Count}
 			: FDispatchDraft{Sel,Routes[0],FMath::Max(1,C.Guard/2)};
 	}
+	Section(X,305,731,TEXT("출정 방향"));
 	const int Cols=Routes.Num()>3 ? 2 : 1;
-	const float Span = (W+8)/Cols;
+	const float Span = (305.f+8)/Cols;
 	for (int N=0; N<Routes.Num(); ++N)
 	{
 		const int I=Routes[N];
 		const auto& Other=M.Towns()[I];
-		const float L=X+(N%Cols)*Span, Y=428+(N/Cols)*48;
+		const float L=X+(N%Cols)*Span, Y=753+(N/Cols)*40;
 		const bool Selected = I==Draft.Destination;
-		const bool Hover = Hit(L,Y,Span-8,42,EOrder::Target,I,{});
-		Plate(L,Y,Span-8,42,Selected ? Teal : Hover ? Ink(0xffdf9b) : Paper,Selected ? Teal : Border);
-		Icon(Other.Friendly ? 12 : 14,L+21,Y+21,24);
-		Label(L+42,Y+21,Other.Name,18,Selected ? Paper : Dark);
-		if (Cols==1) Label(L+Span-50,Y+21,Other.Friendly ? TEXT("지원") : TEXT("공격"),16,Selected ? Paper : Muted,1);
+		const bool Hover = Hit(L,Y,Span-8,35,EOrder::Target,I,{});
+		Plate(L,Y,Span-8,35,Selected ? Teal : Hover ? Ink(0xffdf9b) : Paper,Selected ? Teal : Border);
+		Icon(Other.Friendly ? 12 : 14,L+21,Y+17,24);
+		Label(L+42,Y+17,Other.Name,18,Selected ? Paper : Dark);
+		if (Cols==1) Label(L+Span-50,Y+17,Other.Friendly ? TEXT("지원") : TEXT("공격"),16,Selected ? Paper : Muted,1);
 	}
-	Section(X,W,596,TEXT("출정 인원"));
-	Button(X+242,578,98,36,TEXT("전원"),EOrder::Adjust,0,{},false,C.Guard>0);
-	Button(X,628,56,46,TEXT("−5"),EOrder::Adjust,-5,{},false,Draft.Count>1);
-	Button(X+62,628,48,46,TEXT("−"),EOrder::Adjust,-1,{},false,Draft.Count>1);
-	Label(X+W/2,651,Num(Draft.Count)+TEXT("명"),Draft.Count>999 ? 17 : 24,Dark,1);
-	Button(X+230,628,48,46,TEXT("+"),EOrder::Adjust,1,{});
-	Button(X+284,628,56,46,TEXT("+5"),EOrder::Adjust,5,{});
+
 	const int N = Draft.Count;
 	const bool Ready = C.Guard>=N;
+	const float CountX=X+338;
+	Section(CountX,205,731,TEXT("출정 인원"));
+	Button(CountX+217,714,78,34,TEXT("전원"),EOrder::Adjust,0,{},false,C.Guard>0);
+	Button(CountX,759,49,46,TEXT("−5"),EOrder::Adjust,-5,{},false,N>1);
+	Button(CountX+55,759,42,46,TEXT("−"),EOrder::Adjust,-1,{},false,N>1);
+	Label(CountX+147,782,Num(N)+TEXT("명"),N>999 ? 17 : 24,Dark,1);
+	Button(CountX+198,759,42,46,TEXT("+"),EOrder::Adjust,1,{});
+	Button(CountX+246,759,49,46,TEXT("+5"),EOrder::Adjust,5,{});
+	Label(CountX+147,840,Ready ? TEXT("출정 후 주둔  ")+Num(C.Guard-N)+TEXT("명") : Num(N-C.Guard)+TEXT("명 부족"),17,Ready ? Muted : Red,1);
+
+	X+=667;
+	W-=667;
 	const bool Active = C.Repeat.IsSet() && C.Repeat->Destination==Draft.Destination && C.Repeat->Count==N;
-	Button(X,692,W,51,Ready ? TEXT("지금 ")+Num(N)+TEXT("명 출정") : TEXT("지금 출정  ·  ")+Num(N-C.Guard)+TEXT("명 부족"),
-		EOrder::Dispatch,-1,{},Ready,Ready);
+	Button(X,719,W,48,TEXT("지금 ")+Num(N)+TEXT("명 출정"),EOrder::Dispatch,-1,{},Ready,Ready);
 	if (!Active)
-		Button(X,754,W,49,Num(N)+TEXT("명마다 자동 출정"),EOrder::Repeat,-1,
+		Button(X,777,W,46,Num(N)+TEXT("명마다 자동 출정"),EOrder::Repeat,-1,
 			C.Repeat.IsSet() ? TEXT("기존 자동 출정 변경") : TEXT("인원이 충분하면 즉시 한 부대 출정"));
 	if (C.Repeat.IsSet())
 	{
 		const auto& Order=C.Repeat.GetValue();
-		const float Y=Active ? 754 : 817;
-		Label(X,Y+24,M.Towns()[Order.Destination].Name+TEXT("  ·  ")+Num(Order.Count)+TEXT("명씩 자동"),17,Teal);
-		Button(X+238,Y,102,48,TEXT("자동 해제"),EOrder::StopRepeat,-1,{});
-	}
-	if (!C.Repeat.IsSet() || Active)
-	{
-		int Moving=0, Stopped=0;
-		for (const auto& G : M.Marches())
-			if (G.Friendly && G.From==Sel) (G.Halted ? Stopped : Moving) += G.Troops;
-		if (Moving || Stopped)
-		{
-			Label(X,844,TEXT("진군 ")+Num(Moving)+TEXT("명  ·  정지 ")+Num(Stopped)+TEXT("명"),16,Muted);
-			Button(X+215,823,125,42,Moving ? TEXT("정지 [E]") : TEXT("재개 [E]"),Moving ? EOrder::Hold : EOrder::Resume,-1,{});
-		}
+		const float Y=Active ? 779 : 831;
+		Label(X,Y+19,M.Towns()[Order.Destination].Name+TEXT("  ·  ")+Num(Order.Count)+TEXT("명씩 자동"),16,Teal);
+		Button(X+W-100,Y,100,38,TEXT("자동 해제"),EOrder::StopRepeat,-1,{});
 	}
 }
 
-void AEWFrontierHUD::Deck()
+void AEWFrontierHUD::ManagePanel(float X,float W)
 {
-	if (!bPanel) return;
 	const auto& M = Board->Session.View();
-	const bool Hostile = Subject==ESubject::EnemyCity;
-	const int32 Sel = Hostile ? SubjectId : M.Chosen();
+	const int Sel = M.Chosen();
 	const auto& C = M.Towns()[Sel];
-	const float X = PanelX+18, W = 1600-PanelX-36;
-	Chrome.Emplace(FVector2D(PanelX,0),FVector2D(1600,900));
-	Rect(PanelX-6,0,6,900,Ink(0x0d1c19,.48f));
-	Box(PanelX,0,1600-PanelX,900,Parchment,Dark);
-	Box(PanelX+4,4,1600-PanelX-8,892,FLinearColor::Transparent,Border);
-	Box(PanelX+7,7,1600-PanelX-14,886,FLinearColor::Transparent,Ink(0xd2b885));
-	Button(X+W-36,17,36,36,TEXT("×"),EOrder::Close,-1,{},true);
-	if (Subject==ESubject::Hero) { HeroPanel(X,W); return; }
-	if (const auto* G = SelectedColumn()) { ColumnPanel(X,W,*G); return; }
-	Icon(Hostile ? 14 : 9,X+20,36,38);
-	Label(X+48,35,C.Name,28,Hostile ? Red : Teal);
-	if (Hostile) Label(X+W-93,36,TEXT("외부신"),16,Red,1);
-	DrawTexture(CitiesAtlas,Left+X*Scale,Top+61*Scale,W*Scale,156*Scale,
-		(Sel%2)*.5f+.002f,(Sel/2)*.25f+.003f,.496f,.244f);
+	Stat(X,290,737,12,TEXT("수비대 체력"),Num(C.Guard*SoldierHP-C.Wounds)+TEXT(" / ")+Num(C.Guard*SoldierHP));
+	Stat(X,290,786,14,TEXT("초당 반격 피해"),Num(M.CounterDamage(Sel)));
+	Stat(X,290,835,15,C.Unit,C.Trait);
 
-	Rect(X,182,W,35,Base);
-	Label(X+14,198,C.Besieged ? TEXT("공성 중") : TEXT("성 체력"),17,C.Besieged ? Enemy : Paper);
-	Label(X+W-58,198,Num(C.Health)+TEXT(" / ")+Num(C.MaxHealth()),17,Paper,1);
-	Rect(X,212,W*C.Health/C.MaxHealth(),5,Hostile || C.Besieged ? Enemy : Ally);
-	if (Hostile) { EnemyPanel(X,W,Sel); return; }
-	Button(X,232,165,45,TEXT("병력 출정"),EOrder::Manage,0,{},!bManage);
-	Button(X+175,232,165,45,TEXT("도시 관리"),EOrder::Manage,1,{},bManage);
-	if (!bManage) { OrdersPanel(X,W); return; }
-
-	Section(X,W,315,TEXT("도시 정보"));
-	Stat(X,W,358,10,TEXT("인구"),Num(C.Population));
-	Stat(X,W,406,11,TEXT("성벽"),Num(C.Fort));
-	Stat(X,W,454,12,TEXT("수비대 체력"),Num(C.Guard*SoldierHP-C.Wounds)+TEXT(" / ")+Num(C.Guard*SoldierHP));
-	Stat(X,W,502,14,TEXT("초당 반격 피해"),Num(M.CounterDamage(Sel)));
-	Stat(X,W,550,15,C.Unit,C.Trait);
-	Section(X,W,612,TEXT("도시 성장"));
-	Button(X+162,593,W-162,38,M.HasWatch() ? TEXT("정찰망 가동 중") : TEXT("정찰망  ")+Num(M.Price(EOrder::Watch))+TEXT(" G"),
-		EOrder::Watch,-1,TEXT("주공 예고 10초 → 20초"),false,!M.HasWatch() && M.Stock()>=M.Price(EOrder::Watch));
+	const float L = X+318;
 	for (int I=0; I<2; ++I)
 	{
 		const auto A = I ? EOrder::Wall : EOrder::Grow;
 		const bool Max = I ? C.Fort>=M.MaxWall : C.Population>=M.MaxPop;
 		const FString Cost = Max ? TEXT("최대") : Num(M.Price(A))+TEXT(" G");
-		const float L = X+I*175;
-		Button(L,637,165,51,(I ? TEXT("     성벽  ") : TEXT("     인구  "))+Cost,A,-1,
+		const float Y=715+I*54;
+		const FString Name = I ? TEXT("성벽  ")+Num(C.Fort) : TEXT("인구  ")+Num(C.Population);
+		Button(L,Y,265,44,TEXT("    ")+Name+TEXT("     ·     ")+Cost,A,-1,
 			I ? TEXT("방어 +3   ·   성 체력 +25") : TEXT("모집 속도 증가"),false,!Max && M.Stock()>=M.Price(A));
-		Icon(10+I,L+23,662,26);
+		Icon(10+I,L+25,Y+22,26);
 	}
-	Section(X,W,719,TEXT("도시 사상"));
+	Button(L,823,265,44,M.HasWatch() ? TEXT("정찰망 가동 중") : TEXT("정찰망  ")+Num(M.Price(EOrder::Watch))+TEXT(" G"),
+		EOrder::Watch,-1,TEXT("주공 예고 10초 → 20초"),false,!M.HasWatch() && M.Stock()>=M.Price(EOrder::Watch));
+
+	X+=615;
+	W-=615;
+	Section(X,W,727,TEXT("도시 사상"));
 	static const TCHAR* Effect[] = {TEXT("공격 시 전력 +2"),TEXT("도시 방어력 +3"),TEXT("생산 시간 30% 감소"),TEXT("모집 인원 2배")};
 	for (int I=0; I<4; ++I)
 	{
-		const float L = X+I*85;
+		const float Slot = X+I*W/4;
 		const bool Active = C.School==I;
 		const bool Enabled = C.School<0 && M.Stock(I)>0 && M.Stock()>=M.Price(EOrder::School);
-		const bool Hover = Hit(L,739,84,106,EOrder::School,I,Num(I+1)+TEXT("   ·   ")+M.ResourceName(I)+TEXT(" 1   /   ")+Effect[I]);
-		if (Hover || Active) Plate(L+1,739,82,106,Active ? Teal : Ink(0xffdfa0),Border);
-		Icon(I,L+42,779,77,Active || Enabled || Hover ? 1.f : .66f);
-		Label(L+42,829,M.SchoolName(I),18,Active ? Paper : Dark,1);
+		const bool Hover = Hit(Slot,745,W/4,92,EOrder::School,I,Num(I+1)+TEXT("   ·   ")+M.ResourceName(I)+TEXT(" 1   /   ")+Effect[I]);
+		if (Hover || Active) Plate(Slot+1,745,W/4-2,92,Active ? Teal : Ink(0xffdfa0),Border);
+		Icon(I,Slot+W/8,777,64,Active || Enabled || Hover ? 1.f : .66f);
+		Label(Slot+W/8,822,M.SchoolName(I),18,Active ? Paper : Dark,1);
 	}
-	Label(X+W/2,864,C.School<0 ? Num(M.Price(EOrder::School))+TEXT(" G + 사상 자원 1") : M.SchoolName(C.School)+TEXT(" 채택"),16,Muted,1);
+	Label(X+W/2,855,C.School<0 ? Num(M.Price(EOrder::School))+TEXT(" G + 사상 자원 1") : M.SchoolName(C.School)+TEXT(" 채택"),16,Muted,1);
+}
+
+void AEWFrontierHUD::Deck()
+{
+	if (!bPanel) return;
+	if (SideOpen())
+	{
+		const float X = PanelX+18, W = 1600-PanelX-36;
+		Chrome.Emplace(FVector2D(PanelX,0),FVector2D(1600,900));
+		Rect(PanelX-6,0,6,900,Ink(0x0d1c19,.48f));
+		Box(PanelX,0,1600-PanelX,900,Parchment,Dark);
+		Box(PanelX+4,4,1600-PanelX-8,892,FLinearColor::Transparent,Border);
+		Box(PanelX+7,7,1600-PanelX-14,886,FLinearColor::Transparent,Ink(0xd2b885));
+		Button(X+W-36,17,36,36,TEXT("×"),EOrder::Close,-1,{},true);
+		if (Subject==ESubject::Hero) HeroPanel(X,W);
+		else if (const auto* G = SelectedColumn()) ColumnPanel(X,W,*G);
+		return;
+	}
+
+	const auto& M = Board->Session.View();
+	const bool Hostile = Subject==ESubject::EnemyCity;
+	const int32 Sel = Hostile ? SubjectId : M.Chosen();
+	const auto& C = M.Towns()[Sel];
+	Chrome.Emplace(FVector2D(CityLeft,CityTop),FVector2D(1584,886));
+	Box(CityLeft,CityTop,1584-CityLeft,886-CityTop,Parchment,Dark);
+	Box(CityLeft+4,CityTop+4,1576-CityLeft,878-CityTop,FLinearColor::Transparent,Border);
+	Button(1530,653,36,36,TEXT("×"),EOrder::Close,-1,{},true);
+	const float Portrait=CityLeft+16;
+	Icon(Hostile ? 14 : 9,Portrait+17,674,34);
+	Label(Portrait+42,674,C.Name,24,Hostile ? Red : Teal);
+	if (Hostile) Label(Portrait+204,674,TEXT("외부신"),16,Red,1);
+	DrawTexture(CitiesAtlas,Left+Portrait*Scale,Top+699*Scale,236*Scale,121*Scale,
+		(Sel%2)*.5f+.002f,(Sel/2)*.25f+.003f,.496f,.244f);
+	Rect(Portrait,785,236,35,Base);
+	Label(Portrait+12,800,C.Besieged ? TEXT("공성 중") : TEXT("성 체력"),17,C.Besieged ? Enemy : Paper);
+	Label(Portrait+178,800,Num(C.Health)+TEXT(" / ")+Num(C.MaxHealth()),17,Paper,1);
+	Rect(Portrait,815,236*C.Health/C.MaxHealth(),5,Hostile || C.Besieged ? Enemy : Ally);
+	Icon(Hostile ? 12 : Sel==1 ? 13 : 15,Portrait+18,846,32);
+	Label(Portrait+41,846,Hostile ? TEXT("수비대") : C.Unit+TEXT(" 주둔"),16,Muted);
+	Label(Portrait+197,846,Num(C.Guard)+TEXT("명"),23,Hostile ? Red : Teal,1);
+
+	Line(580,657,580,866,Border);
+	const float X=596, W=968;
+	if (Hostile) { EnemyPanel(X,W,Sel); return; }
+	Button(X,653,140,40,TEXT("병력 출정"),EOrder::Manage,0,{},!bManage);
+	Button(X+150,653,140,40,TEXT("도시 관리"),EOrder::Manage,1,{},bManage);
+	Label(1012,667,FString::Printf(TEXT("모집  +%.1f명 / 초"),M.RecruitsPerSecond(Sel)),17,Dark,1);
+	Rect(916,685,192,6,Ink(0xd2c1a2));
+	Rect(916,685,192*C.Production,6,Teal);
+	int Moving=0, Stopped=0;
+	for (const auto& G : M.Marches())
+		if (G.Friendly && G.From==Sel) (G.Halted ? Stopped : Moving) += G.Troops;
+	if (Moving || Stopped)
+	{
+		Label(1244,673,TEXT("진군 ")+Num(Moving)+TEXT("명  ·  정지 ")+Num(Stopped)+TEXT("명"),16,Muted,1);
+		Button(1376,653,128,40,Moving ? TEXT("정지 [E]") : TEXT("재개 [E]"),Moving ? EOrder::Hold : EOrder::Resume,-1,{});
+	}
+	Line(X,704,X+W,704,Border);
+	if (bManage) ManagePanel(X,W);
+	else OrdersPanel(X,W);
 }
 
 void AEWFrontierHUD::Overlay()
@@ -1180,11 +1208,12 @@ void AEWFrontierHUD::Overlay()
 	}
 	if (GetWorld()->GetTimeSeconds()<NoticeUntil && LastEvent>0)
 	{
-		const float Center = bPanel ? PanelX*.5f : 800.f;
+		const float Center = SideOpen() ? PanelX*.5f : 800.f;
 		const float Width = FMath::Clamp(15.f*M.Notice().Len()+24,200.f,650.f);
-		Chrome.Emplace(FVector2D(Center-Width/2,836),FVector2D(Center+Width/2,873));
-		Plate(Center-Width/2,836,Width,37,Base,M.Error() ? Enemy : Gold);
-		Label(Center,854,M.Notice(),16,M.Error() ? Enemy : Paper,1);
+		const float Y = CityOpen() ? CityTop-49 : 836;
+		Chrome.Emplace(FVector2D(Center-Width/2,Y),FVector2D(Center+Width/2,Y+37));
+		Plate(Center-Width/2,Y,Width,37,Base,M.Error() ? Enemy : Gold);
+		Label(Center,Y+18,M.Notice(),16,M.Error() ? Enemy : Paper,1);
 	}
 	if (!Hint.IsEmpty() && Mouse.X>=0 && Mouse.Y>=0)
 	{
@@ -1222,7 +1251,7 @@ void AEWFrontierHUD::DrawHUD()
 	if (Top > 0) { Rect(0,-Top/Scale,1600,Top/Scale,Dark); Rect(0,900,1600,Top/Scale,Dark); }
 	Map();
 	MapHitCount = Hits.Num();
-	if (bPanel && Mouse.X>=PanelX) Hint.Reset();
+	if ((SideOpen() && Mouse.X>=PanelX) || (CityOpen() && Mouse.X>=CityLeft && Mouse.Y>=CityTop && Mouse.X<=1584 && Mouse.Y<=886)) Hint.Reset();
 	Banner();
 	Minimap();
 	HeroCard();
@@ -1296,11 +1325,11 @@ void AEWFrontierHUD::DrawHUD()
 			else
 			{
 				ensure(Draft.Source==0 && Draft.Destination==1 && Draft.Count==10);
-				Command(EKeys::LeftMouseButton,FVector2D(1270,650));
-				Command(EKeys::LeftMouseButton,FVector2D(1328,650));
-				Command(EKeys::LeftMouseButton,FVector2D(1328,650));
+				Command(EKeys::LeftMouseButton,FVector2D(958,782));
+				Command(EKeys::LeftMouseButton,FVector2D(1010,782));
+				Command(EKeys::LeftMouseButton,FVector2D(1010,782));
 				ensure(Draft.Count==3);
-				Command(EKeys::LeftMouseButton,FVector2D(1380,778));
+				Command(EKeys::LeftMouseButton,FVector2D(1414,800));
 				ensure(M.Towns()[0].Repeat.IsSet() && M.Marches().Num()==1 && M.Marches()[0].Troops==3);
 			}
 		}
@@ -1308,9 +1337,9 @@ void AEWFrontierHUD::DrawHUD()
 		{
 			FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("AutoMuster.png"),false,false);
 			const int Sent = M.Marches().Num();
-			Command(EKeys::LeftMouseButton,FVector2D(1510,779));
+			Command(EKeys::LeftMouseButton,FVector2D(1514,798));
 			ensure(!M.Towns()[0].Repeat.IsSet() && Sent==M.Marches().Num());
-			Command(EKeys::LeftMouseButton,FVector2D(1564,34));
+			Command(EKeys::LeftMouseButton,FVector2D(1548,671));
 		}
 		static bool bField = false;
 		if (!bField && M.Marches().ContainsByPredicate([](const FColumn& G){
@@ -1338,11 +1367,11 @@ void AEWFrontierHUD::DrawHUD()
 		if (M.Time()>7 && M.Time()<10 && Allies.IsEmpty() && M.Leader().At.Equals(M.Leader().Goal,1.))
 		{
 			ensureMsgf(M.Adjacent(0,6) && FGlobe::Distance(M.Leader().At,West.At)<10.,TEXT("Scouting at %s expected %s"),*M.Leader().At.ToString(),*West.At.ToString());
-			if (Subject==ESubject::EnemyCity) Command(EKeys::LeftMouseButton,FVector2D(1360,688));
+			if (Subject==ESubject::EnemyCity) Command(EKeys::LeftMouseButton,FVector2D(1378,733));
 			else if (Draft.Source<0) Command(EKeys::LeftMouseButton,Screen(West.At)+FVector2D(46,-10));
 			else
 			{
-				Command(EKeys::LeftMouseButton,FVector2D(1380,716));
+				Command(EKeys::LeftMouseButton,FVector2D(1414,743));
 				ensure(Board->Session.Dispatch(6,2));
 			}
 		}
@@ -1392,17 +1421,17 @@ void AEWFrontierHUD::DrawHUD()
 				return;
 			}
 			ensure(Screen(M.Towns()[0].At).Equals(FVector2D(800,450),1));
-			Command(EKeys::RightMouseButton,FVector2D(1430,565));
+			Command(EKeys::RightMouseButton,FVector2D(450,754));
 			ensure(M.Phase()==EPhase::Ready);
 			if (!bManage)
 			{
-				Command(EKeys::LeftMouseButton,FVector2D(1500,253));
+				Command(EKeys::LeftMouseButton,FVector2D(816,673));
 				ensure(bManage);
 				return;
 			}
-			Command(EKeys::LeftMouseButton,FVector2D(1300,660));
-			Command(EKeys::LeftMouseButton,Screen(M.Towns()[1].At));
-			ensure(Draft.Source==INDEX_NONE && M.Marches().IsEmpty());
+			Command(EKeys::LeftMouseButton,FVector2D(1046,737));
+			Command(EKeys::LeftMouseButton,FVector2D(450,754));
+			ensure(CityOpen() && bManage && Draft.Source==INDEX_NONE && M.Marches().IsEmpty());
 			Command(EKeys::RightMouseButton,Screen(M.Towns()[1].At)-FVector2D(155,0));
 		}
 		if (M.Time()>4.f && M.Time()<5.2f && M.Map().Known(M.Towns()[1].At) && (!bPanel || bManage))
@@ -1411,7 +1440,7 @@ void AEWFrontierHUD::DrawHUD()
 			else
 			{
 				FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("MusterManage.png"),false,false);
-				Command(EKeys::LeftMouseButton,FVector2D(1310,250));
+				Command(EKeys::LeftMouseButton,FVector2D(666,673));
 			}
 			ensure(!bManage && Subject==ESubject::City);
 			return;
@@ -1424,7 +1453,7 @@ void AEWFrontierHUD::DrawHUD()
 			{
 				if (FParse::Param(FCommandLine::Get(),TEXT("EWFrontierPreview")))
 					FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("EnemyCity.png"),false,false);
-				Command(EKeys::LeftMouseButton,FVector2D(1360,688));
+				Command(EKeys::LeftMouseButton,FVector2D(1378,733));
 				ensure(Draft.Source==0 && Draft.Destination==1 && M.Marches().IsEmpty());
 				bStaged = true;
 				UE_LOG(LogTemp,Display,TEXT("Enemy inspection and explicit staging verified"));
@@ -1448,9 +1477,9 @@ void AEWFrontierHUD::DrawHUD()
 				const int Count = 8;
 				const int Available = M.Towns()[0].Guard;
 				const int Adjustments = Draft.Count-Count;
-				for (int I=0; I<Adjustments; ++I) Command(EKeys::LeftMouseButton,FVector2D(1328,650));
+				for (int I=0; I<Adjustments; ++I) Command(EKeys::LeftMouseButton,FVector2D(1010,782));
 				ensure(Draft.Count==Count && Available>Count);
-				Command(EKeys::LeftMouseButton,FVector2D(1380,716));
+				Command(EKeys::LeftMouseButton,FVector2D(1414,743));
 				ensure(M.Towns()[0].Guard==Available-Count && !M.Towns()[0].Repeat.IsSet());
 				ensure(M.Marches().Num()==1 && M.Marches()[0].Troops==Count);
 				Command(EKeys::RightMouseButton,Screen(M.Camps()[0].At));
