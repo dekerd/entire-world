@@ -10,6 +10,7 @@ levels = u.get_editor_subsystem(u.LevelEditorSubsystem)
 assert levels.load_level('/Game/Levels/Frontier')
 actors = u.get_editor_subsystem(u.EditorActorSubsystem).get_all_level_actors()
 board, = [a for a in actors if isinstance(a, u.EWFrontierBoard)]
+facing = {str(k):v for k,v in board.get_editor_property('city_facing').items()}
 old = {key: [(p.x, p.y) for p in board.get_editor_property(key)] for key in ('places','sites')}
 for key, places in old.items():
     assert len(places) == len(layout[key])
@@ -28,6 +29,9 @@ for actor in actors:
         ox, oy = old[key][index]
         assert math.hypot(x-ox,y-oy)<225, name
         x, y = x-ox+layout[key][index][0], y-oy+layout[key][index][1]
+        if key == 'places':
+            model = actor.static_mesh_component.get_editor_property('static_mesh').get_name()
+            actor.set_actor_rotation(u.Rotator(0,0,facing[model]),True)
         moved[key] += 1
     elif name.startswith('Wilds'):
         x, y = x*stretch, y*stretch

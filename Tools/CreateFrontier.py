@@ -96,13 +96,14 @@ sky.light_component.set_editor_property('lower_hemisphere_is_black',False)
 sky.light_component.set_editor_property('source_type',u.SkyLightSourceType.SLS_SPECIFIED_CUBEMAP)
 sky.light_component.set_editor_property('cubemap',asset('/Engine/MapTemplates/Sky/DaylightAmbientCubemap'))
 spawn(u.PlayerStart,'Vale | Start',towns[0][0]+900,400,140)
+facing = {str(k):v for k,v in board.get_editor_property('city_facing').items()}
 for i,(path,width) in enumerate([
     ('TempleofWings/TempleofWings',1120),('City/ArcaneTower/ArcaneTower',830),
     ('City/EarthGolemTemple/EarthGolemTemple',980),('AltarOfGolem/AltarOfMana/AltarOfMana',1180),
     ('EnemyBuildings/GolemSanctuary/StaticMeshes/golem_sanctuary_retopoed',930),
     ('ResearchFront/EnergyTower/EnergyTower',670),('EnemyBuildings/ImmuneCore/ImmuneCoreMesh',1140)
 ]):
-    mesh('2-Building/'+path,'City %02d'%i,*towns[i],width,-35)
+    mesh('2-Building/'+path,'City %02d'%i,*towns[i],width,facing[path.split('/')[-1]])
 
 foliage = 'Fab/Stylescape/Foliage/'
 for i,(x,y) in enumerate(camps):

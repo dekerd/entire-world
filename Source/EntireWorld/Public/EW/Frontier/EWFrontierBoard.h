@@ -13,6 +13,7 @@ class ENTIREWORLD_API AEWFrontierBoard : public AActor
 	GENERATED_BODY()
 public:
 	AEWFrontierBoard();
+	UPROPERTY(VisibleAnywhere, Transient, Category="Board") TMap<FName,float> CityFacing;
 	UPROPERTY(EditAnywhere, Category="Board") TArray<FVector2D> Places;
 	UPROPERTY(EditAnywhere, Category="Board") TArray<FVector2D> Sites;
 	UPROPERTY(EditAnywhere, Category="Board") TArray<TObjectPtr<USkeletalMesh>> Figures;

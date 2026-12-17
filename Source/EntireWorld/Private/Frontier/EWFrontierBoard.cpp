@@ -22,6 +22,16 @@ using EW::Frontier::FGlobe;
 AEWFrontierBoard::AEWFrontierBoard()
 {
 	PrimaryActorTick.bCanEverTick = true;
+	// Imported meshes have different local forward axes. Face each gate toward the fixed camera.
+	CityFacing = {
+		{TEXT("TempleofWings"), 180.0f},
+		{TEXT("ArcaneTower"), 90.0f},
+		{TEXT("EarthGolemTemple"), 90.0f},
+		{TEXT("AltarOfMana"), 157.5f},
+		{TEXT("golem_sanctuary_retopoed"), 90.0f},
+		{TEXT("EnergyTower"), 90.0f},
+		{TEXT("ImmuneCoreMesh"), 180.0f}
+	};
 	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Board"));
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> Plane(TEXT("/Engine/BasicShapes/Plane.Plane"));
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> Gravel(TEXT("/Game/Levels/FrontierArt/M_FrontierTrack.M_FrontierTrack"));
@@ -39,6 +49,16 @@ void AEWFrontierBoard::TileLevel()
 		auto* Source = It->GetStaticMeshComponent();
 		if (!Source || !Source->GetStaticMesh()) continue;
 		auto Transform = Source->GetComponentTransform();
+		if (const float* Yaw = CityFacing.Find(Source->GetStaticMesh()->GetFName()))
+		{
+			const FQuat Facing = FRotator(0,*Yaw,0).Quaternion();
+			if (!Transform.GetRotation().Equals(Facing))
+			{
+				Source->SetMobility(EComponentMobility::Movable);
+				Source->SetWorldRotation(Facing);
+				Transform = Source->GetComponentTransform();
+			}
+		}
 		const double East = Transform.GetLocation().Y;
 		const bool GroundPlane = Source->GetStaticMesh()==TrackMesh && Transform.GetScale3D().X>100;
 		if (!GroundPlane && FMath::Abs(East)>=FGlobe::Circumference*.5)

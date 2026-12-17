@@ -2,6 +2,9 @@
 
 #include "Misc/AutomationTest.h"
 #include "Engine/GameInstance.h"
+#include "Engine/StaticMeshActor.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
 #include "Engine/Level.h"
 #include "Engine/World.h"
 #include "GameFramework/WorldSettings.h"
@@ -25,6 +28,18 @@ bool FEWFrontierTest::RunTest(const FString& Parameters)
 	for (auto Actor : LevelWorld->PersistentLevel->Actors)
 		if (auto* Found = Cast<AEWFrontierBoard>(Actor)) Board = Found;
 	if (!TestNotNull(TEXT("Campaign board"),Board)) return false;
+	TSet<int32> FacingCities;
+	for (auto Actor : LevelWorld->PersistentLevel->Actors)
+	{
+		const auto* Scenery = Cast<AStaticMeshActor>(Actor);
+		if (!Scenery) continue;
+		const UStaticMesh* Mesh = Scenery->GetStaticMeshComponent()->GetStaticMesh();
+		if (!Mesh || !Board->CityFacing.Contains(Mesh->GetFName())) continue;
+		for (int I=0; I<Board->Places.Num(); ++I)
+			if (FVector::Dist2D(Actor->GetActorLocation(),AEWFrontierBoard::Ground(Board->Places[I]))<1.)
+				FacingCities.Add(I);
+	}
+	TestEqual(TEXT("Every city mesh has a facing for the campaign camera"),FacingCities.Num(),Board->Places.Num());
 	TestEqual(TEXT("Hero and column meshes"),Board->Figures.Num(),2);
 	TestEqual(TEXT("Hero and column animation"),Board->Animations.Num(),3);
 	TestEqual(TEXT("HUD portraits"),Board->Portraits.Num(),5);
