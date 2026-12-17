@@ -3,6 +3,7 @@
   "name": "실시간 전선 실험",
   "owns": [
     "실험 전장 지도",
+    "정찰로 발견한 지도 영역",
     "전선별 배치와 행군",
     "영웅 탐험과 유실 장비",
     "전선 명령 HUD"
@@ -71,11 +72,36 @@
       ]
     },
     {
-      "fr": "FR-AUTODEPLOY",
+      "fr": "FR-FRONTIERSCOUT",
+      "parent": "FR-EXPLORE",
+      "requirement": "여명성 하나로 시작해 영웅과 아군 전선으로 안개 속 지형과 거점을 발견한다",
+      "dp": "DP-FRONTIERSCOUT",
+      "choice": "한 판의 탐험 기록을 전장 렌더링, 거점 목록, 명령 판정과 적 부대 표시에 공유한다",
+      "related": [
+        "DP-FRONTIERHUD"
+      ],
+      "tests": [
+        "EntireWorld.Map.Frontier"
+      ],
+      "contract": {
+        "when": "아군 도시, 영웅 또는 부대가 새 지역에 접근한다",
+        "failure": "새 판은 이전 탐험 기록을 지운다. 미발견 거점에는 출정할 수 없다",
+        "automated": true
+      },
+      "implementation": [
+        "EntireWorld/Private/Frontier/EWFronts.cpp#FMatch::Explore"
+      ],
+      "actions": [
+        "Frontier.Simulate",
+        "Frontier.MoveHero"
+      ]
+    },
+    {
+      "fr": "FR-DEPLOY",
       "parent": "FR-ARMY",
-      "requirement": "도시마다 새 병력의 주둔과 전선 출정을 선택한다",
-      "dp": "DP-AUTODEPLOY",
-      "choice": "도시별 배치 정책과 출정 시 도로 유효성 검사",
+      "requirement": "신병을 생산 도시에 모으고 명령한 수만 출정시킨 뒤 부대별로 진군을 멈추고 재개한다",
+      "dp": "DP-DEPLOY",
+      "choice": "일회성 출정 명령과 부대 식별자를 이용한 정지·재개를 분리한다. 멈춘 병력도 전선에서 교전한다",
       "related": [
         "DP-CITYSPAWN",
         "DP-SPAWN",
@@ -85,8 +111,8 @@
         "EntireWorld.Map.Frontier"
       ],
       "contract": {
-        "when": "주둔 또는 연결된 도시를 배치 대상으로 지정한다",
-        "failure": "길이 없거나 순환 경로면 기존 배치를 유지한다",
+        "when": "정찰한 연결 도시와 병력 수를 확정하거나 이동 중인 아군에게 명령한다",
+        "failure": "미발견·비연결 경로와 병력 부족은 출정을 거부한다. 적군이나 소멸한 부대에 대한 명령은 거부한다",
         "automated": true
       },
       "implementation": [

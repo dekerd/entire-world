@@ -58,9 +58,10 @@ void AEWFrontierBoard::Tick(float DeltaSeconds)
 	const auto& Match = Session.View();
 	const auto& H = Match.Leader();
 	Piece(0,H.At,H.Goal-H.At,H.Goal.Equals(H.At,1) ? 0 : 1);
-	TSet<int32> Active{0};
+	TSet<int32> Active{0}, Stopped;
 	for (const auto& G : Match.Marches())
 	{
+		if (!Match.Visible(G)) continue;
 		const auto Direction = (Match.Towns()[G.To].At - Match.Towns()[G.From].At).GetSafeNormal();
 		const FVector2D Side(-Direction.Y,Direction.X);
 		for (int32 Rank=0; Rank<FMath::Min(3,G.Troops); ++Rank)
@@ -69,6 +70,7 @@ void AEWFrontierBoard::Tick(float DeltaSeconds)
 			Active.Add(Key);
 			const auto Offset = Rank == 0 ? Direction*95 : -Direction*90 + Side*(Rank == 1 ? -110 : 110);
 			Piece(Key,Match.Location(G)+Offset,Direction,2);
+			if (G.Halted) Stopped.Add(Key);
 		}
 	}
 	for (auto It = Pieces.CreateIterator(); It; ++It)
@@ -78,7 +80,7 @@ void AEWFrontierBoard::Tick(float DeltaSeconds)
 			It.Value()->DestroyComponent();
 			It.RemoveCurrent();
 		}
-		else It.Value()->GlobalAnimRateScale = Match.Phase()==EW::Frontier::EPhase::Paused ? 0 : Match.Speed();
+		else It.Value()->GlobalAnimRateScale = (Stopped.Contains(It.Key()) || Match.Phase()==EW::Frontier::EPhase::Paused) ? 0 : Match.Speed();
 	}
 }
 

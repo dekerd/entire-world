@@ -19,7 +19,7 @@ const $=id=>document.getElementById(id);
 const esc=v=>String(v).replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
 const {systems,goals,rows}=model;
 const base=model.sourceRoot||'https://github.com/dekerd/entire-world/blob/'+model.commit+'/Source/';
-let selected=model.actionCount?'DP-AUTODEPLOY':'DP-POPULATION',mode='all';
+let selected=model.actionCount?'DP-DEPLOY':'DP-POPULATION',mode='all';
 const links=names=>names.map(n=>'<button class="chip" data-system="'+esc(n)+'">'+esc(n)+'</button>').join('')||'없음';
 const label=r=>r.system?'<b>'+esc(r.system)+'</b><small>'+esc(systems[r.system].name)+'</small>':'<b class="muted">기획 단계</b>';
 $('summary').textContent='v'+model.version+'　 /　UE '+model.engine+'　 /　'+Object.keys(systems).length+'개 시스템　 /　소스 '+model.total+'개　 /　'+model.commit.slice(0,8)+(model.actionCount?'　 /　실행 계약 '+model.actionCount+'개':'');

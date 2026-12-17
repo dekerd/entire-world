@@ -34,13 +34,13 @@ bool FEWFrontierTest::RunTest(const FString& Parameters)
 	const FMatch& M = Session.View();
 	auto RouteState = [&] {
 		const auto& City = M.Towns()[M.Chosen()];
-		return FString::Printf(TEXT("%d,%d,%d,%d,%d,%d,%d"),M.Chosen(),City.Route,City.Guard,
+		return FString::Printf(TEXT("%d,%d,%d,%d,%d,%d,%d"),M.Chosen(),M.Marches().IsEmpty() ? -1 : M.Marches()[0].To,City.Guard,
 			M.Marches().Num(),M.Stock(),M.Owned(),int32(M.Phase()));
 	};
-	auto Dispatch = [&](const TCHAR* Case, int32 Target) {
+	auto Dispatch = [&](const TCHAR* Case, int32 Target, int32 Count) {
 		Writes.Reset();
 		const FString Before = RouteState();
-		const bool Applied = Session.Submit(EOrder::Dispatch,Target);
+		const bool Applied = Session.Dispatch(Target,Count);
 		const FString After = RouteState();
 		TestEqual(TEXT("Exactly one write attempt"), Writes.Num(), 1);
 		UE_LOG(LogTemp,Display,TEXT("EW_SCENARIO %s %s %s %s %s %s"), Case, Applied ? TEXT("Routed") : TEXT("Refused"),
@@ -57,7 +57,10 @@ bool FEWFrontierTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Rejected commands preserve ownership"),Session.Status().occupied,1);
 	Session.Advance(20);
 	TestEqual(TEXT("Ready waits for input"),M.Time(),0.f);
-	TestFalse(TEXT("No skipping front"),Dispatch(TEXT("disconnected"),6));
+	TestTrue(TEXT("Only home at start"),M.Owned()==1 && M.Map().Known(M.Towns()[0].At));
+	for (int I=1; I<M.Towns().Num(); ++I) TestFalse(TEXT("Unknown enemy cities"),M.Map().Known(M.Towns()[I].At));
+	for (const auto& Site : M.Camps()) TestFalse(TEXT("No revealed camps"),M.Map().Known(Site.At));
+	TestFalse(TEXT("No blind orders"),Dispatch(TEXT("unexplored"),1,8));
 	TestFalse(TEXT("No token"),Session.Submit(EOrder::School,1));
 	TestEqual(TEXT("Atomic payment"),M.Stock(),150);
 	TestTrue(TEXT("Grow"),Session.Submit(EOrder::Grow));
@@ -66,18 +69,31 @@ bool FEWFrontierTest::RunTest(const FString& Parameters)
 	Session.Advance(10);
 	TestEqual(TEXT("Paused"),M.Time(),0.f);
 	Session.Submit(EOrder::Pace,1);
-	TestTrue(TEXT("Neighbor can receive troops"),Dispatch(TEXT("adjacent"),1));
-	TestEqual(TEXT("Reserve"),M.Towns()[0].Guard,2);
-	Session.Submit(EOrder::Hold);
-	Session.Advance(7);
+	Session.Submit(EOrder::Travel,-1,M.Towns()[1].At);
+	Session.Advance(3);
+	TestTrue(TEXT("Hero reveals adjacent city"),M.Map().Known(M.Towns()[1].At));
+	TestTrue(TEXT("No troop leaves while scouting"),M.Marches().IsEmpty() && M.Towns()[0].Guard>=15);
+	TestFalse(TEXT("Cannot send more than the garrison"),Dispatch(TEXT("insufficient"),1,1000));
+	TestFalse(TEXT("Empty group"),Session.Dispatch(1,0));
+	const int BeforeMarch = M.Towns()[0].Guard;
+	TestTrue(TEXT("Neighbor can receive troops"),Dispatch(TEXT("adjacent"),1,8));
+	TestEqual(TEXT("Exact reserve"),M.Towns()[0].Guard,BeforeMarch-8);
+	if (!TestTrue(TEXT("One march only"),M.Marches().Num()==1 && M.Marches()[0].Troops==8)) return false;
+	Session.Advance(1);
+	const int March = M.Marches()[0].Id;
+	TestTrue(TEXT("Halt marching column"),Session.Submit(EOrder::Hold,March));
+	const auto Position = M.Location(M.Marches()[0]);
+	const float BeforeStop = M.Time();
+	Session.Advance(2);
+	TestTrue(TEXT("Stop holds position while time advances"),M.Time()>BeforeStop &&
+		M.Marches().Num()==1 && M.Marches()[0].Halted && M.Location(M.Marches()[0]).Equals(Position,0.01));
+	TestTrue(TEXT("Resume marching column"),Session.Submit(EOrder::Resume,March));
+	Session.Advance(5);
+	TestFalse(TEXT("Cannot stop an arrived group"),Session.Submit(EOrder::Hold,March));
 	TestTrue(TEXT("In-flight units secure first city"),M.Towns()[1].Friendly && M.Owned()==2);
-	TestTrue(TEXT("New production stays home"),M.Towns()[0].Guard>2 && M.Marches().IsEmpty());
+	TestTrue(TEXT("New production stays home"),M.Towns()[0].Guard>BeforeMarch-8 && M.Marches().IsEmpty());
 	TestEqual(TEXT("Pressure grows"),M.Incoming(),14);
-	Session.Submit(EOrder::Dispatch,1);
-	Session.Submit(EOrder::Pick,1);
-	TestFalse(TEXT("Never relay in circles"),Dispatch(TEXT("cycle"),0));
-	Session.Submit(EOrder::Pick,0);
-	Session.Submit(EOrder::Hold);
+	TestTrue(TEXT("Manual reinforcement"),Session.Dispatch(1,1));
 	Session.Submit(EOrder::Travel,-1,M.Camps()[0].At);
 	Session.Advance(2.7f);
 	TestEqual(TEXT("Automatic encounter"),M.Leader().Fighting,0);
@@ -91,6 +107,8 @@ bool FEWFrontierTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Local doctrine"),M.Stock(Kind)==1 && M.Towns()[1].School==-1);
 	Session.Submit(EOrder::Travel,-1,M.Camps().Last().At);
 	Session.Advance(16);
+	TestTrue(TEXT("Discovery persists after retreat"),M.Map().Known(M.Camps().Last().At) && M.Map().Known(M.Towns()[3].At));
+	TestFalse(TEXT("No skipping front"),Dispatch(TEXT("disconnected"),3,1));
 	TestTrue(TEXT("Defeat and return"),M.Leader().Recovery>0 && M.Leader().Retinue==0 && M.Leader().Gear==0);
 	const FSite* Lost = M.Camps().FindByPredicate([](const FSite& S){return S.LostGear==1;});
 	if (!TestNotNull(TEXT("Recoverable gear"),Lost)) return false;
@@ -109,16 +127,46 @@ bool FEWFrontierTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("End prevents orders"),Session.Submit(EOrder::Grow));
 	TestTrue(TEXT("Screen restart"),Session.Restart(94));
 	TestTrue(TEXT("New campaign"),M.Stock()==150 && M.Owned()==1 && M.Leader().Gear==0 && M.Wave()==1);
+	TestFalse(TEXT("Restart clears discoveries"),M.Map().Known(M.Towns()[1].At));
+	Session.Submit(EOrder::Travel,-1,M.Towns()[1].At);
+	Session.Advance(3);
+	TestTrue(TEXT("One commanded assault"),Session.Dispatch(1,8));
+	Session.Advance(17);
+	TestTrue(TEXT("No departing reinforcements or relays"),M.Towns()[1].Friendly && M.Towns()[0].Guard>8 &&
+		M.Towns()[1].Guard>3 && M.Marches().IsEmpty());
+	Session.Restart(94);
+	Session.Submit(EOrder::Travel,-1,M.Towns()[1].At);
+	Session.Advance(3);
+	Session.Submit(EOrder::Travel,-1,M.Towns()[0].At+FVector2D(0,1300));
+	Session.Advance(M.UntilWave()+.1f);
+	if (!TestEqual(TEXT("One enemy march"),M.Marches().Num(),1)) return false;
+	TestFalse(TEXT("Cannot stop enemies"),Session.Submit(EOrder::Hold,M.Marches()[0].Id));
+	TestTrue(TEXT("Countermarch"),Session.Dispatch(1,13));
+	Session.Advance(.6f);
+	if (!TestEqual(TEXT("Both forces on road"),M.Marches().Num(),2)) return false;
+	TestTrue(TEXT("Stop to intercept"),Session.Submit(EOrder::Hold,M.Marches()[1].Id));
+	Session.Advance(7);
+	TestTrue(TEXT("Stopped soldiers fight"),M.Marches().Num()==1 && M.Marches()[0].Halted && M.Marches()[0].Troops==1);
+	Session.Restart(94);
 	// Exercise the full capture loop through player commands, including friendly supply lines.
+	const int Scout[] = {1,4,6,5,2,3};
+	int Waypoint = 0;
+	Session.Submit(EOrder::Travel,-1,M.Towns()[Scout[Waypoint]].At);
 	for (int I=0; I<360 && M.Phase()!=EPhase::Won && M.Phase()!=EPhase::Lost; ++I)
 	{
+		if (Waypoint<6 && M.Map().Known(M.Towns()[Scout[Waypoint]].At))
+		{
+			++Waypoint;
+			if (Waypoint<6) Session.Submit(EOrder::Travel,-1,M.Towns()[Scout[Waypoint]].At);
+		}
 		for (int City=0; City<6; ++City)
 		{
 			if (!M.Towns()[City].Friendly) continue;
 			Session.Submit(EOrder::Pick,City);
 			if (M.Stock()>=M.Price(EOrder::Grow) && M.Towns()[City].Population<5) Session.Submit(EOrder::Grow);
 			const int Next[] = {M.Towns()[1].Friendly ? 2 : 1,3,5,4,6,6};
-			if (M.Towns()[City].Route!=Next[City]) Session.Submit(EOrder::Dispatch,Next[City]);
+			if (M.Towns()[City].Guard>2 && M.Map().Known(M.Towns()[Next[City]].At))
+				Session.Dispatch(Next[City],M.Towns()[City].Guard-2);
 		}
 		Session.Advance(1);
 	}

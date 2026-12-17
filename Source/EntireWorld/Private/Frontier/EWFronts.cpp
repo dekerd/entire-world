@@ -4,6 +4,51 @@
 
 namespace EW::Frontier
 {
+void FExploration::Reveal(FVector2D Center,float Radius)
+{
+	const int CX = FMath::FloorToInt(Center.X/Cell)+Width/2;
+	const int CY = FMath::FloorToInt(Center.Y/Cell)+Height/2;
+	if (CX<0 || CY<0 || CX>=Width || CY>=Height) return;
+	if (Cells.IsEmpty()) Cells.SetNumZeroed(Width*Height);
+	float& Previous = Sources.FindOrAdd(CY*Width+CX);
+	if (Previous>=Radius) return;
+	Previous = Radius;
+	const int Extent = FMath::CeilToInt(Radius/Cell);
+	bool Changed = false;
+	for (int Y=FMath::Max(0,CY-Extent); Y<=FMath::Min(Height-1,CY+Extent); ++Y)
+		for (int X=FMath::Max(0,CX-Extent); X<=FMath::Min(Width-1,CX+Extent); ++X)
+		{
+			const float Distance = Cell*FMath::Sqrt(float((X-CX)*(X-CX)+(Y-CY)*(Y-CY)));
+			const float A = FMath::Clamp((Radius-Distance)/390.f,0.f,1.f);
+			const uint8 Value = FMath::RoundToInt(255.f*A*A*(3.f-2.f*A));
+			uint8& Current = Cells[Y*Width+X];
+			if (Value>Current) { Current=Value; Changed=true; }
+		}
+	if (Changed) ++Version;
+}
+
+bool FExploration::Known(FVector2D Point) const
+{
+	const int X = FMath::FloorToInt(Point.X/Cell)+Width/2;
+	const int Y = FMath::FloorToInt(Point.Y/Cell)+Height/2;
+	return X>=0 && X<Width && Y>=0 && Y<Height && !Cells.IsEmpty() && Cells[Y*Width+X]>0;
+}
+
+// EW: DP-FRONTIERSCOUT
+void FMatch::Explore()
+{
+	for (const auto& C : Cities) if (C.Friendly) Territory.Reveal(C.At,1320);
+	Territory.Reveal(Hero.At,1280);
+	for (const auto& G : Columns) if (G.Friendly) Territory.Reveal(Location(G),800);
+	for (const auto& C : Cities) if (Territory.Known(C.At)) Territory.Reveal(C.At,910);
+	for (const auto& S : Spots) if (Territory.Known(S.At)) Territory.Reveal(S.At,530);
+}
+
+bool FMatch::Visible(const FColumn& Group) const
+{
+	return Group.Friendly || Territory.Known(Location(Group));
+}
+
 int32 FMatch::EnemyOrigin(int32 Goal) const
 {
 	for (auto R : Roads)
@@ -73,7 +118,6 @@ void FMatch::Arrive(const FColumn& Group)
 	}
 	C.Guard = FMath::Min(Balance,Group.Troops);
 	C.Friendly = Group.Friendly;
-	C.Route = -1;
 	C.Production = 0;
 	if (C.Friendly)
 	{
@@ -92,7 +136,8 @@ void FMatch::Arrive(const FColumn& Group)
 
 void FMatch::ResolveRoads(float Seconds)
 {
-	for (auto& G : Columns) G.Progress = FMath::Min(1.f,G.Progress + Seconds/G.Travel);
+	for (auto& G : Columns)
+		if (!G.Halted) G.Progress = FMath::Min(1.f,G.Progress + Seconds/G.Travel);
 	for (auto& A : Columns)
 	{
 		if (!A.Friendly) continue;
@@ -189,14 +234,10 @@ void FMatch::Step(float Seconds)
 		if (!C.Friendly) continue;
 		const int32 Produced = Production::Advance(C.Production, Seconds, Period(I));
 		C.Guard += Produced * (C.School == 3 ? 2 : 1);
-		if (C.Route >= 0 && C.Guard >= 5)
-		{
-			Launch(I,C.Route,C.Guard-2,true);
-			C.Guard = 2;
-		}
 	}
 	if (Run->ConsumeWaveTime(Seconds)) Invade();
 	ResolveRoads(Seconds);
+	Explore();
 }
 
 void FMatch::Advance(float Seconds)

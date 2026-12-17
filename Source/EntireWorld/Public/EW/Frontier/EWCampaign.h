@@ -10,7 +10,7 @@ namespace ga_Frontier { struct CampaignState; }
 namespace EW::Frontier
 {
 enum class EPhase : uint8 { Ready, Playing, Paused, Won, Lost };
-enum class EOrder : uint8 { Pick, Dispatch, Hold, Grow, Wall, Train, School, Travel, Pace, Restart, Help, Close };
+enum class EOrder : uint8 { Pick, Target, Adjust, Dispatch, Cancel, Hold, Resume, Grow, Wall, Train, School, Travel, Pace, Restart, Help, Close };
 
 struct FCity
 {
@@ -18,7 +18,7 @@ struct FCity
 	FString Name, Unit, Trait;
 	int32 Assault = 0, Armor = 0;
 	float BasePeriod = 4.5f, Speed = 480;
-	int32 Guard = 0, Population = 1, Fort = 0, Route = -1, School = -1;
+	int32 Guard = 0, Population = 1, Fort = 0, School = -1;
 	float Production = 0;
 	bool Friendly = false;
 };
@@ -29,6 +29,7 @@ struct FColumn
 	bool Friendly;
 	int32 School;
 	bool Intercepted = false;
+	bool Halted = false;
 };
 struct FSite
 {
@@ -46,6 +47,20 @@ struct FHero
 	int32 Power() const { return Level() + Gear * 2 + Retinue; }
 };
 
+class FExploration
+{
+public:
+	static constexpr int Width = 480, Height = 320, Cell = 45;
+	void Reveal(FVector2D Center,float Radius);
+	bool Known(FVector2D Point) const;
+	const TArray<uint8>& Clarity() const { return Cells; }
+	uint32 Revision() const { return Version; }
+private:
+	TArray<uint8> Cells;
+	TMap<int32,float> Sources;
+	uint32 Version = 0;
+};
+
 class ENTIREWORLD_API FMatch
 {
 	friend class FCampaignEngine;
@@ -54,8 +69,12 @@ class ENTIREWORLD_API FMatch
 	bool Start(UEWRunStateSubsystem* Owner, const TArray<FVector2D>& Places,
 		const TArray<FIntPoint>& Routes, const TArray<FVector2D>& Sites, int32 Seed);
 	void Advance(float Seconds);
-	bool Dispatch(int32 Index);
+	bool Dispatch(int32 Index,int32 Troops);
+	FExploration Territory;
+	void Explore();
 public:
+	const FExploration& Map() const { return Territory; }
+	bool Visible(const FColumn& Group) const;
 	const TArray<FCity>& Towns() const { return Cities; }
 	const TArray<FColumn>& Marches() const { return Columns; }
 	const TArray<FSite>& Camps() const { return Spots; }
@@ -127,6 +146,7 @@ public:
 		const TArray<FIntPoint>& Routes, const TArray<FVector2D>& Sites, int32 Seed,
 		std::function<void(const char*)> ObserveWrite = {});
 	bool Restart(int32 Seed);
+	bool Dispatch(int32 Target,int32 Troops);
 	bool Submit(EOrder Action, int32 Index = -1, FVector2D Point = FVector2D::ZeroVector);
 	void Advance(float Delta);
 	const FMatch& View() const { return Match; }

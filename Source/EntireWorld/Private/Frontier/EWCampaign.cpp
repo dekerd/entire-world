@@ -77,7 +77,8 @@ bool FMatch::Start(UEWRunStateSubsystem* Owner, const TArray<FVector2D>& Places,
 	}
 	Hero.At = Hero.Goal = Places[0] + FVector2D(720, 0);
 	PlanWave();
-	return Tell(TEXT("출정할 거점을 선택하세요"));
+	Explore();
+	return Tell(TEXT("안개 속을 우클릭해 영웅으로 정찰하세요"));
 }
 
 int32 FMatch::Owned() const
@@ -176,17 +177,15 @@ bool FMatch::Buy(EOrder Action, int32 School)
 	}
 }
 
-// EW: DP-AUTODEPLOY
-bool FMatch::Dispatch(int32 Index)
+// EW: DP-DEPLOY
+bool FMatch::Dispatch(int32 Index,int32 Troops)
 {
 	auto& C = Cities[Selected];
-	if (!C.Friendly || !Adjacent(Selected,Index))
-		return Tell(TEXT("선택한 도시와 길이 연결된 거점만 지정하세요"),true);
-	for (int32 Next=Index; Next>=0; Next=Cities[Next].Route)
-		if (Next==Selected) return Tell(TEXT("병력이 순환합니다. 상대 도시를 먼저 주둔으로 바꾸세요"),true);
-	C.Route = Index;
-	const int32 Send = FMath::Max(C.Guard-2,0);
-	if (Send) { C.Guard -= Send; Launch(Selected,Index,Send,true); }
-	return Tell(C.Name + TEXT("  →  ") + Cities[Index].Name + TEXT("  ·  자동 출정"));
+	if (!C.Friendly || !Cities.IsValidIndex(Index) || !Adjacent(Selected,Index) || !Territory.Known(Cities[Index].At))
+		return Tell(TEXT("정찰을 마친 인접 도시를 선택하세요"),true);
+	if (Troops<1 || Troops>C.Guard) return Tell(TEXT("주둔 병력 수를 확인하세요"),true);
+	C.Guard -= Troops;
+	Launch(Selected,Index,Troops,true);
+	return Tell(FString::Printf(TEXT("%s → %s  ·  %d명 출정  /  %d명 잔류"),*C.Name,*Cities[Index].Name,Troops,C.Guard));
 }
 }

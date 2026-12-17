@@ -4,6 +4,7 @@ pub fn campaign() -> Blueprint {
     blueprint! {
         values {
             CityIndex: Int(0,6);
+            TroopCount: Int(1,2147483647);
             Doctrine: Int(0,3);
             Pace: Int(0,2);
             Coordinate: Real(-1.0e15,1.0e15);
@@ -13,6 +14,8 @@ pub fn campaign() -> Blueprint {
         records {
             Seed { value:I32 }
             CityTarget { index:CityIndex }
+            MarchOrder { index:CityIndex, troops:TroopCount }
+            MarchControl { id:I32, halted:Bool }
             SchoolChoice { school:Doctrine }
             SpeedChoice { rate:Pace }
             Destination { x:Coordinate, y:Coordinate }
@@ -26,8 +29,8 @@ pub fn campaign() -> Blueprint {
                 Advance(Frame)->CampaignState [Write];
                 Inspect()->CampaignState [Read];
                 SelectCity(CityTarget)->OrderResult [Write];
-                SetRoute(CityTarget)->RouteDecision [Write];
-                Garrison()->OrderResult [Write];
+                SetRoute(MarchOrder)->RouteDecision [Write];
+                SetMarchHalt(MarchControl)->OrderResult [Write];
                 IncreasePopulation()->OrderResult [Write];
                 Fortify()->OrderResult [Write];
                 Recruit()->OrderResult [Write];
@@ -43,7 +46,7 @@ pub fn campaign() -> Blueprint {
             Observe [User ReadOnly] via Inspect;
             Pick [User MayWrite] via SelectCity;
             Dispatch [User MayWrite] via SetRoute;
-            Hold [User MayWrite] via Garrison;
+            Hold [User MayWrite] via SetMarchHalt;
             Grow [User MayWrite] via IncreasePopulation;
             Wall [User MayWrite] via Fortify;
             Train [User MayWrite] via Recruit;
@@ -62,7 +65,7 @@ pub fn campaign() -> Blueprint {
                 Status => Observe;
                 City => Pick;
                 Route => Dispatch;
-                Reserve => Hold;
+                MarchToggle => Hold;
                 Population => Grow;
                 Rampart => Wall;
                 Retinue => Train;
@@ -74,11 +77,12 @@ pub fn campaign() -> Blueprint {
         }
     }
     .scenarios(&[
+        Scenario::new("unexplored", "Dispatch", ()).expects("Refused").preserves(),
         Scenario::new("adjacent", "Dispatch", ()).expects("Routed"),
         Scenario::new("disconnected", "Dispatch", ())
             .expects("Refused")
             .preserves(),
-        Scenario::new("cycle", "Dispatch", ())
+        Scenario::new("insufficient", "Dispatch", ())
             .expects("Refused")
             .preserves(),
     ])

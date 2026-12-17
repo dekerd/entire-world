@@ -73,7 +73,14 @@ private:
 	UPROPERTY() TObjectPtr<UTexture2D> CitiesAtlas;
 	UPROPERTY() TObjectPtr<UTexture2D> IconsAtlas;
 	bool bPanel = true;
-	int32 ChoosingRouteFor = INDEX_NONE;
+	struct FDispatchDraft
+	{
+		int32 Source = INDEX_NONE, Destination = INDEX_NONE, Count = 0;
+	} Draft;
+	UPROPERTY(Transient) TObjectPtr<UTexture2D> Fog;
+	TArray<FColor> Clouds;
+	uint32 FogRevision = 0;
+	void DrawFog();
 	TArray<FBox2D> Chrome;
 	TWeakObjectPtr<AEWFrontierBoard> Board;
 	TArray<FHit> Hits;

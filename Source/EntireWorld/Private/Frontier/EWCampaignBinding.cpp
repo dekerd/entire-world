@@ -71,19 +71,20 @@ public:
 		return Result(true);
 	}
 
-	RouteDecision SetRoute(const CityTarget& Input) override
+	RouteDecision SetRoute(const MarchOrder& Input) override
 	{
-		const auto ResultCode = Play([&]{ return Match.Dispatch(static_cast<int32>(Input.index.value())); });
+		const auto ResultCode = Play([&]{ return Match.Dispatch(static_cast<int32>(Input.index.value()),static_cast<int32>(Input.troops.value())); });
 		if (ResultCode.accepted) return Case_RouteDecision_Routed{};
 		return Case_RouteDecision_Refused{};
 	}
 
-	OrderResult Garrison() override
+	OrderResult SetMarchHalt(const MarchControl& Input) override
 	{
 		return Play([&] {
-			auto& City = Match.Cities[Match.Selected];
-			City.Route = -1;
-			return Match.Tell(City.Name + TEXT("  ·  새 병력 주둔"));
+			auto* Column = Match.Columns.FindByPredicate([&](const FColumn& G){ return G.Id==Input.id && G.Friendly; });
+			if (!Column || Column->Halted==Input.halted) return false;
+			Column->Halted = Input.halted;
+			return Match.Tell(Match.Cities[Column->To].Name + (Input.halted ? TEXT(" 방면  ·  진군 정지") : TEXT(" 방면  ·  진군 재개")));
 		});
 	}
 
@@ -141,6 +142,22 @@ CampaignState FSession::Status() const
 	return Bindings->Deck.Status();
 }
 
+bool FSession::Dispatch(int32 Target,int32 Troops)
+{
+	if (!Bindings) return false;
+	try
+	{
+		const MarchOrder Order(MarchOrder::Arg_index{CityIndex::parse(Target)},
+			MarchOrder::Arg_troops{TroopCount::parse(Troops)});
+		return match_RouteDecision(Bindings->Deck.Route(Order),
+			[]{ return true; },[]{ return false; });
+	}
+	catch (const std::range_error&)
+	{
+		return false;
+	}
+}
+
 bool FSession::Submit(EOrder Action, int32 Index, FVector2D Point)
 {
 	if (!Bindings) return false;
@@ -150,10 +167,9 @@ bool FSession::Submit(EOrder Action, int32 Index, FVector2D Point)
 		switch (Action)
 		{
 		case EOrder::Pick: return Deck.City(CityTarget(CityTarget::Arg_index{CityIndex::parse(Index)})).accepted;
-		case EOrder::Dispatch:
-			return match_RouteDecision(Deck.Route(CityTarget(CityTarget::Arg_index{CityIndex::parse(Index)})),
-				[]{ return true; },[]{ return false; });
-		case EOrder::Hold: return Deck.Reserve().accepted;
+		case EOrder::Hold:
+		case EOrder::Resume: return Deck.MarchToggle(MarchControl(MarchControl::Arg_id{Index},
+			MarchControl::Arg_halted{Action==EOrder::Hold})).accepted;
 		case EOrder::Grow: return Deck.Population().accepted;
 		case EOrder::Wall: return Deck.Rampart().accepted;
 		case EOrder::Train: return Deck.Retinue().accepted;
