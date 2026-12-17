@@ -1,5 +1,6 @@
 #include "EW/Frontier/EWFrontierBoard.h"
 #include "CanvasItem.h"
+#include "EWFrontier.hpp"
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
 #include "Engine/Texture2D.h"
@@ -29,8 +30,8 @@ bool Ended(EPhase P) { return P == EPhase::Won || P == EPhase::Lost; }
 
 void AEWFrontierHUD::Command(FKey Key, TOptional<FVector2D> Pointer)
 {
-	if (!Board.IsValid() || Board->Match.Towns().IsEmpty()) return;
-	auto& M = Board->Match;
+	if (!Board.IsValid() || Board->Session.View().Towns().IsEmpty()) return;
+	auto& M = Board->Session.View();
 	EOrder Action = EOrder::Close;
 	int32 Index = -1;
 	FVector2D Point = FVector2D::ZeroVector;
@@ -86,9 +87,9 @@ void AEWFrontierHUD::Command(FKey Key, TOptional<FVector2D> Pointer)
 		if (bHelp)
 		{
 			bResume = M.Phase()==EPhase::Playing;
-			if (bResume) M.Order(EOrder::Pace,0);
+			if (bResume) Board->Session.Submit(EOrder::Pace,0);
 		}
-		else if (bResume) M.Order(EOrder::Pace,M.Speed());
+		else if (bResume) Board->Session.Submit(EOrder::Pace,M.Speed());
 		return;
 	}
 	if (Action == EOrder::Restart && (Ended(M.Phase()) || bHelp))
@@ -99,7 +100,7 @@ void AEWFrontierHUD::Command(FKey Key, TOptional<FVector2D> Pointer)
 		return;
 	}
 	if (bHelp) return;
-	if (M.Order(Action,Index,Point) && Board->Sounds.Num()>=2)
+	if (Board->Session.Submit(Action,Index,Point) && Board->Sounds.Num()>=2)
 		UGameplayStatics::PlaySound2D(this,Board->Sounds[M.Price(Action) > 0 ? 1 : 0],.32f);
 }
 
@@ -177,7 +178,7 @@ void AEWFrontierHUD::Button(float X,float Y,float W,float H,FString Text,EOrder 
 
 void AEWFrontierHUD::Map()
 {
-	const auto& M = Board->Match;
+	const auto& M = Board->Session.View();
 	const auto& Cities = M.Towns();
 	const auto& Hero = M.Leader();
 	const int32 Sel = M.Chosen();
@@ -266,17 +267,18 @@ void AEWFrontierHUD::Map()
 
 void AEWFrontierHUD::Banner()
 {
-	const auto& M = Board->Match;
+	const auto& M = Board->Session.View();
+	const auto Status = Board->Session.Status();
 	Rect(0,0,1600,79,Base);
 	Line(0,77,1600,77,Gold,2);
 	for (int X : {279,475,898,1294}) Line(X,13,X,63,Border);
 	Gem(38,38,20,Gold);
 	Gem(38,38,12,Ally);
 	Label(80,24,TEXT("E N T I R E   W O R L D"),17,Gold);
-	Label(80,51,TEXT("대륙 통일    ")+Num(M.Owned())+TEXT(" / 7"),20,Paper);
+	Label(80,51,TEXT("대륙 통일    ")+Num(Status.occupied)+TEXT(" / 7"),20,Paper);
 	Gem(308,38,10,Gold);
 	Label(330,26,Num(M.Stock())+TEXT(" G"),23,Gold);
-	Label(330,53,TEXT("+")+Num(M.Income())+TEXT(" G  /  5초"),15,Dim);
+	Label(330,53,TEXT("+")+Num(Status.income)+TEXT(" G  /  5초"),15,Dim);
 	for (int32 I=0; I<4; ++I)
 	{
 		const int X = 503+I*104;
@@ -288,8 +290,8 @@ void AEWFrontierHUD::Banner()
 	const bool Alert = T<=10;
 	Label(926,24,TEXT("제 ")+Num(M.Wave())+TEXT(" 파    /    외부신의 침공"),16,Enemy);
 	const FString TimeRange = Alert ? Num(T)+TEXT("초 후") : Num(T-5)+TEXT("~")+Num(T+5)+TEXT("초 내");
-	Label(926,51,TimeRange + TEXT("    ·    ")+(Alert && M.Target()>=0 ? M.Towns()[M.Target()].Name : TEXT("방향 미상"))+TEXT("    ·    전력 ")+Num(M.Incoming()),17,Paper);
-	Label(1345,39,Clock(M.Time()),19,Paper,1);
+	Label(926,51,TimeRange + TEXT("    ·    ")+(Alert && M.Target()>=0 ? M.Towns()[M.Target()].Name : TEXT("방향 미상"))+TEXT("    ·    전력 ")+Num(Status.attack),17,Paper);
+	Label(1345,39,Clock(static_cast<float>(Status.time.value())),19,Paper,1);
 	const bool Running = M.Phase()==EPhase::Playing;
 	Button(1394,18,83,41,Running ? TEXT("일시정지") : TEXT("시작"),EOrder::Pace,Running ? 0 : M.Speed(),TEXT("Space   ·   시작 / 일시정지"),!Running);
 	Button(1485,18,50,41,Num(M.Speed())+TEXT("x"),EOrder::Pace,M.Speed()==1 ? 2 : 1,TEXT("Tab   ·   진행 속도 변경"),M.Speed()==2);
@@ -298,7 +300,7 @@ void AEWFrontierHUD::Banner()
 
 void AEWFrontierHUD::Deck()
 {
-	const auto& M = Board->Match;
+	const auto& M = Board->Session.View();
 	const auto& C = M.Towns()[M.Chosen()];
 	const auto& Hero = M.Leader();
 	Rect(0,706,1600,194,Base);
@@ -375,7 +377,7 @@ void AEWFrontierHUD::Deck()
 
 void AEWFrontierHUD::Overlay()
 {
-	const auto& M = Board->Match;
+	const auto& M = Board->Session.View();
 	if (Ended(M.Phase()))
 	{
 		bHelp = false;
@@ -432,7 +434,7 @@ void AEWFrontierHUD::DrawHUD()
 	{
 		for (TActorIterator<AEWFrontierBoard> It(GetWorld()); It; ++It) { Board = *It; break; }
 	}
-	if (!Board.IsValid() || Board->Match.Towns().IsEmpty() || !Canvas || !Canvas->SizeX || !Canvas->SizeY) return;
+	if (!Board.IsValid() || Board->Session.View().Towns().IsEmpty() || !Canvas || !Canvas->SizeX || !Canvas->SizeY) return;
 	Scale = FMath::Min(Canvas->SizeX/1600.f,Canvas->SizeY/900.f);
 	Left = (Canvas->SizeX-1600*Scale)*.5f;
 	Top = (Canvas->SizeY-900*Scale)*.5f;
@@ -451,7 +453,7 @@ void AEWFrontierHUD::DrawHUD()
 	// Optional development smoke run through the same hit regions as player input.
 	if (FParse::Param(FCommandLine::Get(),TEXT("EWFrontierOrders")))
 	{
-		auto& M = Board->Match;
+		auto& M = Board->Session.View();
 		if (M.Phase()==EPhase::Ready && GetWorld()->GetTimeSeconds()>1)
 		{
 			Command(EKeys::Q);

@@ -4,6 +4,7 @@
 #include "EW/Run/EWRunDataTypes.h"
 
 class UEWRunStateSubsystem;
+namespace ga_Frontier { struct CampaignState; }
 
 namespace EW::Frontier
 {
@@ -46,11 +47,14 @@ struct FHero
 
 class ENTIREWORLD_API FMatch
 {
-public:
+	friend class FCampaignEngine;
+	friend class FSession;
+	FMatch() = default;
 	bool Start(UEWRunStateSubsystem* Owner, const TArray<FVector2D>& Places,
 		const TArray<FIntPoint>& Routes, const TArray<FVector2D>& Sites, int32 Seed);
 	void Advance(float Seconds);
-	bool Order(EOrder Action, int32 Index = -1, FVector2D Point = FVector2D::ZeroVector);
+	bool Dispatch(int32 Index);
+public:
 	const TArray<FCity>& Towns() const { return Cities; }
 	const TArray<FColumn>& Marches() const { return Columns; }
 	const TArray<FSite>& Camps() const { return Spots; }
@@ -107,5 +111,23 @@ private:
 	void Step(float Seconds);
 	int32 EnemyOrigin(int32 Goal) const;
 	void Fall();
+};
+
+class ENTIREWORLD_API FSession
+{
+	struct FBindings;
+	FMatch Match;
+	TSharedPtr<FBindings> Bindings;
+public:
+	FSession() = default;
+	FSession(const FSession&) = delete;
+	FSession& operator=(const FSession&) = delete;
+	bool Start(UEWRunStateSubsystem* Owner, const TArray<FVector2D>& Places,
+		const TArray<FIntPoint>& Routes, const TArray<FVector2D>& Sites, int32 Seed);
+	bool Restart(int32 Seed);
+	bool Submit(EOrder Action, int32 Index = -1, FVector2D Point = FVector2D::ZeroVector);
+	void Advance(float Delta);
+	const FMatch& View() const { return Match; }
+	ga_Frontier::CampaignState Status() const;
 };
 }

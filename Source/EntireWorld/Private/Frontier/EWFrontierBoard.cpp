@@ -20,15 +20,15 @@ AEWFrontierBoard::AEWFrontierBoard()
 void AEWFrontierBoard::BeginPlay()
 {
 	Super::BeginPlay();
-	Restart();
+	if (!ensure(Session.Start(GetGameInstance()->GetSubsystem<UEWRunStateSubsystem>(),Places,Routes,Sites,FMath::Rand())))
+		SetActorTickEnabled(false);
 }
 
 void AEWFrontierBoard::Restart()
 {
+	if (!Session.Restart(FMath::Rand())) return;
 	for (auto& Pair : Pieces) Pair.Value->DestroyComponent();
 	Pieces.Reset();
-	if (!ensure(Match.Start(GetGameInstance()->GetSubsystem<UEWRunStateSubsystem>(), Places, Routes, Sites, FMath::Rand())))
-		SetActorTickEnabled(false);
 }
 
 void AEWFrontierBoard::Piece(int32 Key, FVector2D Point, FVector2D Direction, int32 Style)
@@ -54,7 +54,8 @@ void AEWFrontierBoard::Piece(int32 Key, FVector2D Point, FVector2D Direction, in
 void AEWFrontierBoard::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
-	Match.Advance(DeltaSeconds);
+	Session.Advance(DeltaSeconds);
+	const auto& Match = Session.View();
 	const auto& H = Match.Leader();
 	Piece(0,H.At,H.Goal-H.At,H.Goal.Equals(H.At,1) ? 0 : 1);
 	TSet<int32> Active{0};

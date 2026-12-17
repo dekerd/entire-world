@@ -177,47 +177,16 @@ bool FMatch::Buy(EOrder Action, int32 School)
 }
 
 // EW: DP-AUTODEPLOY
-bool FMatch::Order(EOrder Action, int32 Index, FVector2D Point)
+bool FMatch::Dispatch(int32 Index)
 {
-	if (!Run.IsValid() || State == EPhase::Won || State == EPhase::Lost) return false;
-	if (Action == EOrder::Pace)
-	{
-		if (Index < 0 || Index > 2) return false;
-		if (Index > 0) Rate = Index;
-		State = Index ? EPhase::Playing : EPhase::Paused;
-		return true;
-	}
-	if (Action == EOrder::Pick)
-	{
-		if (!Cities.IsValidIndex(Index) || !Cities[Index].Friendly) return false;
-		Selected = Index;
-		return true;
-	}
-	if (State == EPhase::Paused) return Tell(TEXT("일시정지를 해제하세요"), true);
 	auto& C = Cities[Selected];
-	if (Action == EOrder::Travel)
-	{
-		if (Hero.Fighting >= 0 || Hero.Recovery > 0 || Point.ContainsNaN()) return Tell(TEXT("영웅이 전투 또는 회복 중입니다"), true);
-		Hero.Goal = FVector2D(FMath::Clamp(Point.X,-5400.,5400.), FMath::Clamp(Point.Y,-2500.,2500.));
-	}
-	else if (Action == EOrder::Dispatch)
-	{
-		if (!C.Friendly || !Cities.IsValidIndex(Index) || !Adjacent(Selected,Index))
-			return Tell(TEXT("선택한 도시와 길이 연결된 거점만 지정하세요"),true);
-		for (int32 Next=Index; Next>=0; Next=Cities[Next].Route)
-			if (Next==Selected) return Tell(TEXT("병력이 순환합니다. 상대 도시를 먼저 주둔으로 바꾸세요"),true);
-		C.Route = Index;
-		const int32 Send = FMath::Max(C.Guard - 2, 0);
-		if (Send) { C.Guard -= Send; Launch(Selected,Index,Send,true); }
-		Tell(C.Name + TEXT("  →  ") + Cities[Index].Name + TEXT("  ·  자동 출정"));
-	}
-	else if (Action == EOrder::Hold) { C.Route = -1; Tell(C.Name + TEXT("  ·  새 병력 주둔")); }
-	else if (Action == EOrder::Grow || Action == EOrder::Wall || Action == EOrder::Train || Action == EOrder::School)
-	{
-		if (!Buy(Action,Index)) return false;
-	}
-	else return false;
-	State = EPhase::Playing;
-	return true;
+	if (!C.Friendly || !Adjacent(Selected,Index))
+		return Tell(TEXT("선택한 도시와 길이 연결된 거점만 지정하세요"),true);
+	for (int32 Next=Index; Next>=0; Next=Cities[Next].Route)
+		if (Next==Selected) return Tell(TEXT("병력이 순환합니다. 상대 도시를 먼저 주둔으로 바꾸세요"),true);
+	C.Route = Index;
+	const int32 Send = FMath::Max(C.Guard-2,0);
+	if (Send) { C.Guard -= Send; Launch(Selected,Index,Send,true); }
+	return Tell(C.Name + TEXT("  →  ") + Cities[Index].Name + TEXT("  ·  자동 출정"));
 }
 }

@@ -22,7 +22,7 @@ public:
 	UPROPERTY(EditAnywhere, Category="Board") TArray<TObjectPtr<USoundBase>> Sounds;
 	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaSeconds) override;
-	EW::Frontier::FMatch Match;
+	EW::Frontier::FSession Session;
 	void Restart();
 	static FVector Ground(FVector2D P, double Z = 0) { return FVector(-P.Y,P.X,Z); }
 private:
