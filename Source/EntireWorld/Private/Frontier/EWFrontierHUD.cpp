@@ -18,7 +18,7 @@ FLinearColor Ink(uint32 RGB, float Alpha = 1)
 	C.A = Alpha;
 	return C;
 }
-const auto Base = Ink(0x0d1921,.97f), Panel = Ink(0x172832), Border = Ink(0x6c614c);
+const auto Base = Ink(0x0d1921,.97f), FrontierPanelFill = Ink(0x172832), Border = Ink(0x6c614c);
 const auto Gold = Ink(0xe8bd73), Paper = Ink(0xfff3d5), Dim = Ink(0xa9babc);
 const auto Ally = Ink(0x68ebcc), Enemy = Ink(0xff8972), Dark = Ink(0x08141c);
 const FLinearColor Schools[] = {Ink(0x8bcaff),Ink(0xffdb91),Ink(0xc8a0fe),Ink(0x96df99)};
@@ -169,7 +169,7 @@ bool AEWFrontierHUD::Hit(float X,float Y,float W,float H,EOrder Action,int32 Ind
 void AEWFrontierHUD::Button(float X,float Y,float W,float H,FString Text,EOrder Action,int32 Index,FString Tooltip,bool Active,bool Enabled)
 {
 	const bool Hover = Hit(X,Y,W,H,Action,Index,Tooltip);
-	Box(X,Y,W,H,Hover ? Ink(0x34515a) : Active ? Ink(0x1d4845) : Enabled ? Panel : Ink(0x132027),
+	Box(X,Y,W,H,Hover ? Ink(0x34515a) : Active ? Ink(0x1d4845) : Enabled ? FrontierPanelFill : Ink(0x132027),
 		Hover ? Paper : Active ? Ally : Enabled ? Border : Ink(0x34434a));
 	if (Active) Rect(X+2,Y+H-3,W-4,2,Ally);
 	Label(X+W*.5,Y+H*.5,Text,16,Hover ? Paper : Active ? Ally : Enabled ? Paper : Dim,1);

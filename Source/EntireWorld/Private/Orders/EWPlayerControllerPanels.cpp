@@ -201,26 +201,6 @@ void AEWPlayerController::ToggleStandaloneUI(TObjectPtr<UUserWidget>& Widget, TS
 	}
 }
 
-void AEWPlayerController::HandleHUDShortcutRequested(EEWHUDShortcut Shortcut)
-{
-	MarkUIClickConsumed();
-
-	switch (Shortcut)
-	{
-	case EEWHUDShortcut::Inventory:
-		ToggleInventoryUI();
-		break;
-	case EEWHUDShortcut::QuestPage:
-		ToggleQuestPageUI();
-		break;
-	case EEWHUDShortcut::SkillTree:
-		ToggleSkillTreeUI();
-		break;
-	default:
-		break;
-	}
-}
-
 void AEWPlayerController::MarkUIClickConsumed()
 {
 	bUIClickConsumed = true;

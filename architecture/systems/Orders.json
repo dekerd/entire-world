@@ -35,7 +35,8 @@
         "failure": "바인딩할 동작이 없으면 해당 명령을 실행하지 않는다"
       },
       "implementation": [
-        "EntireWorld/Private/Orders/EWPlayerController.cpp#AEWPlayerController::SetupInputComponent",
+        "EntireWorld/Private/Orders/EWPlayerController.cpp",
+        "EntireWorld/Private/Orders/EWWorldOrders.cpp#AEWPlayerController::SetupInputComponent",
         "EntireWorld/Public/EW/Orders/EWPlayerController.h"
       ],
       "related": [

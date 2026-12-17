@@ -19,10 +19,10 @@ void UEWRunStateSubsystem::ResetRunState()
 {
 	const int32 OldGold = GetResourceAmount(EEWResourceType::Gold);
 	ArmyRoster.Clear();
-	ResourceInventory.Resources.Reset();
+	ResetBalances();
 	bGoldInitialized = false;
-	CurrentWaveIndex = FMath::Max(1, InitialWaveIndex);
-	WaveTimeRemaining = FMath::Max(0.0f, DefaultWaveIntervalSeconds);
+	SetCurrentWaveIndex(InitialWaveIndex);
+	ResetWaveCountdown();
 	ClearWorldMapReturnState();
 	PendingBattles.Reset();
 	ClearLastBattleResult();

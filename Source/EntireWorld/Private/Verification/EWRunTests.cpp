@@ -32,6 +32,12 @@ bool FEWSharedWallet::RunTest(const FString& Parameters)
 	State->ResetRunState();
 	TestFalse(TEXT("Return position cleared"), State->HasWorldMapReturnState());
 	State->InitializeGold(55);
+	TestEqual(TEXT("Other currency reset"), State->GetResourceAmount(EEWResourceType::Wood), 0);
+	auto* Second = NewObject<UEWRunStateSubsystem>(NewObject<UGameInstance>());
+	Second->InitializeGold(88);
+	Second->SetCurrentWaveIndex(9);
+	TestEqual(TEXT("Independent clock"), State->GetCurrentWaveIndex(), 1);
+	TestEqual(TEXT("Independent wallet"), Second->GetResourceAmount(EEWResourceType::Gold), 88);
 	TestEqual(TEXT("New run"), State->GetResourceAmount(EEWResourceType::Gold), 55);
 	return true;
 }

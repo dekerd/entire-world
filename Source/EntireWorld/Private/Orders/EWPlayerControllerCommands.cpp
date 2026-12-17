@@ -13,7 +13,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "NavigationSystem.h"
 
-void AEWPlayerController::MoveToLocation(const FInputActionValue& Value)
+void AEWPlayerController::MoveToLocation()
 {
 	bPendingAttackMoveCommand = false;
 

@@ -12,6 +12,7 @@
 #include "EW/Contracts/EWPlayerPorts.h"
 #include "EWPlayerController.generated.h"
 
+namespace EW::Orders { class FPlayerOrders; }
 class AEWNPCBase;
 class AEWBuildingGhost;
 class AEWBuildingBase;
@@ -30,6 +31,11 @@ class ENTIREWORLD_API AEWPlayerController : public APlayerController, public IGe
 	public IEWPlayerView, public IEWWorldEvents, public IEWMenuActions
 {
 	GENERATED_BODY()
+
+	friend class EW::Orders::FPlayerOrders;
+	struct FWorldBindings;
+	TSharedPtr<FWorldBindings> WorldBindings;
+	const FWorldBindings& Controls();
 
 public:
 	virtual FGenericTeamId GetGenericTeamId() const override { return TeamID; }
@@ -78,7 +84,7 @@ protected:
 	UPROPERTY(BlueprintAssignable, Category = "Selection")
 	FOnSelectionChanged OnSelectionChanged;
 
-	void MoveToLocation(const FInputActionValue& Value);
+	void MoveToLocation();
 	void SelectObject();
 	void OnAttackMovePressed();
 	void OnStopCommandPressed();
@@ -249,8 +255,8 @@ protected:
 	FVector TargetMoveLocation;
 
 	// 줌 함수
-	void OnCameraZoom(const FInputActionValue& Value);
-	void OnCameraPan(const FInputActionValue& Value);
+	void OnCameraZoom(float Delta);
+	void OnCameraPan(FVector2D Delta);
 	void OnCameraCenterPressed();
 	void OnFocusLastCombatPressed();
 	void OnSelectHeroPressed();

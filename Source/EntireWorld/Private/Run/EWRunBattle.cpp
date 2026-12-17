@@ -54,9 +54,6 @@ void UEWRunStateSubsystem::ApplyLastBattleResultToRunState(bool bApplySurvivingA
 		ArmyRoster.ApplyLosses(LastBattleResult.Casualties);
 	}, [this]
 	{
-		const int32 OldGold = GetResourceAmount(EEWResourceType::Gold);
-		ResourceInventory.AddResources(LastBattleResult.RewardResources.Resources);
-		bGoldInitialized |= GetResourceAmount(EEWResourceType::Gold) != OldGold;
-		PublishGold(OldGold);
+		GrantRewards(LastBattleResult.RewardResources);
 	});
 }

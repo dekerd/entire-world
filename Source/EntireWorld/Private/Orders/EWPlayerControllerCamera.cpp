@@ -17,16 +17,16 @@
 #include "Kismet/GameplayStatics.h"
 #include "EW/City/EWCityBase.h"
 
-void AEWPlayerController::OnCameraZoom(const FInputActionValue& Value)
+void AEWPlayerController::OnCameraZoom(float Delta)
 {
 	if (AEWRTSCameraPawn* CamPawn = Cast<AEWRTSCameraPawn>(GetPawn()))
 	{
 		// 휠 스크롤 값(float)을 넘겨줍니다.
-		CamPawn->ZoomCamera(Value.Get<float>());
+		CamPawn->ZoomCamera(Delta);
 	}
 }
 
-void AEWPlayerController::OnCameraPan(const FInputActionValue& Value)
+void AEWPlayerController::OnCameraPan(FVector2D Delta)
 {
 	AActor* LockTarget = GetCameraCenterTargetFromSelection();
 	const bool bIsFallbackHero = LockTarget == HeroCharacter && !SelectedHero.IsValid();
@@ -38,7 +38,7 @@ void AEWPlayerController::OnCameraPan(const FInputActionValue& Value)
 
 	if (AEWRTSCameraPawn* CamPawn = Cast<AEWRTSCameraPawn>(GetPawn()))
 	{
-		CamPawn->MoveCamera(Value.Get<FVector2D>());
+		CamPawn->MoveCamera(Delta);
 	}
 }
 

@@ -52,6 +52,7 @@ class ENTIREWORLD_API UEWRunStateSubsystem : public UGameInstanceSubsystem
 	GENERATED_BODY()
 
 public:
+	UEWRunStateSubsystem();
 	bool TryPurchase(int32 GoldCost, TFunctionRef<bool()> Deliver);
 	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
 	virtual void Deinitialize() override;
@@ -106,7 +107,7 @@ public:
 	bool TrySpendResources(const TArray<FEWResourceCost>& Costs);
 
 	UFUNCTION(BlueprintPure, Category = "EW|Run State|Wave")
-	int32 GetCurrentWaveIndex() const { return CurrentWaveIndex; }
+	int32 GetCurrentWaveIndex() const;
 
 	UFUNCTION(BlueprintCallable, Category = "EW|Run State|Wave")
 	void SetCurrentWaveIndex(int32 NewWaveIndex);
@@ -115,7 +116,7 @@ public:
 	int32 AdvanceWaveIndex();
 
 	UFUNCTION(BlueprintPure, Category = "EW|Run State|Wave")
-	float GetWaveTimeRemaining() const { return WaveTimeRemaining; }
+	float GetWaveTimeRemaining() const;
 
 	UFUNCTION(BlueprintCallable, Category = "EW|Run State|Wave")
 	void SetWaveTimeRemaining(float NewTimeRemaining);
@@ -167,6 +168,11 @@ protected:
 	float DefaultWaveIntervalSeconds = 180.0f;
 
 private:
+	struct FBindings;
+	TSharedPtr<FBindings> Bindings;
+	const FBindings& Contracts() const { return *Bindings; }
+	void ResetBalances();
+	void GrantRewards(const FEWResourceInventory& Rewards);
 	FEWGoldChanged GoldChanged;
 	bool bGoldInitialized = false;
 	UPROPERTY(Transient)

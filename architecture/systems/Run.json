@@ -58,6 +58,7 @@
       "implementation": [
         "EntireWorld/Private/Run/EWRunDataTypes.cpp#FEWResourceInventory::TrySpend",
         "EntireWorld/Public/EW/Run/EWRunDataTypes.h",
+        "EntireWorld/Private/Run/EWRunContracts.h",
         "EntireWorld/Private/Run/EWRunEconomy.cpp#UEWRunStateSubsystem::TrySpendResources",
         "EntireWorld/Public/EW/Run/EWSettlement.h",
         "EntireWorld/Private/Run/EWRunEconomy.cpp#UEWRunStateSubsystem::TryPurchase"
