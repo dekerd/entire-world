@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include <functional>
+#include "EW/Frontier/EWGlobe.h"
 #include "EW/Run/EWRunDataTypes.h"
 
 class UEWRunStateSubsystem;
@@ -50,17 +51,16 @@ struct FHero
 class FExploration
 {
 public:
-	static constexpr int Width = 576, Height = 320, Cell = 45;
+	static constexpr int Cell = 45, Width = FGlobe::Circumference/Cell, Height = 320;
+	static_assert(FGlobe::Circumference%(4*Cell)==0);
 	void Reveal(FVector2D Center,float Radius);
 	bool Known(FVector2D Point) const;
 	const TArray<uint8>& Clarity() const { return Cells; }
 	uint32 Revision() const { return Version; }
-	double EasternLimit() const { return East; }
 private:
 	TArray<uint8> Cells;
 	TMap<int32,float> Sources;
 	uint32 Version = 0;
-	double East = -DBL_MAX;
 };
 
 class ENTIREWORLD_API FMatch
@@ -118,6 +118,7 @@ private:
 	TArray<FColumn> Columns;
 	TArray<FIntPoint> Fronts, Roads;
 	TArray<int32> Components;
+	TArray<double> Unrolled;
 	void Discover(int32 City);
 	TArray<FSite> Spots;
 	FHero Hero;

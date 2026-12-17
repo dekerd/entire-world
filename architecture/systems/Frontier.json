@@ -72,11 +72,39 @@
       ]
     },
     {
+      "fr": "FR-GLOBE",
+      "parent": "FR-EXPLORE",
+      "requirement": "평면으로 펼친 구형 세계에서 동서 경계를 넘어 탐험하고 진군한다",
+      "dp": "DP-GLOBE",
+      "choice": "정거원통도법으로 투영하고 대권 최단 거리와 호를 이동, 정찰, 도시 연결, 도로와 전투에 공통 적용한다. 지형만 수평으로 반복하며 한 판의 상태는 하나다",
+      "related": [
+        "DP-FRONTIERSCOUT",
+        "DP-FRONTIERLINK",
+        "DP-FRONTIERHUD"
+      ],
+      "tests": [
+        "EntireWorld.Map.Frontier"
+      ],
+      "contract": {
+        "when": "지도 경계를 가로질러 이동하거나 카메라를 돌린다",
+        "failure": "경도는 순환하고 위도는 양 극에서 멈춘다. 같은 위치의 다른 표현은 중복된 영토나 병력을 만들지 않는다",
+        "automated": true
+      },
+      "implementation": [
+        "EntireWorld/Public/EW/Frontier/EWGlobe.h",
+        "EntireWorld/Private/Frontier/EWFronts.cpp#FExploration::Reveal"
+      ],
+      "actions": [
+        "Frontier.Simulate",
+        "Frontier.MoveHero"
+      ]
+    },
+    {
       "fr": "FR-FRONTIERLINK",
       "parent": "FR-EXPLORE",
       "requirement": "정찰 순서에 따라 전선을 연결하고 점령한 구간에 도로를 만든다",
       "dp": "DP-FRONTIERLINK",
-      "choice": "발견한 도시는 도달 거리 안에 있는 각 연결망의 가장 가까운 도시에 합류한다. 이미 발견한 연결은 유지하고 점령한 경로만 도로로 만든다",
+      "choice": "발견한 도시는 도달 거리 안에 있는 각 연결망의 가장 가까운 도시에 합류한다. 양방향으로 탐험해 세계를 한 바퀴 돌면 양쪽 전선이 이어진다. 점령한 경로만 도로로 만든다",
       "related": [
         "DP-FRONTIERSCOUT",
         "DP-DEPLOY"

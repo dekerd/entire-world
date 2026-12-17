@@ -4,35 +4,60 @@
 
 namespace EW::Frontier
 {
+namespace
+{
+FIntPoint CellAt(FVector2D Point)
+{
+	using Grid = FExploration;
+	const FVector2D P = FGlobe::Canonical(Point);
+	const int Row = FMath::FloorToInt(P.Y/Grid::Cell)+Grid::Height/2;
+	const int Column = FMath::FloorToInt(P.X/Grid::Cell)+Grid::Width/2;
+	return {Column%Grid::Width,
+		FMath::Min(Row,Grid::Height/2+Grid::Width/4-1)};
+}
+}
+
+// EW: DP-GLOBE
 void FExploration::Reveal(FVector2D Center,float Radius)
 {
-	const int CX = FMath::FloorToInt(Center.X/Cell)+Width/2;
-	const int CY = FMath::FloorToInt(Center.Y/Cell)+Height/2;
-	if (CX<0 || CY<0 || CX>=Width || CY>=Height) return;
+	const auto CenterCell = CellAt(Center);
+	const int CX=CenterCell.X, CY=CenterCell.Y;
 	if (Cells.IsEmpty()) Cells.SetNumZeroed(Width*Height);
 	float& Previous = Sources.FindOrAdd(CY*Width+CX);
 	if (Previous>=Radius) return;
 	Previous = Radius;
-	East = FMath::Max(East,Center.X);
 	const int Extent = FMath::CeilToInt(Radius/Cell);
+	constexpr double Step = Cell/FGlobe::Radius;
+	const double Lat = (CY+.5-Height*.5)*Step;
+	const double Limit = FMath::Cos(Radius/FGlobe::Radius);
 	bool Changed = false;
-	for (int Y=FMath::Max(0,CY-Extent); Y<=FMath::Min(Height-1,CY+Extent); ++Y)
-		for (int X=FMath::Max(0,CX-Extent); X<=FMath::Min(Width-1,CX+Extent); ++X)
+	for (int Y=FMath::Max(Height/2-Width/4,CY-Extent); Y<=FMath::Min(Height/2+Width/4-1,CY+Extent); ++Y)
+	{
+		// A spherical cap covers more longitudes towards the poles.
+		const double Other = (Y+.5-Height*.5)*Step;
+		const double Base = FMath::Sin(Lat)*FMath::Sin(Other);
+		const double Weight = FMath::Cos(Lat)*FMath::Cos(Other);
+		for (int DX=0; DX<=Width/2; ++DX)
 		{
-			const float Distance = Cell*FMath::Sqrt(float((X-CX)*(X-CX)+(Y-CY)*(Y-CY)));
-			const float A = FMath::Clamp((Radius-Distance)/390.f,0.f,1.f);
-			const uint8 Value = FMath::RoundToInt(255.f*A*A*(3.f-2.f*A));
-			uint8& Current = Cells[Y*Width+X];
-			if (Value>Current) { Current=Value; Changed=true; }
+			const double Dot = Base+Weight*FMath::Cos(DX*Step);
+			if (Dot<Limit) break;
+			const double Distance = FGlobe::Radius*FMath::Acos(FMath::Clamp(Dot,-1.,1.));
+			const double A = FMath::Clamp((Radius-Distance)/390.,0.,1.);
+			const uint8 Value = FMath::RoundToInt(255.*A*A*(3.-2.*A));
+			for (int X : {(CX+DX)%Width,(CX-DX+Width)%Width})
+			{
+				uint8& Current = Cells[Y*Width+X];
+				if (Value>Current) { Current=Value; Changed=true; }
+			}
 		}
+	}
 	if (Changed) ++Version;
 }
 
 bool FExploration::Known(FVector2D Point) const
 {
-	const int X = FMath::FloorToInt(Point.X/Cell)+Width/2;
-	const int Y = FMath::FloorToInt(Point.Y/Cell)+Height/2;
-	return X>=0 && X<Width && Y>=0 && Y<Height && !Cells.IsEmpty() && Cells[Y*Width+X]>0;
+	const auto P = CellAt(Point);
+	return !Cells.IsEmpty() && Cells[P.Y*Width+P.X]>0;
 }
 
 // EW: DP-FRONTIERLINK
@@ -41,6 +66,7 @@ void FMatch::Discover(int32 City)
 	// Connect once to the nearest known town in each reachable component.
 	// Previously scouted connections remain stable when a closer town appears.
 	Components[City] = City;
+	Unrolled[City] = Cities[City].At.X;
 	for (;;)
 	{
 		int Closest = INDEX_NONE;
@@ -48,14 +74,29 @@ void FMatch::Discover(int32 City)
 		for (int I=0; I<Cities.Num(); ++I)
 		{
 			if (Components[I]<0 || Components[I]==City) continue;
-			const double Distance = FVector2D::Distance(Cities[I].At,Cities[City].At);
+			const double Distance = FGlobe::Distance(Cities[I].At,Cities[City].At);
 			if (Distance<=Best) { Closest=I; Best=Distance; }
 		}
 		if (Closest<0) break;
 		Fronts.Emplace(Closest,City);
 		const int Joined = Components[Closest];
-		for (auto& Component : Components) if (Component==Joined) Component=City;
+		const double Shift = FGlobe::Near(Cities[Closest].At,Unrolled[City]).X-Unrolled[Closest];
+		for (int I=0; I<Components.Num(); ++I) if (Components[I]==Joined)
+		{
+			Components[I]=City;
+			Unrolled[I]+=Shift;
+		}
 	}
+	// Once the fronts meet from opposite directions, close the circuit around the globe.
+	int Across = INDEX_NONE;
+	double Best = Reach;
+	for (int I=0; I<Cities.Num(); ++I)
+	{
+		if (Components[I]!=City || FMath::Abs(Unrolled[I]-Unrolled[City])<=FGlobe::Circumference*.5) continue;
+		const double Distance = FGlobe::Distance(Cities[I].At,Cities[City].At);
+		if (Distance<=Best) { Best=Distance; Across=I; }
+	}
+	if (Across>=0) Fronts.Emplace(Across,City);
 }
 
 // EW: DP-FRONTIERSCOUT
@@ -85,7 +126,7 @@ int32 FMatch::EnemyOrigin(int32 Goal) const
 	for (int I=0; I<Cities.Num(); ++I)
 	{
 		if (Cities[I].Friendly || (Components[I]>=0 && !Adjacent(Goal,I))) continue;
-		const double Distance = FVector2D::Distance(Cities[Goal].At,Cities[I].At);
+		const double Distance = FGlobe::Distance(Cities[Goal].At,Cities[I].At);
 		if (Distance<=Best) { Best=Distance; Source=I; }
 
 	}
@@ -116,12 +157,12 @@ void FMatch::Invade()
 
 FVector2D FMatch::Location(const FColumn& Group) const
 {
-	return FMath::Lerp(Cities[Group.From].At, Cities[Group.To].At, Group.Progress);
+	return FGlobe::Along(Cities[Group.From].At, Cities[Group.To].At, Group.Progress);
 }
 
 void FMatch::Launch(int32 From, int32 To, int32 Count, bool Friendly)
 {
-	const float Distance = FVector2D::Distance(Cities[From].At,Cities[To].At);
+	const float Distance = FGlobe::Distance(Cities[From].At,Cities[To].At);
 	const int32 School = Friendly ? Cities[From].School : -1;
 	Columns.Add(FColumn{NextId++,From,To,Count,0,FMath::Max(1.f,Distance/(Friendly ? Cities[From].Speed : 360)),Friendly,School});
 }
@@ -196,7 +237,7 @@ void FMatch::Fall()
 	Spots[Random.RandRange(0,Spots.Num()-1)].LostGear += Lost;
 	Hero.Gear -= Lost;
 	Hero.Recovery = 6;
-	Hero.At = Hero.Goal = Cities[0].At + FVector2D(HeroOffset,0);
+	Hero.At = Hero.Goal = FGlobe::Canonical(Cities[0].At + FVector2D(HeroOffset,0));
 	Tell(FString::Printf(TEXT("영웅 귀환  ·  직속대 전멸  ·  장비 %d개 유실"),Lost),true);
 }
 
@@ -223,14 +264,14 @@ void FMatch::StepHero(float Seconds)
 		Tell(ResourceName(S.Resource) + TEXT(" +2  ·  장비 +1  ·  경험치 +2  ·  +20 G"));
 		return;
 	}
-	const auto Delta = Hero.Goal-Hero.At;
-	Hero.At += Delta.GetSafeNormal() * FMath::Min(Delta.Size(), Seconds*740.);
+	const double Remaining = FGlobe::Distance(Hero.At,Hero.Goal);
+	Hero.At = Remaining<=Seconds*740. ? Hero.Goal : FGlobe::Along(Hero.At,Hero.Goal,Seconds*740./Remaining);
 	for (int32 I = 0; I < Spots.Num(); ++I)
 	{
 		auto& S = Spots[I];
-		const double Distance = FVector2D::Distance(S.At,Hero.At);
+		const double Distance = FGlobe::Distance(S.At,Hero.At);
 		if (Distance < 1000) S.Known = true;
-		if (Distance >= 190 || FVector2D::Distance(Hero.Goal,S.At) >= 250) continue;
+		if (Distance >= 190 || FGlobe::Distance(Hero.Goal,S.At) >= 250) continue;
 		if (S.LostGear)
 		{
 			Hero.Gear += S.LostGear;
@@ -245,7 +286,7 @@ void FMatch::StepHero(float Seconds)
 	}
 	for (auto& G : Columns)
 	{
-		if (G.Friendly || G.Intercepted || FVector2D::Distance(Location(G),Hero.At)>330) continue;
+		if (G.Friendly || G.Intercepted || FGlobe::Distance(Location(G),Hero.At)>330) continue;
 		G.Intercepted = true;
 		const int32 Loss = FMath::Min(Hero.Power(),G.Troops);
 		G.Troops -= Loss;

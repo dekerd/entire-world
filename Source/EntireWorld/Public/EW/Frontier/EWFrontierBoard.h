@@ -23,12 +23,17 @@ public:
 	virtual void Tick(float DeltaSeconds) override;
 	EW::Frontier::FSession Session;
 	void Restart();
+	double Meridian = 0;
+	uint32 Generation = 0;
+	FVector2D Display(FVector2D Point) const { return EW::Frontier::FGlobe::Near(Point,Meridian); }
 	static FVector Ground(FVector2D P, double Z = 0) { return FVector(-P.Y,P.X,Z); }
 private:
 	UPROPERTY(Transient) TMap<int32,TObjectPtr<USkeletalMeshComponent>> Pieces;
 	UPROPERTY() TObjectPtr<UStaticMesh> TrackMesh;
 	UPROPERTY() TObjectPtr<UMaterialInterface> TrackMaterial;
 	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> Tracks;
+	void TileLevel();
+	int32 RoadCount = 0;
 	void BuildTrack(FIntPoint Link);
 	void Piece(int32 Key, FVector2D Point, FVector2D Direction, int32 Style);
 };
@@ -53,7 +58,11 @@ public:
 private:
 	void Command(FKey Key);
 	TWeakObjectPtr<AEWFrontierBoard> Board;
-	float Framing = 0;
+	uint32 Generation = 0;
+	bool bFollow = true;
+	FVector2D LastGoal = FVector2D::ZeroVector;
+	float LastMouseX = 0;
+	bool bDragging = false;
 };
 
 UCLASS()
@@ -93,6 +102,7 @@ private:
 	FVector2D Mouse;
 	FString Hint;
 	FVector2D Screen(FVector2D Point);
+	FVector2D ProjectMap(FVector2D Point);
 	void Label(float X, float Y, FString Text, float Size, FLinearColor Tint, float Align = 0);
 	void Rect(float X,float Y,float W,float H,FLinearColor Tint);
 	void Line(float X,float Y,float U,float V,FLinearColor Tint,float WidthPx = 1);
@@ -104,7 +114,7 @@ private:
 	void Plate(float X,float Y,float W,float H,FLinearColor Fill,FLinearColor Edge,float Cut=6.f);
 	void HeroCard();
 	void Forecast(float X);
-	void DrawRoute(FVector2D From,FVector2D To);
+	void DrawRoute(FVector2D From,FVector2D To,bool Marching);
 	bool Hit(float X,float Y,float W,float H,EW::Frontier::EOrder Action,int32 Index,FString Tooltip);
 	void Button(float X,float Y,float W,float H,FString Text,EW::Frontier::EOrder Action,int32 Index,FString Tooltip,bool Active=false,bool Enabled=true);
 	void Map();

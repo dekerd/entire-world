@@ -92,7 +92,7 @@ public:
 		return Play([&] {
 			auto& Hero = Match.Hero;
 			if (Hero.Fighting>=0 || Hero.Recovery>0) return Match.Tell(TEXT("영웅이 전투 또는 회복 중입니다"),true);
-			Hero.Goal = FVector2D(FMath::Clamp(Input.x.value(),-5400.,5400.),FMath::Clamp(Input.y.value(),-2500.,2500.));
+			Hero.Goal = FGlobe::Canonical({Input.x.value(),Input.y.value()});
 			return true;
 		});
 	}

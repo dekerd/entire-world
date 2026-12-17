@@ -1,5 +1,6 @@
 """Bake the Frontier ground and its shared layout before running CreateFrontier.py."""
 import json
+import re
 from pathlib import Path
 import numpy as np
 from PIL import Image
@@ -8,17 +9,21 @@ OUT = Path(__file__).resolve().parents[1] / 'Saved' / 'Frontier'
 TOWNS = [(-4600, 0), (-2530, -1480), (-2520, 1410), (0, -60),
          (2420, -1510), (2340, 1470), (4570, -35)]
 CAMPS = [(-4490,-1680),(-4490,1510),(0,-2250),(0,2120),(4400,-1700),(4400,1560)]
+globe = OUT.parents[1] / 'Source/EntireWorld/Public/EW/Frontier/EWGlobe.h'
+PERIOD = int(re.search(r'Circumference = (\d+);', globe.read_text()).group(1))
 WIDTH, HEIGHT = 2400, 1600
 RNG = np.random.default_rng(725)
 
 
 def noise(grid):
     data = RNG.normal(size=(grid*2, grid*3)).astype('float32')
-    return np.array(Image.fromarray(data).resize((WIDTH, HEIGHT), Image.Resampling.BICUBIC))
+    # Extend across the date line before interpolation for periodic noise.
+    data = np.concatenate([data]*3,axis=1)
+    return np.asarray(Image.fromarray(data).resize((WIDTH*3, HEIGHT), Image.Resampling.BICUBIC))[:,WIDTH:2*WIDTH]
 
 
 def terrain():
-    x, y = np.meshgrid(np.linspace(-8400, 8400, WIDTH, dtype='float32'),
+    x, y = np.meshgrid(np.linspace(-PERIOD/2, PERIOD/2, WIDTH, endpoint=False, dtype='float32'),
                        np.linspace(-5600, 5600, HEIGHT, dtype='float32'))
     broad, leaves, grain, grit = (noise(k) for k in (14, 65, 200, 800))
     wear = 8*broad + 6*leaves + 5*grain + 6*grit
@@ -32,7 +37,7 @@ def terrain():
     def mix(a,b,f):
         return a+(b-np.array(a,dtype='float32'))*np.clip(f,0,1)[:,:,None]
     grass = mix([56,101,76],[161,164,72],.48+.12*broad+.08*leaves+.05*grain)
-    grass = mix(grass,[115,78,84],(x-2300)/3200+.13*leaves)
+    grass = mix(grass,[115,78,84],np.minimum((x-2300)/2600,(PERIOD/2-x)/1500)+.13*leaves*np.clip((PERIOD/2-abs(x))/800,0,1))
     grass = mix(grass,[34,69,68],(abs(y)-2250)/1250+.1*leaves)
     path = mix([185,137,82],[228,190,127], .42+grain*.12+grit*.10)
     path = mix(path,[123,87,48],.26*np.exp(-((d-44)/10)**2))

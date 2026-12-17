@@ -110,8 +110,10 @@ bool FEWFrontierTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Gear and token"),M.Leader().Gear==1 && M.Stock(Kind)==2);
 	TestTrue(TEXT("Choose doctrine"),Session.Submit(EOrder::School,Kind));
 	TestTrue(TEXT("Local doctrine"),M.Stock(Kind)==1 && M.Towns()[1].School==-1);
+	Session.Submit(EOrder::Travel,-1,M.Towns()[3].At);
+	Session.Advance(7);
 	Session.Submit(EOrder::Travel,-1,M.Camps().Last().At);
-	Session.Advance(16);
+	Session.Advance(10);
 	TestTrue(TEXT("Discovery persists after retreat"),M.Map().Known(M.Camps().Last().At) && M.Map().Known(M.Towns()[3].At));
 	TestFalse(TEXT("No skipping front"),Dispatch(TEXT("disconnected"),3,1));
 	TestTrue(TEXT("Defeat and return"),M.Leader().Recovery>0 && M.Leader().Retinue==0 && M.Leader().Gear==0);
@@ -154,6 +156,32 @@ bool FEWFrontierTest::RunTest(const FString& Parameters)
 	Session.Advance(7);
 	TestTrue(TEXT("Stopped soldiers fight"),M.Marches().Num()==1 && M.Marches()[0].Halted && M.Marches()[0].Troops==1);
 	Session.Restart(94);
+	// The projected map has one physical surface across the date line.
+	const double Half = FGlobe::Circumference*.5;
+	const FVector2D West(-Half+100,0), East(Half-100,0);
+	TestTrue(TEXT("Equator crosses the seam in 200 units"),FMath::IsNearlyEqual(FGlobe::Distance(West,East),200.,.001));
+	TestTrue(TEXT("Reverse arc agrees"),FGlobe::Along(West,East,.25).Equals(FGlobe::Along(East,West,.75),.001));
+	TestTrue(TEXT("Longitude shrinks at sixty degrees"),FGlobe::Distance({0,Half/3},{200,Half/3})<101.);
+	TestTrue(TEXT("Great circle bends poleward"),FGlobe::Along({-1200,1200},{1200,1200},.5).Y>1200);
+	TestTrue(TEXT("Full revolutions"),FGlobe::Canonical({East.X+3*FGlobe::Circumference,0}).Equals(East,.001));
+	TestTrue(TEXT("Antipodes stay finite"),!FGlobe::Along({0,0},{Half,0},.5).ContainsNaN());
+	FExploration Vision;
+	Vision.Reveal(West,700);
+	TestTrue(TEXT("Fog reveals the far edge only"),Vision.Known(East) && !Vision.Known({0,0}));
+	Session.Submit(EOrder::Travel,-1,FVector2D(M.Towns()[6].At.X-FGlobe::Circumference,M.Towns()[6].At.Y));
+	Session.Advance(5.5f);
+	TestTrue(TEXT("Hero crosses west into east"),M.Leader().At.Equals(M.Towns()[6].At,1) && M.Adjacent(0,6));
+	TestFalse(TEXT("No reveal across center"),M.Map().Known(M.Towns()[3].At));
+	TestTrue(TEXT("Seam expedition"),Session.Dispatch(6,12));
+	Session.Advance(3.6f);
+	if (!TestEqual(TEXT("One seam march"),M.Marches().Num(),1)) return false;
+	TestTrue(TEXT("Column crossed west, not center"),M.Location(M.Marches()[0]).X>5000);
+	Session.Advance(3.5f);
+	TestEqual(TEXT("Attack resolves across seam"),M.Towns()[6].Guard,12);
+	Session.Submit(EOrder::Travel,-1,M.Towns()[0].At);
+	Session.Advance(5);
+	TestTrue(TEXT("Hero crosses east into west"),M.Leader().At.Equals(M.Towns()[0].At,1));
+	Session.Restart(94);
 	// A new node attaches to the nearest previously discovered component.
 	auto ScoutOrder = [&](int First) {
 		Session.Restart(94);
@@ -177,7 +205,8 @@ bool FEWFrontierTest::RunTest(const FString& Parameters)
 		if (Waypoint<6 && M.Map().Known(M.Towns()[Scout[Waypoint]].At))
 		{
 			++Waypoint;
-			if (Waypoint<6) Session.Submit(EOrder::Travel,-1,M.Towns()[Scout[Waypoint]].At);
+			// Return to guard the capital once the full ring is visible.
+			Session.Submit(EOrder::Travel,-1,M.Towns()[Waypoint<6 ? Scout[Waypoint] : 0].At);
 		}
 		TArray<int32> Next;
 		Next.Init(INDEX_NONE,M.Towns().Num());
@@ -196,10 +225,25 @@ bool FEWFrontierTest::RunTest(const FString& Parameters)
 			if (!M.Towns()[City].Friendly) continue;
 			Session.Submit(EOrder::Pick,City);
 			if (M.Stock()>=M.Price(EOrder::Grow) && M.Towns()[City].Population<5) Session.Submit(EOrder::Grow);
-			if (Next[City]>=0 && M.Towns()[City].Guard>2)
-				Session.Dispatch(Next[City],M.Towns()[City].Guard-2);
+			// The western front can now reach the capital on the first wave.
+			int Reserve = 2;
+			if (M.Target()==City && M.UntilWave()<15) Reserve = M.Incoming();
+			for (const auto& Group : M.Marches())
+				if (!Group.Friendly && Group.To==City) Reserve = FMath::Max(Reserve,Group.Troops);
+			if (Next[City]>=0 && M.Towns()[City].Guard>Reserve)
+				Session.Dispatch(Next[City],M.Towns()[City].Guard-Reserve);
 		}
 		Session.Advance(1);
+	}
+	if (M.Phase()!=EPhase::Won)
+	{
+		AddInfo(FString::Printf(TEXT("Scout waypoint %d, time %.1f, cities %d"),Waypoint,M.Time(),M.Owned()));
+		for (int I=0; I<M.Towns().Num(); ++I)
+		{
+			FString Links;
+			for (int J=0; J<M.Towns().Num(); ++J) if (M.Adjacent(I,J)) Links+=FString::FromInt(J);
+			AddInfo(FString::Printf(TEXT("City %d guard %d friendly %d known %d links %s"),I,M.Towns()[I].Guard,int(M.Towns()[I].Friendly),int(M.Map().Known(M.Towns()[I].At)),*Links));
+		}
 	}
 	TestTrue(TEXT("All seven cities can be secured"),M.Phase()==EPhase::Won && M.Owned()==7);
 	return true;

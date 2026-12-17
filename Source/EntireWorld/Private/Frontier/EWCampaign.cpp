@@ -28,13 +28,16 @@ bool FMatch::Start(UEWRunStateSubsystem* Owner, const TArray<FVector2D>& Places,
 	const TArray<FVector2D>& Sites, int32 Seed)
 {
 	if (!Owner || Places.Num() != 7 || Sites.Num() < 4) return false;
+	for (const auto& Points : {&Places,&Sites})
+		for (auto Point : *Points)
+			if (Point.ContainsNaN() || !Point.Equals(FGlobe::Canonical(Point),1.e-6)) return false;
 	TSet<int32> Connected{0};
 	for (int32 Pass=0; Pass<Places.Num(); ++Pass)
 		for (int A=0; A<Places.Num(); ++A)
 			for (int B=0; B<Places.Num(); ++B)
 			{
 				if (A==B) continue;
-				const double Distance = FVector2D::Distance(Places[A],Places[B]);
+				const double Distance = FGlobe::Distance(Places[A],Places[B]);
 				if (!FMath::IsFinite(Distance) || Distance<1) return false;
 				if (Connected.Contains(A) && Distance<=Reach) Connected.Add(B);
 			}
@@ -48,6 +51,7 @@ bool FMatch::Start(UEWRunStateSubsystem* Owner, const TArray<FVector2D>& Places,
 	Owner->InitializeGold(150);
 	Random.Initialize(Seed);
 	Components.Init(INDEX_NONE,Places.Num());
+	Unrolled.SetNumZeroed(Places.Num());
 	for (int32 I = 0; I < Places.Num(); ++I)
 	{
 		auto& Town = Cities.AddDefaulted_GetRef();
@@ -75,7 +79,7 @@ bool FMatch::Start(UEWRunStateSubsystem* Owner, const TArray<FVector2D>& Places,
 		const int32 Danger = Sites[I].X < -1000 ? 2 : Sites[I].X < 1000 ? 6 : 10;
 		Spots.Add(FSite{Sites[I], Kinds[I], Danger});
 	}
-	Hero.At = Hero.Goal = Places[0] + FVector2D(HeroOffset, 0);
+	Hero.At = Hero.Goal = FGlobe::Canonical(Places[0] + FVector2D(HeroOffset, 0));
 	Explore();
 	PlanWave();
 	return Tell(TEXT("안개 속을 우클릭해 영웅으로 정찰하세요"));
@@ -114,7 +118,7 @@ bool FMatch::Adjacent(int32 A, int32 B) const
 int32 FMatch::Defense(int32 Town) const
 {
 	const auto& C = Cities[Town];
-	const bool Nearby = FVector2D::Distance(C.At, Hero.At) < 620 && Hero.Recovery <= 0 && Hero.Fighting < 0;
+	const bool Nearby = FGlobe::Distance(C.At, Hero.At) < 620 && Hero.Recovery <= 0 && Hero.Fighting < 0;
 	return (C.Friendly ? C.Armor : 0) + C.Fort * 3 + (C.School == 1 ? 3 : 0) + (C.Friendly && Nearby ? Hero.Power()/2 : 0);
 }
 

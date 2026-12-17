@@ -162,6 +162,11 @@ void AEWFrontierHUD::Command(FKey Key, TOptional<FVector2D> Pointer)
 
 FVector2D AEWFrontierHUD::Screen(FVector2D Point)
 {
+	return ProjectMap(Board->Display(Point));
+}
+
+FVector2D AEWFrontierHUD::ProjectMap(FVector2D Point)
+{
 	FVector2D P;
 	PlayerOwner->ProjectWorldLocationToScreen(AEWFrontierBoard::Ground(Point),P,true);
 	return (P-FVector2D(Left,Top))/Scale;
@@ -284,20 +289,39 @@ void AEWFrontierHUD::Button(float X,float Y,float W,float H,FString Text,EOrder 
 	Label(X+W*.5,Y+H*.5,Text,18,Active ? Paper : Enabled ? Dark : Muted,1);
 }
 
-void AEWFrontierHUD::DrawRoute(FVector2D From,FVector2D To)
+void AEWFrontierHUD::DrawRoute(FVector2D From,FVector2D To,bool Marching)
 {
-	const auto D = (To-From).GetSafeNormal();
-	const FVector2D Side(-D.Y,D.X);
-	const auto A = From+D*64, B = To-D*(D.Y < -.2 ? 92 : 68);
-	for (int Pass : {0,1})
+	// Project a continuous arc. Clipping the arc at the viewport edges must not
+	// join its endpoints across the entire map when looking away from the front.
+	const auto A = Board->Display(From);
+	for (int Tile : {0, A.X>Board->Meridian ? -1 : 1})
 	{
-		const auto Tint = Pass ? Ink(0x00ac94) : Paper;
-		const float Width = Pass ? 4 : 8;
-		Line(A.X,A.Y,B.X,B.Y,Tint,Width);
-		for (int Sign : {-1,1})
+		auto Last = A+FVector2D(Tile*FGlobe::Circumference,0);
+		const auto First = ProjectMap(Last);
+		const auto End = ProjectMap(FGlobe::Near(To,Last.X));
+		auto P = First;
+		for (int I=1; I<=FGlobe::Segments; ++I)
 		{
-			const auto Wing = B-D*16+Side*Sign*10;
-			Line(Wing.X,Wing.Y,B.X,B.Y,Tint,Width);
+			Last = FGlobe::Near(FGlobe::Along(From,To,double(I)/FGlobe::Segments),Last.X);
+			const auto Q = ProjectMap(Last);
+			const auto D = (Q-P).GetSafeNormal();
+			const double Len = (Q-P).Size();
+			const double Begin = FMath::Max(0.,74.-(P-First).Size());
+			const double Finish = Len-FMath::Max(0.,75.-(Q-End).Size());
+			if (Finish>Begin)
+			{
+				const auto U = P+D*Begin, V = P+D*(Marching ? Finish : (Begin+Finish)*.5);
+				Line(U.X,U.Y,V.X,V.Y,Marching ? Paper : Dark,Marching ? 7 : 5);
+				Line(U.X,U.Y,V.X,V.Y,Marching ? Ink(0x00ac94) : Gold,Marching ? 4 : 2.5f);
+				if (Marching && Finish<Len)
+					for (int Sign : {-1,1})
+					{
+						const auto Wing = V-D*16+FVector2D(-D.Y,D.X)*Sign*10;
+						Line(Wing.X,Wing.Y,V.X,V.Y,Paper,7);
+						Line(Wing.X,Wing.Y,V.X,V.Y,Teal,4);
+					}
+			}
+			P=Q;
 		}
 	}
 }
@@ -311,12 +335,14 @@ void AEWFrontierHUD::DrawFog()
 		Fog = UTexture2D::CreateTransient(W,H);
 		Fog->NeverStream = true;
 		Fog->Filter = TF_Bilinear;
+		Fog->AddressX = TA_Wrap;
 		Fog->UpdateResource();
 		Clouds.Reserve(W*H);
 		for (int Y=0; Y<H; ++Y) for (int X=0; X<W; ++X)
 		{
-			const FVector2D UV(X*.025,Y*.031);
-			const float Noise = FMath::PerlinNoise2D(UV)+.5f*FMath::PerlinNoise2D(UV*2.7)+.22f*FMath::PerlinNoise2D(UV*6.1);
+			const double Angle = (2*UE_DOUBLE_PI*X)/W;
+			const FVector UV(FMath::Cos(Angle)*1.2,FMath::Sin(Angle)*1.2,Y*.031);
+			const float Noise = FMath::PerlinNoise3D(UV)+.5f*FMath::PerlinNoise3D(UV*2.7)+.22f*FMath::PerlinNoise3D(UV*6.1);
 			const float Light = FMath::Clamp(.46f+Noise*.43f,0.f,1.f);
 			Clouds.Emplace(11+Light*51,29+Light*62,44+Light*69,255);
 		}
@@ -339,10 +365,11 @@ void AEWFrontierHUD::DrawFog()
 	TArray<FCanvasUVTri> Mesh;
 	constexpr int Rows = 40;
 	Mesh.Reserve(2*Rows);
+	const double Shift = Board->Meridian/FGlobe::Circumference;
 	auto Project = [&](double U,double V)
 	{
-		const FVector2D World((U-.5)*W*FExploration::Cell,(V-.5)*H*FExploration::Cell);
-		return FVector2D(Left,Top)+Screen(World)*Scale;
+		const FVector2D World(Board->Meridian+(U-.5)*W*FExploration::Cell,(V-.5)*H*FExploration::Cell);
+		return FVector2D(Left,Top)+ProjectMap(World)*Scale;
 	};
 	for (int Row=0; Row<Rows; ++Row)
 	{
@@ -350,11 +377,11 @@ void AEWFrontierHUD::DrawFog()
 		const auto L0=Project(0,V), R0=Project(1,V), L1=Project(0,B), R1=Project(1,B);
 		FCanvasUVTri T;
 		T.V0_Color = T.V1_Color = T.V2_Color = FLinearColor::White;
-		T.V0_Pos=L0; T.V0_UV={0,V};
-		T.V1_Pos=R0; T.V1_UV={1,V};
-		T.V2_Pos=L1; T.V2_UV={0,B};
+		T.V0_Pos=L0; T.V0_UV={Shift,V};
+		T.V1_Pos=R0; T.V1_UV={1+Shift,V};
+		T.V2_Pos=L1; T.V2_UV={Shift,B};
 		Mesh.Add(T);
-		T.V0_Pos=R1; T.V0_UV={1,B};
+		T.V0_Pos=R1; T.V0_UV={1+Shift,B};
 		Mesh.Add(T);
 	}
 	FCanvasTriangleItem Item(Mesh,Fog->GetResource());
@@ -373,14 +400,7 @@ void AEWFrontierHUD::Map()
 		const auto& A = Cities[Link.X];
 		const auto& B = Cities[Link.Y];
 		if (A.Friendly==B.Friendly || M.BuiltRoads().Contains(FIntPoint(FMath::Min(Link.X,Link.Y),FMath::Max(Link.X,Link.Y)))) continue;
-		const auto P=Screen(A.At), Q=Screen(B.At);
-		const auto D = (Q-P).GetSafeNormal();
-		for (float T=75; T<(Q-P).Size()-75; T+=18)
-		{
-			const auto U=P+D*T, V=U+D*9;
-			Line(U.X,U.Y,V.X,V.Y,Dark,5);
-			Line(U.X,U.Y,V.X,V.Y,Gold,2.5);
-		}
+		DrawRoute(A.At,B.At,false);
 	}
 	TSet<FIntPoint> Marked;
 	for (const auto& G : M.Marches())
@@ -388,7 +408,7 @@ void AEWFrontierHUD::Map()
 		const FIntPoint Link(G.From,G.To);
 		if (!G.Friendly || G.Halted || Marked.Contains(Link)) continue;
 		Marked.Add(Link);
-		DrawRoute(Screen(Cities[G.From].At),Screen(Cities[G.To].At));
+		DrawRoute(Cities[G.From].At,Cities[G.To].At,true);
 	}
 	for (int32 I=0; I<Cities.Num(); ++I)
 	{
@@ -539,6 +559,12 @@ void AEWFrontierHUD::Banner()
 	Icon(9,53,94,34);
 	Label(81,94,TEXT("대륙 통일    ")+Num(Status.occupied)+TEXT(" / ")+Num(M.Towns().Num()),20,Paper);
 	if (Mouse.X>=16 && Mouse.X<155 && Mouse.Y>=12 && Mouse.Y<=60) Hint = TEXT("골드 수입   +")+Num(Status.income)+TEXT(" G / 5초");
+	const int Degrees = FMath::RoundToInt(360.*Board->Meridian/FGlobe::Circumference);
+	Plate(27,127,240,32,Base,Border);
+	Label(147,143,FString::Printf(TEXT("← 서     %d°%s     동 →"),FMath::Abs(Degrees),Degrees<0 ? TEXT("W") : TEXT("E")),16,Paper,1);
+	Chrome.Emplace(FVector2D(27,127),FVector2D(267,159));
+	if (Mouse.X>=27 && Mouse.X<=267 && Mouse.Y>=127 && Mouse.Y<=159)
+		Hint=TEXT("좌우 방향키 또는 휠 드래그로 지구 회전   ·   F 영웅   ·   Home 여명성");
 	const float WaveX = (Right-180.f)*.5f;
 	Chrome.Emplace(FVector2D(WaveX,0),FVector2D(WaveX+426,99));
 	Forecast(WaveX);
@@ -720,7 +746,7 @@ void AEWFrontierHUD::Overlay()
 			TEXT("패배하면 직속대를 잃습니다. 중립 지점에서 유실 장비를 회수하세요."),
 			TEXT("Q 인구   /   W 성벽   /   R 직속대   /   1~4 사상 선택   /   Space 정지   /   Tab 배속"),
 			TEXT("서부 세 도시를 점령하면 수입 +4, 중앙 세 도시는 공격 +2, 사상 두 종류는 공격 +1"),
-			TEXT("점령지와 침공 횟수가 늘수록 적이 강해집니다. 영웅은 길 위의 적을 차단할 수 있습니다.")
+			TEXT("좌우 방향키 또는 휠 드래그로 지구를 돌립니다. F 영웅 보기   /   Home 여명성 보기")
 		};
 		for (int I=0; I<8; ++I) Label(437,275+I*43,Tips[I],17,I==0 ? Ally : Paper);
 		Button(499,635,266,47,TEXT("처음부터 다시 시작"),EOrder::Restart,-1,TEXT(""));
@@ -774,6 +800,31 @@ void AEWFrontierHUD::DrawHUD()
 	Deck();
 	Overlay();
 #if !UE_BUILD_SHIPPING
+	if (FParse::Param(FCommandLine::Get(),TEXT("EWGlobeOrders")))
+	{
+		const auto& M = Board->Session.View();
+		const auto& West = M.Towns().Last();
+		if (M.Phase()==EPhase::Ready && GetWorld()->GetTimeSeconds()>1)
+		{
+			const auto Target = Screen(West.At);
+			ensure(Target.X>0 && Target.X<Screen(M.Towns()[0].At).X);
+			Command(EKeys::RightMouseButton,Target);
+		}
+		if (M.Time()>5 && M.Time()<7 && M.Marches().IsEmpty() && M.Leader().At.Equals(M.Leader().Goal,1.))
+		{
+			ensureMsgf(M.Adjacent(0,6) && FGlobe::Distance(M.Leader().At,West.At)<10.,TEXT("Scouting at %s expected %s"),*M.Leader().At.ToString(),*West.At.ToString());
+			if (Draft.Source<0) Command(EKeys::LeftMouseButton,Screen(West.At));
+			else Command(EKeys::LeftMouseButton,FVector2D(1380,560));
+		}
+		if (M.Marches().Num()==1 && !M.Marches()[0].Halted && M.Marches()[0].Progress>.6)
+		{
+			const auto& G = M.Marches()[0];
+			ensure(G.To==6 && M.Location(G).X>5000 && Screen(M.Location(G)).X<Screen(M.Towns()[0].At).X);
+			Command(EKeys::E);
+			ensure(G.Halted);
+			UE_LOG(LogTemp,Display,TEXT("Globe crossing verified at %.1f"),M.Location(G).X);
+		}
+	}
 	// Optional development smoke run through the same hit regions as player input.
 	if (FParse::Param(FCommandLine::Get(),TEXT("EWFrontierOrders")))
 	{

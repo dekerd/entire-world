@@ -9,11 +9,15 @@
 #include "Engine/GameInstance.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/StaticMeshActor.h"
+#include "EngineUtils.h"
 #include "Components/StaticMeshComponent.h"
 #include "Materials/MaterialInterface.h"
 #include "UObject/ConstructorHelpers.h"
 #include "Kismet/GameplayStatics.h"
 #include "Sound/SoundBase.h"
+
+using EW::Frontier::FGlobe;
 
 AEWFrontierBoard::AEWFrontierBoard()
 {
@@ -25,11 +29,55 @@ AEWFrontierBoard::AEWFrontierBoard()
 	TrackMaterial = Gravel.Object;
 }
 
+void AEWFrontierBoard::TileLevel()
+{
+	// Only scenery is repeated. All commands and units refer to the single campaign.
+	for (TActorIterator<AStaticMeshActor> It(GetWorld()); It; ++It)
+	{
+		auto* Source = It->GetStaticMeshComponent();
+		if (!Source || !Source->GetStaticMesh()) continue;
+		auto Transform = Source->GetComponentTransform();
+		const double East = Transform.GetLocation().Y;
+		const bool GroundPlane = Source->GetStaticMesh()==TrackMesh && Transform.GetScale3D().X>100;
+		if (!GroundPlane && FMath::Abs(East)>=FGlobe::Circumference*.5)
+		{
+			Source->SetVisibility(false);
+			continue;
+		}
+		if (GroundPlane)
+		{
+			auto Size = Transform.GetScale3D();
+			Size.X = FGlobe::Circumference/100.;
+			Transform.SetScale3D(Size);
+			Source->SetMobility(EComponentMobility::Movable);
+			Source->SetWorldTransform(Transform);
+		}
+		for (int Side : {-1,1})
+		{
+			if (!GroundPlane && East*Side>0) continue;
+			auto* Image = NewObject<UStaticMeshComponent>(this);
+			Image->SetStaticMesh(Source->GetStaticMesh());
+			for (int I=0; I<Source->GetNumMaterials(); ++I) Image->SetMaterial(I,Source->GetMaterial(I));
+			Image->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			Image->SetCanEverAffectNavigation(false);
+			auto Copy = Transform;
+			Copy.AddToTranslation(FVector(0,Side*FGlobe::Circumference,0));
+			Image->SetWorldTransform(Copy);
+			Image->RegisterComponent();
+		}
+	}
+}
+
 void AEWFrontierBoard::BeginPlay()
 {
 	Super::BeginPlay();
 	if (!ensure(Session.Start(GetGameInstance()->GetSubsystem<UEWRunStateSubsystem>(),Places,Sites,FMath::Rand())))
 		SetActorTickEnabled(false);
+	else
+	{
+		Meridian = Places[0].X;
+		TileLevel();
+	}
 }
 
 void AEWFrontierBoard::Restart()
@@ -39,6 +87,9 @@ void AEWFrontierBoard::Restart()
 	Pieces.Reset();
 	for (const auto& Track : Tracks) Track->DestroyComponent();
 	Tracks.Reset();
+	RoadCount = 0;
+	Meridian = Places[0].X;
+	++Generation;
 }
 
 void AEWFrontierBoard::Piece(int32 Key, FVector2D Point, FVector2D Direction, int32 Style)
@@ -58,21 +109,34 @@ void AEWFrontierBoard::Piece(int32 Key, FVector2D Point, FVector2D Direction, in
 	}
 	if (!Sk->GetSingleNodeInstance() || Sk->GetSingleNodeInstance()->GetCurrentAsset() != Animations[Style]) Sk->PlayAnimation(Animations[Style],true);
 	const float Yaw = Direction.IsNearlyZero() ? 240.f : Ground(Direction).Rotation().Yaw - 90;
-	Sk->SetWorldLocationAndRotation(Ground(Point,10),FRotator(0,Yaw,0));
+	Sk->SetWorldLocationAndRotation(Ground(Display(Point),10),FRotator(0,Yaw,0));
 }
 
 // EW: DP-FRONTIERLINK
 void AEWFrontierBoard::BuildTrack(FIntPoint Link)
 {
-	const FVector A = Ground(Places[Link.X],3), B = Ground(Places[Link.Y],3);
-	auto* Track = NewObject<UStaticMeshComponent>(this);
-	Tracks.Add(Track);
-	Track->SetStaticMesh(TrackMesh);
-	Track->SetMaterial(0,TrackMaterial);
-	Track->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	Track->SetCastShadow(false);
-	Track->SetWorldTransform(FTransform((B-A).Rotation(),(A+B)*.5,FVector((B-A).Size()/100.,1.85,1)));
-	Track->RegisterComponent();
+	const auto Start = Places[Link.X], End = Places[Link.Y];
+	auto Previous = Start;
+	for (int I=1; I<=FGlobe::Segments; ++I)
+	{
+		const auto Next = FGlobe::Near(FGlobe::Along(Start,End,double(I)/FGlobe::Segments),Previous.X);
+		const auto Delta = Ground(Next-Previous);
+		const auto Mid = FGlobe::Canonical((Previous+Next)*.5);
+		for (int Tile : {0, Mid.X>0 ? -1 : 1})
+		{
+			auto* Track = NewObject<UStaticMeshComponent>(this);
+			Tracks.Add(Track);
+			Track->SetStaticMesh(TrackMesh);
+			Track->SetMaterial(0,TrackMaterial);
+			Track->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			Track->SetCastShadow(false);
+			const auto Center = Ground(Mid+FVector2D(Tile*FGlobe::Circumference,0),3+(I%2)*.25);
+			Track->SetWorldTransform(FTransform(Delta.Rotation(),Center,FVector((Delta.Size()+9)/100.,1.85,1)));
+			Track->RegisterComponent();
+		}
+		Previous = Next;
+	}
+	++RoadCount;
 }
 
 void AEWFrontierBoard::Tick(float DeltaSeconds)
@@ -80,14 +144,14 @@ void AEWFrontierBoard::Tick(float DeltaSeconds)
 	Super::Tick(DeltaSeconds);
 	Session.Advance(DeltaSeconds);
 	const auto& Match = Session.View();
-	while (Tracks.Num()<Match.BuiltRoads().Num()) BuildTrack(Match.BuiltRoads()[Tracks.Num()]);
+	while (RoadCount<Match.BuiltRoads().Num()) BuildTrack(Match.BuiltRoads()[RoadCount]);
 	const auto& H = Match.Leader();
-	Piece(0,H.At,H.Goal-H.At,H.Goal.Equals(H.At,1) ? 0 : 1);
+	Piece(0,H.At,FGlobe::Heading(H.At,H.Goal),H.Goal.Equals(H.At,1) ? 0 : 1);
 	TSet<int32> Active{0}, Stopped;
 	for (const auto& G : Match.Marches())
 	{
 		if (!Match.Visible(G)) continue;
-		const auto Direction = (Match.Towns()[G.To].At - Match.Towns()[G.From].At).GetSafeNormal();
+		const auto Direction = FGlobe::Heading(Match.Location(G),Match.Towns()[G.To].At);
 		const FVector2D Side(-Direction.Y,Direction.X);
 		for (int32 Rank=0; Rank<FMath::Min(3,G.Troops); ++Rank)
 		{
@@ -130,6 +194,7 @@ void AEWFrontierController::BeginPlay()
 	const FRotator Look(-56,0,0);
 	Board = Cast<AEWFrontierBoard>(UGameplayStatics::GetActorOfClass(this,AEWFrontierBoard::StaticClass()));
 	const FVector Aim = Board.IsValid() && !Board->Places.IsEmpty() ? AEWFrontierBoard::Ground(Board->Places[0]) : FVector::ZeroVector;
+	if (Board.IsValid()) Board->Meridian = Aim.Y;
 	auto* View = GetWorld()->SpawnActor<ACameraActor>(Aim - Look.Vector()*31800,Look);
 	auto* Lens = View->GetCameraComponent();
 	Lens->bConstrainAspectRatio = false;
@@ -169,17 +234,41 @@ void AEWFrontierController::PlayerTick(float DeltaSeconds)
 	if (Size.Y<=0 || !PlayerCameraManager || !Camera || !Board.IsValid()) return;
 	const auto& M = Board->Session.View();
 	if (M.Towns().IsEmpty()) return;
-	const auto Home = M.Towns()[0].At;
-	double Far = Home.X;
-	for (const auto& Town : M.Towns()) Far = FMath::Max(Far,Town.At.X);
-	const float East = FMath::Clamp(M.Map().EasternLimit(),Home.X,Far)-Home.X;
-	const float Target = FMath::Max(0.f,East-float(M.HeroOffset));
-	Framing = Target==0 ? 0 : FMath::FInterpTo(Framing,Target,DeltaSeconds,5.f);
-	const float Progress = Framing/FMath::Max(1.f,float(Far-Home.X-M.HeroOffset));
-	const float Width = bPanel ? AEWFrontierHUD::PanelX : 1600.f;
-	const float Span = FMath::Lerp(10200.f,(bPanel ? 11400.f : 12300.f)*1600.f/Width,Progress);
-	const float Shift = Span*(1600.f-Width)/3200.f*FMath::Min(1.f,Framing/2000.f);
-	const FVector Aim = AEWFrontierBoard::Ground(Home+FVector2D(Progress*(Far-Home.X)*.5+Shift,0));
+	const auto& Hero = M.Leader();
+	double& Center = Board->Meridian;
+	constexpr float Span = 10600.f;
+	if (Generation!=Board->Generation || WasInputKeyJustPressed(EKeys::Home))
+	{
+		Generation = Board->Generation;
+		Center = M.Towns()[0].At.X;
+		bFollow = false;
+	}
+	if (!LastGoal.Equals(Hero.Goal,1.) || WasInputKeyJustPressed(EKeys::F))
+	{
+		LastGoal = Hero.Goal;
+		bFollow = true;
+	}
+	const float Direction = float(IsInputKeyDown(EKeys::Right))-float(IsInputKeyDown(EKeys::Left));
+	float X=0,Y=0;
+	const bool Drag = IsInputKeyDown(EKeys::MiddleMouseButton) && GetMousePosition(X,Y);
+	if (Direction!=0 || Drag)
+	{
+		bFollow = false;
+		Center += Direction*DeltaSeconds*3200.;
+		if (Drag && bDragging) Center += (LastMouseX-X)*Span/FMath::Max(1.f,FMath::Min(float(Size.X),Size.Y*16.f/9));
+	}
+	LastMouseX = X;
+	bDragging = Drag;
+	if (bFollow)
+	{
+		const double Gap = FGlobe::Longitude(Hero.At.X-Center);
+		const double Shift = WasInputKeyJustPressed(EKeys::F) ? Gap :
+			Gap-FMath::Clamp(Gap,-2600.,bPanel ? 1450. : 2600.);
+		Center += Shift*FMath::Min(1.f,DeltaSeconds*8.f);
+		if (WasInputKeyJustPressed(EKeys::F)) Center=Hero.At.X;
+	}
+	Center = FGlobe::Longitude(Center);
+	const FVector Aim = AEWFrontierBoard::Ground({Center,0});
 	Camera->SetActorLocation(Aim - Camera->GetActorForwardVector()*31800);
 	const float Ratio = FMath::Max(1.f,Size.X*9.f/(Size.Y*16.f));
 	PlayerCameraManager->SetFOV(2.f*FMath::RadiansToDegrees(FMath::Atan(Ratio*Span/(2.f*31800.f))));
