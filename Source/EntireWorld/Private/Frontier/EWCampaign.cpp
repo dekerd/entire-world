@@ -185,15 +185,19 @@ bool FMatch::Buy(EOrder Action, int32 School)
 	}
 }
 
+// EW: DP-DEPLOY
 bool FMatch::CanRoute(int32 From,int32 To) const
 {
-	return Cities[From].Friendly && Cities.IsValidIndex(To) && Adjacent(From,To) && Territory.Known(Cities[To].At);
+	if (!Cities.IsValidIndex(From) || !Cities[From].Friendly || !Cities.IsValidIndex(To) || From==To) return false;
+	if (Territory.Known(Cities[To].At)) return Adjacent(From,To);
+	// A march can scout a single leg through fog. It does not create a visible front.
+	return FGlobe::Distance(Cities[From].At,Cities[To].At)<=Reach;
 }
 
 // EW: DP-DEPLOY
 bool FMatch::Dispatch(int32 Index,int32 Troops)
 {
-	if (!CanRoute(Selected,Index)) return Tell(TEXT("정찰을 마친 인접 도시를 선택하세요"),true);
+	if (!CanRoute(Selected,Index)) return Tell(TEXT("출정 가능한 방향을 선택하세요"),true);
 	if (Troops<1 || Troops>Cities[Selected].Guard) return Tell(TEXT("주둔 병력 수를 확인하세요"),true);
 	Send(Selected,Index,Troops);
 	return true;

@@ -87,7 +87,32 @@ bool FEWFrontierTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Only home at start"),M.Owned()==1 && M.Map().Known(M.Towns()[0].At));
 	for (int I=1; I<M.Towns().Num(); ++I) TestFalse(TEXT("Unknown enemy cities"),M.Map().Known(M.Towns()[I].At));
 	for (const auto& Site : M.Camps()) TestFalse(TEXT("No revealed camps"),M.Map().Known(Site.At));
-	TestFalse(TEXT("No blind orders"),Dispatch(TEXT("unexplored"),1,8));
+	TestFalse(TEXT("Fog cannot bypass reach"),Dispatch(TEXT("beyond_reach"),3,8));
+	TestFalse(TEXT("Cannot muster beyond reach"),Session.SetRepeat(3,2));
+	TestFalse(TEXT("Cannot march to the origin"),Session.Dispatch(0,1));
+	const FVector2D HomeHero = M.Leader().At;
+	const int Garrison = M.Towns()[0].Guard;
+	if (!TestTrue(TEXT("March into unexplored territory"),Dispatch(TEXT("unexplored"),1,8) && M.Marches().Num()==1)) return false;
+	TestTrue(TEXT("Orders reveal no city or road"),M.Towns()[0].Guard==Garrison-8 && !M.Map().Known(M.Towns()[1].At) &&
+		M.Links().IsEmpty() && M.BuiltRoads().IsEmpty());
+	const int Expedition = M.Marches()[0].Id;
+	Session.Advance(2);
+	TestTrue(TEXT("Halt in fog"),Session.Submit(EOrder::Hold,Expedition));
+	const auto HaltedAt = M.Location(M.Marches()[0]);
+	Session.Advance(2);
+	TestTrue(TEXT("Scouts stop revealing ground when halted"),M.Location(M.Marches()[0]).Equals(HaltedAt,1.) &&
+		!M.Map().Known(M.Towns()[1].At) && M.Links().IsEmpty());
+	TestTrue(TEXT("Resume in fog"),Session.Submit(EOrder::Resume,Expedition));
+	TestTrue(TEXT("Troops reveal the destination before siege"),Until([&]{return M.Map().Known(M.Towns()[1].At);},8) &&
+		M.Leader().At.Equals(HomeHero,1.) && M.Adjacent(0,1) && M.BuiltRoads().IsEmpty() && !M.Towns()[1].Besieged);
+	TestTrue(TEXT("Reset for automatic scouting"),Reset());
+	TestTrue(TEXT("Repeat across the seam waits for recruits"),Session.SetRepeat(6,16) && M.Marches().IsEmpty());
+	Session.Advance(1.1f);
+	TestTrue(TEXT("Automatic scouting launches exactly the requested group"),M.Marches().Num()==1 &&
+		M.Marches()[0].To==6 && M.Marches()[0].Troops==16 && M.Links().IsEmpty() && !M.Map().Known(M.Towns()[6].At));
+	TestTrue(TEXT("The repeat order survives discovery"),Until([&]{return M.Adjacent(0,6);},11) &&
+		M.Towns()[0].Repeat.IsSet() && M.Towns()[0].Repeat->Destination==6 && M.BuiltRoads().IsEmpty());
+	TestTrue(TEXT("Reset for hero scouting"),Reset());
 	TestFalse(TEXT("No token"),Session.Submit(EOrder::School,1));
 	TestEqual(TEXT("Atomic payment"),M.Stock(),150);
 	const float BaseRate = M.RecruitsPerSecond(0);
@@ -193,7 +218,7 @@ bool FEWFrontierTest::RunTest(const FString& Parameters)
 		M.MainReport().IsSet() && M.MainReport()->From==1 && M.MainReport()->Kind==ERaidKind::Unknown);
 	TestEqual(TEXT("Five seconds of recruits wait in the garrison"),M.Towns()[0].Guard,20);
 	TestFalse(TEXT("Empty batch refused"),Session.SetRepeat(1,0));
-	TestFalse(TEXT("No repeat to a hidden route"),Session.SetRepeat(3,2));
+	TestFalse(TEXT("No repeat beyond reach"),Session.SetRepeat(3,2));
 	TestTrue(TEXT("Wait for more than the current garrison"),Session.SetRepeat(1,22) &&
 		Session.Status().batch==22 && Session.Status().garrison==20);
 	Session.Advance(1.05f);

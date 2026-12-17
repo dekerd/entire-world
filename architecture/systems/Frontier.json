@@ -53,7 +53,7 @@
       "parent": "FR-COMMAND",
       "requirement": "도시, 영웅과 시야 안의 부대를 선택해 상태를 확인하고 대상별로 명령한다",
       "dp": "DP-FRONTIERHUD",
-      "choice": "아군과 적 도시의 정보는 화면 하단 미니맵 옆에, 영웅과 부대의 정보는 오른쪽에 표시한다. 아군 도시의 기본 탭에서 주둔 병력, 모집 속도, 출정 방향과 인원을 확인한다. 도시 관리는 별도 탭에 둔다. 적 도시를 열람해도 출발지는 유지하며 연결된 아군 도시를 고르면 출정을 준비한다.",
+      "choice": "아군과 적 도시의 정보는 화면 하단 미니맵 옆에, 영웅과 부대의 정보는 오른쪽에 표시한다. 침공 10초 전부터 주요 공격 대상 도시 위에 ‘적군 N명 침공 예정’을 표시한다. 아군 도시의 기본 탭에서 주둔 병력, 모집 속도, 출정 방향과 인원을 확인한다. 도시 관리는 별도 탭에 둔다. 적 도시를 열람해도 출발지는 유지하며 연결된 아군 도시를 고르면 출정을 준비한다.",
       "related": [
         "DP-FRONTIER"
       ],
@@ -63,11 +63,17 @@
       },
       "implementation": [
         "EntireWorld/Private/Frontier/EWFrontierHUD.cpp#AEWFrontierHUD::DrawHUD",
+        "EntireWorld/Private/Frontier/EWFrontierHUD.cpp#AEWFrontierHUD::Map",
+        "EntireWorld/Private/Frontier/EWFrontierHUD.cpp#AEWFrontierHUD::OrdersPanel",
+        "EntireWorld/Private/Frontier/EWFrontierHUD.cpp#AEWFrontierHUD::ColumnPanel",
+        "EntireWorld/Private/Frontier/EWFrontierHUD.cpp#AEWFrontierHUD::Forecast",
         "EntireWorld/Private/Frontier/EWFrontierBoard.cpp#AEWFrontierController::PlayerTick"
       ],
       "actions": [
         "Frontier.Observe",
         "Frontier.Pick",
+        "Frontier.Dispatch",
+        "Frontier.Repeat",
         "Frontier.SetPace"
       ]
     },
@@ -126,7 +132,7 @@
       "parent": "FR-EXPLORE",
       "requirement": "정찰 순서에 따라 전선을 연결하고 점령한 구간에 도로를 만든다",
       "dp": "DP-FRONTIERLINK",
-      "choice": "발견한 도시는 도달 거리 안에 있는 각 연결망의 가장 가까운 도시에 합류한다. 양방향으로 탐험해 세계를 한 바퀴 돌면 양쪽 전선이 이어진다. 점령한 경로만 도로로 만든다",
+      "choice": "발견한 도시는 도달 거리 안에 있는 각 연결망의 가장 가까운 도시에 합류한다. 미탐험 방향으로 출정한 병력과 자동 출정 명령의 경로는 목적지를 발견하면 연결한다. 양방향으로 탐험해 세계를 한 바퀴 돌면 양쪽 전선이 이어진다. 점령한 경로만 도로로 만든다",
       "related": [
         "DP-FRONTIERSCOUT",
         "DP-DEPLOY"
@@ -161,7 +167,7 @@
       ],
       "contract": {
         "when": "아군 도시, 영웅 또는 부대가 새 지역에 접근한다",
-        "failure": "새 판은 이전 탐험 기록을 지운다. 미발견 거점에는 출정할 수 없다",
+        "failure": "새 판은 이전 탐험 기록을 지운다. 발견 전에는 방향만 표시하고 도시 이름, 수비 정보, 경로와 남은 거리는 숨긴다",
         "automated": true
       },
       "implementation": [
@@ -177,7 +183,7 @@
       "parent": "FR-ARMY",
       "requirement": "신병을 생산 도시에 모으고 명령한 수만 출정시킨 뒤 부대별로 진군을 멈추고 재개한다",
       "dp": "DP-DEPLOY",
-      "choice": "일회성 출정 명령과 부대 식별자를 이용한 정지·재개를 분리한다. 멈춘 병력도 전선에서 교전한다",
+      "choice": "수동·자동 출정과 화면의 방향 목록은 같은 경로 판정을 사용한다. 미탐험 방향은 한 번에 도달 가능한 거리로, 발견한 도시는 전선 연결 여부로 판정한다. 일회성 출정 명령과 부대 식별자를 이용한 정지·재개를 분리한다. 멈춘 병력도 전선에서 교전한다",
       "related": [
         "DP-CITYSPAWN",
         "DP-SPAWN",
@@ -187,11 +193,12 @@
         "EntireWorld.Map.Frontier"
       ],
       "contract": {
-        "when": "정찰한 연결 도시와 병력 수를 확정하거나 이동 중인 아군에게 명령한다",
-        "failure": "미발견·비연결 경로와 병력 부족은 출정을 거부한다. 적군이나 소멸한 부대에 대한 명령은 거부한다",
+        "when": "발견한 연결 도시 또는 도달 범위 안의 미탐험 방향과 병력 수를 확정하거나 이동 중인 아군에게 명령한다",
+        "failure": "도달 범위 밖, 발견 후 연결되지 않은 도시, 병력 부족은 출정을 거부한다. 적군이나 소멸한 부대에 대한 명령은 거부한다",
         "automated": true
       },
       "implementation": [
+        "EntireWorld/Private/Frontier/EWCampaign.cpp#FMatch::CanRoute",
         "EntireWorld/Private/Frontier/EWCampaign.cpp#FMatch::Dispatch"
       ],
       "actions": [
@@ -281,9 +288,9 @@
     {
       "fr": "FR-MARCH",
       "parent": "FR-THREAT",
-      "requirement": "평시에는 전선마다 적 보병이 한 명씩 나오고 예고된 웨이브에는 주공에 증원이 집중된다",
+      "requirement": "평시에는 전선마다 적 보병이 한 명씩 나오고 예고된 웨이브에는 주요 공격 경로에 증원이 집중된다",
       "dp": "DP-MARCH",
-      "choice": "열린 전선마다 3.6초 간격으로 보병을 보낸다. 28~40초마다 공세 총량의 약 60%를 주공에 배분하고 각 전선에 최소 한 명을 보낸다. 공세 중에는 전선별 배정 인원을 한 명씩 빠르게 내보내고 소진하면 평시 모집을 재개한다. 미발견 경로에서는 공세 때만 출발한다",
+      "choice": "열린 전선마다 3.6초 간격으로 보병을 보낸다. 28~40초마다 공세 총량의 약 60%를 주요 공격 경로에 배분하고 각 전선에 최소 한 명을 보낸다. 공세 중에는 전선별 배정 인원을 한 명씩 빠르게 내보내고 소진하면 평시 모집을 재개한다. 미발견 경로에서는 공세 때만 출발한다",
       "related": [
         "DP-SCHEDULE",
         "DP-WAVES"
@@ -321,8 +328,8 @@
         "EntireWorld.Map.Frontier"
       ],
       "contract": {
-        "when": "도시에서 발견한 이웃 도시와 양수 인원을 지정하거나 자동 출정을 해제한다",
-        "failure": "인원이 모자라면 기다린다. 미발견 경로와 같은 명령의 중복 등록은 거절한다. 도시를 잃으면 해당 도시로 오가는 반복 명령을 취소한다",
+        "when": "도시에서 일회 출정과 같은 기준으로 방향과 양수 인원을 지정하거나 자동 출정을 해제한다",
+        "failure": "인원이 모자라면 기다린다. 도달할 수 없는 경로와 같은 명령의 중복 등록은 거절한다. 도시를 잃으면 해당 도시로 오가는 반복 명령을 취소한다",
         "automated": true
       },
       "implementation": [
@@ -340,9 +347,9 @@
     {
       "fr": "FR-FRONTIERINTEL",
       "parent": "FR-THREAT",
-      "requirement": "탐험과 정찰망 투자로 주공을 미리 파악한다",
+      "requirement": "탐험과 정찰망 투자로 침공 경로를 미리 파악한다",
       "dp": "DP-FRONTIERINTEL",
-      "choice": "영웅이 접근한 집결지의 규모를 밝힌다. 기본 예고는 10초 전, 정찰망은 20초 전이며 마법 도시가 있으면 주공 병종도 식별한다",
+      "choice": "영웅이 접근한 집결지의 규모를 밝힌다. 기본 예고는 10초 전, 정찰망은 20초 전이며 마법 도시가 있으면 적 주력 부대의 병종도 식별한다",
       "related": [
         "DP-MARCH",
         "DP-FRONTIERSCOUT"

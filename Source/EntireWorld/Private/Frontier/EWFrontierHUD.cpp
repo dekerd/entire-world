@@ -31,6 +31,16 @@ const auto Ally = Ink(0x50ffe6), Enemy = Ink(0xff9775), Teal = Ink(0x00584f), Re
 const FLinearColor Schools[] = {Ink(0x8bcaff),Ink(0xffdb91),Ink(0xc8a0fe),Ink(0x96df99)};
 FString Num(int32 N) { return FString::FromInt(N); }
 FString Clock(float T) { return FString::Printf(TEXT("%02d:%02d"),int32(T)/60,int32(T)%60); }
+FString RouteLabel(const FMatch& M,int32 From,int32 To)
+{
+	const auto& Dest = M.Towns()[To];
+	if (M.Map().Known(Dest.At)) return Dest.Name;
+	const auto Heading = FGlobe::Heading(M.Towns()[From].At,Dest.At);
+	const int Sector = FMath::RoundToInt(FMath::Atan2(Heading.Y,Heading.X)*4.0/UE_DOUBLE_PI);
+	static const TCHAR* Directions[] = {TEXT("동쪽"),TEXT("남동쪽"),TEXT("남쪽"),TEXT("남서쪽"),
+		TEXT("서쪽"),TEXT("북서쪽"),TEXT("북쪽"),TEXT("북동쪽")};
+	return Directions[(Sector+8)%8];
+}
 bool Ended(EPhase P) { return P == EPhase::Won || P == EPhase::Lost; }
 }
 
@@ -215,7 +225,7 @@ void AEWFrontierHUD::Command(FKey Key, TOptional<FVector2D> Pointer)
 	}
 	if (Action==EOrder::Target)
 	{
-		if (M.Towns().IsValidIndex(Index) && M.Adjacent(M.Chosen(),Index) && M.Map().Known(M.Towns()[Index].At))
+		if (M.CanRoute(M.Chosen(),Index))
 		{
 			const auto& C = M.Towns()[M.Chosen()];
 			const int Count = Draft.Source==M.Chosen() ? Draft.Count :
@@ -498,6 +508,7 @@ void AEWFrontierHUD::SelectionFrame(FVector2D Center, float HalfW, float HalfH, 
 	}
 }
 
+// EW: DP-FRONTIERHUD
 void AEWFrontierHUD::Map()
 {
 	const auto& M = Board->Session.View();
@@ -511,7 +522,7 @@ void AEWFrontierHUD::Map()
 		if (A.Friendly==B.Friendly || M.BuiltRoads().Contains(FIntPoint(FMath::Min(Link.X,Link.Y),FMath::Max(Link.X,Link.Y)))) continue;
 		DrawRoute(A.At,B.At,false);
 	}
-	if (const auto* G = SelectedColumn(); G && G->Friendly && !G->Halted && !G->Attacking())
+	if (const auto* G = SelectedColumn(); G && G->Friendly && !G->Halted && !G->Attacking() && M.Map().Known(Cities[G->To].At))
 		DrawRoute(Cities[G->From].At,Cities[G->To].At,true);
 	for (int32 I=0; I<Cities.Num(); ++I)
 	{
@@ -531,8 +542,8 @@ void AEWFrontierHUD::Map()
 		}
 		if (const auto Report=M.MainReport(); Report.IsSet() && Report->To==I && M.UntilWave()<=10)
 		{
-			Box(P.X-63,P.Y-110,126,27,Ink(0x511d23),Enemy);
-			Label(P.X,P.Y-97,TEXT("주공  ")+Num(Report->Troops)+TEXT("명"),15,Paper,1);
+			Box(P.X-98,P.Y-111,196,29,Ink(0x511d23),Enemy);
+			Label(P.X,P.Y-97,TEXT("적군 ")+Num(Report->Troops)+TEXT("명 침공 예정"),16,Paper,1);
 		}
 
 	}
@@ -641,6 +652,7 @@ void AEWFrontierHUD::Map()
 	}
 }
 
+// EW: DP-FRONTIERHUD
 void AEWFrontierHUD::Forecast(float X)
 {
 	const auto& M = Board->Session.View();
@@ -651,7 +663,7 @@ void AEWFrontierHUD::Forecast(float X)
 	Icon(14,X+32,33,28);
 	Label(X+60,32,TEXT("제 ")+Num(M.Wave())+TEXT(" 파"),18,Enemy);
 	const auto Report = M.MainReport();
-	FString Direction = TEXT("주공 미확인");
+	FString Direction = TEXT("침공 경로 미확인");
 	if (Report.IsSet())
 		Direction = (Report->From>=0 ? M.Towns()[Report->From].Name : FString(TEXT("?"))) + TEXT(" → ")+M.Towns()[Report->To].Name;
 	Label(X+205,32,Direction,17,Paper,1);
@@ -672,7 +684,7 @@ void AEWFrontierHUD::Forecast(float X)
 	Label(Mid,65,Range,18,Tint,1);
 	FString Intel = M.HasWatch() ? TEXT("정찰망 가동") : TEXT("외부신 집결");
 	if (Report.IsSet())
-		Intel = (Report->Kind==ERaidKind::Unknown ? FString(TEXT("주공")) : FMatch::UnitName(Report->Kind))
+		Intel = (Report->Kind==ERaidKind::Unknown ? FString(TEXT("적군")) : FMatch::UnitName(Report->Kind))
 			+TEXT(" ")+Num(Report->Troops)+TEXT("명");
 	else if (M.Disrupted()) Intel = TEXT("와해 −")+Num(M.Disrupted())+TEXT("명");
 	Label(X+349,73,Intel,17,Alert ? Enemy : Paper,1);
@@ -904,15 +916,17 @@ void AEWFrontierHUD::HeroPanel(float X, float W)
 	Button(X,816,W,47,M.Towns()[M.Chosen()].Name+TEXT("  도시 정보"),EOrder::Pick,M.Chosen(),{});
 }
 
+// EW: DP-FRONTIERHUD
 void AEWFrontierHUD::ColumnPanel(float X, float W, const FColumn& G)
 {
 	const auto& M = Board->Session.View();
 	const auto& Source = M.Towns()[G.From];
 	const auto& Dest = M.Towns()[G.To];
 	const bool Known = M.Map().Known(Source.At);
+	const bool Scouting = !M.Map().Known(Dest.At);
 	const bool Siege = G.Combat==FColumn::ECombat::Siege;
 	const auto Tint = G.Friendly ? Teal : Red;
-	const FString State = Siege ? TEXT("공성 중") : G.Attacking() ? TEXT("교전 중") : G.Halted ? TEXT("정지") : TEXT("진군 중");
+	const FString State = Siege ? TEXT("공성 중") : G.Attacking() ? TEXT("교전 중") : G.Halted ? TEXT("정지") : Scouting ? TEXT("탐색 중") : TEXT("진군 중");
 	Icon(14,X+20,36,38);
 	Label(X+48,35,G.Friendly ? Source.Unit : TEXT("외부신 ")+FMatch::UnitName(G.Kind),27,Tint);
 	if (G.Friendly) Label(X+W-101,36,TEXT("제")+Num(G.Id)+TEXT("부대"),16,Muted,1);
@@ -928,19 +942,29 @@ void AEWFrontierHUD::ColumnPanel(float X, float W, const FColumn& G)
 	Stat(X,W,303,14,TEXT("초당 공격력"),Num(M.StrikeDamage(G)));
 	Stat(X,W,353,G.School<0 ? 9 : G.School,TEXT("사상"),G.Friendly ? M.SchoolName(G.School) : FString(TEXT("외부신")));
 	Section(X,W,415,TEXT("전선"));
-	Label(X+W/2,462,(Known ? Source.Name : FString(TEXT("미확인")))+TEXT("   →   ")+Dest.Name,21,Dark,1);
-	Rect(X,489,W,9,Ink(0xd2c1a2));
-	Rect(X,489,W*(Siege ? 1.f : Known ? G.Progress : 0.f),9,Tint);
-	Label(X+W/2,523,G.Attacking() ? FString::Printf(TEXT("다음 공격까지 %.1f초"),StrikePeriod-G.Swing) :
-		G.Halted ? FString(TEXT("명령 대기 중")) : Known ? FString::Printf(TEXT("경로 진행률  %d%%"),FMath::RoundToInt(100*G.Progress)) :
-		FString(TEXT("출발지 미확인")),17,Muted,1);
-	Plate(X,555,W,122,Paper,Border);
-	Label(X+18,581,Dest.Name+TEXT("  수비대"),18,Dark);
-	Label(X+W-44,581,Num(Dest.Guard)+TEXT("명"),18,Dest.Friendly ? Teal : Red,1);
-	Label(X+18,621,TEXT("성 체력"),18,Dark);
-	Label(X+W-66,621,Num(Dest.Health)+TEXT(" / ")+Num(Dest.MaxHealth()),18,Dark,1);
-	Rect(X+18,645,W-36,10,Ink(0xd2c1a2));
-	Rect(X+18,645,(W-36)*Dest.Health/Dest.MaxHealth(),10,Dest.Friendly ? Teal : Red);
+	Label(X+W/2,462,(Known ? Source.Name : FString(TEXT("미확인")))+TEXT("   →   ")+RouteLabel(M,G.From,G.To),21,Dark,1);
+	if (Scouting)
+	{
+		Plate(X,501,W,152,Paper,Border);
+		Icon(9,X+W/2,539,40);
+		Label(X+W/2,582,G.Halted ? TEXT("탐색 정지") : TEXT("미탐험 지역 진군 중"),20,Teal,1);
+		Label(X+W/2,620,TEXT("도시 접근 시 수비 정보 공개"),16,Muted,1);
+	}
+	else
+	{
+		Rect(X,489,W,9,Ink(0xd2c1a2));
+		Rect(X,489,W*(Siege ? 1.f : Known ? G.Progress : 0.f),9,Tint);
+		Label(X+W/2,523,G.Attacking() ? FString::Printf(TEXT("다음 공격까지 %.1f초"),StrikePeriod-G.Swing) :
+			G.Halted ? FString(TEXT("명령 대기 중")) : Known ? FString::Printf(TEXT("경로 진행률  %d%%"),FMath::RoundToInt(100*G.Progress)) :
+			FString(TEXT("출발지 미확인")),17,Muted,1);
+		Plate(X,555,W,122,Paper,Border);
+		Label(X+18,581,Dest.Name+TEXT("  수비대"),18,Dark);
+		Label(X+W-44,581,Num(Dest.Guard)+TEXT("명"),18,Dest.Friendly ? Teal : Red,1);
+		Label(X+18,621,TEXT("성 체력"),18,Dark);
+		Label(X+W-66,621,Num(Dest.Health)+TEXT(" / ")+Num(Dest.MaxHealth()),18,Dark,1);
+		Rect(X+18,645,W-36,10,Ink(0xd2c1a2));
+		Rect(X+18,645,(W-36)*Dest.Health/Dest.MaxHealth(),10,Dest.Friendly ? Teal : Red);
+	}
 	if (G.Friendly)
 	{
 		Button(X,707,W,49,G.Halted ? TEXT("진군 재개   [E]") : TEXT("진군 정지   [E]"),G.Halted ? EOrder::Resume : EOrder::Hold,G.Id,
@@ -996,6 +1020,7 @@ void AEWFrontierHUD::EnemyPanel(float X, float W, int32 City)
 	}
 }
 
+// EW: DP-FRONTIERHUD
 void AEWFrontierHUD::OrdersPanel(float X,float W)
 {
 	const auto& M = Board->Session.View();
@@ -1003,17 +1028,18 @@ void AEWFrontierHUD::OrdersPanel(float X,float W)
 	const auto& C = M.Towns()[Sel];
 	TArray<int32> Routes;
 	for (int I=0; I<M.Towns().Num(); ++I)
-		if (M.Adjacent(Sel,I) && M.Map().Known(M.Towns()[I].At)) Routes.Add(I);
+		if (M.CanRoute(Sel,I)) Routes.Add(I);
 	if (Routes.IsEmpty())
 	{
 		Section(X,W,731,TEXT("출정 방향"));
 		Label(X+W/2,803,TEXT("연결된 도시 없음"),21,Muted,1);
 		return;
 	}
-	if (Draft.Source!=Sel)
+	if (Draft.Source!=Sel || !Routes.Contains(Draft.Destination))
 	{
-		Draft = C.Repeat.IsSet() ? FDispatchDraft{Sel,C.Repeat->Destination,C.Repeat->Count}
-			: FDispatchDraft{Sel,Routes[0],FMath::Max(1,C.Guard/2)};
+		const int32* Known = Routes.FindByPredicate([&](int32 I){ return M.Map().Known(M.Towns()[I].At); });
+		Draft = C.Repeat.IsSet() && Routes.Contains(C.Repeat->Destination) ? FDispatchDraft{Sel,C.Repeat->Destination,C.Repeat->Count}
+			: FDispatchDraft{Sel,Known ? *Known : Routes[0],FMath::Max(1,C.Guard/2)};
 	}
 	Section(X,305,731,TEXT("출정 방향"));
 	const int Cols=Routes.Num()>3 ? 2 : 1;
@@ -1022,13 +1048,14 @@ void AEWFrontierHUD::OrdersPanel(float X,float W)
 	{
 		const int I=Routes[N];
 		const auto& Other=M.Towns()[I];
+		const bool bUnexplored = !M.Map().Known(Other.At);
 		const float L=X+(N%Cols)*Span, Y=753+(N/Cols)*40;
 		const bool Selected = I==Draft.Destination;
-		const bool Hover = Hit(L,Y,Span-8,35,EOrder::Target,I,{});
+		const bool Hover = Hit(L,Y,Span-8,35,EOrder::Target,I,bUnexplored ? TEXT("진군하며 안개를 밝힙니다") : TEXT(""));
 		Plate(L,Y,Span-8,35,Selected ? Teal : Hover ? Ink(0xffdf9b) : Paper,Selected ? Teal : Border);
-		Icon(Other.Friendly ? 12 : 14,L+21,Y+17,24);
-		Label(L+42,Y+17,Other.Name,18,Selected ? Paper : Dark);
-		if (Cols==1) Label(L+Span-50,Y+17,Other.Friendly ? TEXT("지원") : TEXT("공격"),16,Selected ? Paper : Muted,1);
+		Icon(bUnexplored ? 9 : Other.Friendly ? 12 : 14,L+21,Y+17,24);
+		Label(L+42,Y+17,RouteLabel(M,Sel,I),18,Selected ? Paper : Dark);
+		if (Cols==1) Label(L+Span-50,Y+17,bUnexplored ? TEXT("미탐험") : Other.Friendly ? TEXT("지원") : TEXT("공격"),16,Selected ? Paper : Muted,1);
 	}
 
 	const int N = Draft.Count;
@@ -1054,7 +1081,7 @@ void AEWFrontierHUD::OrdersPanel(float X,float W)
 	{
 		const auto& Order=C.Repeat.GetValue();
 		const float Y=Active ? 779 : 831;
-		Label(X,Y+19,M.Towns()[Order.Destination].Name+TEXT("  ·  ")+Num(Order.Count)+TEXT("명씩 자동"),16,Teal);
+		Label(X,Y+19,RouteLabel(M,Sel,Order.Destination)+TEXT("  ·  ")+Num(Order.Count)+TEXT("명씩 자동"),16,Teal);
 		Button(X+W-100,Y,100,38,TEXT("자동 해제"),EOrder::StopRepeat,-1,{});
 	}
 }
@@ -1081,7 +1108,7 @@ void AEWFrontierHUD::ManagePanel(float X,float W)
 		Icon(10+I,L+25,Y+22,26);
 	}
 	Button(L,823,265,44,M.HasWatch() ? TEXT("정찰망 가동 중") : TEXT("정찰망  ")+Num(M.Price(EOrder::Watch))+TEXT(" G"),
-		EOrder::Watch,-1,TEXT("주공 예고 10초 → 20초"),false,!M.HasWatch() && M.Stock()>=M.Price(EOrder::Watch));
+		EOrder::Watch,-1,TEXT("침공 경로 예고 10초 → 20초"),false,!M.HasWatch() && M.Stock()>=M.Price(EOrder::Watch));
 
 	X+=615;
 	W-=615;
@@ -1183,7 +1210,7 @@ void AEWFrontierHUD::Overlay()
 		Label(800,212,TEXT("여명성 전선   /   작전 지침"),26,Gold,1);
 		const TCHAR* Tips[] = {
 			TEXT("여명성을 지키고 일곱 도시를 모두 점령하세요. 첫 명령부터 시간이 흐릅니다."),
-			TEXT("안개를 우클릭해 정찰하세요. 점선을 따라 출정할 수 있고 점령하면 길이 생깁니다."),
+			TEXT("영웅은 우클릭으로 정찰합니다. 병력은 미탐험 방향으로 출정해 안개를 밝힙니다."),
 			TEXT("영웅과 부대는 클릭해 선택합니다. E로 선택한 부대 또는 도시의 병력을 정지·재개합니다."),
 			TEXT("도시에서 방향과 인원을 정해 지금 출정하거나, 그만큼 모일 때마다 자동 출정합니다."),
 			TEXT("수비대를 먼저 쓰러뜨린 뒤 성 체력을 0으로 만들면 점령합니다. 정지한 부대도 싸웁니다."),
@@ -1258,6 +1285,59 @@ void AEWFrontierHUD::DrawHUD()
 	Deck();
 	Overlay();
 #if !UE_BUILD_SHIPPING
+	if (FParse::Param(FCommandLine::Get(),TEXT("EWFogOrders")))
+	{
+		const auto& M = Board->Session.View();
+		static int Step = 0;
+		if (Step==0 && GetWorld()->GetTimeSeconds()>1.f)
+		{
+			Command(EKeys::LeftMouseButton,Screen(M.Towns()[0].At));
+			++Step;
+		}
+		else if (Step==1)
+		{
+			ensure(M.Links().IsEmpty() && M.Marches().IsEmpty() && RouteLabel(M,0,6)==TEXT("서쪽"));
+			Command(EKeys::LeftMouseButton,FVector2D(720,810));
+			ensure(Draft.Destination==2 && RouteLabel(M,0,2)==TEXT("남동쪽"));
+			++Step;
+		}
+		else if (Step==2)
+		{
+			FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("FogOrders.png"),false,false);
+			Command(EKeys::LeftMouseButton,FVector2D(1414,743));
+			ensure(M.Marches().Num()==1 && M.Marches()[0].To==2 && !M.Map().Known(M.Towns()[2].At));
+			Board->Session.Submit(EOrder::Pace,2);
+			++Step;
+		}
+		else if (Step==3 && M.Time()>2.f && !M.Marches().IsEmpty())
+		{
+			Command(EKeys::LeftMouseButton,Screen(M.Location(M.Marches()[0])));
+			ensure(SelectedColumn() && !M.Map().Known(M.Towns()[2].At));
+			++Step;
+		}
+		else if (Step==4)
+		{
+			FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("FogColumn.png"),false,false);
+			Command(EKeys::E);
+			ensure(SelectedColumn() && SelectedColumn()->Halted);
+			Command(EKeys::LeftMouseButton,FVector2D(1564,34));
+			++Step;
+		}
+		else if (Step==5 && M.UntilWave()<=9.f)
+		{
+			ensure(M.MainReport().IsSet() && M.MainReport()->From==INDEX_NONE && M.MainReport()->Troops==12);
+			FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("InvasionNotice.png"),false,false);
+			Command(EKeys::LeftMouseButton,Screen(M.Location(M.Marches()[0])));
+			Command(EKeys::E);
+			++Step;
+		}
+		else if (Step==6 && M.Adjacent(0,2))
+		{
+			ensure(M.BuiltRoads().IsEmpty() && RouteLabel(M,0,2)==M.Towns()[2].Name);
+			UE_LOG(LogTemp,Display,TEXT("Fog dispatch, interception warning and discovery verified"));
+			++Step;
+		}
+	}
 	if (FParse::Param(FCommandLine::Get(),TEXT("EWMapOrders")))
 	{
 		const auto& M = Board->Session.View();
@@ -1431,7 +1511,7 @@ void AEWFrontierHUD::DrawHUD()
 			}
 			Command(EKeys::LeftMouseButton,FVector2D(1046,737));
 			Command(EKeys::LeftMouseButton,FVector2D(450,754));
-			ensure(CityOpen() && bManage && Draft.Source==INDEX_NONE && M.Marches().IsEmpty());
+			ensure(CityOpen() && bManage && Draft.Source==0 && Draft.Destination==1 && M.Marches().IsEmpty());
 			Command(EKeys::RightMouseButton,Screen(M.Towns()[1].At)-FVector2D(155,0));
 		}
 		if (M.Time()>4.f && M.Time()<5.2f && M.Map().Known(M.Towns()[1].At) && (!bPanel || bManage))

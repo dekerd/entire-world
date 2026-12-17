@@ -86,7 +86,8 @@ pub fn campaign() -> Blueprint {
         }
     }
     .scenarios(&[
-        Scenario::new("unexplored", "Dispatch", ()).expects("Refused").preserves(),
+        Scenario::new("unexplored", "Dispatch", ()).expects("Routed"),
+        Scenario::new("beyond_reach", "Dispatch", ()).expects("Refused").preserves(),
         Scenario::new("adjacent", "Dispatch", ()).expects("Routed"),
         Scenario::new("disconnected", "Dispatch", ())
             .expects("Refused")

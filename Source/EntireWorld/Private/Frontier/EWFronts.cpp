@@ -98,6 +98,16 @@ void FMatch::Discover(int32 City)
 		if (Distance<=Best) { Best=Distance; Across=I; }
 	}
 	if (Across>=0) Fronts.Emplace(Across,City);
+
+	// Keep each ordered approach when another town in the same component is closer.
+	for (int From=0; From<Cities.Num(); ++From)
+	{
+		const auto& Home = Cities[From];
+		if (!Home.Friendly || From==City || Adjacent(From,City)) continue;
+		if ((Home.Repeat.IsSet() && Home.Repeat->Destination==City) ||
+			Columns.ContainsByPredicate([&](const FColumn& G){ return G.Friendly && G.From==From && G.To==City; }))
+			Fronts.Emplace(From,City);
+	}
 }
 
 // EW: DP-FRONTIERSCOUT

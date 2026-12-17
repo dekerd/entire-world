@@ -147,6 +147,7 @@ public:
 	int32 Income() const;
 	int32 Defense(int32 Town) const;
 	bool Adjacent(int32 A, int32 B) const;
+	bool CanRoute(int32 From,int32 To) const;
 	bool Region(int32 Side) const;
 	int32 Schools() const;
 	FVector2D Location(const FColumn& Group) const;
@@ -199,7 +200,6 @@ private:
 	bool bWatch = false, bFrontsChanged = true;
 	bool SetRepeat(int32 To,int32 Count);
 	bool ClearRepeat();
-	bool CanRoute(int32 From,int32 To) const;
 	void Send(int32 From,int32 To,int32 Count);
 	void SendReady(int32 From);
 	void Recruit(int32 From);
