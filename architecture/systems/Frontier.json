@@ -27,7 +27,7 @@
         "DP-POPULATION"
       ],
       "contract": {
-        "when": "일곱 도시가 연결된 레벨을 시작한다",
+        "when": "도시 일곱 곳이 서로 도달 가능한 레벨을 시작한다",
         "failure": "잘못된 지도는 판을 초기화하기 전에 거절한다",
         "automated": true
       },
@@ -53,7 +53,7 @@
       "parent": "FR-COMMAND",
       "requirement": "거점과 침공 상태를 한 화면에서 읽고 마우스나 키보드로 명령한다",
       "dp": "DP-FRONTIERHUD",
-      "choice": "전용 HUD가 상단 침공 예고와 좌하단 영웅 카드, 우측 도시 명령 패널을 표시한다. 패널 개폐에 맞춰 카메라와 지도 입력 영역을 함께 조정한다",
+      "choice": "전용 HUD가 상단 침공 예고와 좌하단 영웅 카드, 우측 도시 명령 패널을 표시한다. 여명성을 중앙에 두고 발견 범위와 패널에 맞춰 카메라와 지도 입력 영역을 조정한다",
       "related": [
         "DP-FRONTIER"
       ],
@@ -69,6 +69,32 @@
         "Frontier.Observe",
         "Frontier.Pick",
         "Frontier.SetPace"
+      ]
+    },
+    {
+      "fr": "FR-FRONTIERLINK",
+      "parent": "FR-EXPLORE",
+      "requirement": "정찰 순서에 따라 전선을 연결하고 점령한 구간에 도로를 만든다",
+      "dp": "DP-FRONTIERLINK",
+      "choice": "발견한 도시는 도달 거리 안에 있는 각 연결망의 가장 가까운 도시에 합류한다. 이미 발견한 연결은 유지하고 점령한 경로만 도로로 만든다",
+      "related": [
+        "DP-FRONTIERSCOUT",
+        "DP-DEPLOY"
+      ],
+      "tests": [
+        "EntireWorld.Map.Frontier"
+      ],
+      "contract": {
+        "when": "새 도시를 발견하거나 아군이 점령한다",
+        "failure": "미발견 도시를 경유하지 않는다. 새 판에는 이전 도로를 남기지 않는다",
+        "automated": true
+      },
+      "implementation": [
+        "EntireWorld/Private/Frontier/EWFronts.cpp#FMatch::Discover",
+        "EntireWorld/Private/Frontier/EWFrontierBoard.cpp#AEWFrontierBoard::BuildTrack"
+      ],
+      "actions": [
+        "Frontier.Simulate"
       ]
     },
     {

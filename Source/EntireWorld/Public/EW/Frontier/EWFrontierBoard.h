@@ -15,7 +15,6 @@ public:
 	AEWFrontierBoard();
 	UPROPERTY(EditAnywhere, Category="Board") TArray<FVector2D> Places;
 	UPROPERTY(EditAnywhere, Category="Board") TArray<FVector2D> Sites;
-	UPROPERTY(EditAnywhere, Category="Board") TArray<FIntPoint> Routes;
 	UPROPERTY(EditAnywhere, Category="Board") TArray<TObjectPtr<USkeletalMesh>> Figures;
 	UPROPERTY(EditAnywhere, Category="Board") TArray<TObjectPtr<UAnimSequence>> Animations;
 	UPROPERTY(EditAnywhere, Category="Board") TArray<TObjectPtr<UTexture2D>> Portraits;
@@ -27,6 +26,10 @@ public:
 	static FVector Ground(FVector2D P, double Z = 0) { return FVector(-P.Y,P.X,Z); }
 private:
 	UPROPERTY(Transient) TMap<int32,TObjectPtr<USkeletalMeshComponent>> Pieces;
+	UPROPERTY() TObjectPtr<UStaticMesh> TrackMesh;
+	UPROPERTY() TObjectPtr<UMaterialInterface> TrackMaterial;
+	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> Tracks;
+	void BuildTrack(FIntPoint Link);
 	void Piece(int32 Key, FVector2D Point, FVector2D Direction, int32 Style);
 };
 
@@ -49,8 +52,8 @@ public:
 	virtual void PlayerTick(float DeltaSeconds) override;
 private:
 	void Command(FKey Key);
-	bool bFramedPanel = false;
-	FIntPoint LastSize = FIntPoint::ZeroValue;
+	TWeakObjectPtr<AEWFrontierBoard> Board;
+	float Framing = 0;
 };
 
 UCLASS()

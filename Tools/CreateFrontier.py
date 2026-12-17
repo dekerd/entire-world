@@ -7,7 +7,7 @@ import unreal as u
 
 folder = Path(u.Paths.convert_relative_path_to_full(u.Paths.project_saved_dir())) / 'Frontier'
 layout = json.loads((folder/'layout.json').read_text())
-towns, roads, camps = (layout[k] for k in ('places', 'routes', 'sites'))
+towns, camps = (layout[k] for k in ('places', 'sites'))
 level = '/Game/Levels/Frontier'
 dest = '/Game/Levels/FrontierArt'
 assets = u.EditorAssetLibrary
@@ -69,7 +69,6 @@ world.get_world_settings().set_editor_property('default_game_mode',u.EWFrontierM
 board = spawn(u.EWFrontierBoard,'Frontier | Campaign')
 board.set_editor_property('places',[u.Vector2D(*p) for p in towns])
 board.set_editor_property('sites',[u.Vector2D(*p) for p in camps])
-board.set_editor_property('routes',[u.IntPoint(*p) for p in roads])
 for prop, paths in {
     'figures':['4-Character/Wingman/wingman_rigged_01','1-Units/StoneGolem/Mesh/stone_golem_ue4'],
     'animations':['4-Character/Wingman/Animation/Breathing_Idle_Anim',
@@ -119,12 +118,6 @@ def clear(x,y):
         return False
     if any(math.hypot(x-u,y-v)<650 for u,v in towns+camps):
         return False
-    for a,b in roads:
-        p,q = towns[a]
-        dx,dy = towns[b][0]-p,towns[b][1]-q
-        t = max(0,min(1,((x-p)*dx+(y-q)*dy)/(dx*dx+dy*dy)))
-        if math.hypot(x-p-dx*t,y-q-dy*t)<275:
-            return False
     return True
 
 

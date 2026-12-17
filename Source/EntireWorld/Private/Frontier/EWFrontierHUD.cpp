@@ -368,6 +368,20 @@ void AEWFrontierHUD::Map()
 	const auto& Cities = M.Towns();
 	const auto& Hero = M.Leader();
 	const int32 Sel = M.Chosen();
+	for (const auto Link : M.Links())
+	{
+		const auto& A = Cities[Link.X];
+		const auto& B = Cities[Link.Y];
+		if (A.Friendly==B.Friendly || M.BuiltRoads().Contains(FIntPoint(FMath::Min(Link.X,Link.Y),FMath::Max(Link.X,Link.Y)))) continue;
+		const auto P=Screen(A.At), Q=Screen(B.At);
+		const auto D = (Q-P).GetSafeNormal();
+		for (float T=75; T<(Q-P).Size()-75; T+=18)
+		{
+			const auto U=P+D*T, V=U+D*9;
+			Line(U.X,U.Y,V.X,V.Y,Dark,5);
+			Line(U.X,U.Y,V.X,V.Y,Gold,2.5);
+		}
+	}
 	TSet<FIntPoint> Marked;
 	for (const auto& G : M.Marches())
 	{
@@ -634,7 +648,7 @@ void AEWFrontierHUD::Deck()
 		{
 			Plate(X,434,W,142,Paper,Border,9);
 			Icon(9,X+W/2,468,43);
-			Label(X+W/2,512,TEXT("발견한 이웃 도시가 없습니다"),18,Dark,1);
+			Label(X+W/2,512,TEXT("정찰이 필요한 전선입니다"),18,Dark,1);
 			Label(X+W/2,547,TEXT("안개 속을 우클릭해 영웅으로 정찰하세요"),16,Muted,1);
 		}
 		const float Step = 164.f/FMath::Max(3,Routes.Num());
@@ -700,7 +714,7 @@ void AEWFrontierHUD::Overlay()
 		Label(800,212,TEXT("여명성 전선   /   작전 지침"),26,Gold,1);
 		const TCHAR* Tips[] = {
 			TEXT("여명성을 지키고 일곱 도시를 모두 점령하세요. 첫 명령부터 시간이 흐릅니다."),
-			TEXT("안개를 우클릭해 정찰하세요. 발견한 이웃 도시를 선택하고 인원을 정한 뒤 출정하세요."),
+			TEXT("안개를 우클릭해 정찰하세요. 점선을 따라 출정할 수 있고 점령하면 길이 생깁니다."),
 			TEXT("신병은 도시에 남습니다. 지도에서 부대별 정지·재개, E로 선택 도시의 부대를 제어하세요."),
 			TEXT("우클릭으로 영웅을 움직이세요. ?를 누르면 표시된 전력의 수호자와 자동 교전합니다."),
 			TEXT("패배하면 직속대를 잃습니다. 중립 지점에서 유실 장비를 회수하세요."),
@@ -775,12 +789,12 @@ void AEWFrontierHUD::DrawHUD()
 			if (!bPanel)
 			{
 				if (GetWorld()->GetTimeSeconds()<1.6f) return;
-				ensure(Screen(M.Towns()[6].At).X>PanelX);
+				ensure(Screen(M.Towns()[0].At).Equals(FVector2D(800,450),1));
 				Command(EKeys::LeftMouseButton,Screen(M.Towns()[0].At));
 				ensure(bPanel);
 				return;
 			}
-			ensure(Screen(M.Towns()[6].At).X+71<PanelX);
+			ensure(Screen(M.Towns()[0].At).Equals(FVector2D(800,450),1));
 			Command(EKeys::RightMouseButton,FVector2D(1430,565));
 			ensure(M.Phase()==EPhase::Ready);
 			Command(EKeys::LeftMouseButton,FVector2D(1300,660));
@@ -798,6 +812,8 @@ void AEWFrontierHUD::DrawHUD()
 			}
 			else
 			{
+				if (FParse::Param(FCommandLine::Get(),TEXT("EWFrontierPreview")))
+					FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("ScoutDraft.png"),false,false);
 				const int Count = Draft.Count;
 				Command(EKeys::LeftMouseButton,FVector2D(1380,560));
 				ensure(M.Marches().Num()==1 && M.Marches()[0].Troops==Count);
@@ -812,6 +828,8 @@ void AEWFrontierHUD::DrawHUD()
 		}
 		if (M.Marches().Num()==1 && M.Time()>=6.5f && M.Marches()[0].Halted)
 		{
+			if (FParse::Param(FCommandLine::Get(),TEXT("EWFrontierPreview")))
+				FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("ScoutHalted.png"),false,false);
 			Command(EKeys::E);
 			ensure(!M.Marches()[0].Halted);
 		}
@@ -819,7 +837,7 @@ void AEWFrontierHUD::DrawHUD()
 		{
 			Command(EKeys::LeftMouseButton,Screen(M.Towns()[1].At));
 			ensure(M.Chosen()==1 && M.Towns()[0].Population==2 &&
-				M.Marches().IsEmpty() && M.Leader().Gear==1 && !M.Map().Known(M.Towns()[3].At));
+				M.Marches().IsEmpty() && M.BuiltRoads().Num()==1 && M.Leader().Gear==1 && !M.Map().Known(M.Towns()[3].At));
 			UE_LOG(LogTemp,Display,TEXT("Frontier HUD scouting and manual dispatch verified"));
 		}
 	}

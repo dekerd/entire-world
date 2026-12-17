@@ -25,20 +25,20 @@ FString FMatch::ResourceName(int32 I)
 
 // EW: DP-FRONTIER
 bool FMatch::Start(UEWRunStateSubsystem* Owner, const TArray<FVector2D>& Places,
-	const TArray<FIntPoint>& Routes, const TArray<FVector2D>& Sites, int32 Seed)
+	const TArray<FVector2D>& Sites, int32 Seed)
 {
 	if (!Owner || Places.Num() != 7 || Sites.Num() < 4) return false;
 	TSet<int32> Connected{0};
-	for (int32 Pass = 0; Pass < Places.Num(); ++Pass)
-	{
-		for (auto Link : Routes)
-		{
-			if (!Places.IsValidIndex(Link.X) || !Places.IsValidIndex(Link.Y) || Link.X == Link.Y) return false;
-			if (Connected.Contains(Link.X)) Connected.Add(Link.Y);
-			if (Connected.Contains(Link.Y)) Connected.Add(Link.X);
-		}
-	}
-	if (Connected.Num() != Places.Num()) return false;
+	for (int32 Pass=0; Pass<Places.Num(); ++Pass)
+		for (int A=0; A<Places.Num(); ++A)
+			for (int B=0; B<Places.Num(); ++B)
+			{
+				if (A==B) continue;
+				const double Distance = FVector2D::Distance(Places[A],Places[B]);
+				if (!FMath::IsFinite(Distance) || Distance<1) return false;
+				if (Connected.Contains(A) && Distance<=Reach) Connected.Add(B);
+			}
+	if (Connected.Num()!=Places.Num()) return false;
 	static const TCHAR* Titles[] = {TEXT("여명성"),TEXT("달샘"),TEXT("돌마루"),TEXT("왕의 관문"),TEXT("별의 첨탑"),TEXT("잿빛 성소"),TEXT("심연의 눈")};
 	static const TCHAR* Units[] = {TEXT("근위대"),TEXT("마도사"),TEXT("돌 수호자"),TEXT("창기병"),TEXT("별술사"),TEXT("거신병"),TEXT("심연 기사")};
 	static constexpr int32 Guard[] = {15, 5, 6, 13, 12, 14, 24};
@@ -47,7 +47,7 @@ bool FMatch::Start(UEWRunStateSubsystem* Owner, const TArray<FVector2D>& Places,
 	Owner->ResetRunState();
 	Owner->InitializeGold(150);
 	Random.Initialize(Seed);
-	Roads = Routes;
+	Components.Init(INDEX_NONE,Places.Num());
 	for (int32 I = 0; I < Places.Num(); ++I)
 	{
 		auto& Town = Cities.AddDefaulted_GetRef();
@@ -75,9 +75,9 @@ bool FMatch::Start(UEWRunStateSubsystem* Owner, const TArray<FVector2D>& Places,
 		const int32 Danger = Sites[I].X < -1000 ? 2 : Sites[I].X < 1000 ? 6 : 10;
 		Spots.Add(FSite{Sites[I], Kinds[I], Danger});
 	}
-	Hero.At = Hero.Goal = Places[0] + FVector2D(720, 0);
-	PlanWave();
+	Hero.At = Hero.Goal = Places[0] + FVector2D(HeroOffset, 0);
 	Explore();
+	PlanWave();
 	return Tell(TEXT("안개 속을 우클릭해 영웅으로 정찰하세요"));
 }
 
@@ -108,7 +108,7 @@ int32 FMatch::Schools() const
 
 bool FMatch::Adjacent(int32 A, int32 B) const
 {
-	return Roads.Contains(FIntPoint(A,B)) || Roads.Contains(FIntPoint(B,A));
+	return Fronts.Contains(FIntPoint(A,B)) || Fronts.Contains(FIntPoint(B,A));
 }
 
 int32 FMatch::Defense(int32 Town) const

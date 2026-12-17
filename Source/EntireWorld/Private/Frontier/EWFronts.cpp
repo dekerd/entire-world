@@ -13,6 +13,7 @@ void FExploration::Reveal(FVector2D Center,float Radius)
 	float& Previous = Sources.FindOrAdd(CY*Width+CX);
 	if (Previous>=Radius) return;
 	Previous = Radius;
+	East = FMath::Max(East,Center.X);
 	const int Extent = FMath::CeilToInt(Radius/Cell);
 	bool Changed = false;
 	for (int Y=FMath::Max(0,CY-Extent); Y<=FMath::Min(Height-1,CY+Extent); ++Y)
@@ -34,13 +35,41 @@ bool FExploration::Known(FVector2D Point) const
 	return X>=0 && X<Width && Y>=0 && Y<Height && !Cells.IsEmpty() && Cells[Y*Width+X]>0;
 }
 
+// EW: DP-FRONTIERLINK
+void FMatch::Discover(int32 City)
+{
+	// Connect once to the nearest known town in each reachable component.
+	// Previously scouted connections remain stable when a closer town appears.
+	Components[City] = City;
+	for (;;)
+	{
+		int Closest = INDEX_NONE;
+		double Best = Reach;
+		for (int I=0; I<Cities.Num(); ++I)
+		{
+			if (Components[I]<0 || Components[I]==City) continue;
+			const double Distance = FVector2D::Distance(Cities[I].At,Cities[City].At);
+			if (Distance<=Best) { Closest=I; Best=Distance; }
+		}
+		if (Closest<0) break;
+		Fronts.Emplace(Closest,City);
+		const int Joined = Components[Closest];
+		for (auto& Component : Components) if (Component==Joined) Component=City;
+	}
+}
+
 // EW: DP-FRONTIERSCOUT
 void FMatch::Explore()
 {
 	for (const auto& C : Cities) if (C.Friendly) Territory.Reveal(C.At,1320);
 	Territory.Reveal(Hero.At,1280);
 	for (const auto& G : Columns) if (G.Friendly) Territory.Reveal(Location(G),800);
-	for (const auto& C : Cities) if (Territory.Known(C.At)) Territory.Reveal(C.At,910);
+	for (int I=0; I<Cities.Num(); ++I)
+		if (Components[I]<0 && Territory.Known(Cities[I].At))
+		{
+			Discover(I);
+			Territory.Reveal(Cities[I].At,910);
+		}
 	for (const auto& S : Spots) if (Territory.Known(S.At)) Territory.Reveal(S.At,530);
 }
 
@@ -51,12 +80,16 @@ bool FMatch::Visible(const FColumn& Group) const
 
 int32 FMatch::EnemyOrigin(int32 Goal) const
 {
-	for (auto R : Roads)
+	int Source = INDEX_NONE;
+	double Best = Reach;
+	for (int I=0; I<Cities.Num(); ++I)
 	{
-		const int32 Other = R.X == Goal ? R.Y : R.Y == Goal ? R.X : -1;
-		if (Other >= 0 && !Cities[Other].Friendly) return Other;
+		if (Cities[I].Friendly || (Components[I]>=0 && !Adjacent(Goal,I))) continue;
+		const double Distance = FVector2D::Distance(Cities[Goal].At,Cities[I].At);
+		if (Distance<=Best) { Best=Distance; Source=I; }
+
 	}
-	return -1;
+	return Source;
 }
 
 // EW: DP-MARCH
@@ -72,7 +105,7 @@ void FMatch::PlanWave()
 
 void FMatch::Invade()
 {
-	if (Warning < 0) return;
+	if (Warning < 0) { PlanWave(); return; }
 	const int32 Origin = EnemyOrigin(Warning);
 	if (Origin < 0) return;
 	Launch(Origin, Warning, Incoming(), false);
@@ -121,6 +154,7 @@ void FMatch::Arrive(const FColumn& Group)
 	C.Production = 0;
 	if (C.Friendly)
 	{
+		Roads.AddUnique(FIntPoint(FMath::Min(Group.From,Group.To),FMath::Max(Group.From,Group.To)));
 		Run->AddResource(EEWResourceType::Gold,35);
 		Tell(C.Name + TEXT(" 점령  ·  ") + C.Unit + TEXT(" 합류  ·  +35 G"));
 		if (Owned() == Cities.Num()) State = EPhase::Won;
@@ -131,7 +165,7 @@ void FMatch::Arrive(const FColumn& Group)
 		Tell(C.Name + TEXT(" 함락"), true);
 		if (Group.To == 0) State = EPhase::Lost;
 	}
-	if (State == EPhase::Playing && (!Cities[Warning].Friendly || EnemyOrigin(Warning)<0)) PlanWave();
+
 }
 
 void FMatch::ResolveRoads(float Seconds)
@@ -162,7 +196,7 @@ void FMatch::Fall()
 	Spots[Random.RandRange(0,Spots.Num()-1)].LostGear += Lost;
 	Hero.Gear -= Lost;
 	Hero.Recovery = 6;
-	Hero.At = Hero.Goal = Cities[0].At + FVector2D(720,0);
+	Hero.At = Hero.Goal = Cities[0].At + FVector2D(HeroOffset,0);
 	Tell(FString::Printf(TEXT("영웅 귀환  ·  직속대 전멸  ·  장비 %d개 유실"),Lost),true);
 }
 
@@ -238,6 +272,7 @@ void FMatch::Step(float Seconds)
 	if (Run->ConsumeWaveTime(Seconds)) Invade();
 	ResolveRoads(Seconds);
 	Explore();
+	if (State==EPhase::Playing && (Warning<0 || !Cities[Warning].Friendly || EnemyOrigin(Warning)<0)) PlanWave();
 }
 
 void FMatch::Advance(float Seconds)

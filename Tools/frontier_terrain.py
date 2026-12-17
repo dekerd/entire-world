@@ -7,7 +7,6 @@ from PIL import Image
 OUT = Path(__file__).resolve().parents[1] / 'Saved' / 'Frontier'
 TOWNS = [(-4600, 0), (-2530, -1480), (-2520, 1410), (0, -60),
          (2420, -1510), (2340, 1470), (4570, -35)]
-ROADS = [(0,1),(0,2),(1,3),(2,3),(1,4),(2,5),(3,4),(3,5),(4,6),(5,6)]
 CAMPS = [(-4490,-1680),(-4490,1510),(0,-2250),(0,2120),(4400,-1700),(4400,1560)]
 WIDTH, HEIGHT = 2400, 1600
 RNG = np.random.default_rng(725)
@@ -24,11 +23,6 @@ def terrain():
     broad, leaves, grain, grit = (noise(k) for k in (14, 65, 200, 800))
     wear = 8*broad + 6*leaves + 5*grain + 6*grit
     road = np.full_like(x, 10000)
-    for a,b in ROADS:
-        u,v = TOWNS[a]
-        dx,dy = np.subtract(TOWNS[b], TOWNS[a])
-        t = np.clip(((x-u)*dx+(y-v)*dy)/(dx*dx+dy*dy), 0, 1)
-        road = np.minimum(road, np.hypot(x-u-dx*t,y-v-dy*t))
     for u,v in TOWNS:
         road = np.minimum(road, np.hypot(x-u,y-v)-365)
     for u,v in CAMPS:
@@ -48,15 +42,26 @@ def terrain():
     water = mix(water,[198,233,196],(river+grain*12-125)/29)
     bank = mix(land,[157,136,90],(242-river+wear)/62)
     bank = mix(bank,water,(165-river+wear*.45)/20)
-    # Planks and rails across the river at the two east-west crossings.
-    wood = mix([96,54,33],[191,129,69],(x%45)/22)
-    wood = mix(wood,[72,47,31],(road-84)/9)
-    board = mix(bank,wood,np.minimum((245-river)/10,(106-road)/4))
+    board = bank
     board += (grit*4+grain*3+leaves*3+broad*3)[:,:,None]
     Image.fromarray(np.clip(board,0,255).astype('uint8')).save(OUT/'T_Frontier.png')
 
 
+def track():
+    # Local UVs for a single road segment, scaled between two occupied towns in UE.
+    row, col = np.mgrid[0:128, 0:1024]
+    edge = abs(row - 63.5 + 2*np.sin(col/24) + 1.6*np.sin(col/8))
+    grit = RNG.normal(0, 8, row.shape)
+    surface = 10*np.sin(col/48) + 4*np.sin(row/3) + grit - 26*np.exp(-((edge-30)/5)**2)
+    surface -= np.clip(edge-40,0,20)*3
+    pixels = np.empty((*row.shape,4), dtype='uint8')
+    pixels[:,:,:3] = np.clip([199,158,102] + surface[:,:,None], 0, 255)
+    pixels[:,:,3] = np.clip((58-edge+grit*.28)*40,0,255)
+    Image.fromarray(pixels).save(OUT/'T_FrontierTrack.png')
+
+
 if __name__ == '__main__':
     OUT.mkdir(parents=True,exist_ok=True)
-    (OUT/'layout.json').write_text(json.dumps(dict(places=TOWNS, routes=ROADS, sites=CAMPS)))
+    (OUT/'layout.json').write_text(json.dumps(dict(places=TOWNS, sites=CAMPS)))
     terrain()
+    track()

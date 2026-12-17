@@ -50,15 +50,17 @@ struct FHero
 class FExploration
 {
 public:
-	static constexpr int Width = 480, Height = 320, Cell = 45;
+	static constexpr int Width = 576, Height = 320, Cell = 45;
 	void Reveal(FVector2D Center,float Radius);
 	bool Known(FVector2D Point) const;
 	const TArray<uint8>& Clarity() const { return Cells; }
 	uint32 Revision() const { return Version; }
+	double EasternLimit() const { return East; }
 private:
 	TArray<uint8> Cells;
 	TMap<int32,float> Sources;
 	uint32 Version = 0;
+	double East = -DBL_MAX;
 };
 
 class ENTIREWORLD_API FMatch
@@ -67,7 +69,7 @@ class ENTIREWORLD_API FMatch
 	friend class FSession;
 	FMatch() = default;
 	bool Start(UEWRunStateSubsystem* Owner, const TArray<FVector2D>& Places,
-		const TArray<FIntPoint>& Routes, const TArray<FVector2D>& Sites, int32 Seed);
+		const TArray<FVector2D>& Sites, int32 Seed);
 	void Advance(float Seconds);
 	bool Dispatch(int32 Index,int32 Troops);
 	FExploration Territory;
@@ -78,7 +80,10 @@ public:
 	const TArray<FCity>& Towns() const { return Cities; }
 	const TArray<FColumn>& Marches() const { return Columns; }
 	const TArray<FSite>& Camps() const { return Spots; }
-	const TArray<FIntPoint>& Links() const { return Roads; }
+	const TArray<FIntPoint>& Links() const { return Fronts; }
+	const TArray<FIntPoint>& BuiltRoads() const { return Roads; }
+	static constexpr double Reach = 3350;
+	static constexpr double HeroOffset = 720;
 	const FHero& Leader() const { return Hero; }
 	EPhase Phase() const { return State; }
 	int32 Chosen() const { return Selected; }
@@ -111,7 +116,9 @@ private:
 	TWeakObjectPtr<UEWRunStateSubsystem> Run;
 	TArray<FCity> Cities;
 	TArray<FColumn> Columns;
-	TArray<FIntPoint> Roads;
+	TArray<FIntPoint> Fronts, Roads;
+	TArray<int32> Components;
+	void Discover(int32 City);
 	TArray<FSite> Spots;
 	FHero Hero;
 	FRandomStream Random;
@@ -143,7 +150,7 @@ public:
 	FSession(const FSession&) = delete;
 	FSession& operator=(const FSession&) = delete;
 	bool Start(UEWRunStateSubsystem* Owner, const TArray<FVector2D>& Places,
-		const TArray<FIntPoint>& Routes, const TArray<FVector2D>& Sites, int32 Seed,
+		const TArray<FVector2D>& Sites, int32 Seed,
 		std::function<void(const char*)> ObserveWrite = {});
 	bool Restart(int32 Seed);
 	bool Dispatch(int32 Target,int32 Troops);
