@@ -49,13 +49,13 @@ void AEWFrontierHUD::Deselect()
 	bPanel = false;
 	Draft = {};
 	Subject = ESubject::City;
-	ColumnId = INDEX_NONE;
+	SubjectId = INDEX_NONE;
 }
 
 void AEWFrontierHUD::Inspect(ESubject Next, int32 Id)
 {
 	Subject = Next;
-	ColumnId = Id;
+	SubjectId = Id;
 	Draft = {};
 	bPanel = true;
 }
@@ -64,7 +64,7 @@ const FColumn* AEWFrontierHUD::SelectedColumn() const
 {
 	if (Subject!=ESubject::Column) return nullptr;
 	const auto& M = Board->Session.View();
-	return M.Marches().FindByPredicate([&](const FColumn& G){ return G.Id==ColumnId && M.Visible(G); });
+	return M.Marches().FindByPredicate([&](const FColumn& G){ return G.Id==SubjectId && M.Visible(G); });
 }
 
 void AEWFrontierHUD::Command(FKey Key, TOptional<FVector2D> Pointer)
@@ -115,7 +115,7 @@ void AEWFrontierHUD::Command(FKey Key, TOptional<FVector2D> Pointer)
 					const auto& Candidate = Hits[I];
 					if (Candidate.Action!=EOrder::InspectColumn || !Candidate.Box.IsInsideOrOn(P)) continue;
 					if (Found) { Index=Candidate.Index; break; }
-					Found = Candidate.Index==ColumnId;
+					Found = Candidate.Index==SubjectId;
 				}
 			}
 			if (Action == EOrder::Travel) Point = M.Camps()[Index].At;
@@ -139,7 +139,7 @@ void AEWFrontierHUD::Command(FKey Key, TOptional<FVector2D> Pointer)
 	else if (Key == EKeys::B) Action = EOrder::Wall;
 	else if (Key == EKeys::E)
 	{
-		if (!bPanel || Subject==ESubject::Hero) return;
+		if (!bPanel || Subject==ESubject::Hero || Subject==ESubject::EnemyCity) return;
 		if (Subject==ESubject::Column)
 		{
 			const auto* G = SelectedColumn();
@@ -181,6 +181,12 @@ void AEWFrontierHUD::Command(FKey Key, TOptional<FVector2D> Pointer)
 		return;
 	}
 	if (bHelp || Ended(M.Phase())) return;
+	if (Action==EOrder::InspectEnemy)
+	{
+		if (M.Towns().IsValidIndex(Index) && !M.Towns()[Index].Friendly && M.Map().Known(M.Towns()[Index].At))
+			Inspect(ESubject::EnemyCity,Index);
+		return;
+	}
 	if (Action==EOrder::InspectHero) { Inspect(ESubject::Hero); return; }
 	if (Action==EOrder::InspectColumn)
 	{
@@ -193,6 +199,13 @@ void AEWFrontierHUD::Command(FKey Key, TOptional<FVector2D> Pointer)
 	{
 		Deselect();
 		return;
+	}
+	if (Action==EOrder::PrepareFrom)
+	{
+		if (Subject!=ESubject::EnemyCity || !M.Towns().IsValidIndex(Index) || !M.Towns()[Index].Friendly ||
+			M.Towns()[SubjectId].Friendly || !M.Adjacent(Index,SubjectId) || !Board->Session.Submit(EOrder::Pick,Index)) return;
+		Index = SubjectId;
+		Action = EOrder::Target;
 	}
 	if (Action==EOrder::Target)
 	{
@@ -500,21 +513,15 @@ void AEWFrontierHUD::Map()
 		if (!M.Map().Known(C.At)) continue;
 		const auto P = Screen(C.At);
 		const bool RouteTarget = Draft.Destination==I;
-		const bool Hover = Hit(P.X-71,P.Y-79,142,139,C.Friendly ? EOrder::Pick : EOrder::Target,I,
-			C.Friendly ? FString() : C.Unit+TEXT("  ·  ")+C.Trait);
-		if ((bPanel && Subject==ESubject::City && I==Sel) || Hover || RouteTarget)
+		const bool Hover = Hit(P.X-71,P.Y-79,142,128,C.Friendly ? EOrder::Pick : EOrder::InspectEnemy,I,{});
+		const bool Selected = bPanel && ((Subject==ESubject::City && I==Sel) ||
+			(Subject==ESubject::EnemyCity && I==SubjectId));
+		if (Selected || Hover || RouteTarget)
 			SelectionFrame(P-FVector2D(0,15),64,35,Hover);
-		const float X = P.X-66, Y = P.Y+21;
-		Plate(X-2,Y-2,135,36,Dark,Paper,10);
-		Plate(X,Y,131,32,Hover ? Ink(0xffda84) : Paper,C.Friendly ? Teal : Red,8);
-		Label(X+54,Y+16,C.Name,18,Dark,1);
-		Badge(X+116,Y+16,C.Guard,C.Friendly);
-		if (C.Friendly) Rect(X+8,Y+32,90*FMath::Clamp(C.Production/M.Period(I),0.f,1.f),3,Teal);
-		if (C.Besieged || C.Health<C.MaxHealth())
+		if (C.Besieged)
 		{
-			Plate(X,Y+37,131,23,Base,C.Besieged ? Enemy : Border);
-			Rect(X+5,Y+55,121.f*C.Health/C.MaxHealth(),3,C.Friendly ? Ally : Enemy);
-			Label(P.X,Y+46,TEXT("성  ")+Num(C.Health)+TEXT(" / ")+Num(C.MaxHealth()),14,Paper,1);
+			Rect(P.X-55,P.Y+31,110,7,Dark);
+			Rect(P.X-54,P.Y+32,108.f*C.Health/C.MaxHealth(),5,C.Friendly ? Ally : Enemy);
 		}
 		if (M.Target()==I && M.UntilWave()<=10)
 		{
@@ -571,7 +578,7 @@ void AEWFrontierHUD::Map()
 		const auto P = Screen(M.Location(G));
 		const float Y = P.Y-58;
 		const bool Hover = Hit(P.X-42,Y-17,84,90,EOrder::InspectColumn,G.Id,{});
-		if (Hover || (Subject==ESubject::Column && ColumnId==G.Id))
+		if (Hover || (Subject==ESubject::Column && SubjectId==G.Id))
 			SelectionFrame(P-FVector2D(0,12),39,24,Hover);
 		if (G.Friendly)
 		{
@@ -913,11 +920,51 @@ void AEWFrontierHUD::ColumnPanel(float X, float W, const FColumn& G)
 	Button(X,816,W,47,M.Towns()[ReturnCity].Name+TEXT("  도시 정보"),EOrder::Pick,ReturnCity,{});
 }
 
+void AEWFrontierHUD::EnemyPanel(float X, float W, int32 City)
+{
+	const auto& M = Board->Session.View();
+	const auto& C = M.Towns()[City];
+	Section(X,W,258,TEXT("방어 전력"));
+	Stat(X,W,307,12,TEXT("수비대"),Num(C.Guard)+TEXT("명"));
+	Stat(X,W,356,11,TEXT("수비대 체력"),Num(C.Guard*SoldierHP-C.Wounds)+TEXT(" / ")+Num(C.Guard*SoldierHP));
+	Stat(X,W,405,14,TEXT("초당 반격 피해"),Num(M.CounterDamage(City)));
+	Section(X,W,468,TEXT("점령 보상"));
+	Plate(X,499,W,91,Paper,Border);
+	Icon(City==1 ? 13 : 15,X+33,544,44);
+	Label(X+66,527,C.Unit,20,Teal);
+	Label(X+66,562,C.Trait,16,Muted);
+	Icon(8,X+W-87,544,28);
+	Label(X+W-66,544,TEXT("+")+Num(M.CaptureGold)+TEXT(" G"),17,Dark);
+	Section(X,W,635,TEXT("출정 준비"));
+	TArray<int32> Origins;
+	for (int I=0; I<M.Towns().Num(); ++I)
+		if (M.Towns()[I].Friendly && M.Adjacent(I,City)) Origins.Add(I);
+	if (Origins.IsEmpty())
+	{
+		Label(X+W/2,703,TEXT("연결된 아군 도시 없음"),17,Muted,1);
+		return;
+	}
+	const float Step = FMath::Min(61.f,214.f/Origins.Num());
+	for (int N=0; N<Origins.Num(); ++N)
+	{
+		const int I=Origins[N];
+		const auto& Home = M.Towns()[I];
+		const float Y=663+N*Step, Mid=Y+(Step-5)/2;
+		const bool Hover=Hit(X,Y,W,Step-5,EOrder::PrepareFrom,I,{});
+		Plate(X,Y,W,Step-5,Hover ? Ink(0xffdf9b) : Paper,Border);
+		Icon(9,X+24,Mid,25);
+		Label(X+48,Mid,Home.Name,18,Dark);
+		Label(X+W-98,Mid,TEXT("주둔 ")+Num(Home.Guard)+TEXT("명"),16,Muted,1);
+		Label(X+W-22,Mid,TEXT(">"),19,Teal,1);
+	}
+}
+
 void AEWFrontierHUD::Deck()
 {
 	if (!bPanel) return;
 	const auto& M = Board->Session.View();
-	const int32 Sel = M.Chosen();
+	const bool Hostile = Subject==ESubject::EnemyCity;
+	const int32 Sel = Hostile ? SubjectId : M.Chosen();
 	const auto& C = M.Towns()[Sel];
 	const float X = PanelX+18, W = 1600-PanelX-36;
 	Chrome.Emplace(FVector2D(PanelX,0),FVector2D(1600,900));
@@ -928,15 +975,17 @@ void AEWFrontierHUD::Deck()
 	Button(X+W-36,17,36,36,TEXT("×"),EOrder::Close,-1,{},true);
 	if (Subject==ESubject::Hero) { HeroPanel(X,W); return; }
 	if (const auto* G = SelectedColumn()) { ColumnPanel(X,W,*G); return; }
-	Icon(9,X+20,36,38);
-	Label(X+48,35,C.Name,28,Teal);
+	Icon(Hostile ? 14 : 9,X+20,36,38);
+	Label(X+48,35,C.Name,28,Hostile ? Red : Teal);
+	if (Hostile) Label(X+W-93,36,TEXT("외부신"),16,Red,1);
 	DrawTexture(CitiesAtlas,Left+X*Scale,Top+61*Scale,W*Scale,156*Scale,
 		(Sel%2)*.5f+.002f,(Sel/2)*.25f+.003f,.496f,.244f);
 
 	Rect(X,182,W,35,Base);
 	Label(X+14,198,C.Besieged ? TEXT("공성 중") : TEXT("성 체력"),17,C.Besieged ? Enemy : Paper);
 	Label(X+W-58,198,Num(C.Health)+TEXT(" / ")+Num(C.MaxHealth()),17,Paper,1);
-	Rect(X,212,W*C.Health/C.MaxHealth(),5,C.Besieged ? Enemy : Ally);
+	Rect(X,212,W*C.Health/C.MaxHealth(),5,Hostile || C.Besieged ? Enemy : Ally);
+	if (Hostile) { EnemyPanel(X,W,Sel); return; }
 	Plate(X,225,W,41,Paper,Border);
 	for (int I=0; I<3; ++I)
 	{
@@ -1114,6 +1163,7 @@ void AEWFrontierHUD::DrawHUD()
 	Hits.Reset();
 	Chrome.Reset();
 	if (Subject==ESubject::Column && !SelectedColumn()) Deselect();
+	if (Subject==ESubject::EnemyCity && Board->Session.View().Towns()[SubjectId].Friendly) Deselect();
 	if (Draft.Source!=Board->Session.View().Chosen()) Draft = {};
 	DrawFog();
 	Hint.Reset();
@@ -1197,7 +1247,8 @@ void AEWFrontierHUD::DrawHUD()
 		if (M.Time()>7 && M.Time()<10 && M.Marches().IsEmpty() && M.Leader().At.Equals(M.Leader().Goal,1.))
 		{
 			ensureMsgf(M.Adjacent(0,6) && FGlobe::Distance(M.Leader().At,West.At)<10.,TEXT("Scouting at %s expected %s"),*M.Leader().At.ToString(),*West.At.ToString());
-			if (Draft.Source<0) Command(EKeys::LeftMouseButton,Screen(West.At)+FVector2D(0,38));
+			if (Subject==ESubject::EnemyCity) Command(EKeys::LeftMouseButton,FVector2D(1360,688));
+			else if (Draft.Source<0) Command(EKeys::LeftMouseButton,Screen(West.At)+FVector2D(46,-10));
 			else
 			{
 				Command(EKeys::LeftMouseButton,FVector2D(1380,560));
@@ -1253,17 +1304,29 @@ void AEWFrontierHUD::DrawHUD()
 			Command(EKeys::RightMouseButton,FVector2D(1430,565));
 			ensure(M.Phase()==EPhase::Ready);
 			Command(EKeys::LeftMouseButton,FVector2D(1300,660));
-			Command(EKeys::LeftMouseButton,Screen(M.Towns()[1].At)+FVector2D(0,38));
+			Command(EKeys::LeftMouseButton,Screen(M.Towns()[1].At));
 			ensure(Draft.Source==INDEX_NONE && M.Marches().IsEmpty());
 			Command(EKeys::RightMouseButton,Screen(M.Towns()[1].At)-FVector2D(155,0));
 		}
 		if (M.Time()>5.2f && M.Marches().IsEmpty() && !M.Towns()[1].Friendly)
 		{
 			ensure(M.Map().Known(M.Towns()[1].At));
-			if (Draft.Source<0)
+			if (Subject==ESubject::EnemyCity)
 			{
-				Command(EKeys::LeftMouseButton,Screen(M.Towns()[1].At)+FVector2D(0,38));
+				if (FParse::Param(FCommandLine::Get(),TEXT("EWFrontierPreview")))
+					FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("EnemyCity.png"),false,false);
+				Command(EKeys::LeftMouseButton,FVector2D(1360,688));
 				ensure(Draft.Source==0 && Draft.Destination==1 && M.Marches().IsEmpty());
+				UE_LOG(LogTemp,Display,TEXT("Enemy inspection and explicit staging verified"));
+			}
+			else if (Draft.Source<0)
+			{
+				const int GoldBefore = M.Stock();
+				Command(EKeys::LeftMouseButton,Screen(M.Towns()[1].At));
+				ensure(Subject==ESubject::EnemyCity && SubjectId==1 && Draft.Source<0 && M.Chosen()==0);
+				Command(EKeys::Q);
+				Command(EKeys::B);
+				ensure(M.Stock()==GoldBefore && M.Marches().IsEmpty());
 			}
 			else
 			{

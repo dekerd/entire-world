@@ -95,14 +95,15 @@ private:
 	void NavigateMinimap(FVector2D P);
 	void Deselect();
 	// Inspecting a piece does not change the campaign's dispatch origin.
-	enum class ESubject : uint8 { City, Hero, Column };
+	enum class ESubject : uint8 { City, Hero, Column, EnemyCity };
 	ESubject Subject = ESubject::City;
-	int32 ColumnId = INDEX_NONE;
+	int32 SubjectId = INDEX_NONE;
 	int32 MapHitCount = 0;
 	void Inspect(ESubject Next, int32 Id = INDEX_NONE);
 	const EW::Frontier::FColumn* SelectedColumn() const;
 	void SelectionFrame(FVector2D Center, float HalfW, float HalfH, bool Hover);
 	void HeroPanel(float X, float W);
+	void EnemyPanel(float X, float W, int32 City);
 	void ColumnPanel(float X, float W, const EW::Frontier::FColumn& Group);
 	void Section(float X, float W, float Y, const TCHAR* Name);
 	void Stat(float X, float W, float Y, int32 Symbol, FString Name, FString Value);

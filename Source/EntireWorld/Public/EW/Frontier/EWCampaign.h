@@ -11,7 +11,7 @@ namespace ga_Frontier { struct CampaignState; }
 namespace EW::Frontier
 {
 enum class EPhase : uint8 { Ready, Playing, Paused, Won, Lost };
-enum class EOrder : uint8 { Pick, Target, Adjust, Dispatch, Cancel, Hold, Resume, Grow, Wall, Train, School, Travel, Pace, Restart, Help, Close, InspectHero, InspectColumn };
+enum class EOrder : uint8 { Pick, Target, Adjust, Dispatch, Cancel, Hold, Resume, Grow, Wall, Train, School, Travel, Pace, Restart, Help, Close, InspectHero, InspectColumn, InspectEnemy, PrepareFrom };
 
 inline constexpr int SoldierHP = 10;
 inline constexpr float StrikePeriod = 1.f;
@@ -136,6 +136,7 @@ public:
 	static FString SchoolName(int32 I);
 	static FString ResourceName(int32 I);
 	static EEWResourceType Currency(int32 I);
+	static constexpr int32 CaptureGold = 35;
 	static constexpr int32 MaxPop = 5;
 	static constexpr int32 MaxWall = 3;
 	static constexpr int32 MaxRetinue = 12;

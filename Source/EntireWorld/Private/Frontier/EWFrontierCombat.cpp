@@ -58,8 +58,8 @@ void FMatch::Capture(FColumn& G)
 	if (C.Friendly)
 	{
 		Roads.AddUnique(FIntPoint(FMath::Min(G.From,G.To),FMath::Max(G.From,G.To)));
-		Run->AddResource(EEWResourceType::Gold,35);
-		Tell(C.Name + TEXT(" 점령  ·  ") + C.Unit + TEXT(" 합류  ·  +35 G"));
+		Run->AddResource(EEWResourceType::Gold,CaptureGold);
+		Tell(C.Name + TEXT(" 점령  ·  ") + C.Unit + FString::Printf(TEXT(" 합류  ·  +%d G"),CaptureGold));
 		if (Owned()==Cities.Num()) State = EPhase::Won;
 	}
 	else
