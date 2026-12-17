@@ -23,7 +23,7 @@ public:
 	virtual void Tick(float DeltaSeconds) override;
 	EW::Frontier::FSession Session;
 	void Restart();
-	double Meridian = 0;
+	double Meridian = 0, CenterY = 0;
 	uint32 Generation = 0;
 	FVector2D Display(FVector2D Point) const { return EW::Frontier::FGlobe::Near(Point,Meridian); }
 	static FVector Ground(FVector2D P, double Z = 0) { return FVector(-P.Y,P.X,Z); }
@@ -56,13 +56,15 @@ public:
 	virtual void BeginPlay() override;
 	virtual void SetupInputComponent() override;
 	virtual void PlayerTick(float DeltaSeconds) override;
+	void LookAtMap(FVector2D Point) { PendingView = Point; }
 private:
 	void Command(FKey Key);
 	TWeakObjectPtr<AEWFrontierBoard> Board;
 	uint32 Generation = 0;
-	bool bFollow = true;
+	bool bFollow = false;
+	TOptional<FVector2D> PendingView;
 	FVector2D LastGoal = FVector2D::ZeroVector;
-	float LastMouseX = 0;
+	FVector2D LastMouse = FVector2D::ZeroVector;
 	bool bDragging = false;
 };
 
@@ -74,6 +76,7 @@ public:
 	AEWFrontierHUD();
 	static constexpr float PanelX = 1224.f;
 	bool PanelOpen() const { return bPanel; }
+	bool ShowingHelp() const { return bHelp; }
 	virtual void DrawHUD() override;
 	void Command(FKey Key, TOptional<FVector2D> Pointer = {});
 private:
@@ -85,7 +88,12 @@ private:
 	};
 	UPROPERTY() TObjectPtr<UTexture2D> CitiesAtlas;
 	UPROPERTY() TObjectPtr<UTexture2D> IconsAtlas;
-	bool bPanel = true;
+	bool bPanel = false;
+	UPROPERTY() TObjectPtr<UTexture2D> MiniTerrain;
+	bool bMiniDrag = false;
+	void Minimap();
+	void NavigateMinimap(FVector2D P);
+	void Deselect();
 	// Inspecting a piece does not change the campaign's dispatch origin.
 	enum class ESubject : uint8 { City, Hero, Column };
 	ESubject Subject = ESubject::City;

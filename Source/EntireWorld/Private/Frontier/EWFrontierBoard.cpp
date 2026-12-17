@@ -90,6 +90,7 @@ void AEWFrontierBoard::Restart()
 	for (const auto& Track : Tracks) Track->DestroyComponent();
 	Tracks.Reset();
 	RoadCount = 0;
+	CenterY = 0;
 	Meridian = Places[0].X;
 	++Generation;
 }
@@ -221,7 +222,7 @@ void AEWFrontierController::BeginPlay()
 void AEWFrontierController::SetupInputComponent()
 {
 	Super::SetupInputComponent();
-	for (auto K : {EKeys::LeftMouseButton,EKeys::RightMouseButton,EKeys::SpaceBar,EKeys::Q,EKeys::W,EKeys::E,EKeys::R,
+	for (auto K : {EKeys::LeftMouseButton,EKeys::RightMouseButton,EKeys::SpaceBar,EKeys::Q,EKeys::B,EKeys::E,EKeys::R,
 		EKeys::One,EKeys::Two,EKeys::Three,EKeys::Four,EKeys::H,EKeys::Enter,EKeys::Tab})
 		InputComponent->BindKey(K,IE_Pressed,this,&AEWFrontierController::Command);
 }
@@ -244,40 +245,61 @@ void AEWFrontierController::PlayerTick(float DeltaSeconds)
 	const auto& M = Board->Session.View();
 	if (M.Towns().IsEmpty()) return;
 	const auto& Hero = M.Leader();
-	double& Center = Board->Meridian;
+	FVector2D Center(Board->Meridian,Board->CenterY);
 	constexpr float Span = 10600.f;
-	if (Generation!=Board->Generation || WasInputKeyJustPressed(EKeys::Home))
+	const bool Free = !Hud || !Hud->ShowingHelp();
+	if (Generation!=Board->Generation || (Free && WasInputKeyJustPressed(EKeys::Home)))
 	{
 		Generation = Board->Generation;
-		Center = M.Towns()[0].At.X;
+		Center = M.Towns()[0].At;
+		LastGoal = Hero.Goal;
+		PendingView.Reset();
 		bFollow = false;
 	}
-	if (!LastGoal.Equals(Hero.Goal,1.) || WasInputKeyJustPressed(EKeys::F))
+	if (!LastGoal.Equals(Hero.Goal,1.))
 	{
 		LastGoal = Hero.Goal;
 		bFollow = true;
 	}
-	const float Direction = float(IsInputKeyDown(EKeys::Right))-float(IsInputKeyDown(EKeys::Left));
+	if (Free && WasInputKeyJustPressed(EKeys::F))
+	{
+		Center = Hero.At;
+		bFollow = true;
+	}
+	if (PendingView.IsSet())
+	{
+		Center = PendingView.GetValue();
+		PendingView.Reset();
+		bFollow = false;
+	}
+	auto Held = [&](FKey Key,FKey Arrow){ return int(Free && (IsInputKeyDown(Key) || IsInputKeyDown(Arrow))); };
+	const FVector2D Direction(Held(EKeys::D,EKeys::Right)-Held(EKeys::A,EKeys::Left),
+		Held(EKeys::S,EKeys::Down)-Held(EKeys::W,EKeys::Up));
 	float X=0,Y=0;
-	const bool Drag = IsInputKeyDown(EKeys::MiddleMouseButton) && GetMousePosition(X,Y);
-	if (Direction!=0 || Drag)
+	const bool Drag = Free && IsInputKeyDown(EKeys::MiddleMouseButton) && GetMousePosition(X,Y);
+	const FVector2D Mouse(X,Y);
+	if (!Direction.IsZero() || Drag)
 	{
 		bFollow = false;
-		Center += Direction*DeltaSeconds*3200.;
-		if (Drag && bDragging) Center += (LastMouseX-X)*Span/FMath::Max(1.f,FMath::Min(float(Size.X),Size.Y*16.f/9));
+		Center += Direction.GetSafeNormal()*DeltaSeconds*4000.;
+		if (Drag && bDragging)
+		{
+			const FVector2D Delta = LastMouse-Mouse;
+			Center += FVector2D(Delta.X,Delta.Y/.829)*Span/FMath::Max(1.f,FMath::Min(float(Size.X),Size.Y*16.f/9));
+		}
 	}
-	LastMouseX = X;
+	LastMouse = Mouse;
 	bDragging = Drag;
 	if (bFollow)
 	{
-		const double Gap = FGlobe::Longitude(Hero.At.X-Center);
-		const double Shift = WasInputKeyJustPressed(EKeys::F) ? Gap :
-			Gap-FMath::Clamp(Gap,-2600.,bPanel ? 1450. : 2600.);
-		Center += Shift*FMath::Min(1.f,DeltaSeconds*8.f);
-		if (WasInputKeyJustPressed(EKeys::F)) Center=Hero.At.X;
+		const FVector2D Gap = FGlobe::Near(Hero.At,Center.X)-Center;
+		const FVector2D Rest(FMath::Clamp(Gap.X,-2600.,bPanel ? 1050. : 2600.),FMath::Clamp(Gap.Y,-1600.,1750.));
+		Center += (Gap-Rest)*FMath::Min(1.f,DeltaSeconds*8.f);
 	}
-	Center = FGlobe::Longitude(Center);
-	const FVector Aim = AEWFrontierBoard::Ground({Center,0});
+	Center = FGlobe::Canonical(Center);
+	Board->Meridian = Center.X;
+	Board->CenterY = Center.Y;
+	const FVector Aim = AEWFrontierBoard::Ground(Center);
 	Camera->SetActorLocation(Aim - Camera->GetActorForwardVector()*31800);
 	const float Ratio = FMath::Max(1.f,Size.X*9.f/(Size.Y*16.f));
 	PlayerCameraManager->SetFOV(2.f*FMath::RadiansToDegrees(FMath::Atan(Ratio*Span/(2.f*31800.f))));

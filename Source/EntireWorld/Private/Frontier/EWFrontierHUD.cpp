@@ -1,5 +1,6 @@
 #include "EW/Frontier/EWFrontierBoard.h"
 #include "CanvasItem.h"
+#include "InputKeyEventArgs.h"
 #include "EWFrontier.hpp"
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
@@ -14,6 +15,10 @@
 using namespace EW::Frontier;
 namespace
 {
+constexpr float MiniWidth = 268.f;
+const FVector2D MiniCenter(157,702);
+const FBox2D MiniBounds(FVector2D(16,628),FVector2D(298,776));
+
 FLinearColor Ink(uint32 RGB, float Alpha = 1)
 {
 	FLinearColor C = FLinearColor::FromSRGBColor(FColor(RGB>>16,RGB>>8,RGB));
@@ -33,8 +38,18 @@ AEWFrontierHUD::AEWFrontierHUD()
 {
 	static ConstructorHelpers::FObjectFinder<UTexture2D> Cities(TEXT("/Game/Levels/FrontierArt/T_AtlasCities.T_AtlasCities"));
 	static ConstructorHelpers::FObjectFinder<UTexture2D> Icons(TEXT("/Game/Levels/FrontierArt/T_AtlasIcons.T_AtlasIcons"));
+	static ConstructorHelpers::FObjectFinder<UTexture2D> Terrain(TEXT("/Game/Levels/FrontierArt/T_Frontier.T_Frontier"));
+	MiniTerrain = Terrain.Object;
 	CitiesAtlas = Cities.Object;
 	IconsAtlas = Icons.Object;
+}
+
+void AEWFrontierHUD::Deselect()
+{
+	bPanel = false;
+	Draft = {};
+	Subject = ESubject::City;
+	ColumnId = INDEX_NONE;
 }
 
 void AEWFrontierHUD::Inspect(ESubject Next, int32 Id)
@@ -69,11 +84,25 @@ void AEWFrontierHUD::Command(FKey Key, TOptional<FVector2D> Pointer)
 		}
 		else if (!PlayerOwner->GetMousePosition(X,Y)) return;
 		FVector2D P((X-Left)/Scale,(Y-Top)/Scale);
+		if (!bHelp && !Ended(M.Phase()) && MiniBounds.IsInsideOrOn(P))
+		{
+			if (Key==EKeys::LeftMouseButton)
+			{
+				bMiniDrag = !Pointer.IsSet();
+				NavigateMinimap(P);
+			}
+			return;
+		}
 		if (Key == EKeys::LeftMouseButton)
 		{
 			const int32 HitIndex = Hits.FindLastByPredicate([&](const FHit& H){ return H.Box.IsInsideOrOn(P); });
-			if (HitIndex == INDEX_NONE || (HitIndex<MapHitCount &&
-				Chrome.ContainsByPredicate([&](const FBox2D& B){ return B.IsInsideOrOn(P); }))) return;
+			if (!bHelp && !Ended(M.Phase()) && HitIndex<MapHitCount &&
+				Chrome.ContainsByPredicate([&](const FBox2D& B){ return B.IsInsideOrOn(P); })) return;
+			if (HitIndex==INDEX_NONE)
+			{
+				if (!bHelp && !Ended(M.Phase())) Deselect();
+				return;
+			}
 			const auto* Click = &Hits[HitIndex];
 			Action = Click->Action;
 			Index = Click->Index;
@@ -107,10 +136,10 @@ void AEWFrontierHUD::Command(FKey Key, TOptional<FVector2D> Pointer)
 	else if (Key == EKeys::SpaceBar) { Action = EOrder::Pace; Index = M.Phase()==EPhase::Playing ? 0 : M.Speed(); }
 	else if (Key == EKeys::Tab) { Action = EOrder::Pace; Index = M.Speed()==1 ? 2 : 1; }
 	else if (Key == EKeys::Q) Action = EOrder::Grow;
-	else if (Key == EKeys::W) Action = EOrder::Wall;
+	else if (Key == EKeys::B) Action = EOrder::Wall;
 	else if (Key == EKeys::E)
 	{
-		if (Subject==ESubject::Hero) return;
+		if (!bPanel || Subject==ESubject::Hero) return;
 		if (Subject==ESubject::Column)
 		{
 			const auto* G = SelectedColumn();
@@ -147,7 +176,7 @@ void AEWFrontierHUD::Command(FKey Key, TOptional<FVector2D> Pointer)
 		bHelp = false;
 		Board->Restart();
 		FogRevision = 0;
-		Inspect(ESubject::City);
+		Deselect();
 		LastEvent = 0;
 		return;
 	}
@@ -159,11 +188,10 @@ void AEWFrontierHUD::Command(FKey Key, TOptional<FVector2D> Pointer)
 			Inspect(ESubject::Column,Index);
 		return;
 	}
-	if (Subject!=ESubject::City && (Action==EOrder::Grow || Action==EOrder::Wall || Action==EOrder::School)) return;
+	if ((!bPanel || Subject!=ESubject::City) && (Action==EOrder::Grow || Action==EOrder::Wall || Action==EOrder::School)) return;
 	if (Action == EOrder::Close)
 	{
-		Inspect(ESubject::City);
-		bPanel = false;
+		Deselect();
 		return;
 	}
 	if (Action==EOrder::Target)
@@ -474,7 +502,7 @@ void AEWFrontierHUD::Map()
 		const bool RouteTarget = Draft.Destination==I;
 		const bool Hover = Hit(P.X-71,P.Y-79,142,139,C.Friendly ? EOrder::Pick : EOrder::Target,I,
 			C.Friendly ? FString() : C.Unit+TEXT("  ·  ")+C.Trait);
-		if ((Subject==ESubject::City && I==Sel) || Hover || RouteTarget)
+		if ((bPanel && Subject==ESubject::City && I==Sel) || Hover || RouteTarget)
 			SelectionFrame(P-FVector2D(0,15),64,35,Hover);
 		const float X = P.X-66, Y = P.Y+21;
 		Plate(X-2,Y-2,135,36,Dark,Paper,10);
@@ -652,6 +680,114 @@ void AEWFrontierHUD::Banner()
 	Button(X+94,13,46,42,Running ? TEXT("II") : TEXT("시작"),EOrder::Pace,Running ? 0 : M.Speed(),{},true);
 	Button(X+146,13,46,42,Num(M.Speed())+TEXT("×"),EOrder::Pace,M.Speed()==1 ? 2 : 1,{},true);
 	Button(X+198,13,42,42,TEXT("?"),EOrder::Help,-1,{},true);
+}
+
+void AEWFrontierHUD::NavigateMinimap(FVector2D P)
+{
+	if (auto* Controller = Cast<AEWFrontierController>(PlayerOwner))
+		Controller->LookAtMap(FVector2D(Board->Session.View().Towns()[0].At.X,0)+(P-MiniCenter)*(FGlobe::Circumference/MiniWidth));
+}
+
+// EW: DP-FRONTIERMAP
+void AEWFrontierHUD::Minimap()
+{
+	const auto& M = Board->Session.View();
+	constexpr float W = MiniWidth, H = W/2;
+	const double HomeX = M.Towns()[0].At.X;
+	const float StartU = HomeX/FGlobe::Circumference+(HomeX<0 ? 1. : 0.);
+	const float X = MiniCenter.X-W/2, Y = MiniCenter.Y-H/2;
+	Chrome.Add(MiniBounds);
+	if (MiniBounds.IsInsideOrOn(Mouse)) Hint.Reset();
+	if (bMiniDrag)
+	{
+		bMiniDrag = !bHelp && !Ended(M.Phase()) && PlayerOwner->IsInputKeyDown(EKeys::LeftMouseButton);
+		if (bMiniDrag && MiniBounds.IsInsideOrOn(Mouse)) NavigateMinimap(Mouse);
+	}
+	Plate(X-7,Y-7,W+14,H+14,Base,Gold,8);
+	auto Surface = [&](UTexture2D* Texture, double Height)
+	{
+		if (!Texture || !Texture->GetResource()) return;
+		const float V = FGlobe::Pole/Height;
+		// Keep the capital centered even when the atlas wraps within the minimap.
+		const float Cut = 1-StartU;
+		DrawTexture(Texture,Left+X*Scale,Top+Y*Scale,W*Cut*Scale,H*Scale,StartU,.5f-V,Cut,2*V,FLinearColor::White);
+		if (StartU>0)
+			DrawTexture(Texture,Left+(X+W*Cut)*Scale,Top+Y*Scale,W*StartU*Scale,H*Scale,0,.5f-V,StartU,2*V,FLinearColor::White);
+	};
+	Surface(MiniTerrain,FGlobe::TerrainHeight);
+	Surface(Fog,FExploration::Height*FExploration::Cell);
+	for (int I=1; I<8; ++I) Rect(X+I*W/8,Y,1,H,Ink(0xccddce,.1f));
+	for (int I=1; I<4; ++I) Rect(X,Y+I*H/4,W,1,Ink(0xccddce,.1f));
+	auto Pixel = [&](FVector2D P){return MiniCenter+FVector2D(FGlobe::Longitude(P.X-HomeX),P.Y)*(W/FGlobe::Circumference);};
+	// Clip the continuous projected edges against each copy of the map.
+	auto Segment = [&](FVector2D A,FVector2D B,FLinearColor Tint,float Weight)
+	{
+		const auto Delta = (B-A)*(W/FGlobe::Circumference);
+		for (int Tile=-1; Tile<=1; ++Tile)
+		{
+			const auto P = Pixel(A)+FVector2D(Tile*W,0);
+			double Begin = 0, End = 1;
+			auto Clip = [&](double Origin,double D,double Min,double Max)
+			{
+				if (FMath::Abs(D)<1.e-8) return Origin>=Min && Origin<=Max;
+				double U=(Min-Origin)/D, V=(Max-Origin)/D;
+				if (U>V) Swap(U,V);
+				Begin=FMath::Max(Begin,U);
+				End=FMath::Min(End,V);
+				return Begin<End;
+			};
+			if (!Clip(P.X,Delta.X,X,X+W) || !Clip(P.Y,Delta.Y,Y,Y+H)) continue;
+			const auto First=P+Delta*Begin, Last=P+Delta*End;
+			Line(First.X,First.Y,Last.X,Last.Y,Tint,Weight);
+		}
+	};
+	for (const auto Link : M.Links())
+	{
+		const auto A=M.Towns()[Link.X].At, B=M.Towns()[Link.Y].At;
+		const bool Built = M.BuiltRoads().Contains(FIntPoint(FMath::Min(Link.X,Link.Y),FMath::Max(Link.X,Link.Y)));
+		auto Previous=A;
+		for (int I=1; I<=FGlobe::Segments; ++I)
+		{
+			const auto Next=FGlobe::Near(FGlobe::Along(A,B,double(I)/FGlobe::Segments),Previous.X);
+			if (Built || I%2) Segment(Previous,Next,Built ? Paper : Gold,Built ? 2.f : 1.f);
+			Previous=Next;
+		}
+	}
+	// The perspective camera sees a trapezoid. Exclude the covered right panel.
+	auto Corner = [&](float U,float V)
+	{
+		FVector Origin, Ray;
+		if (!PlayerOwner->DeprojectScreenPositionToWorld(Left+Scale*U,Top+Scale*V,Origin,Ray) || Ray.Z>=0)
+			return FVector2D(Board->Meridian,Board->CenterY);
+		const FVector P = Origin - Ray*(Origin.Z/Ray.Z);
+		return FVector2D(P.Y,-P.X);
+	};
+	const float Right=bPanel ? PanelX : 1600;
+	const FVector2D View[] = {Corner(0,0),Corner(Right,0),Corner(Right,900),Corner(0,900)};
+	for (int I=0; I<4; ++I) Segment(View[I],View[(I+1)%4],Paper,1.6f);
+	for (const auto& Camp : M.Camps())
+		if (M.Map().Known(Camp.At) && (!Camp.Taken || Camp.LostGear))
+		{
+			const auto P=Pixel(Camp.At);
+			Disc(P.X,P.Y,2.6f,Gold);
+		}
+	for (const auto& C : M.Towns())
+		if (M.Map().Known(C.At))
+		{
+			const auto P=Pixel(C.At);
+			Box(P.X-4,P.Y-4,8,8,C.Friendly ? Ally : Enemy,Dark);
+			if (C.Besieged) Gem(P.X,P.Y,8,Enemy);
+		}
+	for (const auto& G : M.Marches())
+		if (M.Visible(G))
+		{
+			const auto P=Pixel(M.Location(G));
+			Disc(P.X,P.Y,4,Dark);
+			Disc(P.X,P.Y,2.8f,G.Friendly ? Ally : Enemy);
+		}
+	const auto Leader=Pixel(M.Leader().At);
+	Disc(Leader.X,Leader.Y,5,Dark);
+	Gem(Leader.X,Leader.Y,5,Gold);
 }
 
 void AEWFrontierHUD::HeroCard()
@@ -923,9 +1059,9 @@ void AEWFrontierHUD::Overlay()
 			TEXT("영웅과 부대는 클릭해 선택합니다. E로 선택한 부대 또는 도시의 병력을 정지·재개합니다."),
 			TEXT("우클릭으로 영웅을 움직이세요. ?를 누르면 표시된 전력의 수호자와 자동 교전합니다."),
 			TEXT("수비대를 먼저 쓰러뜨린 뒤 성 체력을 0으로 만들면 점령합니다. 정지한 부대도 싸웁니다."),
-			TEXT("Q 인구   /   W 성벽   /   R 직속대   /   1~4 사상 선택   /   Space 정지   /   Tab 배속"),
+			TEXT("Q 인구   /   B 성벽   /   R 직속대   /   1~4 사상 선택   /   Space 정지   /   Tab 배속"),
 			TEXT("서부 세 도시를 점령하면 수입 +4, 중앙 세 도시는 공격 +2, 사상 두 종류는 공격 +1"),
-			TEXT("좌우 방향키 또는 휠 드래그로 지구를 돌립니다. F 영웅 보기   /   Home 여명성 보기")
+			TEXT("WASD · 방향키 · 휠 드래그 · 미니맵으로 시점 이동    /    F 영웅    /    Home 여명성")
 		};
 		for (int I=0; I<8; ++I) Label(437,275+I*43,Tips[I],17,I==0 ? Ally : Paper);
 		Button(499,635,266,47,TEXT("처음부터 다시 시작"),EOrder::Restart,-1,TEXT(""));
@@ -977,7 +1113,7 @@ void AEWFrontierHUD::DrawHUD()
 	Mouse = FVector2D((X-Left)/Scale,(Y-Top)/Scale);
 	Hits.Reset();
 	Chrome.Reset();
-	if (Subject==ESubject::Column && !SelectedColumn()) Inspect(ESubject::City);
+	if (Subject==ESubject::Column && !SelectedColumn()) Deselect();
 	if (Draft.Source!=Board->Session.View().Chosen()) Draft = {};
 	DrawFog();
 	Hint.Reset();
@@ -987,10 +1123,67 @@ void AEWFrontierHUD::DrawHUD()
 	MapHitCount = Hits.Num();
 	if (bPanel && Mouse.X>=PanelX) Hint.Reset();
 	Banner();
+	Minimap();
 	HeroCard();
 	Deck();
 	Overlay();
 #if !UE_BUILD_SHIPPING
+	if (FParse::Param(FCommandLine::Get(),TEXT("EWMapOrders")))
+	{
+		const auto& M = Board->Session.View();
+		const float T = GetWorld()->GetTimeSeconds();
+		static int Step = 0;
+		static FVector2D Before;
+		const FVector2D Center(Board->Meridian,Board->CenterY);
+		auto Key = [&](FKey K,EInputEvent Event)
+		{
+			PlayerOwner->InputKey(FInputKeyEventArgs(nullptr,FInputDeviceId::CreateFromInternalId(0),K,Event,Event==IE_Pressed ? 1.f : 0.f,false,FPlatformTime::Cycles64()));
+		};
+		if (T>.8f && Step==0)
+		{
+			ensure(!bPanel && Center.Equals(M.Towns()[0].At,1.));
+			Command(EKeys::LeftMouseButton,Screen(M.Towns()[0].At));
+			ensure(bPanel);
+			Key(EKeys::W,IE_Pressed);
+			Key(EKeys::A,IE_Pressed);
+			Before=Center;
+			++Step;
+		}
+		else if (T>1.25f && Step==1)
+		{
+			ensure(Center.X<Before.X && Center.Y<Before.Y && M.Towns()[0].Fort==0 && M.Stock()==150);
+			Key(EKeys::W,IE_Released);
+			Key(EKeys::A,IE_Released);
+			Key(EKeys::S,IE_Pressed);
+			Key(EKeys::D,IE_Pressed);
+			Before=Center;
+			++Step;
+		}
+		else if (T>1.8f && Step==2)
+		{
+			ensure(Center.X>Before.X && Center.Y>Before.Y);
+			Key(EKeys::S,IE_Released);
+			Key(EKeys::D,IE_Released);
+			Command(EKeys::LeftMouseButton,FVector2D(470,425));
+			ensure(!bPanel);
+			Command(EKeys::RightMouseButton,MiniCenter);
+			Command(EKeys::LeftMouseButton,MiniCenter+FVector2D(60,-30));
+			++Step;
+		}
+		else if (T>2.25f && Step==3)
+		{
+			ensure(Center.Equals(FVector2D(M.Towns()[0].At.X,0)+FVector2D(60,-30)*(FGlobe::Circumference/MiniWidth),1.) && M.Phase()==EPhase::Ready && !bPanel);
+			Key(EKeys::Home,IE_Pressed);
+			++Step;
+		}
+		else if (T>2.7f && Step==4)
+		{
+			Key(EKeys::Home,IE_Released);
+			ensure(Screen(M.Towns()[0].At).Equals(FVector2D(800,450),1) && !bPanel);
+			UE_LOG(LogTemp,Display,TEXT("Frontier camera, minimap and city dismissal verified"));
+			++Step;
+		}
+	}
 	if (FParse::Param(FCommandLine::Get(),TEXT("EWGlobeOrders")))
 	{
 		const auto& M = Board->Session.View();
@@ -1001,7 +1194,7 @@ void AEWFrontierHUD::DrawHUD()
 			ensure(Target.X>0 && Target.X<Screen(M.Towns()[0].At).X);
 			Command(EKeys::RightMouseButton,Target);
 		}
-		if (M.Time()>5 && M.Time()<7 && M.Marches().IsEmpty() && M.Leader().At.Equals(M.Leader().Goal,1.))
+		if (M.Time()>7 && M.Time()<10 && M.Marches().IsEmpty() && M.Leader().At.Equals(M.Leader().Goal,1.))
 		{
 			ensureMsgf(M.Adjacent(0,6) && FGlobe::Distance(M.Leader().At,West.At)<10.,TEXT("Scouting at %s expected %s"),*M.Leader().At.ToString(),*West.At.ToString());
 			if (Draft.Source<0) Command(EKeys::LeftMouseButton,Screen(West.At)+FVector2D(0,38));
@@ -1014,7 +1207,7 @@ void AEWFrontierHUD::DrawHUD()
 		if (M.Marches().Num()==2 && !M.Marches()[0].Halted && M.Marches()[0].Progress>.6)
 		{
 			const auto& G = M.Marches()[0];
-			ensure(G.To==6 && M.Location(G).X>5000 && Screen(M.Location(G)).X<Screen(M.Towns()[0].At).X);
+			ensure(G.To==6 && M.Location(G).X>8000 && Screen(M.Location(G)).X<Screen(M.Towns()[0].At).X);
 			const auto P = Screen(M.Location(G));
 			Command(EKeys::LeftMouseButton,P);
 			ensure(SelectedColumn()==&M.Marches()[1]);
@@ -1031,7 +1224,7 @@ void AEWFrontierHUD::DrawHUD()
 		auto& M = Board->Session.View();
 		if (M.Phase()==EPhase::Ready && GetWorld()->GetTimeSeconds()>1)
 		{
-			if (Subject!=ESubject::Hero && bPanel && GetWorld()->GetTimeSeconds()<1.6f)
+			if (Subject!=ESubject::Hero && !bPanel && GetWorld()->GetTimeSeconds()<1.25f)
 			{
 				Command(EKeys::LeftMouseButton,Screen(M.Leader().At));
 				ensure(Subject==ESubject::Hero && M.Phase()==EPhase::Ready);
@@ -1039,13 +1232,11 @@ void AEWFrontierHUD::DrawHUD()
 			}
 			if (Subject==ESubject::Hero && bPanel)
 			{
+				if (GetWorld()->GetTimeSeconds()<1.25f) return;
 				if (FParse::Param(FCommandLine::Get(),TEXT("EWFrontierPreview")))
 					FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("HeroPanel.png"),false,false);
 				Command(EKeys::LeftMouseButton,FVector2D(80,823));
 				ensure(Subject==ESubject::Hero);
-			}
-			if (Subject==ESubject::Hero && bPanel)
-			{
 				Command(EKeys::LeftMouseButton,FVector2D(1564,34));
 				ensure(!bPanel);
 				return;
@@ -1064,9 +1255,9 @@ void AEWFrontierHUD::DrawHUD()
 			Command(EKeys::LeftMouseButton,FVector2D(1300,660));
 			Command(EKeys::LeftMouseButton,Screen(M.Towns()[1].At)+FVector2D(0,38));
 			ensure(Draft.Source==INDEX_NONE && M.Marches().IsEmpty());
-			Command(EKeys::RightMouseButton,Screen(M.Towns()[1].At));
+			Command(EKeys::RightMouseButton,Screen(M.Towns()[1].At)-FVector2D(155,0));
 		}
-		if (M.Time()>2.9f && M.Marches().IsEmpty() && !M.Towns()[1].Friendly)
+		if (M.Time()>5.2f && M.Marches().IsEmpty() && !M.Towns()[1].Friendly)
 		{
 			ensure(M.Map().Known(M.Towns()[1].At));
 			if (Draft.Source<0)
@@ -1084,7 +1275,7 @@ void AEWFrontierHUD::DrawHUD()
 				Command(EKeys::RightMouseButton,Screen(M.Camps()[0].At));
 			}
 		}
-		if (M.Marches().Num()==1 && M.Time()>5 && M.Time()<6.5f && !M.Marches()[0].Halted)
+		if (M.Marches().Num()==1 && M.Time()>7.4f && M.Time()<8.9f && !M.Marches()[0].Halted)
 		{
 			if (Subject!=ESubject::Column)
 			{
@@ -1095,7 +1286,7 @@ void AEWFrontierHUD::DrawHUD()
 			Command(EKeys::LeftMouseButton,FVector2D(1400,732));
 			ensure(M.Marches()[0].Halted);
 		}
-		if (M.Marches().Num()==1 && M.Time()>=6.5f && M.Marches()[0].Halted)
+		if (M.Marches().Num()==1 && M.Time()>=8.9f && M.Marches()[0].Halted)
 		{
 			if (FParse::Param(FCommandLine::Get(),TEXT("EWFrontierPreview")))
 				FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("ScoutHalted.png"),false,false);
@@ -1115,7 +1306,7 @@ void AEWFrontierHUD::DrawHUD()
 		if (M.Time()>10 && M.Chosen()==0 && M.Towns()[1].Friendly)
 		{
 			Command(EKeys::LeftMouseButton,Screen(M.Towns()[1].At)+FVector2D(0,38));
-			ensure(Subject==ESubject::City && M.Chosen()==1 && M.Towns()[0].Population==2 &&
+			ensure(bPanel && Subject==ESubject::City && M.Chosen()==1 && M.Towns()[0].Population==2 &&
 				M.Marches().IsEmpty() && M.BuiltRoads().Num()==1 && M.Leader().Gear==1 && !M.Map().Known(M.Towns()[3].At));
 			UE_LOG(LogTemp,Display,TEXT("Frontier HUD scouting and manual dispatch verified"));
 		}

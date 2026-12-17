@@ -1,0 +1,53 @@
+"""Apply a baked layout to an existing Frontier map, preserving its assets and references."""
+import json
+import math
+from pathlib import Path
+import unreal as u
+
+folder = Path(u.Paths.convert_relative_path_to_full(u.Paths.project_saved_dir())) / 'Frontier'
+layout = json.loads((folder/'layout.json').read_text())
+levels = u.get_editor_subsystem(u.LevelEditorSubsystem)
+assert levels.load_level('/Game/Levels/Frontier')
+actors = u.get_editor_subsystem(u.EditorActorSubsystem).get_all_level_actors()
+board, = [a for a in actors if isinstance(a, u.EWFrontierBoard)]
+old = {key: [(p.x, p.y) for p in board.get_editor_property(key)] for key in ('places','sites')}
+for key, places in old.items():
+    assert len(places) == len(layout[key])
+# The original terrain mesh had extra horizontal padding. Use city positions
+# to keep the surrounding woods in the same regions when spacing changes.
+stretch = layout['places'][0][0] / old['places'][0][0]
+width = layout['width']
+moved = dict(places=0, sites=0, ground=0)
+for actor in actors:
+    name = actor.get_actor_label()
+    loc = actor.get_actor_location()
+    x, y = loc.y, -loc.x
+    if name.startswith('City ') or name.startswith('Circle '):
+        key = 'places' if name.startswith('City ') else 'sites'
+        index = min(range(len(old[key])), key=lambda i: math.dist((x,y),old[key][i]))
+        ox, oy = old[key][index]
+        assert math.hypot(x-ox,y-oy)<225, name
+        x, y = x-ox+layout[key][index][0], y-oy+layout[key][index][1]
+        moved[key] += 1
+    elif name.startswith('Wilds'):
+        x, y = x*stretch, y*stretch
+        x = (x+width/2)%width-width/2
+        # Move foliage off city and camp footprints, without moving the landmarks.
+        for cx,cy in layout['places']+layout['sites']:
+            if math.hypot(x-cx,y-cy) < 660:
+                angle = math.atan2(y-cy,x-cx)
+                x,y = cx+710*math.cos(angle),cy+710*math.sin(angle)
+    elif name == 'Vale | Terrain':
+        actor.set_actor_scale3d(u.Vector(width/100,layout['height']/100,1))
+        moved['ground'] += 1
+        continue
+    elif name == 'Vale | Start':
+        x,y = layout['places'][0][0]+900,400
+    else:
+        continue
+    actor.set_actor_location(u.Vector(-y,x,loc.z),False,True)
+assert moved == dict(places=len(old['places']), sites=5*len(old['sites']), ground=1), moved
+for key in old:
+    board.set_editor_property(key, [u.Vector2D(*p) for p in layout[key]])
+assert levels.save_current_level()
+u.log('FR_LAYOUT saved '+str(moved))

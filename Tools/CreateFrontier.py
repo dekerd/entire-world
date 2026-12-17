@@ -83,7 +83,7 @@ for prop, paths in {
     board.set_editor_property(prop,[asset(p) for p in paths])
 
 floor = mesh('/Engine/BasicShapes/Plane','Vale | Terrain',0,0,16800,90)
-floor.set_actor_scale3d(u.Vector(168,112,1))
+floor.set_actor_scale3d(u.Vector(layout['width']/100,layout['height']/100,1))
 floor.static_mesh_component.set_material(0,ground)
 sun = spawn(u.DirectionalLight,'Vale | Sun',z=4500,yaw=44,pitch=-51)
 sun.light_component.set_mobility(u.ComponentMobility.MOVABLE)
@@ -95,7 +95,7 @@ sky.light_component.set_intensity(1.0)
 sky.light_component.set_editor_property('lower_hemisphere_is_black',False)
 sky.light_component.set_editor_property('source_type',u.SkyLightSourceType.SLS_SPECIFIED_CUBEMAP)
 sky.light_component.set_editor_property('cubemap',asset('/Engine/MapTemplates/Sky/DaylightAmbientCubemap'))
-spawn(u.PlayerStart,'Vale | Start',-3700,400,140)
+spawn(u.PlayerStart,'Vale | Start',towns[0][0]+900,400,140)
 for i,(path,width) in enumerate([
     ('TempleofWings/TempleofWings',1120),('City/ArcaneTower/ArcaneTower',830),
     ('City/EarthGolemTemple/EarthGolemTemple',980),('AltarOfGolem/AltarOfMana/AltarOfMana',1180),
@@ -114,15 +114,15 @@ for i,(x,y) in enumerate(camps):
 
 
 def clear(x,y):
-    if abs(x-1180-210*math.sin(y/400)-106*math.sin(y/187))<250:
+    if abs(x-1790-310*math.sin(y/400)-106*math.sin(y/187))<250:
         return False
     if any(math.hypot(x-u,y-v)<650 for u,v in towns+camps):
         return False
     return True
 
 
-for n in range(140):
-    cx,cy = rng.uniform(-6550,6550),rng.uniform(-4000,3900)
+for n in range(260):
+    cx,cy = rng.uniform(-layout['width']/2,layout['width']/2),rng.uniform(-4950,4950)
     tree = rng.choice(['Trees/SM_SS_SpruceTree','Trees/SM_SS_OakTree01','Ground/SM_RockLarge_01'])
     for k in range(6):
         x,y = rng.gauss(cx,232),rng.gauss(cy,193)

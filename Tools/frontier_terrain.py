@@ -6,12 +6,11 @@ import numpy as np
 from PIL import Image
 
 OUT = Path(__file__).resolve().parents[1] / 'Saved' / 'Frontier'
-TOWNS = [(-4600, 0), (-2530, -1480), (-2520, 1410), (0, -60),
-         (2420, -1510), (2340, 1470), (4570, -35)]
-CAMPS = [(-4490,-1680),(-4490,1510),(0,-2250),(0,2120),(4400,-1700),(4400,1560)]
+TOWNS = [(-7410, 0), (-4270, -2690), (-3950, 1920), (120, 250), (3850, -2250), (3770, 2700), (7530, -400)]
+CAMPS = [(-6890, -2240), (-7810, 2130), (-620, -3580), (70, 3420), (7150, -2830), (7010, 2430)]
 globe = OUT.parents[1] / 'Source/EntireWorld/Public/EW/Frontier/EWGlobe.h'
 PERIOD = int(re.search(r'Circumference = (\d+);', globe.read_text()).group(1))
-WIDTH, HEIGHT = 2400, 1600
+WIDTH, HEIGHT = 3200, 1800
 RNG = np.random.default_rng(725)
 
 
@@ -32,13 +31,13 @@ def terrain():
         road = np.minimum(road, np.hypot(x-u,y-v)-365)
     for u,v in CAMPS:
         road = np.minimum(road, np.hypot(x-u,y-v)-124)
-    river = abs(x-1180-210*np.sin(y/400)-106*np.sin(y/187)-17*leaves)
+    river = abs(x-1790-310*np.sin(y/400)-106*np.sin(y/187)-17*leaves)
     d = road+wear
     def mix(a,b,f):
         return a+(b-np.array(a,dtype='float32'))*np.clip(f,0,1)[:,:,None]
     grass = mix([56,101,76],[161,164,72],.48+.12*broad+.08*leaves+.05*grain)
-    grass = mix(grass,[115,78,84],np.minimum((x-2300)/2600,(PERIOD/2-x)/1500)+.13*leaves*np.clip((PERIOD/2-abs(x))/800,0,1))
-    grass = mix(grass,[34,69,68],(abs(y)-2250)/1250+.1*leaves)
+    grass = mix(grass,[115,78,84],np.minimum((x-3700)/3600,(PERIOD/2-x)/1500)+.13*leaves*np.clip((PERIOD/2-abs(x))/800,0,1))
+    grass = mix(grass,[34,69,68],(abs(y)-3250)/1550+.1*leaves)
     path = mix([185,137,82],[228,190,127], .42+grain*.12+grit*.10)
     path = mix(path,[123,87,48],.26*np.exp(-((d-44)/10)**2))
     land = mix(grass,[144,117,63],(214-d)/122)
@@ -67,6 +66,6 @@ def track():
 
 if __name__ == '__main__':
     OUT.mkdir(parents=True,exist_ok=True)
-    (OUT/'layout.json').write_text(json.dumps(dict(places=TOWNS, sites=CAMPS)))
+    (OUT/'layout.json').write_text(json.dumps(dict(places=TOWNS, sites=CAMPS, width=PERIOD, height=11200)))
     terrain()
     track()

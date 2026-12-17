@@ -60,6 +60,14 @@ bool FEWFrontierTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Rejected commands preserve ownership"),Session.Status().occupied,1);
 	Session.Advance(20);
 	TestEqual(TEXT("Ready waits for input"),M.Time(),0.f);
+	for (int A=0; A<M.Towns().Num(); ++A)
+		for (int B=0; B<A; ++B)
+			TestTrue(TEXT("Separated city footprints including the seam"),FGlobe::Distance(M.Towns()[A].At,M.Towns()[B].At)>3600.);
+	auto Until = [&](auto Condition, float Timeout)
+	{
+		for (int N=0; N<FMath::CeilToInt(Timeout*20) && !Condition(); ++N) Session.Advance(.05f);
+		return Condition();
+	};
 	TestTrue(TEXT("Only home at start"),M.Owned()==1 && M.Map().Known(M.Towns()[0].At));
 	for (int I=1; I<M.Towns().Num(); ++I) TestFalse(TEXT("Unknown enemy cities"),M.Map().Known(M.Towns()[I].At));
 	for (const auto& Site : M.Camps()) TestFalse(TEXT("No revealed camps"),M.Map().Known(Site.At));
@@ -73,7 +81,7 @@ bool FEWFrontierTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Paused"),M.Time(),0.f);
 	Session.Submit(EOrder::Pace,1);
 	Session.Submit(EOrder::Travel,-1,M.Towns()[1].At);
-	Session.Advance(3);
+	Session.Advance(5);
 	TestTrue(TEXT("Hero reveals adjacent city"),M.Map().Known(M.Towns()[1].At));
 	TestTrue(TEXT("Scouting creates a front only"),M.Links().Num()==1 && M.Adjacent(0,1) && M.BuiltRoads().IsEmpty());
 	TestTrue(TEXT("No troop leaves while scouting"),M.Marches().IsEmpty() && M.Towns()[0].Guard>=15);
@@ -92,7 +100,7 @@ bool FEWFrontierTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Stop holds position while time advances"),M.Time()>BeforeStop &&
 		M.Marches().Num()==1 && M.Marches()[0].Halted && M.Location(M.Marches()[0]).Equals(Position,0.01));
 	TestTrue(TEXT("Resume marching column"),Session.Submit(EOrder::Resume,March));
-	Session.Advance(3);
+	if (!TestTrue(TEXT("Reaches the outer wall"),Until([&]{return M.Towns()[1].Besieged;},10))) return false;
 	const auto& Siege = M.Towns()[1];
 	if (!TestTrue(TEXT("Arrival starts a siege without changing ownership"),Siege.Besieged && !Siege.Friendly &&
 		Siege.Guard==5 && Siege.Health==Siege.MaxHealth() && M.BuiltRoads().IsEmpty())) return false;
@@ -116,7 +124,7 @@ bool FEWFrontierTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Pressure grows"),M.Incoming(),14);
 	TestTrue(TEXT("Manual reinforcement"),Session.Dispatch(1,1));
 	Session.Submit(EOrder::Travel,-1,M.Camps()[0].At);
-	Session.Advance(2.7f);
+	Until([&]{return M.Leader().Fighting==0;},7);
 	TestEqual(TEXT("Automatic encounter"),M.Leader().Fighting,0);
 	const float Clock = M.UntilWave();
 	Session.Advance(1);
@@ -127,9 +135,9 @@ bool FEWFrontierTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Choose doctrine"),Session.Submit(EOrder::School,Kind));
 	TestTrue(TEXT("Local doctrine"),M.Stock(Kind)==1 && M.Towns()[1].School==-1);
 	Session.Submit(EOrder::Travel,-1,M.Towns()[3].At);
-	Session.Advance(7);
-	Session.Submit(EOrder::Travel,-1,M.Camps().Last().At);
 	Session.Advance(10);
+	Session.Submit(EOrder::Travel,-1,M.Camps().Last().At);
+	Until([&]{return M.Leader().Recovery>0;},16);
 	TestTrue(TEXT("Discovery persists after retreat"),M.Map().Known(M.Camps().Last().At) && M.Map().Known(M.Towns()[3].At));
 	TestFalse(TEXT("No skipping front"),Dispatch(TEXT("disconnected"),3,1));
 	TestTrue(TEXT("Defeat and return"),M.Leader().Recovery>0 && M.Leader().Retinue==0 && M.Leader().Gear==0);
@@ -137,7 +145,7 @@ bool FEWFrontierTest::RunTest(const FString& Parameters)
 	if (!TestNotNull(TEXT("Recoverable gear"),Lost)) return false;
 	Session.Advance(6);
 	Session.Submit(EOrder::Travel,-1,Lost->At);
-	for (int I=0; I<150 && M.Leader().Gear==0; ++I) Session.Advance(.1f);
+	for (int I=0; I<230 && M.Leader().Gear==0; ++I) Session.Advance(.1f);
 	TestTrue(TEXT("Gear returned exactly once"),M.Leader().Gear==1 && Lost->LostGear==0);
 
 	Reset();
@@ -153,14 +161,14 @@ bool FEWFrontierTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("Restart clears discoveries"),M.Map().Known(M.Towns()[1].At));
 	TestTrue(TEXT("Restart clears roads"),M.BuiltRoads().IsEmpty() && M.Links().IsEmpty());
 	Session.Submit(EOrder::Travel,-1,M.Towns()[1].At);
-	Session.Advance(3);
+	Session.Advance(5);
 	TestTrue(TEXT("One commanded assault"),Session.Dispatch(1,8));
 	Session.Advance(17);
 	TestTrue(TEXT("No departing reinforcements or relays"),M.Towns()[1].Friendly && M.Towns()[0].Guard>8 &&
 		M.Towns()[1].Guard>3 && M.Marches().IsEmpty());
 	Session.Restart(94);
 	Session.Submit(EOrder::Travel,-1,M.Towns()[2].At);
-	Session.Advance(3);
+	Session.Advance(5);
 	Session.Submit(EOrder::Travel,-1,M.Towns()[0].At-FVector2D(0,1300));
 	Session.Advance(M.UntilWave()+.1f);
 	if (!TestEqual(TEXT("One enemy march"),M.Marches().Num(),1)) return false;
@@ -169,7 +177,7 @@ bool FEWFrontierTest::RunTest(const FString& Parameters)
 	Session.Advance(.6f);
 	if (!TestEqual(TEXT("Both forces on road"),M.Marches().Num(),2)) return false;
 	TestTrue(TEXT("Stop to intercept"),Session.Submit(EOrder::Hold,M.Marches()[1].Id));
-	Session.Advance(5);
+	Until([&]{return M.Marches().Num()==2 && M.Marches()[1].Attacking();},14);
 	if (!TestTrue(TEXT("Contact does not instantly cancel troops"),M.Marches().Num()==2 && M.Marches()[1].Attacking() &&
 		M.Marches()[0].Troops>0 && M.Marches()[1].Troops>0)) return false;
 	const auto Meeting = M.Location(M.Marches()[0]);
@@ -183,9 +191,10 @@ bool FEWFrontierTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Fortification increases current and maximum health"),Session.Submit(EOrder::Wall) &&
 		M.Towns()[0].Health==85 && M.Towns()[0].MaxHealth()==85);
 	Session.Submit(EOrder::Travel,-1,M.Towns()[2].At);
-	Session.Advance(3);
+	Session.Advance(5);
 	Session.Submit(EOrder::Travel,-1,FGlobe::Along(M.Towns()[2].At,M.Towns()[0].At,.5));
-	Session.Advance(M.UntilWave()+2.6f);
+	Session.Advance(M.UntilWave());
+	Until([&]{return M.Leader().Duel>=0;},10);
 	if (!TestTrue(TEXT("The hero intercepts a column before the first strike"),M.Marches().Num()==1 &&
 		M.Leader().Duel==M.Marches()[0].Id && M.Marches()[0].Health()==M.Marches()[0].MaxHealth())) return false;
 	TestFalse(TEXT("Cannot flee while trading blows"),Session.Submit(EOrder::Travel,-1,M.Towns()[0].At));
@@ -209,20 +218,20 @@ bool FEWFrontierTest::RunTest(const FString& Parameters)
 	Vision.Reveal(West,700);
 	TestTrue(TEXT("Fog reveals the far edge only"),Vision.Known(East) && !Vision.Known({0,0}));
 	Session.Submit(EOrder::Travel,-1,FVector2D(M.Towns()[6].At.X-FGlobe::Circumference,M.Towns()[6].At.Y));
-	Session.Advance(5.5f);
+	Session.Advance(8);
 	TestTrue(TEXT("Hero crosses west into east"),M.Leader().At.Equals(M.Towns()[6].At,1) && M.Adjacent(0,6));
 	TestFalse(TEXT("No reveal across center"),M.Map().Known(M.Towns()[3].At));
 	TestTrue(TEXT("Seam expedition"),Session.Dispatch(6,12));
-	Session.Advance(3.6f);
+	Session.Advance(6);
 	if (!TestEqual(TEXT("One seam march"),M.Marches().Num(),1)) return false;
-	TestTrue(TEXT("Column crossed west, not center"),M.Location(M.Marches()[0]).X>5000);
-	Session.Advance(3.5f);
+	TestTrue(TEXT("Column crossed west, not center"),M.Location(M.Marches()[0]).X>8000);
+	Session.Advance(5);
 	TestTrue(TEXT("Siege across seam"),M.Towns()[6].Besieged && M.Towns()[6].Guard<24 && M.Towns()[6].Guard>12);
 	Session.Advance(7);
 	TestTrue(TEXT("Failed assault leaves the castle intact"),!M.Towns()[6].Friendly && M.Towns()[6].Guard>0 &&
 		M.Towns()[6].Health==M.Towns()[6].MaxHealth() && M.Marches().IsEmpty());
 	Session.Submit(EOrder::Travel,-1,M.Towns()[0].At);
-	Session.Advance(5);
+	Session.Advance(7);
 	TestTrue(TEXT("Hero crosses east into west"),M.Leader().At.Equals(M.Towns()[0].At,1));
 	Session.Restart(94);
 	// A new node attaches to the nearest previously discovered component.
@@ -231,7 +240,7 @@ bool FEWFrontierTest::RunTest(const FString& Parameters)
 		for (int City : {First,3})
 		{
 			Session.Submit(EOrder::Travel,-1,M.Towns()[City].At);
-			Session.Advance(4.5f);
+			Session.Advance(7);
 		}
 	};
 	ScoutOrder(1);

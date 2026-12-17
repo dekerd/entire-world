@@ -75,7 +75,7 @@ struct FHero
 class FExploration
 {
 public:
-	static constexpr int Cell = 45, Width = FGlobe::Circumference/Cell, Height = 320;
+	static constexpr int Cell = 45, Width = FGlobe::Circumference/Cell, Height = 448;
 	static_assert(FGlobe::Circumference%(4*Cell)==0);
 	void Reveal(FVector2D Center,float Radius);
 	bool Known(FVector2D Point) const;
@@ -109,7 +109,7 @@ public:
 	const TArray<FSite>& Camps() const { return Spots; }
 	const TArray<FIntPoint>& Links() const { return Fronts; }
 	const TArray<FIntPoint>& BuiltRoads() const { return Roads; }
-	static constexpr double Reach = 3350;
+	static constexpr double Reach = 5300;
 	static constexpr double HeroOffset = 720;
 	const FHero& Leader() const { return Hero; }
 	EPhase Phase() const { return State; }

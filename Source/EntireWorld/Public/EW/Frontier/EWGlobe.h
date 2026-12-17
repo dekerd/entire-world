@@ -7,9 +7,10 @@ namespace EW::Frontier
 // Equidistant cylindrical projection. X is east, Y is south, in equatorial world units.
 struct FGlobe
 {
-	static constexpr int Circumference = 12240;
+	static constexpr int Circumference = 19800;
 	static constexpr double Radius = Circumference/(2.0*UE_DOUBLE_PI);
 	static constexpr double Pole = Circumference/4.;
+	static constexpr double TerrainHeight = 11200.;
 	static constexpr int Segments = 12;
 
 	static double Longitude(double X)

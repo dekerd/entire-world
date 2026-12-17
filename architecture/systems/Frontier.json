@@ -53,7 +53,7 @@
       "parent": "FR-COMMAND",
       "requirement": "도시, 영웅과 시야 안의 부대를 선택해 상태를 확인하고 대상별로 명령한다",
       "dp": "DP-FRONTIERHUD",
-      "choice": "전용 HUD는 도시 명령의 출발지와 열람 대상을 분리한다. 영웅은 초상화나 지도에서 선택한다. 부대는 매 프레임 식별자와 시야를 확인하고 대상이 사라지면 도시 패널로 돌아간다",
+      "choice": "오른쪽 상세 패널은 선택한 대상만 표시한다. 시작과 재시작, 빈 땅 클릭, 선택 부대 소멸 시 패널을 닫는다. 도시 명령의 출발지와 열람 대상을 분리한다",
       "related": [
         "DP-FRONTIER"
       ],
@@ -69,6 +69,28 @@
         "Frontier.Observe",
         "Frontier.Pick",
         "Frontier.SetPace"
+      ]
+    },
+    {
+      "fr": "FR-FRONTIERMAP",
+      "parent": "FR-EXPLORE",
+      "requirement": "넓어진 전장을 미니맵으로 파악하고 병력에 명령하지 않고 시점을 이동한다",
+      "dp": "DP-FRONTIERMAP",
+      "choice": "전체 경도와 위도를 미니맵에 고정하고, 탐험 기록과 화면의 지면 투영 범위를 겹쳐 그린다. WASD, 방향키, 휠 드래그와 미니맵은 카메라 위치만 변경한다",
+      "related": [
+        "DP-GLOBE",
+        "DP-FRONTIERHUD",
+        "DP-FRONTIERSCOUT"
+      ],
+      "contract": {
+        "when": "지도 또는 미니맵에서 카메라를 이동한다",
+        "failure": "시야 밖 거점이나 적을 노출하지 않는다. 카메라 입력은 도시 강화와 영웅 이동을 유발하지 않는다"
+      },
+      "implementation": [
+        "EntireWorld/Private/Frontier/EWFrontierHUD.cpp#AEWFrontierHUD::Minimap"
+      ],
+      "actions": [
+        "Frontier.Observe"
       ]
     },
     {
