@@ -52,16 +52,17 @@
       "parent": "FR-COMMAND",
       "requirement": "거점과 침공 상태를 한 화면에서 읽고 마우스나 키보드로 명령한다",
       "dp": "DP-FRONTIERHUD",
-      "choice": "전용 HUD가 지도 투영 위치와 명령 영역을 매 프레임 갱신한다",
+      "choice": "전용 HUD가 상단 침공 예고와 좌하단 영웅 카드, 우측 도시 명령 패널을 표시한다. 패널 개폐에 맞춰 카메라와 지도 입력 영역을 함께 조정한다",
       "related": [
         "DP-FRONTIER"
       ],
       "contract": {
         "when": "Frontier 전장에 입장한다",
-        "failure": "도움말이나 결과 창 뒤로 명령을 전달하지 않는다"
+        "failure": "도움말이나 결과 창 뒤로 명령을 전달하지 않고 HUD 위의 우클릭은 영웅 이동으로 처리하지 않는다"
       },
       "implementation": [
-        "EntireWorld/Private/Frontier/EWFrontierHUD.cpp#AEWFrontierHUD::DrawHUD"
+        "EntireWorld/Private/Frontier/EWFrontierHUD.cpp#AEWFrontierHUD::DrawHUD",
+        "EntireWorld/Private/Frontier/EWFrontierBoard.cpp#AEWFrontierController::PlayerTick"
       ],
       "actions": [
         "Frontier.Observe",

@@ -101,7 +101,7 @@ void AEWFrontierController::BeginPlay()
 	if (!IsLocalController()) return;
 	SetInputMode(FInputModeGameAndUI().SetHideCursorDuringCapture(false).SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock));
 	const FRotator Look(-56,0,0);
-	const FVector Aim(-560,0,0);
+	const FVector Aim(0,0,0);
 	auto* View = GetWorld()->SpawnActor<ACameraActor>(Aim - Look.Vector()*31800,Look);
 	auto* Lens = View->GetCameraComponent();
 	Lens->bConstrainAspectRatio = false;
@@ -129,15 +129,25 @@ void AEWFrontierController::Command(FKey Key)
 	if (auto* Hud = Cast<AEWFrontierHUD>(GetHUD())) Hud->Command(Key);
 }
 
+// EW: DP-FRONTIERHUD
 void AEWFrontierController::PlayerTick(float DeltaSeconds)
 {
 	Super::PlayerTick(DeltaSeconds);
 	FIntPoint Size;
 	GetViewportSize(Size.X,Size.Y);
-	if (Size.Y > 0 && Size != LastSize && PlayerCameraManager)
+	const auto* Hud = Cast<AEWFrontierHUD>(GetHUD());
+	const bool bPanel = Hud && Hud->PanelOpen();
+	if (Size.Y > 0 && (Size != LastSize || bPanel != bFramedPanel) && PlayerCameraManager && GetViewTarget())
 	{
 		LastSize = Size;
+		bFramedPanel = bPanel;
 		const float Ratio = FMath::Max(1.f,Size.X*9.f/(Size.Y*16.f));
-		PlayerCameraManager->SetFOV(2.f*FMath::RadiansToDegrees(FMath::Atan(Ratio*FMath::Tan(FMath::DegreesToRadians(11.f)))));
+		// Keep the board centered in the part of the viewport available to the map.
+		const float Width = bPanel ? AEWFrontierHUD::PanelX : 1600.f;
+		const float Span = (bPanel ? 11400.f : 12300.f)*1600.f/Width;
+		const FVector Aim(0,Span*(1600.f-Width)/3200.f,0);
+		auto* Camera = GetViewTarget();
+		Camera->SetActorLocation(Aim - Camera->GetActorForwardVector()*31800);
+		PlayerCameraManager->SetFOV(2.f*FMath::RadiansToDegrees(FMath::Atan(Ratio*Span/(2.f*31800.f))));
 	}
 }

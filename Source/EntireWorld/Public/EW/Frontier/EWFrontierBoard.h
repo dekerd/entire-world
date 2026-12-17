@@ -49,6 +49,7 @@ public:
 	virtual void PlayerTick(float DeltaSeconds) override;
 private:
 	void Command(FKey Key);
+	bool bFramedPanel = false;
 	FIntPoint LastSize = FIntPoint::ZeroValue;
 };
 
@@ -57,6 +58,9 @@ class ENTIREWORLD_API AEWFrontierHUD : public AHUD
 {
 	GENERATED_BODY()
 public:
+	AEWFrontierHUD();
+	static constexpr float PanelX = 1224.f;
+	bool PanelOpen() const { return bPanel; }
 	virtual void DrawHUD() override;
 	void Command(FKey Key, TOptional<FVector2D> Pointer = {});
 private:
@@ -66,6 +70,11 @@ private:
 		EW::Frontier::EOrder Action;
 		int32 Index;
 	};
+	UPROPERTY() TObjectPtr<UTexture2D> CitiesAtlas;
+	UPROPERTY() TObjectPtr<UTexture2D> IconsAtlas;
+	bool bPanel = true;
+	int32 ChoosingRouteFor = INDEX_NONE;
+	TArray<FBox2D> Chrome;
 	TWeakObjectPtr<AEWFrontierBoard> Board;
 	TArray<FHit> Hits;
 	float Scale = 1, Left = 0, Top = 0, NoticeUntil = 0;
@@ -79,7 +88,13 @@ private:
 	void Line(float X,float Y,float U,float V,FLinearColor Tint,float WidthPx = 1);
 	void Box(float X,float Y,float W,float H,FLinearColor Fill,FLinearColor Edge);
 	void Gem(float X,float Y,float Radius,FLinearColor Tint);
-	void Portrait(int32 Index,float X,float Y,float W);
+	void Icon(int32 Index,float X,float Y,float W,float Opacity=1.f);
+	void Disc(float X,float Y,float R,FLinearColor Fill,bool Hero=false);
+	void Badge(float X,float Y,int32 Strength,bool Friendly);
+	void Plate(float X,float Y,float W,float H,FLinearColor Fill,FLinearColor Edge,float Cut=6.f);
+	void HeroCard();
+	void Forecast(float X);
+	void DrawRoute(FVector2D From,FVector2D To);
 	bool Hit(float X,float Y,float W,float H,EW::Frontier::EOrder Action,int32 Index,FString Tooltip);
 	void Button(float X,float Y,float W,float H,FString Text,EW::Frontier::EOrder Action,int32 Index,FString Tooltip,bool Active=false,bool Enabled=true);
 	void Map();
