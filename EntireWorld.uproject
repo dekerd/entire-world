@@ -3,6 +3,11 @@
 	"EngineAssociation": "5.9",
 	"Category": "",
 	"Description": "",
+	"PreBuildSteps": {
+		"Win64": [
+			"cargo --config net.git-fetch-with-cli=true run --locked --manifest-path \"$(ProjectDir)/architecture/Cargo.toml\" -- generate || exit /b 1"
+		]
+	},
 	"Modules": [
 		{
 			"Name": "EntireWorld",

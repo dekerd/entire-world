@@ -1,0 +1,23 @@
+mod blueprint;
+use general_architecture::Blueprint;
+use std::{env, fs, path::PathBuf};
+
+fn main() {
+    println!("cargo:rerun-if-changed=blueprint");
+    let out = PathBuf::from(env::var_os("OUT_DIR").unwrap());
+    let programs = [
+        ("Frontier", blueprint::frontier::campaign()),
+        ("World", blueprint::world::orders()),
+        ("Run", blueprint::run::run()),
+    ];
+    let names = programs.each_ref().map(|(name, _)| *name);
+    let graph = Blueprint::connect(programs).unwrap_or_else(|error| panic!("{error}"));
+    let mut summary = String::new();
+    for name in names {
+        let program = graph.get(name).unwrap();
+        summary.push_str(&format!("[{name}]\n{}\n", program.summary()));
+        fs::write(out.join(format!("EW{name}.hpp")), graph.cpp(name).unwrap()).unwrap();
+    }
+    fs::write(out.join("architecture.txt"), graph.view()).unwrap();
+    fs::write(out.join("summary.txt"), summary).unwrap();
+}

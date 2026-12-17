@@ -1,0 +1,42 @@
+use std::{env, fs, io, path::Path};
+
+fn main() -> io::Result<()> {
+    let summary = include_str!(concat!(env!("OUT_DIR"), "/summary.txt"));
+    let view = include_str!(concat!(env!("OUT_DIR"), "/architecture.txt"));
+    match env::args().nth(1).as_deref() {
+        Some("summary") => print!("{summary}"),
+        None | Some("view") => print!("{view}"),
+        Some("generate") => {
+            let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../Intermediate/Blueprint");
+            fs::create_dir_all(&dir)?;
+            for (name, data) in [
+                ("architecture.txt", view),
+                ("summary.txt", summary),
+                (
+                    "EWFrontier.hpp",
+                    include_str!(concat!(env!("OUT_DIR"), "/EWFrontier.hpp")),
+                ),
+                (
+                    "EWWorld.hpp",
+                    include_str!(concat!(env!("OUT_DIR"), "/EWWorld.hpp")),
+                ),
+                (
+                    "EWRun.hpp",
+                    include_str!(concat!(env!("OUT_DIR"), "/EWRun.hpp")),
+                ),
+            ] {
+                let path = dir.join(name);
+                if fs::read(&path).ok().as_deref() != Some(data.as_bytes()) {
+                    fs::write(path, data)?;
+                }
+            }
+        }
+        _ => {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "expected summary, view or generate",
+            ))
+        }
+    }
+    Ok(())
+}

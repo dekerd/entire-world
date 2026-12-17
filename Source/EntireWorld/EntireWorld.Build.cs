@@ -7,6 +7,8 @@ public class EntireWorld : ModuleRules
 	public EntireWorld(ReadOnlyTargetRules Target) : base(Target)
 	{
 		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
+		bEnableExceptions = true;
+		PrivateIncludePaths.Add(System.IO.Path.Combine(ModuleDirectory, "..", "..", "Intermediate", "Blueprint"));
 	
 		PublicDependencyModuleNames.AddRange(new string[] {
 			"Core", "CoreUObject", "Engine", "InputCore",
