@@ -25,6 +25,8 @@ AEWFrontierBoard::AEWFrontierBoard()
 	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Board"));
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> Plane(TEXT("/Engine/BasicShapes/Plane.Plane"));
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> Gravel(TEXT("/Game/Levels/FrontierArt/M_FrontierTrack.M_FrontierTrack"));
+	static ConstructorHelpers::FObjectFinder<UAnimSequence> Punch(TEXT("/Game/1-Units/StoneGolem/Mesh/Mutant_Punch_Anim.Mutant_Punch_Anim"));
+	AttackAnimation = Punch.Object;
 	TrackMesh = Plane.Object;
 	TrackMaterial = Gravel.Object;
 }
@@ -92,7 +94,7 @@ void AEWFrontierBoard::Restart()
 	++Generation;
 }
 
-void AEWFrontierBoard::Piece(int32 Key, FVector2D Point, FVector2D Direction, int32 Style)
+void AEWFrontierBoard::Piece(int32 Key, FVector2D Point, FVector2D Direction, int32 Style, float Swing)
 {
 	const int32 MeshIndex = Key == 0 ? 0 : 1;
 	if (!Figures.IsValidIndex(MeshIndex) || !Figures[MeshIndex] || !Animations.IsValidIndex(Style)) return;
@@ -107,7 +109,14 @@ void AEWFrontierBoard::Piece(int32 Key, FVector2D Point, FVector2D Direction, in
 		const double H = FMath::Max(1.,Figures[MeshIndex]->GetBounds().BoxExtent.Z*2.);
 		Sk->SetWorldScale3D(FVector((Key == 0 ? 465. : 268.)/H));
 	}
-	if (!Sk->GetSingleNodeInstance() || Sk->GetSingleNodeInstance()->GetCurrentAsset() != Animations[Style]) Sk->PlayAnimation(Animations[Style],true);
+	const bool Attack = Swing>=0 && AttackAnimation;
+	auto* Clip = Attack ? AttackAnimation.Get() : Animations[Style].Get();
+	if (!Sk->GetSingleNodeInstance() || Sk->GetSingleNodeInstance()->GetCurrentAsset()!=Clip) Sk->PlayAnimation(Clip,true);
+	if (Attack)
+	{
+		Sk->SetPosition(Clip->GetPlayLength()*Swing/EW::Frontier::StrikePeriod,false);
+		Point += Direction*(90.*FMath::Square(FMath::Sin(Swing*UE_DOUBLE_PI)));
+	}
 	const float Yaw = Direction.IsNearlyZero() ? 240.f : Ground(Direction).Rotation().Yaw - 90;
 	Sk->SetWorldLocationAndRotation(Ground(Display(Point),10),FRotator(0,Yaw,0));
 }
@@ -158,8 +167,8 @@ void AEWFrontierBoard::Tick(float DeltaSeconds)
 			const int32 Key = G.Id*3+Rank;
 			Active.Add(Key);
 			const auto Offset = Rank == 0 ? Direction*95 : -Direction*90 + Side*(Rank == 1 ? -110 : 110);
-			Piece(Key,Match.Location(G)+Offset,Direction,2);
-			if (G.Halted) Stopped.Add(Key);
+			Piece(Key,Match.Location(G)+Offset,Direction,2,G.Attacking() ? G.Swing : -1.f);
+			if (G.Halted || G.Attacking()) Stopped.Add(Key);
 		}
 	}
 	for (auto It = Pieces.CreateIterator(); It; ++It)

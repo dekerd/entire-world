@@ -29,13 +29,14 @@ public:
 	static FVector Ground(FVector2D P, double Z = 0) { return FVector(-P.Y,P.X,Z); }
 private:
 	UPROPERTY(Transient) TMap<int32,TObjectPtr<USkeletalMeshComponent>> Pieces;
+	UPROPERTY() TObjectPtr<UAnimSequence> AttackAnimation;
 	UPROPERTY() TObjectPtr<UStaticMesh> TrackMesh;
 	UPROPERTY() TObjectPtr<UMaterialInterface> TrackMaterial;
 	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> Tracks;
 	void TileLevel();
 	int32 RoadCount = 0;
 	void BuildTrack(FIntPoint Link);
-	void Piece(int32 Key, FVector2D Point, FVector2D Direction, int32 Style);
+	void Piece(int32 Key, FVector2D Point, FVector2D Direction, int32 Style, float Swing = -1.f);
 };
 
 UCLASS()
@@ -85,6 +86,18 @@ private:
 	UPROPERTY() TObjectPtr<UTexture2D> CitiesAtlas;
 	UPROPERTY() TObjectPtr<UTexture2D> IconsAtlas;
 	bool bPanel = true;
+	// Inspecting a piece does not change the campaign's dispatch origin.
+	enum class ESubject : uint8 { City, Hero, Column };
+	ESubject Subject = ESubject::City;
+	int32 ColumnId = INDEX_NONE;
+	int32 MapHitCount = 0;
+	void Inspect(ESubject Next, int32 Id = INDEX_NONE);
+	const EW::Frontier::FColumn* SelectedColumn() const;
+	void SelectionFrame(FVector2D Center, float HalfW, float HalfH, bool Hover);
+	void HeroPanel(float X, float W);
+	void ColumnPanel(float X, float W, const EW::Frontier::FColumn& Group);
+	void Section(float X, float W, float Y, const TCHAR* Name);
+	void Stat(float X, float W, float Y, int32 Symbol, FString Name, FString Value);
 	struct FDispatchDraft
 	{
 		int32 Source = INDEX_NONE, Destination = INDEX_NONE, Count = 0;

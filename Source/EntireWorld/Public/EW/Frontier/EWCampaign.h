@@ -11,8 +11,17 @@ namespace ga_Frontier { struct CampaignState; }
 namespace EW::Frontier
 {
 enum class EPhase : uint8 { Ready, Playing, Paused, Won, Lost };
-enum class EOrder : uint8 { Pick, Target, Adjust, Dispatch, Cancel, Hold, Resume, Grow, Wall, Train, School, Travel, Pace, Restart, Help, Close };
+enum class EOrder : uint8 { Pick, Target, Adjust, Dispatch, Cancel, Hold, Resume, Grow, Wall, Train, School, Travel, Pace, Restart, Help, Close, InspectHero, InspectColumn };
 
+inline constexpr int SoldierHP = 10;
+inline constexpr float StrikePeriod = 1.f;
+struct FImpact
+{
+	FVector2D From, At;
+	int32 Damage;
+	bool Friendly;
+	float Age = 0;
+};
 struct FCity
 {
 	FVector2D At;
@@ -22,6 +31,11 @@ struct FCity
 	int32 Guard = 0, Population = 1, Fort = 0, School = -1;
 	float Production = 0;
 	bool Friendly = false;
+	static constexpr int WallHP = 25;
+	int32 Health = 60, Wounds = 0;
+	float Volley = 0;
+	bool Besieged = false;
+	int32 MaxHealth() const { return 60 + Fort*WallHP; }
 };
 struct FColumn
 {
@@ -29,8 +43,15 @@ struct FColumn
 	float Progress, Travel;
 	bool Friendly;
 	int32 School;
-	bool Intercepted = false;
 	bool Halted = false;
+	int32 Wounds = 0;
+	float Swing = 0;
+	enum class ECombat : uint8 { None, Field, Hero, Siege };
+	ECombat Combat = ECombat::None;
+	bool Attacking() const { return Combat!=ECombat::None; }
+	int32 InitialTroops = Troops;
+	int32 MaxHealth() const { return InitialTroops*SoldierHP; }
+	int32 Health() const { return Troops*SoldierHP-Wounds; }
 };
 struct FSite
 {
@@ -44,6 +65,9 @@ struct FHero
 	FVector2D At, Goal;
 	int32 Retinue = 4, XP = 0, Gear = 0, Fighting = -1;
 	float BattleTime = 0, Recovery = 0;
+	int32 Duel = INDEX_NONE, Wounds = 0;
+	float Swing = 0;
+	bool Busy() const { return Fighting>=0 || Duel>=0 || Recovery>0; }
 	int32 Level() const { return 1 + XP / 3; }
 	int32 Power() const { return Level() + Gear * 2 + Retinue; }
 };
@@ -78,6 +102,9 @@ public:
 	const FExploration& Map() const { return Territory; }
 	bool Visible(const FColumn& Group) const;
 	const TArray<FCity>& Towns() const { return Cities; }
+	const TArray<FImpact>& Hits() const { return Impacts; }
+	int32 StrikeDamage(const FColumn& Group) const;
+	int32 CounterDamage(int32 Town) const;
 	const TArray<FColumn>& Marches() const { return Columns; }
 	const TArray<FSite>& Camps() const { return Spots; }
 	const TArray<FIntPoint>& Links() const { return Fronts; }
@@ -116,6 +143,7 @@ private:
 	TWeakObjectPtr<UEWRunStateSubsystem> Run;
 	TArray<FCity> Cities;
 	TArray<FColumn> Columns;
+	TArray<FImpact> Impacts;
 	TArray<FIntPoint> Fronts, Roads;
 	TArray<int32> Components;
 	TArray<double> Unrolled;
@@ -131,7 +159,7 @@ private:
 	bool Tell(FString Text, bool Failed = false);
 	bool Buy(EOrder Action, int32 School);
 	void Launch(int32 From, int32 To, int32 Count, bool Friendly);
-	void Arrive(const FColumn& Group);
+	void Capture(FColumn& Group);
 	void ResolveRoads(float Seconds);
 	void StepHero(float Seconds);
 	void PlanWave();

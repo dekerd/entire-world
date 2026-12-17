@@ -83,7 +83,7 @@ public:
 			auto* Column = Match.Columns.FindByPredicate([&](const FColumn& G){ return G.Id==Input.id && G.Friendly; });
 			if (!Column || Column->Halted==Input.halted) return false;
 			Column->Halted = Input.halted;
-			return Match.Tell(Match.Cities[Column->To].Name + (Input.halted ? TEXT(" 방면  ·  진군 정지") : TEXT(" 방면  ·  진군 재개")));
+			return true;
 		});
 	}
 
@@ -91,7 +91,7 @@ public:
 	{
 		return Play([&] {
 			auto& Hero = Match.Hero;
-			if (Hero.Fighting>=0 || Hero.Recovery>0) return Match.Tell(TEXT("영웅이 전투 또는 회복 중입니다"),true);
+			if (Hero.Busy()) return Match.Tell(TEXT("영웅이 전투 또는 회복 중입니다"),true);
 			Hero.Goal = FGlobe::Canonical({Input.x.value(),Input.y.value()});
 			return true;
 		});

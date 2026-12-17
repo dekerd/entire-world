@@ -82,7 +82,7 @@ bool FMatch::Start(UEWRunStateSubsystem* Owner, const TArray<FVector2D>& Places,
 	Hero.At = Hero.Goal = FGlobe::Canonical(Places[0] + FVector2D(HeroOffset, 0));
 	Explore();
 	PlanWave();
-	return Tell(TEXT("안개 속을 우클릭해 영웅으로 정찰하세요"));
+	return true;
 }
 
 int32 FMatch::Owned() const
@@ -156,7 +156,7 @@ bool FMatch::Buy(EOrder Action, int32 School)
 	if (!C.Friendly) return Tell(TEXT("아군 도시에서만 가능합니다"), true);
 	if ((Action == EOrder::Grow && C.Population >= MaxPop) || (Action == EOrder::Wall && C.Fort >= MaxWall))
 		return Tell(TEXT("최고 단계에 도달했습니다"), true);
-	if (Action == EOrder::Train && (Hero.Recovery > 0 || Hero.Fighting >= 0 || Hero.Retinue >= MaxRetinue))
+	if (Action == EOrder::Train && (Hero.Busy() || Hero.Retinue >= MaxRetinue))
 		return Tell(TEXT("전투·회복 중이거나 직속대가 가득 찼습니다"), true);
 	FEWResourceCost Gold;
 	Gold.Amount = Price(Action);
@@ -173,10 +173,10 @@ bool FMatch::Buy(EOrder Action, int32 School)
 	if (!Run->TrySpendResources(Costs)) return Tell(TEXT("공유 골드가 부족합니다"), true);
 	switch (Action)
 	{
-	case EOrder::Grow: ++C.Population; return Tell(C.Name + TEXT("  ·  인구 증가, 생산 가속"));
-	case EOrder::Wall: ++C.Fort; return Tell(C.Name + TEXT("  ·  방어력 +3"));
-	case EOrder::Train: Hero.Retinue = FMath::Min(MaxRetinue, Hero.Retinue+3); return Tell(TEXT("직속대 충원 완료"));
-	case EOrder::School: C.School = School; return Tell(C.Name + TEXT("  ·  ") + SchoolName(School) + TEXT(" 채택"));
+	case EOrder::Grow: ++C.Population; return true;
+	case EOrder::Wall: ++C.Fort; C.Health += FCity::WallHP; return true;
+	case EOrder::Train: Hero.Retinue = FMath::Min(MaxRetinue, Hero.Retinue+3); return true;
+	case EOrder::School: C.School = School; return true;
 	default: return false;
 	}
 }
@@ -190,6 +190,8 @@ bool FMatch::Dispatch(int32 Index,int32 Troops)
 	if (Troops<1 || Troops>C.Guard) return Tell(TEXT("주둔 병력 수를 확인하세요"),true);
 	C.Guard -= Troops;
 	Launch(Selected,Index,Troops,true);
-	return Tell(FString::Printf(TEXT("%s → %s  ·  %d명 출정  /  %d명 잔류"),*C.Name,*Cities[Index].Name,Troops,C.Guard));
+	// Wounded soldiers leave last. Splitting a garrison cannot heal them.
+	if (!C.Guard) { Columns.Last().Wounds = C.Wounds; C.Wounds = 0; }
+	return true;
 }
 }

@@ -167,71 +167,12 @@ void FMatch::Launch(int32 From, int32 To, int32 Count, bool Friendly)
 	Columns.Add(FColumn{NextId++,From,To,Count,0,FMath::Max(1.f,Distance/(Friendly ? Cities[From].Speed : 360)),Friendly,School});
 }
 
-void FMatch::Arrive(const FColumn& Group)
-{
-	auto& C = Cities[Group.To];
-	if (Group.Friendly == C.Friendly)
-	{
-		C.Guard += Group.Troops;
-		return;
-	}
-	int32 Attack = Group.Troops;
-	if (Group.Friendly)
-	{
-		Attack += Cities[Group.From].Assault;
-		if (Group.School == 0) Attack += 2;
-		if (Region(1)) Attack += 2;
-		if (Schools() >= 2) ++Attack;
-	}
-	const int32 Balance = Attack - C.Guard - Defense(Group.To);
-	if (Balance <= 0)
-	{
-		C.Guard = FMath::Max(0,C.Guard-Attack);
-		Tell(C.Name + (C.Friendly ? TEXT("  ·  방어 성공") : TEXT("  ·  공격 저지됨")));
-		return;
-	}
-	C.Guard = FMath::Min(Balance,Group.Troops);
-	C.Friendly = Group.Friendly;
-	C.Production = 0;
-	if (C.Friendly)
-	{
-		Roads.AddUnique(FIntPoint(FMath::Min(Group.From,Group.To),FMath::Max(Group.From,Group.To)));
-		Run->AddResource(EEWResourceType::Gold,35);
-		Tell(C.Name + TEXT(" 점령  ·  ") + C.Unit + TEXT(" 합류  ·  +35 G"));
-		if (Owned() == Cities.Num()) State = EPhase::Won;
-	}
-	else
-	{
-		if (Selected == Group.To) Selected = 0;
-		Tell(C.Name + TEXT(" 함락"), true);
-		if (Group.To == 0) State = EPhase::Lost;
-	}
-
-}
-
-void FMatch::ResolveRoads(float Seconds)
-{
-	for (auto& G : Columns)
-		if (!G.Halted) G.Progress = FMath::Min(1.f,G.Progress + Seconds/G.Travel);
-	for (auto& A : Columns)
-	{
-		if (!A.Friendly) continue;
-		for (auto& B : Columns)
-		{
-			if (B.Friendly || A.From != B.To || A.To != B.From || A.Progress+B.Progress < 1) continue;
-			const int32 Loss = FMath::Min(A.Troops,B.Troops);
-			A.Troops -= Loss;
-			B.Troops -= Loss;
-		}
-	}
-	for (const auto& G : Columns)
-		if (State == EPhase::Playing && G.Progress >= 1 && G.Troops > 0) Arrive(G);
-	Columns.RemoveAll([](const FColumn& G){return G.Progress >= 1 || G.Troops <= 0;});
-}
-
 // EW: DP-RECOVER
 void FMatch::Fall()
 {
+	Hero.Duel = INDEX_NONE;
+	Hero.Wounds = 0;
+	Hero.Swing = 0;
 	Hero.Retinue = 0;
 	const int32 Lost = (Hero.Gear+1)/2;
 	Spots[Random.RandRange(0,Spots.Num()-1)].LostGear += Lost;
@@ -264,6 +205,7 @@ void FMatch::StepHero(float Seconds)
 		Tell(ResourceName(S.Resource) + TEXT(" +2  ·  장비 +1  ·  경험치 +2  ·  +20 G"));
 		return;
 	}
+	if (Hero.Duel>=0) return;
 	const double Remaining = FGlobe::Distance(Hero.At,Hero.Goal);
 	Hero.At = Remaining<=Seconds*740. ? Hero.Goal : FGlobe::Along(Hero.At,Hero.Goal,Seconds*740./Remaining);
 	for (int32 I = 0; I < Spots.Num(); ++I)
@@ -283,17 +225,6 @@ void FMatch::StepHero(float Seconds)
 		Hero.Fighting = I;
 		Hero.BattleTime = 2.5f;
 		return;
-	}
-	for (auto& G : Columns)
-	{
-		if (G.Friendly || G.Intercepted || FGlobe::Distance(Location(G),Hero.At)>330) continue;
-		G.Intercepted = true;
-		const int32 Loss = FMath::Min(Hero.Power(),G.Troops);
-		G.Troops -= Loss;
-		if (G.Troops > 0) { Fall(); return; }
-		Hero.Retinue = FMath::Max(0,Hero.Retinue-Loss/3);
-		++Hero.XP;
-		Tell(TEXT("영웅이 적 부대를 차단했습니다"));
 	}
 }
 
