@@ -30,10 +30,10 @@ void AEWFrontierHUD::BattlePanel(const FBattlePanel& View)
 			if (U.Ally!=Friendly) continue;
 			const float Y=111+Row++*66;
 			Plate(X,Y,296,57,Base,U.HP ? Border : Dark);
-			Icon(U.Hero ? 9 : U.Tower ? 11 : U.Range>1 ? 13 : 12,X+28,Y+27,35,U.HP ? 1 : .38f);
-			Label(X+55,Y+19,U.Name,18,U.HP ? Paper : Muted);
+			Icon(U.Hero ? (U.Ally ? 9 : 14) : U.Tower ? 11 : U.Range>200 ? 13 : 12,X+28,Y+27,35,U.HP ? 1 : .38f);
+			Label(X+55,Y+19,U.Hero || U.Tower ? U.Name : U.Name+TEXT(" ×")+Num(U.Count()),17,U.HP ? Paper : Muted);
 			Label(X+240,Y+19,U.HP ? Num(U.HP)+TEXT(" HP") : TEXT("전멸"),16,Tint,1);
-			Label(X+55,Y+40,TEXT("공격 ")+Num(U.Attack*U.Count())+TEXT("    사거리 ")+Num(U.Range),15,Gold);
+			Label(X+55,Y+40,TEXT("공격 ")+Num(U.Attack*U.Count()+(!U.Hero && A.Commanding(U.Ally) ? (U.Attack*U.Count()+4)/5 : 0))+TEXT("    사거리 ")+Num(U.Range),15,Gold);
 			Rect(X+10,Y+53,276.f*U.HP/U.MaxHP,3,Tint);
 		}
 	}
@@ -68,16 +68,36 @@ void AEWFrontierHUD::BattlePanel(const FBattlePanel& View)
 	if (Live && Aim>=0 && A.Commanding() && A.Valid(Cursor))
 	{
 		const auto Tint=Aim==0 || Aim==3 ? Enemy : Ally;
-		Disc(Mouse.X,Mouse.Y,A.Area[Aim],Ink(Aim==0 || Aim==3 ? 0xfb6d3d : 0x20d6b5,.18f));
-		Ring(Mouse,A.Area[Aim],Tint,2);
+		const double Radius=A.Area[Aim];
+		Ring(Mouse,Radius+2,Dark,3);
+		Ring(Mouse,Radius,Tint,2);
+		Ring(Mouse,Radius-7,Tint,1);
+		for (int I=0; I<12; ++I)
+		{
+			const auto Dir=FVector2D(1,0).GetRotated(I*30.);
+			const auto P=Mouse+Dir*(Radius-8);
+			const auto Q=Mouse+Dir*(Radius-(I%3 ? 13 : 22));
+			Line(P.X,P.Y,Q.X,Q.Y,Tint,I%3 ? 1 : 3);
+		}
+		for (const auto& U : A.Units)
+			if (U.HP && U.Ally==(Aim==1 || Aim==2) && (U.At-Cursor).Size()<=Radius)
+				Ring(Battlefield+U.At,42,Tint,3);
 		Ring(Mouse,7,Tint,2);
 	}
 	if (Live && A.CastTime>0)
 	{
 		const auto P=Battlefield+A.LastCast;
 		const auto Radius=A.Area[A.LastSpell];
-		Disc(P.X,P.Y,Radius,Ink(A.LastSpell==0 || A.LastSpell==3 ? 0xf58735 : 0x68e7e9,A.CastTime*.68f));
-		Ring(P,Radius*(1-A.CastTime*1.9),Gold,3);
+		const double Spread=Radius*(1-A.CastTime*1.9);
+		const auto Tint=A.LastSpell==0 || A.LastSpell==3 ? Enemy : Ally;
+		Ring(P,Spread,Tint,3);
+		Ring(P,Spread*.78,Gold,1);
+		for (int I=0; I<18; ++I)
+		{
+			const auto Ray=FVector2D(1,0).GetRotated(I*20.+A.Elapsed*35);
+			const auto Spark=P+Ray*(Spread*(I%2 ? .87 : 1.08));
+			Disc(Spark.X,Spark.Y,2+I%3,Tint);
+		}
 	}
 	for (int I=0; I<A.Units.Num(); ++I)
 	{
@@ -97,7 +117,7 @@ void AEWFrontierHUD::BattlePanel(const FBattlePanel& View)
 		Disc(P.X,P.Y,34,U.Ward>0 ? Schools[0] : U.Haste>0 ? Gold : Tint);
 		Disc(P.X,P.Y,30,U.Flash>0 && Live ? Paper : U.Ally ? Teal : Red);
 		if (U.Hero && U.Ally) Disc(P.X,P.Y,28,Paper,true);
-		else Icon(U.Hero ? 14 : U.Tower ? 11 : U.Range>1 ? 13 : 12,P.X,P.Y-4,45);
+		else Icon(U.Hero ? 14 : U.Tower ? 11 : U.Range>200 ? 13 : 12,P.X,P.Y-4,45);
 		Plate(P.X-25,P.Y+14,50,24,Dark,Tint);
 		Label(P.X,P.Y+25,U.Hero ? TEXT("영웅") : U.Tower ? TEXT("성") : Num(U.Count()),15,Paper,1);
 	}
@@ -105,7 +125,12 @@ void AEWFrontierHUD::BattlePanel(const FBattlePanel& View)
 		for (const auto& Fx : A.Effects)
 		{
 			const auto V=Battlefield+Fx.From, W=Battlefield+Fx.To;
-			if (Fx.Life>.33f) Line(V.X,V.Y,W.X,W.Y,Gold,3);
+			if (Fx.Life>.27f)
+			{
+				const auto Trail=V+(W-V)*FMath::Clamp((.48-Fx.Life)/.21,0.,1.);
+				Line(Trail.X,Trail.Y,W.X,W.Y,Gold,2);
+				Disc(Trail.X,Trail.Y,5,Paper);
+			}
 			Label(W.X,W.Y-65+Fx.Life*50,TEXT("−")+Num(Fx.Value),19,Paper,1);
 		}
 	Rect(0,731,1600,169,Base);

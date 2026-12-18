@@ -9,8 +9,16 @@ using namespace EW::Frontier::HUD;
 void AEWFrontierHUD::ManagePanel(float X,float W,const FManagement& View)
 {
 	const auto& C=View.Town;
-	Stat(X,290,737,12,TEXT("수비대 체력"),Num(C.Guard*SoldierHP-C.Wounds)+TEXT(" / ")+Num(C.Guard*SoldierHP));
-	Stat(X,290,786,14,TEXT("초당 반격 피해"),Num(View.Counter));
+	if (View.Legion)
+	{
+		Stat(X,290,737,12,TEXT("병력 등급"),Num(C.Population));
+		Stat(X,290,786,14,TEXT("성 공격력"),Num(4+C.Fort*3));
+	}
+	else
+	{
+		Stat(X,290,737,12,TEXT("수비대 체력"),Num(C.Guard*SoldierHP-C.Wounds)+TEXT(" / ")+Num(C.Guard*SoldierHP));
+		Stat(X,290,786,14,TEXT("초당 반격 피해"),Num(View.Counter));
+	}
 	Stat(X,290,835,15,C.Unit,C.Trait);
 
 	const float L = X+318;
@@ -23,7 +31,7 @@ void AEWFrontierHUD::ManagePanel(float X,float W,const FManagement& View)
 		const float Y=715+I*54;
 		const FString Name = I ? TEXT("성벽  ")+Num(C.Fort) : TEXT("인구  ")+Num(C.Population);
 		Button(L,Y,265,44,TEXT("    ")+Name+TEXT("     ·     ")+Cost,A,-1,
-			I ? TEXT("방어 +3   ·   성 체력 +25") : TEXT("모집 속도 증가"),false,!Max && View.Gold>=Price);
+			I ? TEXT("방어 +3   ·   성 체력 +25") : View.Legion ? TEXT("병력 등급과 지도력 비용 증가") : TEXT("모집 속도 증가"),false,!Max && View.Gold>=Price);
 		Icon(10+I,L+25,Y+22,26);
 	}
 	Button(L,823,265,44,View.HasWatch ? TEXT("정찰망 가동 중") : TEXT("정찰망  ")+Num(View.WatchCost)+TEXT(" G"),
@@ -32,7 +40,8 @@ void AEWFrontierHUD::ManagePanel(float X,float W,const FManagement& View)
 	X+=615;
 	W-=615;
 	Section(X,W,727,TEXT("도시 사상"));
-	static const TCHAR* Effect[] = {TEXT("공격 시 전력 +2"),TEXT("도시 방어력 +3"),TEXT("생산 시간 30% 감소"),TEXT("모집 인원 2배")};
+	const TCHAR* Effect[] = {TEXT("공격 시 전력 +2"),TEXT("도시 방어력 +3"),TEXT("생산 시간 30% 감소"),TEXT("모집 인원 2배")};
+	if (View.Legion) Effect[1]=TEXT("병사 체력 +8");
 	for (int I=0; I<4; ++I)
 	{
 		const float Slot = X+I*W/4;

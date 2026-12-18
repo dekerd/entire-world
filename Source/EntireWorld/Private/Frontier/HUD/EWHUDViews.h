@@ -71,6 +71,7 @@ struct FArmyPanel
 	FString Unit, School, Origin, Destination, ReturnName;
 	// No enemy statistics are available while the destination is in fog.
 	const FCity* Target;
+	bool Legion;
 };
 
 struct FCityPanel
@@ -78,6 +79,7 @@ struct FCityPanel
 	const FCity& Town;
 	int Id, Moving, Halted;
 	float Rate;
+	bool Legion;
 };
 
 struct FDeployment
@@ -96,7 +98,7 @@ struct FManagement
 {
 	const FCity& Town;
 	int Counter, Gold, PopulationLimit, WallLimit, GrowCost, WallCost, WatchCost, SchoolCost;
-	bool HasWatch;
+	bool HasWatch, Legion;
 	struct FDoctrine { FString Name, Resource; bool Enabled; };
 	FDoctrine Schools[4];
 };
@@ -115,7 +117,7 @@ struct FOverlay
 	float Time;
 	int Owned, Wave, Revision;
 	FString Notice;
-	bool Error;
+	bool Error, Legion;
 };
 
 FString RouteLabel(const FMatch& M,int32 From,int32 To);

@@ -37,7 +37,7 @@ void FBattleState::Capture(FMatch& Game,const FColumn& G)
 	const auto& C = Game.Towns()[G.To];
 	if (C.Friendly)
 	{
-		Game.Land.Build(G.From,G.To);
+		if (G.From>=0) Game.Land.Build(G.From,G.To);
 		Game.Run->AddResource(EEWResourceType::Gold,FMatch::CaptureGold);
 		Game.Tell(C.Name + TEXT(" 점령  ·  ") + C.Unit + FString::Printf(TEXT(" 합류  ·  +%d G"),FMatch::CaptureGold));
 		if (Game.Owned()==Game.Towns().Num()) Game.State = EPhase::Won;

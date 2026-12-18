@@ -26,8 +26,16 @@ void AEWFrontierHUD::ColumnPanel(float X, float W,const FArmyPanel& View)
 	Label(X+16,192,G.Friendly ? TEXT("아군") : TEXT("적군"),18,G.Friendly ? Ally : Enemy);
 	Label(X+W/2,192,State,19,Paper,1);
 	Label(X+W-42,192,Num(G.Troops)+TEXT("명"),20,Gold,1);
-	Stat(X,W,253,12,TEXT("부대 체력"),Num(G.Health())+TEXT(" / ")+Num(G.MaxHealth()));
-	Stat(X,W,303,14,TEXT("초당 공격력"),Num(View.Damage));
+	if (View.Legion)
+	{
+		Stat(X,W,253,12,TEXT("침공 영웅"),TEXT("제 ")+Num(G.WaveNumber)+TEXT("파"));
+		Stat(X,W,303,14,TEXT("병사 체력"),Num(18+G.WaveNumber));
+	}
+	else
+	{
+		Stat(X,W,253,12,TEXT("부대 체력"),Num(G.Health())+TEXT(" / ")+Num(G.MaxHealth()));
+		Stat(X,W,303,14,TEXT("초당 공격력"),Num(View.Damage));
+	}
 	Stat(X,W,353,G.School<0 ? 9 : G.School,TEXT("사상"),View.School);
 	Section(X,W,415,TEXT("전선"));
 	Label(X+W/2,462,View.Origin+TEXT("   →   ")+View.Destination,21,Dark,1);

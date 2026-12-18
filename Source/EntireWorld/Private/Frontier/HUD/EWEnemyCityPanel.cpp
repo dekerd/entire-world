@@ -16,8 +16,8 @@ void AEWFrontierHUD::EnemyPanel(float X,float W,int City,const FCity& C,const FE
 	}
 	else
 	{
-	Stat(X,290,731,11,TEXT("수비대 체력"),Num(C.Guard*SoldierHP-C.Wounds)+TEXT(" / ")+Num(C.Guard*SoldierHP));
-	Stat(X,290,781,14,TEXT("초당 반격 피해"),Num(View.Counter));
+		Stat(X,290,731,11,TEXT("수비대 체력"),Num(C.Guard*SoldierHP-C.Wounds)+TEXT(" / ")+Num(C.Guard*SoldierHP));
+		Stat(X,290,781,14,TEXT("초당 반격 피해"),Num(View.Counter));
 	}
 	const int Gathered = View.Assembly;
 	Stat(X,290,831,12,TEXT("적군 집결"),Gathered<0 ? TEXT("미확인") : Num(Gathered)+TEXT("명"));

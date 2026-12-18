@@ -107,7 +107,7 @@ FArmyPanel ReadArmy(const FMatch& M,const FColumn& G)
 		G.Friendly ? Source.Unit : TEXT("외부신 ")+FMatch::UnitName(G.Kind),
 		G.Friendly ? M.SchoolName(G.School) : FString(TEXT("외부신")),
 		Known ? Source.Name : FString(TEXT("미확인")),RouteLabel(M,G.From,G.To),M.Towns()[ReturnCity].Name,
-		M.Map().Known(Dest.At) ? &Dest : nullptr};
+		M.Map().Known(Dest.At) ? &Dest : nullptr,M.Legions()};
 }
 
 FCityPanel ReadCity(const FSession& Session)
@@ -115,7 +115,7 @@ FCityPanel ReadCity(const FSession& Session)
 	const auto Data=Session.Garrison();
 	const auto& M=Session.View();
 	const int Id=int(Data.city.value());
-	return {M.Towns()[Id],Id,Data.moving,Data.halted,M.RecruitsPerSecond(Id)};
+	return {M.Towns()[Id],Id,Data.moving,Data.halted,M.RecruitsPerSecond(Id),M.Legions()};
 }
 
 const FDeployment::FDirection* FDeployment::Find(int City) const
@@ -152,7 +152,7 @@ FManagement ReadManagement(const FMatch& M)
 	const int Id=M.Chosen();
 	const auto& C=M.Towns()[Id];
 	FManagement View{C,M.CounterDamage(Id),M.Stock(),M.MaxPop,M.MaxWall,M.Price(EOrder::Grow),M.Price(EOrder::Wall),
-		M.Price(EOrder::Watch),M.Price(EOrder::School),M.HasWatch(),{}};
+		M.Price(EOrder::Watch),M.Price(EOrder::School),M.HasWatch(),M.Legions(),{}};
 	for (int I=0; I<4; ++I)
 		View.Schools[I]={M.SchoolName(I),M.ResourceName(I),C.School<0 && M.Stock(I)>0 && View.Gold>=View.SchoolCost};
 	return View;

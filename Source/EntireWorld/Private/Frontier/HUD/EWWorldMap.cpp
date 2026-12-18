@@ -195,7 +195,7 @@ void AEWFrontierHUD::Map(const FWorldMap& M,const FWaveForecast& Wave)
 	const bool OverHero = Hit(H.X-32,H.Y-69,64,85,EOrder::InspectHero,-1,{});
 	if (OverHero || Subject==ESubject::Hero) SelectionFrame(H-FVector2D(0,14),29,25,OverHero);
 	const bool Fighting = Hero.Fighting >= 0 || Hero.Duel>=0;
-	const FString Tag = Fighting ? TEXT("교전 중") : Hero.Recovery > 0 ? TEXT("회복 중") : TEXT("Lv. ")+Num(Hero.Level());
+	const FString Tag = Fighting ? TEXT("교전 중") : Hero.Recovery > 0 ? TEXT("회복 중") : M.Deputy ? Hero.Name() : TEXT("Lv. ")+Num(Hero.Level());
 	Box(H.X-31,H.Y-67,62,24,Base,Gold);
 	Label(H.X,H.Y-56,Tag,15,Gold,1);
 	if (Fighting) Rect(H.X-31,H.Y-43,62*(Hero.Duel>=0 ? Hero.Swing/StrikePeriod : Hero.BattleTime/2.5f),3,Enemy);

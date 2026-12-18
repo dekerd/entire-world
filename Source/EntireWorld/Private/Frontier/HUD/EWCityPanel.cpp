@@ -34,7 +34,7 @@ void AEWFrontierHUD::CityFrame(int Sel,const FCity& C)
 void AEWFrontierHUD::CityPanel(float X,float W,const FCityPanel& View)
 {
 	CityFrame(View.Id,View.Town);
-	Button(X,653,140,40,TEXT("병력 출정"),EOrder::Manage,0,{},!bManage);
+	Button(X,653,140,40,View.Legion ? TEXT("병력 편성") : TEXT("병력 출정"),EOrder::Manage,0,{},!bManage);
 	Button(X+150,653,140,40,TEXT("도시 관리"),EOrder::Manage,1,{},bManage);
 	Label(1012,667,FString::Printf(TEXT("모집  +%.1f명 / 초"),View.Rate),17,Dark,1);
 	Rect(916,685,192,6,Ink(0xd2c1a2));

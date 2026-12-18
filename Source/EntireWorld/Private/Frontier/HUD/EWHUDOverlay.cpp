@@ -35,6 +35,15 @@ void AEWFrontierHUD::Overlay(const FOverlay& M)
 			TEXT("영웅으로 집결지를 정찰하세요. 침공 전 점령하면 집결 병력의 절반이 사라집니다."),
 			TEXT("WASD · 방향키 · 휠 드래그 · 미니맵으로 시점 이동    /    F 영웅    /    Home 여명성")
 		};
+		if (M.Legion)
+		{
+			Tips[1]=TEXT("1 · 2로 영웅을 고르고 우클릭으로 이동하세요. 다른 영웅의 이동은 계속됩니다.");
+			Tips[2]=TEXT("아군 도시 근처에서 병력을 인수하거나 돌려보냅니다. 영웅 창에서 부대를 나눌 수 있습니다.");
+			Tips[3]=TEXT("적과 마주치면 두 군단만 전투에 들어갑니다. 성에 도달한 적은 주둔군과 싸웁니다.");
+			Tips[4]=TEXT("아군을 선택해 진형을 바꾸고 Enter로 시작합니다. 전투가 끝날 때까지 월드는 멈춥니다.");
+			Tips[5]=TEXT("Q 화염구  /  W 가속  /  E 보호막  /  R 운석     전장 클릭으로 시전, 우클릭으로 취소");
+			Tips[6]=TEXT("조준 중에도 전투가 진행됩니다. 영웅이 쓰러지면 살아남은 병사들만 계속 싸웁니다.");
+		}
 		for (int I=0; I<8; ++I) Label(437,275+I*43,Tips[I],17,I==0 ? Ally : Paper);
 		Button(499,635,266,47,TEXT("처음부터 다시 시작"),EOrder::Restart,-1,TEXT(""));
 		Button(836,635,266,47,TEXT("닫기    [H]"),EOrder::Help,-1,TEXT(""),true);

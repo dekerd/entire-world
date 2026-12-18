@@ -153,7 +153,8 @@ void FCityState::Muster(FMatch& Game,float Seconds)
 		auto& C = Cities[I];
 		if (Game.Legions())
 		{
-			if (C.Health<C.MaxHealth() && C.Production+Seconds>=1.f) ++C.Health;
+			const float Period=C.Friendly ? 1.f : 6.f;
+			if (C.Health<C.MaxHealth() && C.Production+Seconds>=Period) ++C.Health;
 			if (!C.Friendly)
 			{
 				C.Population=FMath::Clamp(FMath::Max(C.Population,1+Game.Wave()/4),1,FMatch::MaxPop);

@@ -75,6 +75,10 @@ void AEWFrontierHUD::DrawHUD()
 	if (M.Encounter().Active())
 	{
 		bMiniDrag=false;
+#if !UE_BUILD_SHIPPING
+		// Offscreen verification supplies a virtual cursor at the test's cast point.
+		if (Aim==0 && FParse::Param(FCommandLine::Get(),TEXT("EWLegionOrders"))) Mouse={800,302};
+#endif
 		BattlePanel(ReadBattle(Session));
 #if !UE_BUILD_SHIPPING
 		RunInputChecks();
@@ -107,7 +111,7 @@ void AEWFrontierHUD::DrawHUD()
 		}
 	}
 	DrawSelection(Session,Hero);
-	Overlay({Resources.Phase,Resources.Time,Resources.Occupied,Wave.Number,M.Revision(),M.Notice(),M.Error()});
+	Overlay({Resources.Phase,Resources.Time,Resources.Occupied,Wave.Number,M.Revision(),M.Notice(),M.Error(),M.Legions()});
 #if !UE_BUILD_SHIPPING
 	RunInputChecks();
 #endif

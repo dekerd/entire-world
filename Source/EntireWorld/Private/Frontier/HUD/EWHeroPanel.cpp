@@ -15,7 +15,7 @@ void AEWFrontierHUD::HeroCard(const FHero& Hero)
 	Disc(71,833,50,Tint);
 	Disc(71,833,48,Dark);
 	Disc(71,833,46,FLinearColor::White,true);
-	Label(136,816,TEXT("영웅   Lv. ")+Num(Hero.Level()),19,Paper);
+	Label(136,816,Hero.Name()+TEXT("   Lv. ")+Num(Hero.Level()),19,Paper);
 	Line(136,833,259,833,Border);
 	Icon(14,147,853,22);
 	Label(164,853,Num(Hero.Power()),17,Paper);

@@ -31,6 +31,9 @@ void AEWFrontierHUD::RunInputChecks()
 			FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("LegionCity.png"),false,false);
 			Click(1050,838);
 			ensure(M.Leader().Retinue>=19);
+			ExecuteOrder(EOrder::Regroup,0,{});
+			ExecuteOrder(EOrder::Regroup,0,{});
+			ensure(M.Leader().Formation.Groups[2].Count>0);
 			ExecuteOrder(EOrder::Travel,-1,M.Towns()[1].At);
 			++Step;
 		}
@@ -55,7 +58,7 @@ void AEWFrontierHUD::RunInputChecks()
 			ensure(Aim==0 && M.Time()==Now);
 			FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("LegionMagic.png"),false,false);
 			const int Mana=A.Mana;
-			Click(776,157);
+			Click(800,302);
 			ensure(A.Mana==Mana-15);
 			Command(EKeys::W);
 			ensure(Aim==1);
@@ -64,7 +67,12 @@ void AEWFrontierHUD::RunInputChecks()
 			ensure(A.Speed==4);
 			++Step;
 		}
-		else if (Step==5 && A.Stage==EStage::Result)
+		else if (Step==5 && A.Stage==EStage::Live)
+		{
+			FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("LegionCast.png"),false,false);
+			++Step;
+		}
+		else if (Step==6 && A.Stage==EStage::Result)
 		{
 			FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("LegionResult.png"),false,false);
 			Command(EKeys::Enter);

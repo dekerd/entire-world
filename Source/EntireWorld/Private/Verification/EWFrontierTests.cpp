@@ -551,6 +551,33 @@ bool FEWLegionTest::RunTest(const FString& Parameters)
 		S.Tactical(EOrder::ContinueWorld);
 		if (Intercept && Defeat) TestTrue(TEXT("Recovery"),M.Leader().Recovery>0 && !M.Leader().Retinue);
 	}
+	// Precision at an arbitrary radius boundary, simultaneous damage, and loss of command.
+	FEncounter Duel;
+	Duel.Stage=EStage::Formation;
+	Duel.Mana=90;
+	Duel.Units.Add({TEXT("Leader"),true,true,false,-1,{460,430},5,5,1,80,1.f});
+	Duel.Units.Add({TEXT("Guard"),true,false,false,0,{610,430},80,20,5,200,1.f});
+	Duel.Units.Add({TEXT("Hunter"),false,false,false,0,{460,360},120,20,6,100,1.f});
+	Duel.Begin();
+	TestTrue(TEXT("Free targeting"),Duel.Spell(0,{344.001,360}) && Duel.Survivors(false)==5);
+	TestTrue(TEXT("Stack health loss"),Duel.Units[2].HP==88);
+	FEncounter Replay=Duel;
+	Duel.Tick(.5f);
+	for (int I=0; I<4; ++I) Replay.Tick(.125f);
+	TestTrue(TEXT("Deterministic combat"),Duel.Units[2].HP==Replay.Units[2].HP && Duel.Units[2].At==Replay.Units[2].At);
+	TestTrue(TEXT("Hero down does not stop soldiers"),!Duel.Commanding() && Duel.Stage==EStage::Live && !Duel.Spell(2,{610,430}));
+	TestTrue(TEXT("Simultaneous attacks include the falling hero"),Duel.Units[2].HP==63);
+	Duel.Tick(1.f);
+	TestTrue(TEXT("Loss of aura"),Duel.Units[2].HP==43);
+	FEncounter Impact;
+	Impact.Stage=EStage::Formation;
+	Impact.Mana=100;
+	Impact.Units.Add({TEXT("Hero"),true,true,false,-1,{460,450},50,50,2,160,.9f});
+	Impact.Units.Add({TEXT("Runner"),false,false,false,0,{460,110},100,20,2,82,.5f});
+	Impact.Begin();
+	TestTrue(TEXT("Delayed meteor"),Impact.Spell(3,{460,110}));
+	Impact.Tick(1.3f);
+	TestTrue(TEXT("Moving units can evade"),Impact.MeteorTime<=0 && Impact.Units[1].HP>5 && Impact.Units[1].At.Y>248);
 	return true;
 }
 #endif

@@ -155,7 +155,7 @@ bool FBattleState::Settle(FMatch& Game)
 		const int Target=Arena.Town;
 		if (Arena.Won!=Defense)
 		{
-			int From=Defense ? Game.Marches()[Index].From : 0;
+			int From=Defense ? Game.Marches()[Index].From : INDEX_NONE;
 			if (!Defense)
 				for (int I=0; I<Game.Towns().Num(); ++I)
 					if (Game.Towns()[I].Friendly && Game.Adjacent(I,Target)) { From=I; break; }

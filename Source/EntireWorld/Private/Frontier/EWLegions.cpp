@@ -152,7 +152,7 @@ void FEncounter::Evaluate()
 	bool Allies=false, Enemies=false;
 	for (const auto& U : Units) if (U.HP) (U.Ally ? Allies : Enemies)=true;
 	if (Allies && Enemies && Elapsed<120) return;
-	// Simultaneous defeat and timeouts favor the defender.
+	// Mutual destruction is a loss. A surviving defender wins on timeout.
 	Won=Allies && (!Enemies || (Elapsed>=120 && Kind==EClash::Defense));
 	Stage=EStage::Result;
 }
@@ -223,12 +223,15 @@ void FEncounter::StepBattle(float Seconds)
 // Fixed steps keep casualties and casting windows independent of frame rate.
 bool FEncounter::Tick(float Seconds)
 {
-	if (Stage!=EStage::Live || !FMath::IsFinite(Seconds) || Seconds<=0) return false;
-	Remainder+=double(Seconds)*Speed;
-	while (Remainder>=.025 && Stage==EStage::Live)
+	if (Stage!=EStage::Live || !FMath::IsFinite(Seconds) || Speed<=0 || Seconds<=0) return false;
+	// Count fractional steps. Subtracting decimal seconds repeatedly can drop
+	// the last step of a half-second frame, changing the collision outcome.
+	constexpr int StepsPerSecond=40;
+	Remainder+=double(Seconds)*Speed*StepsPerSecond;
+	while (Remainder>=1. && Stage==EStage::Live)
 	{
-		StepBattle(.025f);
-		Remainder-=.025;
+		StepBattle(1.f/StepsPerSecond);
+		Remainder-=1.;
 	}
 	return true;
 }
