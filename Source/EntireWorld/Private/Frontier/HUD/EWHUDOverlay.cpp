@@ -1,0 +1,70 @@
+#include "EW/Frontier/EWFrontierBoard.h"
+#include "EWHUDStyle.h"
+#include "EWHUDViews.h"
+
+using namespace EW::Frontier;
+using namespace EW::Frontier::HUD;
+
+void AEWFrontierHUD::Overlay(const FOverlay& M)
+{
+	if (Ended(M.Phase))
+	{
+		bHelp = false;
+		Hits.Reset();
+		Rect(0,0,1600,900,Ink(0x061017,.67f));
+		Box(498,274,604,302,Base,Gold);
+		Gem(800,318,17,Gold);
+		Label(800,375,M.Phase==EPhase::Won ? TEXT("대륙 통일") : TEXT("여명성 함락"),38,Paper,1);
+		Label(800,436,Clock(M.Time)+TEXT("    /    점령 ")+Num(M.Owned)+TEXT("개    /    침공 ")+Num(M.Wave-1)+TEXT("회"),19,Gold,1);
+		Button(653,486,294,52,TEXT("새 판 시작     [Enter]"),EOrder::Restart,-1,TEXT(""),true);
+		return;
+	}
+	if (bHelp)
+	{
+		Hits.Reset();
+		Rect(0,0,1600,900,Ink(0x061017,.65f));
+		Box(403,162,794,550,Base,Gold);
+		Label(800,212,TEXT("여명성 전선   /   작전 지침"),26,Gold,1);
+		const TCHAR* Tips[] = {
+			TEXT("여명성을 지키고 일곱 도시를 모두 점령하세요. 첫 명령부터 시간이 흐릅니다."),
+			TEXT("영웅은 우클릭으로 정찰합니다. 병력은 미탐험 방향으로 출정해 안개를 밝힙니다."),
+			TEXT("영웅과 부대는 클릭해 선택합니다. E로 선택한 부대 또는 도시의 병력을 정지·재개합니다."),
+			TEXT("도시에서 방향과 인원을 정해 지금 출정하거나, 그만큼 모일 때마다 자동 출정합니다."),
+			TEXT("수비대를 먼저 쓰러뜨린 뒤 성 체력을 0으로 만들면 점령합니다. 정지한 부대도 싸웁니다."),
+			TEXT("Q 인구   /   B 성벽   /   R 직속대   /   1~4 사상 선택   /   Space 정지   /   Tab 배속"),
+			TEXT("영웅으로 집결지를 정찰하세요. 침공 전 점령하면 집결 병력의 절반이 사라집니다."),
+			TEXT("WASD · 방향키 · 휠 드래그 · 미니맵으로 시점 이동    /    F 영웅    /    Home 여명성")
+		};
+		for (int I=0; I<8; ++I) Label(437,275+I*43,Tips[I],17,I==0 ? Ally : Paper);
+		Button(499,635,266,47,TEXT("처음부터 다시 시작"),EOrder::Restart,-1,TEXT(""));
+		Button(836,635,266,47,TEXT("닫기    [H]"),EOrder::Help,-1,TEXT(""),true);
+		return;
+	}
+	if (LastEvent != M.Revision)
+	{
+		LastEvent = M.Revision;
+		NoticeUntil = GetWorld()->GetTimeSeconds()+1.8f;
+	}
+	if (M.Phase==EPhase::Paused)
+	{
+		Plate(539,110,152,33,Base,Gold);
+		Label(615,126,TEXT("일시정지"),17,Gold,1);
+	}
+	if (GetWorld()->GetTimeSeconds()<NoticeUntil && LastEvent>0)
+	{
+		const float Center = SideOpen() ? PanelX*.5f : 800.f;
+		const float Width = FMath::Clamp(15.f*M.Notice.Len()+24,200.f,650.f);
+		const float Y = CityOpen() ? CityTop-49 : 836;
+		Chrome.Emplace(FVector2D(Center-Width/2,Y),FVector2D(Center+Width/2,Y+37));
+		Plate(Center-Width/2,Y,Width,37,Base,M.Error ? Enemy : Gold);
+		Label(Center,Y+18,M.Notice,16,M.Error ? Enemy : Paper,1);
+	}
+	if (!Hint.IsEmpty() && Mouse.X>=0 && Mouse.Y>=0)
+	{
+		const float Width = FMath::Clamp(15.f*Hint.Len()+20,102.f,330.f);
+		const float X = FMath::Clamp(float(Mouse.X)-Width/2,10.f,1590.f-Width);
+		const float Y = Mouse.Y>62 ? Mouse.Y-55 : Mouse.Y+34;
+		Plate(X,Y,Width,31,Base,Border);
+		Label(X+Width/2,Y+15,Hint,15,Paper,1);
+	}
+}

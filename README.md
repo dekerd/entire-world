@@ -46,11 +46,13 @@ UE 에디터에서 `/Game/Levels/Frontier`를 열고 **Play**를 누른다. 기�
 
 ## 설계도 열기
 
+[HUD 설계도](architecture/HUD.md)에서 전장의 8개 화면과 도시 패널의 두 탭을 확인할 수 있다. 아래 명령으로 만든 탐색기에서 **HUD 설계도**를 선택하면 화면별 입력, 호출 경로와 구현 파일이 표시된다.
+
 [General Architecture v1.1.0](https://github.com/dekerd/general-architecture/tree/v1.1.0)에서 생성하는 C++ 계약을 사용한다. 저장소 루트에서 Python 3.10 이상으로 실행한다. `--contracts`는 Rust stable, Cargo와 비공개 라이브러리 읽기 권한이 필요하다. 이 옵션을 사용하면 화면에서 실제 C++ 함수까지 이어지는 경로와 로컬 파일 링크를 포함한다. 공개 소스의 FR·DP 색인만 보려면 옵션을 생략한다.
 
 ```powershell
 python -X utf8 Tools/architecture.py --contracts --html Saved/Architecture.html
-python -X utf8 Tools/architecture.py --contracts --trace CommandDeck.Route
+python -X utf8 Tools/architecture.py --contracts --trace Deployment.Route
 python -X utf8 Tools/architecture.py --trace FR-POPULATION
 python -X utf8 Tools/architecture.py --trace EWRunBattle.cpp
 python -X utf8 Tools/architecture.py --impact FR-BUILD

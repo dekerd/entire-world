@@ -7,6 +7,21 @@
 #include "EW/Frontier/EWCampaign.h"
 #include "EWFrontierBoard.generated.h"
 
+namespace EW::Frontier::HUD
+{
+	struct FResourceBar;
+	struct FWaveForecast;
+	struct FWorldMap;
+	struct FMinimap;
+	struct FCityPanel;
+	struct FDeployment;
+	struct FManagement;
+	struct FEnemyCityPanel;
+	struct FHeroPanel;
+	struct FArmyPanel;
+	struct FOverlay;
+}
+
 UCLASS()
 class ENTIREWORLD_API AEWFrontierBoard : public AActor
 {
@@ -95,8 +110,9 @@ private:
 	bool bPanel = false, bManage = false;
 	UPROPERTY() TObjectPtr<UTexture2D> MiniTerrain;
 	bool bMiniDrag = false;
-	void Minimap();
-	void NavigateMinimap(FVector2D P);
+	void Minimap(const EW::Frontier::HUD::FMinimap& Mini);
+	void NavigateMinimap(FVector2D P,double HomeX);
+	void ExecuteOrder(EW::Frontier::EOrder Action,int32 Index,FVector2D Point);
 	void Deselect();
 	// Inspecting a piece does not change the campaign's dispatch origin.
 	enum class ESubject : uint8 { City, Hero, Column, EnemyCity };
@@ -106,11 +122,13 @@ private:
 	void Inspect(ESubject Next, int32 Id = INDEX_NONE);
 	const EW::Frontier::FColumn* SelectedColumn() const;
 	void SelectionFrame(FVector2D Center, float HalfW, float HalfH, bool Hover);
-	void HeroPanel(float X, float W);
-	void OrdersPanel(float X,float W);
-	void ManagePanel(float X, float W);
-	void EnemyPanel(float X, float W, int32 City);
-	void ColumnPanel(float X, float W, const EW::Frontier::FColumn& Group);
+	void HeroPanel(float X,float W,const EW::Frontier::HUD::FHeroPanel& View);
+	void OrdersPanel(float X,float W,const EW::Frontier::HUD::FDeployment& View);
+	void ManagePanel(float X,float W,const EW::Frontier::HUD::FManagement& View);
+	void CityFrame(int Sel,const EW::Frontier::FCity& City);
+	void CityPanel(float X,float W,const EW::Frontier::HUD::FCityPanel& View);
+	void EnemyPanel(float X,float W,int City,const EW::Frontier::FCity& Town,const EW::Frontier::HUD::FEnemyCityPanel& View);
+	void ColumnPanel(float X,float W,const EW::Frontier::HUD::FArmyPanel& View);
 	void Section(float X, float W, float Y, const TCHAR* Name);
 	void Stat(float X, float W, float Y, int32 Symbol, FString Name, FString Value);
 	struct FDispatchDraft
@@ -120,7 +138,7 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UTexture2D> Fog;
 	TArray<FColor> Clouds;
 	uint32 FogRevision = 0;
-	void DrawFog();
+	void DrawFog(const EW::Frontier::FExploration& Territory);
 	TArray<FBox2D> Chrome;
 	TWeakObjectPtr<AEWFrontierBoard> Board;
 	TArray<FHit> Hits;
@@ -140,13 +158,16 @@ private:
 	void Disc(float X,float Y,float R,FLinearColor Fill,bool Hero=false);
 	void Badge(float X,float Y,int32 Strength,bool Friendly);
 	void Plate(float X,float Y,float W,float H,FLinearColor Fill,FLinearColor Edge,float Cut=6.f);
-	void HeroCard();
-	void Forecast(float X);
+	void HeroCard(const EW::Frontier::FHero& Hero);
+	void Forecast(const EW::Frontier::HUD::FWaveForecast& Wave);
 	void DrawRoute(FVector2D From,FVector2D To,bool Marching);
 	bool Hit(float X,float Y,float W,float H,EW::Frontier::EOrder Action,int32 Index,FString Tooltip);
 	void Button(float X,float Y,float W,float H,FString Text,EW::Frontier::EOrder Action,int32 Index,FString Tooltip,bool Active=false,bool Enabled=true);
-	void Map();
-	void Banner();
-	void Deck();
-	void Overlay();
+	void Map(const EW::Frontier::HUD::FWorldMap& World,const EW::Frontier::HUD::FWaveForecast& Wave);
+	void Banner(const EW::Frontier::HUD::FResourceBar& View);
+	void DrawSelection(const EW::Frontier::FSession& Session,const EW::Frontier::HUD::FHeroPanel& Hero);
+	void Overlay(const EW::Frontier::HUD::FOverlay& View);
+#if !UE_BUILD_SHIPPING
+	void RunInputChecks();
+#endif
 };

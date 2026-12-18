@@ -34,6 +34,10 @@ class Blueprint(unittest.TestCase):
     def test_readonly_cannot_repeat(self):
         self.reject("frontier.rs", " Repeat [User MayWrite]", " Repeat [User ReadOnly]", "EFFECT")
 
+    def test_forecast_is_read_only(self):
+        self.reject("frontier.rs", "Forecast()->WaveInfo [Read]",
+                    "Forecast()->WaveInfo [Write]", "EFFECT")
+
     def test_lifecycle_not_clickable(self):
         self.reject("frontier.rs", "Restart => RestartMatch", "Restart => BeginMatch", "SCREEN")
 

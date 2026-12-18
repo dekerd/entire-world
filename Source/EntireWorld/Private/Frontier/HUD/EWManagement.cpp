@@ -1,0 +1,47 @@
+#include "EW/Frontier/EWFrontierBoard.h"
+#include "EWHUDStyle.h"
+#include "EWHUDViews.h"
+
+using namespace EW::Frontier;
+using namespace EW::Frontier::HUD;
+
+// EW: DP-HUD-MANAGEMENT
+void AEWFrontierHUD::ManagePanel(float X,float W,const FManagement& View)
+{
+	const auto& C=View.Town;
+	Stat(X,290,737,12,TEXT("수비대 체력"),Num(C.Guard*SoldierHP-C.Wounds)+TEXT(" / ")+Num(C.Guard*SoldierHP));
+	Stat(X,290,786,14,TEXT("초당 반격 피해"),Num(View.Counter));
+	Stat(X,290,835,15,C.Unit,C.Trait);
+
+	const float L = X+318;
+	for (int I=0; I<2; ++I)
+	{
+		const auto A = I ? EOrder::Wall : EOrder::Grow;
+		const bool Max = I ? C.Fort>=View.WallLimit : C.Population>=View.PopulationLimit;
+		const int Price=I ? View.WallCost : View.GrowCost;
+		const FString Cost = Max ? TEXT("최대") : Num(Price)+TEXT(" G");
+		const float Y=715+I*54;
+		const FString Name = I ? TEXT("성벽  ")+Num(C.Fort) : TEXT("인구  ")+Num(C.Population);
+		Button(L,Y,265,44,TEXT("    ")+Name+TEXT("     ·     ")+Cost,A,-1,
+			I ? TEXT("방어 +3   ·   성 체력 +25") : TEXT("모집 속도 증가"),false,!Max && View.Gold>=Price);
+		Icon(10+I,L+25,Y+22,26);
+	}
+	Button(L,823,265,44,View.HasWatch ? TEXT("정찰망 가동 중") : TEXT("정찰망  ")+Num(View.WatchCost)+TEXT(" G"),
+		EOrder::Watch,-1,TEXT("침공 경로 예고 10초 → 20초"),false,!View.HasWatch && View.Gold>=View.WatchCost);
+
+	X+=615;
+	W-=615;
+	Section(X,W,727,TEXT("도시 사상"));
+	static const TCHAR* Effect[] = {TEXT("공격 시 전력 +2"),TEXT("도시 방어력 +3"),TEXT("생산 시간 30% 감소"),TEXT("모집 인원 2배")};
+	for (int I=0; I<4; ++I)
+	{
+		const float Slot = X+I*W/4;
+		const bool Active = C.School==I;
+		const bool Enabled = View.Schools[I].Enabled;
+		const bool Hover = Hit(Slot,745,W/4,92,EOrder::School,I,Num(I+1)+TEXT("   ·   ")+View.Schools[I].Resource+TEXT(" 1   /   ")+Effect[I]);
+		if (Hover || Active) Plate(Slot+1,745,W/4-2,92,Active ? Teal : Ink(0xffdfa0),Border);
+		Icon(I,Slot+W/8,777,64,Active || Enabled || Hover ? 1.f : .66f);
+		Label(Slot+W/8,822,View.Schools[I].Name,18,Active ? Paper : Dark,1);
+	}
+	Label(X+W/2,855,C.School<0 ? Num(View.SchoolCost)+TEXT(" G + 사상 자원 1") : View.Schools[C.School].Name+TEXT(" 채택"),16,Muted,1);
+}

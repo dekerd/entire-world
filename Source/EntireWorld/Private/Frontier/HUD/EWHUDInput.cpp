@@ -1,0 +1,225 @@
+#include "EW/Frontier/EWFrontierBoard.h"
+#include "EWHUDStyle.h"
+#include "EWHUDViews.h"
+#include "Kismet/GameplayStatics.h"
+#include "Sound/SoundBase.h"
+
+using namespace EW::Frontier;
+using namespace EW::Frontier::HUD;
+
+void AEWFrontierHUD::Deselect()
+{
+	bPanel = false;
+	Draft = {};
+	Subject = ESubject::City;
+	SubjectId = INDEX_NONE;
+}
+
+void AEWFrontierHUD::Inspect(ESubject Next, int32 Id)
+{
+	bManage = false;
+	Subject = Next;
+	SubjectId = Id;
+	Draft = {};
+	bPanel = true;
+}
+
+const FColumn* AEWFrontierHUD::SelectedColumn() const
+{
+	if (Subject!=ESubject::Column) return nullptr;
+	const auto& M = Board->Session.View();
+	return M.Marches().FindByPredicate([&](const FColumn& G){ return G.Id==SubjectId && M.Visible(G); });
+}
+
+void AEWFrontierHUD::Command(FKey Key, TOptional<FVector2D> Pointer)
+{
+	if (!Board.IsValid() || Board->Session.View().Towns().IsEmpty()) return;
+	auto& M = Board->Session.View();
+	EOrder Action = EOrder::Close;
+	int32 Index = -1;
+	FVector2D Point = FVector2D::ZeroVector;
+	if (Key == EKeys::LeftMouseButton || Key == EKeys::RightMouseButton)
+	{
+		float X,Y;
+		if (Pointer.IsSet())
+		{
+			X = Left+Pointer->X*Scale;
+			Y = Top+Pointer->Y*Scale;
+		}
+		else if (!PlayerOwner->GetMousePosition(X,Y)) return;
+		FVector2D P((X-Left)/Scale,(Y-Top)/Scale);
+		if (!bHelp && !Ended(M.Phase()) && MiniBounds.IsInsideOrOn(P))
+		{
+			if (Key==EKeys::LeftMouseButton)
+			{
+				bMiniDrag = !Pointer.IsSet();
+				NavigateMinimap(P,Board->Session.HomeLongitude());
+			}
+			return;
+		}
+		if (Key == EKeys::LeftMouseButton)
+		{
+			const int32 HitIndex = Hits.FindLastByPredicate([&](const FHit& H){ return H.Box.IsInsideOrOn(P); });
+			if (!bHelp && !Ended(M.Phase()) && HitIndex<MapHitCount &&
+				Chrome.ContainsByPredicate([&](const FBox2D& B){ return B.IsInsideOrOn(P); })) return;
+			if (HitIndex==INDEX_NONE)
+			{
+				if (!bHelp && !Ended(M.Phase())) Deselect();
+				return;
+			}
+			const auto* Click = &Hits[HitIndex];
+			Action = Click->Action;
+			Index = Click->Index;
+			// Repeated clicks cycle overlapping formations without issuing an order.
+			if (Action==EOrder::InspectColumn && Subject==ESubject::Column)
+			{
+				bool Found = false;
+				for (int I=HitIndex; I>=0; --I)
+				{
+					const auto& Candidate = Hits[I];
+					if (Candidate.Action!=EOrder::InspectColumn || !Candidate.Box.IsInsideOrOn(P)) continue;
+					if (Found) { Index=Candidate.Index; break; }
+					Found = Candidate.Index==SubjectId;
+				}
+			}
+			if (Action == EOrder::Travel) Point = M.Camps()[Index].At;
+		}
+		else
+		{
+			if (bHelp || Ended(M.Phase()) || P.Y < 0 || P.Y > 900 || P.X < 0 || P.X > 1600 ||
+				Chrome.ContainsByPredicate([&](const FBox2D& B){ return B.IsInsideOrOn(P); })) return;
+			FVector Origin, Ray;
+			if (!PlayerOwner->DeprojectScreenPositionToWorld(X,Y,Origin,Ray) || Ray.Z >= 0) return;
+			const FVector World = Origin - Ray*(Origin.Z/Ray.Z);
+			Action = EOrder::Travel;
+			Point = FVector2D(World.Y,-World.X);
+			for (const auto& S : M.Camps())
+				if (M.Map().Known(S.At) && FVector2D::Distance(Screen(S.At),P)<55) Point = S.At;
+		}
+	}
+	else if (Key == EKeys::SpaceBar) { Action = EOrder::Pace; Index = M.Phase()==EPhase::Playing ? 0 : M.Speed(); }
+	else if (Key == EKeys::Tab) { Action = EOrder::Pace; Index = M.Speed()==1 ? 2 : 1; }
+	else if (Key == EKeys::Q) Action = EOrder::Grow;
+	else if (Key == EKeys::B) Action = EOrder::Wall;
+	else if (Key == EKeys::E)
+	{
+		if (!bPanel || Subject==ESubject::Hero || Subject==ESubject::EnemyCity) return;
+		if (Subject==ESubject::Column)
+		{
+			const auto* G = SelectedColumn();
+			if (!G || !G->Friendly) return;
+			Index = G->Id;
+			Action = G->Halted ? EOrder::Resume : EOrder::Hold;
+		}
+		else Action = M.Marches().ContainsByPredicate([&](const FColumn& G){return G.Friendly && G.From==M.Chosen() && !G.Halted;})
+			? EOrder::Hold : EOrder::Resume;
+	}
+	else if (Key == EKeys::R) Action = EOrder::Train;
+	else if (Key == EKeys::H) Action = EOrder::Help;
+	else if (Key == EKeys::Enter && Ended(M.Phase())) Action = EOrder::Restart;
+	else
+	{
+		const TArray<FKey> Keys{EKeys::One,EKeys::Two,EKeys::Three,EKeys::Four};
+		Index = Keys.IndexOfByKey(Key);
+		if (Index == -1) return;
+		Action = EOrder::School;
+	}
+	ExecuteOrder(Action,Index,Point);
+}
+
+void AEWFrontierHUD::ExecuteOrder(EOrder Action,int32 Index,FVector2D Point)
+{
+	const auto& M=Board->Session.View();
+	if (Action == EOrder::Help)
+	{
+		bHelp = !bHelp;
+		if (bHelp)
+		{
+			bResume = M.Phase()==EPhase::Playing;
+			if (bResume) Board->Session.Submit(EOrder::Pace,0);
+		}
+		else if (bResume) Board->Session.Submit(EOrder::Pace,M.Speed());
+		return;
+	}
+	if (Action == EOrder::Restart && (Ended(M.Phase()) || bHelp))
+	{
+		bHelp = false;
+		Board->Restart();
+		FogRevision = 0;
+		Deselect();
+		LastEvent = 0;
+		return;
+	}
+	if (bHelp || Ended(M.Phase())) return;
+	if (Action==EOrder::Manage)
+	{
+		if (bPanel && Subject==ESubject::City) bManage = Index!=0;
+		return;
+	}
+	if (Action==EOrder::InspectEnemy)
+	{
+		if (M.Towns().IsValidIndex(Index) && !M.Towns()[Index].Friendly && M.Map().Known(M.Towns()[Index].At))
+			Inspect(ESubject::EnemyCity,Index);
+		return;
+	}
+	if (Action==EOrder::InspectHero) { Inspect(ESubject::Hero); return; }
+	if (Action==EOrder::InspectColumn)
+	{
+		if (M.Marches().ContainsByPredicate([&](const FColumn& G){return G.Id==Index && M.Visible(G);}))
+			Inspect(ESubject::Column,Index);
+		return;
+	}
+	if ((!bPanel || Subject!=ESubject::City) && (Action==EOrder::Grow || Action==EOrder::Wall || Action==EOrder::Watch || Action==EOrder::School)) return;
+	if (Action == EOrder::Close)
+	{
+		Deselect();
+		return;
+	}
+	if (Action==EOrder::PrepareFrom)
+	{
+		if (Subject!=ESubject::EnemyCity || !M.Towns().IsValidIndex(Index) || !M.Towns()[Index].Friendly ||
+			M.Towns()[SubjectId].Friendly || !M.Adjacent(Index,SubjectId) || !Board->Session.Submit(EOrder::PrepareFrom,Index)) return;
+		Index = SubjectId;
+		Action = EOrder::Target;
+	}
+	if (Action==EOrder::Target)
+	{
+		if (M.CanRoute(M.Chosen(),Index))
+		{
+			const auto& C = M.Towns()[M.Chosen()];
+			const int Count = Draft.Source==M.Chosen() ? Draft.Count :
+				C.Repeat.IsSet() ? C.Repeat->Count : FMath::Max(1,C.Guard/2);
+			Inspect(ESubject::City);
+			Draft = {M.Chosen(),Index,Count};
+		}
+		return;
+	}
+	if (Action==EOrder::Hold || Action==EOrder::Resume)
+	{
+		for (const auto& G : M.Marches())
+			if (G.Friendly && (Index<0 ? G.From==M.Chosen() : Index==G.Id) && G.Halted==(Action==EOrder::Resume))
+				Board->Session.Submit(Action,G.Id);
+		return;
+	}
+	if (Action==EOrder::Adjust)
+	{
+		if (Draft.Source!=M.Chosen()) return;
+		Draft.Count = Index==0 ? FMath::Max(1,M.Towns()[M.Chosen()].Guard) :
+			int32(FMath::Clamp<int64>(int64(Draft.Count)+Index,1,MAX_int32));
+		return;
+	}
+	if (Action==EOrder::Dispatch || Action==EOrder::Repeat)
+	{
+		if (Draft.Source!=M.Chosen() || !bPanel || Subject!=ESubject::City || bManage) return;
+		const bool Ok = Action==EOrder::Dispatch ? Board->Session.Dispatch(Draft.Destination,Draft.Count)
+			: Board->Session.SetRepeat(Draft.Destination,Draft.Count);
+		if (!Ok) return;
+	}
+	else if (!Board->Session.Submit(Action,Index,Point)) return;
+	if (Action==EOrder::Pick)
+	{
+		Inspect(ESubject::City);
+	}
+	if (Board->Sounds.Num()>=2)
+		UGameplayStatics::PlaySound2D(this,Board->Sounds[M.Price(Action) > 0 ? 1 : 0],.32f);
+}

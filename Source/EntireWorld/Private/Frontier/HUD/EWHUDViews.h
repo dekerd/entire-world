@@ -1,0 +1,117 @@
+#pragma once
+
+#include "EW/Frontier/EWCampaign.h"
+
+namespace EW::Frontier::HUD
+{
+// One game-thread draw. Borrow immutable entities and fog only until DrawHUD returns.
+struct FResourceBar
+{
+	int Gold, Income, Occupied, Total, Speed;
+	float Time;
+	EPhase Phase;
+	int Tokens[4];
+	FString Names[4];
+};
+
+struct FWaveForecast
+{
+	int Number, Remaining, Total, Disrupted, Target, Troops;
+	bool Watch;
+	FString Direction, Unit;
+};
+
+struct FWorldMap
+{
+	struct FTown { int Id; FVector2D At; bool Friendly, Besieged; int Health, Maximum; };
+	struct FCamp { int Id; const FSite* Site; };
+	struct FMarch { FVector2D At; const FColumn* Group; };
+	struct FLink { FVector2D From, To; bool Built, Contested; };
+	TArray<FTown,TInlineAllocator<7>> Towns;
+	TArray<FCamp,TInlineAllocator<16>> Camps;
+	TArray<FMarch,TInlineAllocator<32>> Marches;
+	TArray<FLink,TInlineAllocator<8>> Links;
+	TOptional<FLink> SelectedRoute;
+	const FExploration& Fog;
+	const FHero& Hero;
+	TConstArrayView<FImpact> Impacts;
+	int Selected;
+	FWorldMap(const FMatch& Match, int ColumnId);
+};
+
+struct FMinimap
+{
+	const FWorldMap& Markers;
+	double HomeX;
+	EPhase Phase;
+};
+
+struct FHeroPanel
+{
+	const FHero& Hero;
+	int ReturnCity, Known, Cleared, Capacity, TrainCount, TrainCost;
+	bool CanTrain;
+	FString ReturnName;
+};
+
+struct FArmyPanel
+{
+	const FColumn& Group;
+	int Damage, Picture, ReturnCity;
+	bool SourceKnown;
+	FString Unit, School, Origin, Destination, ReturnName;
+	// No enemy statistics are available while the destination is in fog.
+	const FCity* Target;
+};
+
+struct FCityPanel
+{
+	const FCity& Town;
+	int Id, Moving, Halted;
+	float Rate;
+};
+
+struct FDeployment
+{
+	struct FDirection { int Id; FString Label; bool Known, Friendly; };
+	TArray<FDirection,TInlineAllocator<6>> Routes;
+	TOptional<FRepeatOrder> Repeat;
+	int Source, Guard;
+	const FDirection* Find(int City) const;
+};
+
+struct FManagement
+{
+	const FCity& Town;
+	int Counter, Gold, PopulationLimit, WallLimit, GrowCost, WallCost, WatchCost, SchoolCost;
+	bool HasWatch;
+	struct FDoctrine { FString Name, Resource; bool Enabled; };
+	FDoctrine Schools[4];
+};
+
+struct FEnemyCityPanel
+{
+	struct FOrigin { int Id; FString Name; int Guard; };
+	int Counter, Assembly, CaptureGold;
+	TArray<FOrigin,TInlineAllocator<6>> Origins;
+};
+
+struct FOverlay
+{
+	EPhase Phase;
+	float Time;
+	int Owned, Wave, Revision;
+	FString Notice;
+	bool Error;
+};
+
+FString RouteLabel(const FMatch& M,int32 From,int32 To);
+FResourceBar ReadResources(const FSession& Session);
+FWaveForecast ReadForecast(const FSession& Session);
+FHeroPanel ReadHero(const FMatch& M);
+FArmyPanel ReadArmy(const FMatch& M,const FColumn& G);
+FCityPanel ReadCity(const FSession& Session);
+FDeployment ReadDeployment(const FMatch& M);
+FManagement ReadManagement(const FMatch& M);
+FEnemyCityPanel ReadEnemy(const FMatch& M,int City);
+}

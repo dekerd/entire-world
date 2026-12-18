@@ -84,6 +84,15 @@ bool FEWFrontierTest::RunTest(const FString& Parameters)
 		for (int N=0; N<FMath::CeilToInt(Timeout*20) && !Condition(); ++N) Session.Advance(.05f);
 		return Condition();
 	};
+	Writes.Reset();
+	const auto InitialCity=Session.Garrison();
+	const auto InitialWave=Session.Forecast();
+	TestTrue(TEXT("CityPanel shows the selected garrison"),InitialCity.city.value()==0 && InitialCity.guard==M.Towns()[0].Guard &&
+		InitialCity.moving==0 && InitialCity.halted==0);
+	TestTrue(TEXT("WaveForecast hides both cities until intel is available"),InitialWave.total==M.Incoming() &&
+		InitialWave.target==INDEX_NONE && InitialWave.origin==INDEX_NONE && InitialWave.troops==0);
+	TestEqual(TEXT("Minimap centered on the capital"),Session.HomeLongitude(),M.Towns()[0].At.X);
+	TestTrue(TEXT("HUD observation is read-only and does not start time"),Writes.IsEmpty() && M.Phase()==EPhase::Ready);
 	TestTrue(TEXT("Only home at start"),M.Owned()==1 && M.Map().Known(M.Towns()[0].At));
 	for (int I=1; I<M.Towns().Num(); ++I) TestFalse(TEXT("Unknown enemy cities"),M.Map().Known(M.Towns()[I].At));
 	for (const auto& Site : M.Camps()) TestFalse(TEXT("No revealed camps"),M.Map().Known(Site.At));
@@ -98,11 +107,13 @@ bool FEWFrontierTest::RunTest(const FString& Parameters)
 	const int Expedition = M.Marches()[0].Id;
 	Session.Advance(2);
 	TestTrue(TEXT("Halt in fog"),Session.Submit(EOrder::Hold,Expedition));
+	TestTrue(TEXT("CityPanel moves all eight soldiers to halted"),Session.Garrison().moving==0 && Session.Garrison().halted==8);
 	const auto HaltedAt = M.Location(M.Marches()[0]);
 	Session.Advance(2);
 	TestTrue(TEXT("Scouts stop revealing ground when halted"),M.Location(M.Marches()[0]).Equals(HaltedAt,1.) &&
 		!M.Map().Known(M.Towns()[1].At) && M.Links().IsEmpty());
 	TestTrue(TEXT("Resume in fog"),Session.Submit(EOrder::Resume,Expedition));
+	TestTrue(TEXT("CityPanel shows resumed soldiers"),Session.Garrison().moving==8 && Session.Garrison().halted==0);
 	TestTrue(TEXT("Troops reveal the destination before siege"),Until([&]{return M.Map().Known(M.Towns()[1].At);},8) &&
 		M.Leader().At.Equals(HomeHero,1.) && M.Adjacent(0,1) && M.BuiltRoads().IsEmpty() && !M.Towns()[1].Besieged);
 	TestTrue(TEXT("Reset for automatic scouting"),Reset());
@@ -244,6 +255,9 @@ bool FEWFrontierTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("No double purchase"),Session.Submit(EOrder::Watch));
 	Session.Advance(M.UntilWave()-18.f);
 	TestTrue(TEXT("Watch warns early without revealing origin"),M.Target()==0 && M.MainReport()->From==INDEX_NONE);
+	const auto Warning=Session.Forecast();
+	TestTrue(TEXT("Map and countdown share a redacted forecast"),Warning.watch && Warning.target==0 &&
+		Warning.origin==INDEX_NONE && Warning.troops==M.MainReport()->Troops);
 	Session.Restart(94);
 	TestFalse(TEXT("Watch reset"),M.HasWatch());
 	Session.Submit(EOrder::Travel,-1,M.Towns()[1].At);

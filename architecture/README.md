@@ -9,15 +9,19 @@
 | System | 상태나 규칙을 맡는 영역 | Production |
 | Implementation | 실제 소스 경로와 핵심 정의 | `AEWHabitat::GetEffectiveProductionCooldown`, `EW::Production::Cooldown` |
 
+## HUD 설계도
+
+[화면별 표시 데이터와 명령](HUD.md)은 8개 화면과 도시 패널의 두 탭을 설명한다. 탐색기에서 **HUD 설계도**를 선택하면 화면에서 구현까지 이동할 수 있다.
+
 ## 실행 계약
 
 [general-architecture v1.1.0](https://github.com/dekerd/general-architecture/tree/v1.1.0)의 Rust 설계도를 사용한다. [build.rs](build.rs)가 세 프로그램을 함께 검증한다. 각각의 C++ 계약과 조립 함수가 다른 이름 공간에 생성되고, 실제 상태는 언리얼에서 해당 수명이 시작될 때 생성한다.
 
 | 설계 원본 | 상태 수명 | 실제 호출 |
 |---|---|---|
-| [Frontier](blueprint/frontier.rs) | 새 레벨에서 한 판 | CommandDeck.Route → Dispatch → Campaign.SetRoute → FMatch::Dispatch |
-| [Frontier](blueprint/frontier.rs) | 도시별 자동 출정 | CommandDeck.AutoRoute → Repeat → Campaign.SetRepeat → FMatch::SetRepeat |
-| [Frontier](blueprint/frontier.rs) | 한 판의 정찰망 | CommandDeck.Watchtower → Recon → Campaign.EstablishWatch → FMatch::Buy |
+| [Frontier](blueprint/frontier.rs) | 새 레벨에서 한 판 | Deployment.Route → Dispatch → Campaign.SetRoute → FMatch::Dispatch |
+| [Frontier](blueprint/frontier.rs) | 도시별 자동 출정 | Deployment.AutoRoute → Repeat → Campaign.SetRepeat → FMatch::SetRepeat |
+| [Frontier](blueprint/frontier.rs) | 한 판의 정찰망 | Management.Watchtower → Recon → Campaign.EstablishWatch → FMatch::Buy |
 | [World](blueprint/world.rs) | StartMap 플레이어 컨트롤러 | WorldMap.MoveButton → Move → PlayerOrders.MoveUnits → MoveToLocation |
 | [Run](blueprint/run.rs) | 게임 인스턴스 | SettleGold → Treasury.CompareGold → GoldChanged → RefreshGold → Notifications.UpdateDisplay → BroadcastGold |
 
@@ -26,7 +30,7 @@
 - 입력 타입, 허용 효과, 상태 소유자, 화면 연결, 사건과 외부 전달은 [blueprint](blueprint/)에 정의한다. 레벨의 도시·도로, UE 리플렉션 타입과 게임 내부 규칙은 C++과 에셋에 둔다. 두 레벨에서 판의 자원을 사용할 때는 `UEWRunStateSubsystem`을 통한다. 레벨 간 C++ 호출과 UE의 내부 작업 전체가 Rust로 검증되는 범위에는 들어가지 않는다.
 - 제품 목표와 설계 근거는 JSON에 남긴다. 설계 결정의 `actions`는 실행 FR의 정규 이름을 참조한다. 여러 결정을 함께 만족하는 동작은 여러 곳에서 참조할 수 있다. `--contracts`는 생성 결과에만 있거나 색인에만 있는 동작과 구현 위치를 특정할 수 없는 연산을 거부한다. 검색은 화면 구성 요소, 사건, 연산, 구현 메서드 이름을 지원한다.
 - `cargo run --locked --manifest-path architecture/Cargo.toml -- view`는 상태와 동작의 연결을 보여 준다. `generate`는 `Intermediate/Blueprint`에 C++ 헤더, 구조도, 실행 경로와 출정 사례를 쓴다. Rust 선언과 Cargo 잠금 파일을 커밋한다. 생성물은 로컬 빌드 과정에서 다시 만든다.
-- `python Tools/test_blueprint.py`는 로컬 Cargo 캐시를 사용해 잘못된 권한·소유권·화면·사례 선언을 검사한다. `./Tools/Build.ps1 Frontier`는 실전 레벨에서 정찰·인접 출정·비연결 및 인원 초과 거부·진군 정지와 재개을 실행한다. [검증 코드](../Tools/check_frontier.mjs)가 잠금 파일과 같은 라이브러리의 `verifyScenarios`로 실제 쓰기 연산과 거절 전후의 배치·병력·자원·점령·진행 상태를 대조한다.
+- `python Tools/test_blueprint.py`는 로컬 Cargo 캐시를 사용해 잘못된 권한·소유권·화면·사례 선언을 검사한다. `./Tools/Build.ps1 Frontier`는 실전 레벨에서 정찰·인접 출정·비연결 및 인원 초과 거부·진군 정지와 재개를 실행한다. [검증 코드](../Tools/check_frontier.mjs)가 잠금 파일과 같은 라이브러리의 `verifyScenarios`로 실제 쓰기 연산과 거절 전후의 배치·병력·자원·점령·진행 상태를 대조한다.
 - 공개 GitHub Actions는 공개 색인과 기존 C++ 검사를 수행한다. 비공개 라이브러리의 계약 생성과 UE 실행은 해당 저장소 및 로컬 게임 자산에 접근 가능한 환경에서 수행한다.
 
 ## 원본과 변경 범위

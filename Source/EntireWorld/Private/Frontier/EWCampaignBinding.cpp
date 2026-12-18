@@ -50,6 +50,30 @@ public:
 			CampaignState::Arg_watch{Match.HasWatch()});
 	}
 
+	WaveInfo Forecast() const override
+	{
+		const auto Report = Match.MainReport();
+		return WaveInfo(WaveInfo::Arg_wave{Match.Wave()}, WaveInfo::Arg_remaining{Seconds::parse(Match.UntilWave())},
+			WaveInfo::Arg_total{Match.Incoming()}, WaveInfo::Arg_disrupted{Match.Disrupted()}, WaveInfo::Arg_watch{Match.HasWatch()},
+			WaveInfo::Arg_origin{Report.IsSet() ? Report->From : INDEX_NONE}, WaveInfo::Arg_target{Report.IsSet() ? Report->To : INDEX_NONE},
+			WaveInfo::Arg_troops{Report.IsSet() ? Report->Troops : 0}, WaveInfo::Arg_kind{int32(Report.IsSet() ? Report->Kind : ERaidKind::Unknown)});
+	}
+
+	MapAnchor Home() const override
+	{
+		return MapAnchor(MapAnchor::Arg_longitude{Coordinate::parse(Match.Towns()[0].At.X)});
+	}
+
+	CitySummary Garrison() const override
+	{
+		const int City = Match.Chosen();
+		int Moving = 0, Halted = 0;
+		for (const auto& G : Match.Marches())
+			if (G.Friendly && G.From==City) (G.Halted ? Halted : Moving) += G.Troops;
+		return CitySummary(CitySummary::Arg_city{CityIndex::parse(City)}, CitySummary::Arg_guard{Match.Towns()[City].Guard},
+			CitySummary::Arg_moving{Moving}, CitySummary::Arg_halted{Halted});
+	}
+
 	CampaignState Advance(const Frame& Input) override
 	{
 		Match.Advance(static_cast<float>(Input.delta.value()));
@@ -118,9 +142,18 @@ public:
 struct FSession::FBindings
 {
 	Actions Api;
-	Screen_CommandDeck Deck;
+	Screen_ResourceBar ResourceBar = screen_ResourceBar(Api);
+	Screen_WaveForecast WaveForecast = screen_WaveForecast(Api);
+	Screen_WorldMap WorldMap = screen_WorldMap(Api);
+	Screen_Minimap Minimap = screen_Minimap(Api);
+	Screen_CityPanel CityPanel = screen_CityPanel(Api);
+	Screen_Deployment Deployment = screen_Deployment(Api);
+	Screen_Management Management = screen_Management(Api);
+	Screen_EnemyCityPanel EnemyCityPanel = screen_EnemyCityPanel(Api);
+	Screen_HeroPanel HeroPanel = screen_HeroPanel(Api);
+	Screen_ArmyPanel ArmyPanel = screen_ArmyPanel(Api);
 	FBindings(std::shared_ptr<FCampaignEngine> Engine, std::function<void(const char*)> Observe)
-		: Api(ga_Frontier::bind({std::move(Engine)},std::move(Observe))), Deck(screen_CommandDeck(Api)) {}
+		: Api(ga_Frontier::bind({std::move(Engine)},std::move(Observe))) {}
 };
 
 bool FSession::Start(UEWRunStateSubsystem* Run, const TArray<FVector2D>& Places,
@@ -135,7 +168,7 @@ bool FSession::Start(UEWRunStateSubsystem* Run, const TArray<FVector2D>& Places,
 
 bool FSession::Restart(int32 RandomSeed)
 {
-	return Bindings && Bindings->Deck.Restart(Seed(Seed::Arg_value{RandomSeed})).accepted;
+	return Bindings && Bindings->ResourceBar.Restart(Seed(Seed::Arg_value{RandomSeed})).accepted;
 }
 
 void FSession::Advance(float Delta)
@@ -147,7 +180,25 @@ void FSession::Advance(float Delta)
 CampaignState FSession::Status() const
 {
 	check(Bindings);
-	return Bindings->Deck.Status();
+	return Bindings->ResourceBar.Status();
+}
+
+WaveInfo FSession::Forecast() const
+{
+	check(Bindings);
+	return Bindings->WaveForecast.Forecast();
+}
+
+CitySummary FSession::Garrison() const
+{
+	check(Bindings);
+	return Bindings->CityPanel.Garrison();
+}
+
+double FSession::HomeLongitude() const
+{
+	check(Bindings);
+	return Bindings->Minimap.Home().longitude.value();
 }
 
 bool FSession::Dispatch(int32 Target,int32 Troops)
@@ -157,7 +208,7 @@ bool FSession::Dispatch(int32 Target,int32 Troops)
 	{
 		const MarchOrder Order(MarchOrder::Arg_index{CityIndex::parse(Target)},
 			MarchOrder::Arg_troops{TroopCount::parse(Troops)});
-		return match_RouteDecision(Bindings->Deck.Route(Order),
+		return match_RouteDecision(Bindings->Deployment.Route(Order),
 			[]{ return true; },[]{ return false; });
 	}
 	catch (const std::range_error&)
@@ -171,7 +222,7 @@ bool FSession::SetRepeat(int32 Target,int32 Troops)
 	if (!Bindings) return false;
 	try
 	{
-		return Bindings->Deck.AutoRoute(MarchOrder(MarchOrder::Arg_index{CityIndex::parse(Target)},
+		return Bindings->Deployment.AutoRoute(MarchOrder(MarchOrder::Arg_index{CityIndex::parse(Target)},
 			MarchOrder::Arg_troops{TroopCount::parse(Troops)})).accepted;
 	}
 	catch (const std::range_error&) { return false; }
@@ -180,24 +231,25 @@ bool FSession::SetRepeat(int32 Target,int32 Troops)
 bool FSession::Submit(EOrder Action, int32 Index, FVector2D Point)
 {
 	if (!Bindings) return false;
-	const auto& Deck = Bindings->Deck;
+	const auto& Screens = *Bindings;
 	try
 	{
 		switch (Action)
 		{
-		case EOrder::Pick: return Deck.City(CityTarget(CityTarget::Arg_index{CityIndex::parse(Index)})).accepted;
+		case EOrder::PrepareFrom: return Screens.EnemyCityPanel.Origin(CityTarget(CityTarget::Arg_index{CityIndex::parse(Index)})).accepted;
+		case EOrder::Pick: return Screens.WorldMap.City(CityTarget(CityTarget::Arg_index{CityIndex::parse(Index)})).accepted;
 		case EOrder::Hold:
-		case EOrder::Resume: return Deck.MarchToggle(MarchControl(MarchControl::Arg_id{Index},
+		case EOrder::Resume: return Screens.ArmyPanel.MarchToggle(MarchControl(MarchControl::Arg_id{Index},
 			MarchControl::Arg_halted{Action==EOrder::Hold})).accepted;
-		case EOrder::StopRepeat: return Deck.CancelRoute().accepted;
-		case EOrder::Grow: return Deck.Population().accepted;
-		case EOrder::Watch: return Deck.Watchtower().accepted;
-		case EOrder::Wall: return Deck.Rampart().accepted;
-		case EOrder::Train: return Deck.Retinue().accepted;
-		case EOrder::School: return Deck.School(SchoolChoice(SchoolChoice::Arg_school{Doctrine::parse(Index)})).accepted;
-		case EOrder::Travel: return Deck.DestinationMarker(Destination(Destination::Arg_x{Coordinate::parse(Point.X)},
+		case EOrder::StopRepeat: return Screens.Deployment.CancelRoute().accepted;
+		case EOrder::Grow: return Screens.Management.Population().accepted;
+		case EOrder::Watch: return Screens.Management.Watchtower().accepted;
+		case EOrder::Wall: return Screens.Management.Rampart().accepted;
+		case EOrder::Train: return Screens.HeroPanel.Retinue().accepted;
+		case EOrder::School: return Screens.Management.School(SchoolChoice(SchoolChoice::Arg_school{Doctrine::parse(Index)})).accepted;
+		case EOrder::Travel: return Screens.WorldMap.DestinationMarker(Destination(Destination::Arg_x{Coordinate::parse(Point.X)},
 			Destination::Arg_y{Coordinate::parse(Point.Y)})).accepted;
-		case EOrder::Pace: return Deck.SpeedToggle(SpeedChoice(SpeedChoice::Arg_rate{Pace::parse(Index)})).accepted;
+		case EOrder::Pace: return Screens.ResourceBar.SpeedToggle(SpeedChoice(SpeedChoice::Arg_rate{Pace::parse(Index)})).accepted;
 		default: return false;
 		}
 	}

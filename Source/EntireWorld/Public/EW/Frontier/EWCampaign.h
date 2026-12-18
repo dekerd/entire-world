@@ -6,7 +6,7 @@
 #include "EW/Run/EWRunDataTypes.h"
 
 class UEWRunStateSubsystem;
-namespace ga_Frontier { struct CampaignState; }
+namespace ga_Frontier { struct CampaignState; struct WaveInfo; struct CitySummary; }
 
 namespace EW::Frontier
 {
@@ -231,5 +231,8 @@ public:
 	void Advance(float Delta);
 	const FMatch& View() const { return Match; }
 	ga_Frontier::CampaignState Status() const;
+	ga_Frontier::WaveInfo Forecast() const;
+	ga_Frontier::CitySummary Garrison() const;
+	double HomeLongitude() const;
 };
 }

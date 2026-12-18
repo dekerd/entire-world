@@ -1,0 +1,54 @@
+# Frontier HUD 설계도
+
+[화면과 명령](blueprint/frontier.rs)은 General Architecture v1.1.0으로 선언한다. [화면 계층과 설계 결정](systems/Frontier.json)의 `screen`은 화면 이름, 표시 데이터 타입과 상위 화면을 지정한다. `Deployment`와 `Management`는 General Architecture에서는 별도 화면이고, 게임에서는 `CityPanel`의 두 탭이다.
+
+```text
+Frontier HUD
+├─ ResourceBar       자원, 영토, 시간, 배속과 재시작
+├─ WaveForecast      다음 침공 시점과 확인된 정보
+├─ WorldMap          시야, 도시, 영웅, 이동 병력과 전투
+├─ Minimap           발견한 지형, 전선과 카메라 위치
+├─ CityPanel         아군 도시와 주둔·진군·정지 인원
+│  ├─ Deployment     출정 방향, 인원과 자동 출정
+│  └─ Management     인구, 성벽, 정찰망과 사상
+├─ EnemyCityPanel    적 방어, 보상과 출발지 선택
+├─ HeroPanel         영웅 카드, 상세 정보와 충원
+└─ ArmyPanel         부대 상세 정보와 진군 정지·재개
+```
+
+## 화면 한 곳을 수정할 때
+
+| 변경 대상 | 책임 위치 |
+|---|---|
+| 화면 배치와 개별 버튼 | [HUD 폴더](../Source/EntireWorld/Private/Frontier/HUD)의 `EW<화면 이름>.cpp` |
+| 화면에 넘길 값과 시야 필터 | [표시 데이터](../Source/EntireWorld/Private/Frontier/HUD/EWHUDViews.h)와 [조회 코드](../Source/EntireWorld/Private/Frontier/HUD/EWHUDViews.cpp) |
+| 화면 전환과 그리기 순서 | [EWFrontierHUD.cpp](../Source/EntireWorld/Private/Frontier/EWFrontierHUD.cpp) |
+| 클릭, 단축키와 편성 중인 인원 | [EWHUDInput.cpp](../Source/EntireWorld/Private/Frontier/HUD/EWHUDInput.cpp)와 출정 탭 |
+| 게임 상태를 읽거나 변경하는 명령 | [Rust 설계도](blueprint/frontier.rs)와 [언리얼 연결부](../Source/EntireWorld/Private/Frontier/EWCampaignBinding.cpp) |
+| 실제 입력을 재현하는 개발용 검사 | [EWHUDChecks.cpp](../Source/EntireWorld/Private/Frontier/HUD/EWHUDChecks.cpp) |
+
+## 한 프레임의 데이터 흐름
+
+공통 HUD가 선택 대상을 확인한 뒤 화면별 읽기 자료를 만든다. 전장과 미니맵은 같은 발견 목록을, 도시 위 경고와 상단 예고는 같은 침공 정보를 사용한다. 게임 스레드에서 한 번 그리는 동안만 참조가 유효하다. 다음 프레임으로 넘길 선택 정보는 식별자로 보관한다.
+
+General Architecture는 사용자 명령과 자원 요약, 침공 예고, 미니맵 기준점, 주둔 현황 조회의 타입과 허용 효과를 검사한다. 안개 텍스처와 가변 길이의 부대 목록 등은 C++에서 읽기 전용으로 구성한다. 표시 파일에서 직접 캠페인 세션에 접근하면 설계 검사가 실패한다.
+
+## 출정 흐름
+
+1. 적 도시에서 출발지를 선택하면 `EnemyCityPanel.Origin → Pick → SelectCity`를 거친다. 전장에서 아군 도시를 선택하면 `WorldMap.City`에서 같은 기능을 호출한다.
+2. 출정 방향과 인원 조정은 HUD의 편성 값만 바꾼다. 미발견 방향은 방위로 표시한다.
+3. 즉시 출정은 `Deployment.Route → Dispatch → SetRoute`, 자동 출정은 `Deployment.AutoRoute → Repeat → SetRepeat`를 거친다. 캠페인이 경로와 병력 수를 판정한다.
+4. 다음 프레임에 `CityPanel.Garrison`이 주둔과 이동 상태를 다시 읽는다. 닫기, 탭 전환과 미니맵 카메라 이동은 게임 상태를 변경하지 않는다.
+
+## 추적과 검증
+
+저장소 루트에서 다음 명령을 실행한다. 생성된 `Saved/Architecture.html`에서 **HUD 설계도**를 누르면 화면별 계약, 구현 함수, 상위 화면과 두 탭을 탐색할 수 있다.
+
+```powershell
+python -X utf8 Tools/architecture.py --contracts --html Saved/Architecture.html
+python -X utf8 Tools/architecture.py --contracts --trace Deployment.Route
+./Tools/Build.ps1 Editor -Jobs 2
+./Tools/Build.ps1 Frontier -Jobs 2
+```
+
+화면을 추가할 때는 설계도의 화면, 대응하는 설계 결정과 표시 타입을 함께 추가한다. 설계 검사는 화면과 동작의 불일치, 끊긴 상위 화면, 표시 함수의 입력 타입 불일치를 거부한다. 실제 클릭 영역과 화면 겹침은 플레이 검사에서 확인한다.

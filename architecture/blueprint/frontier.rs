@@ -21,6 +21,9 @@ pub fn campaign() -> Blueprint {
             Destination { x:Coordinate, y:Coordinate }
             Frame { delta:Seconds }
             OrderResult { accepted:Bool }
+            WaveInfo { wave:I32, remaining:Seconds, total:I32, disrupted:I32, watch:Bool, origin:I32, target:I32, troops:I32, kind:I32 }
+            MapAnchor { longitude:Coordinate }
+            CitySummary { city:CityIndex, guard:I32, moving:I32, halted:I32 }
             CampaignState { occupied:I32, selected:CityIndex, attack:I32, income:I32, time:Seconds, garrison:I32, batch:I32, watch:Bool }
         }
         engines {
@@ -28,6 +31,9 @@ pub fn campaign() -> Blueprint {
                 Initialize(Seed)->OrderResult [Write];
                 Advance(Frame)->CampaignState [Write];
                 Inspect()->CampaignState [Read];
+                Forecast()->WaveInfo [Read];
+                Home()->MapAnchor [Read];
+                Garrison()->CitySummary [Read];
                 SelectCity(CityTarget)->OrderResult [Write];
                 SetRoute(MarchOrder)->RouteDecision [Write];
                 SetMarchHalt(MarchControl)->OrderResult [Write];
@@ -47,6 +53,9 @@ pub fn campaign() -> Blueprint {
             RestartMatch [User MayWrite] via Initialize;
             Simulate [Tick MayWrite] via Advance;
             Observe [User ReadOnly] via Inspect;
+            ReadWave [User ReadOnly] via Forecast;
+            LocateHome [User ReadOnly] via Home;
+            ReadGarrison [User ReadOnly] via Garrison;
             Pick [User MayWrite] via SelectCity;
             Dispatch [User MayWrite] via SetRoute;
             Hold [User MayWrite] via SetMarchHalt;
@@ -62,26 +71,49 @@ pub fn campaign() -> Blueprint {
         }
         groups {
             Session [BeginMatch, RestartMatch, Simulate, Observe, SetPace];
+            Display [ReadWave, LocateHome, ReadGarrison];
             Front [Pick, Dispatch, Hold, Repeat, StopRepeat, Recon];
             Growth [Grow, Wall, ChooseSchool];
             Hero [Train, MoveHero];
         }
         screens {
-            CommandDeck {
+            ResourceBar {
                 Status => Observe;
-                City => Pick;
-                Route => Dispatch;
-                MarchToggle => Hold;
-                Population => Grow;
-                Rampart => Wall;
-                AutoRoute => Repeat;
-                CancelRoute => StopRepeat;
-                Watchtower => Recon;
-                Retinue => Train;
-                School => ChooseSchool;
-                DestinationMarker => MoveHero;
                 SpeedToggle => SetPace;
                 Restart => RestartMatch;
+            }
+            WaveForecast {
+                Forecast => ReadWave;
+            }
+            WorldMap {
+                City => Pick;
+                DestinationMarker => MoveHero;
+            }
+            Minimap {
+                Home => LocateHome;
+            }
+            CityPanel {
+                Garrison => ReadGarrison;
+            }
+            Deployment {
+                Route => Dispatch;
+                AutoRoute => Repeat;
+                CancelRoute => StopRepeat;
+            }
+            Management {
+                Population => Grow;
+                Rampart => Wall;
+                Watchtower => Recon;
+                School => ChooseSchool;
+            }
+            EnemyCityPanel {
+                Origin => Pick;
+            }
+            HeroPanel {
+                Retinue => Train;
+            }
+            ArmyPanel {
+                MarchToggle => Hold;
             }
         }
     }

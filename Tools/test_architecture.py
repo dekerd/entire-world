@@ -22,14 +22,39 @@ class Design(unittest.TestCase):
     def test_runtime_dispatch(self):
         view = {"rows": [{"actions": ["Frontier.Dispatch"]}]}
         a.attach_contracts(view, "[Frontier]\nFR Dispatch -> SetRoute(Campaign)",
-                           "Program Frontier\nFR [User MayWrite] via Dispatch(CityTarget) -> RouteDecision uses SetRoute\n"
-                           "Screen CommandDeck.Route -> Dispatch")
+                           "Program Frontier\nFR [User MayWrite] via Dispatch(MarchOrder) -> RouteDecision uses SetRoute\n"
+                           "Screen Deployment.Route -> Dispatch")
         a.contract_sources(view, self.source)
-        self.assertEqual(view["rows"][0]["routes"], ["CommandDeck.Route → Frontier.Dispatch → SetRoute(Campaign)"])
+        self.assertEqual(view["rows"][0]["routes"], ["Deployment.Route → Frontier.Dispatch → SetRoute(Campaign)"])
         self.assertEqual(view["rows"][0]["runtimeRefs"][0]["symbol"], "FCampaignEngine::SetRoute")
         self.source["duplicate.cpp"] = "class Replica final : public Engine_Campaign {\n};"
         with self.assertRaisesRegex(ValueError, "multiple runtime implementations"):
             a.contract_sources(view, self.source)
+
+    def test_hud_screen_inputs(self):
+        rows = self.systems["Frontier"]["decisions"]
+        child = next(r for r in rows if r.get("screen", {}).get("name") == "Deployment")
+        self.assertEqual(child["screen"]["parent"], "CityPanel")
+        child["screen"]["model"] = "FManagement"
+        self.reject("screen input mismatch")
+        child["screen"].update(model="FDeployment", parent="Deployment")
+        self.reject("invalid parent screen")
+
+    def test_display_cannot_query_the_session(self):
+        path = next(p for p in self.source if p.endswith("/HUD/EWDeployment.cpp"))
+        self.source[path] = self.source[path].replace("const int Sel=", "Board->Session.View(); const int Sel=")
+        self.reject("screen reads campaign directly")
+
+    def test_hud_screen_actions(self):
+        rows = [dict(system="Frontier", screen={"name": name}, actions=["Frontier.Pick"])
+                for name in ("WorldMap", "EnemyCityPanel")]
+        summary = "[Frontier]\nFR Pick -> SelectCity(Campaign)"
+        graph = ("Program Frontier\nFR [User MayWrite] via Pick(CityTarget) -> OrderResult\n"
+                 "Screen WorldMap.City -> Pick\nScreen EnemyCityPanel.Origin -> Pick")
+        a.attach_contracts({"rows": rows}, summary, graph)
+        self.assertEqual(rows[1]["routes"], ["EnemyCityPanel.Origin → Frontier.Pick → SelectCity(Campaign)"])
+        with self.assertRaisesRegex(ValueError, "screen actions mismatch"):
+            a.attach_contracts({"rows": rows}, summary, graph.replace("WorldMap.City", "ArmyPanel.City"))
 
     def test_missing_runtime_action(self):
         with self.assertRaisesRegex(ValueError, "unmapped actions"):

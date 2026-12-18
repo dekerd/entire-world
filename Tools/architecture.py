@@ -88,6 +88,33 @@ def impact_index(rows, imports):
                                 for other in by_source[ref["path"]] if other != key})
 
 
+def validate_screens(rows, files):
+    """Screen hierarchy and display inputs belong to the game. GA owns action links."""
+    screens = {}
+    for row in rows:
+        if "screen" not in row:
+            continue
+        screen = row["screen"]
+        name, model = screen["name"], screen["model"]
+        key = (row["system"], name)
+        require(key not in screens, f"duplicate screen: {name}")
+        screens[key] = screen
+        require(row.get("actions"), f"missing screen actions: {name}")
+        # Check the bound function signature, not a string elsewhere in its file.
+        ref = row["refs"][0]
+        code = without_comments(files[ref["path"]])
+        signature = "\n".join(code.splitlines()[ref["line"]-1:]).split("{", 1)[0]
+        require(re.search(r"\bconst\s+" + re.escape(model) + r"\s*&", signature),
+                f"screen input mismatch: {name}/{model}")
+        require(not re.search(r"\bSession\s*(?:\.|->)|\bFMatch\s*[&*]", code),
+                f"screen reads campaign directly: {name}")
+    for (system, name), screen in screens.items():
+        parent = screen.get("parent")
+        if parent:
+            owner = screens.get((system, parent))
+            require(owner and not owner.get("parent"), f"invalid parent screen: {name}/{parent}")
+
+
 def validate(goals, systems, planned, files):
     ids = set()
     state_owner, imports, bindings = {}, defaultdict(set), set()
@@ -139,6 +166,7 @@ def validate(goals, systems, planned, files):
                     bindings.add(marker)
                 refs.append(dict(path=path, symbol=symbol, line=line))
             rows.append(dict(entry, system=name, refs=refs))
+    validate_screens(rows, files)
     require(set(goals) == used_goals, f"unused goals: {set(goals) - used_goals}")
     require(owners.keys() == files.keys(), f"unmapped source: {sorted(set(files)-set(owners))}")
     markers = {(p, line, match[1]) for p, text in files.items()
@@ -341,11 +369,27 @@ def attach_contracts(view, summary, structure):
     require(calls and set(calls) == set(triggers), "generated action metadata mismatch")
     require(declared == set(calls),
             f"unmapped actions: {sorted(set(calls)-declared)}, unknown: {sorted(declared-set(calls))}")
+    # A shared action such as Pick has independent entry points on different screens.
+    mapped = defaultdict(set)
+    for row in view["rows"]:
+        if "screen" in row:
+            mapped[row["system"], row["screen"]["name"]].update(row["actions"])
+    for program in {owner for owner, _ in mapped}:
+        actual = defaultdict(set)
+        for key, components in screens.items():
+            if key.startswith(program + "."):
+                for component in components:
+                    actual[component.split(".")[0]].add(key)
+        expected = {name: actions for (system, name), actions in mapped.items() if system == program}
+        for name in sorted(set(expected) | set(actual)):
+            require(expected.get(name) == actual.get(name), f"screen actions mismatch: {program}.{name}")
     view["actionCount"] = len(declared)
     for row in view["rows"]:
         paths = []
         for key in row.get("actions", []):
             for start in screens[key] or [triggers[key]]:
+                if "screen" in row and start.split(".")[0] != row["screen"]["name"]:
+                    continue
                 for path in calls[key]:
                     paths.append(f"{start} → {key} → {path}")
         row["routes"] = paths
@@ -382,7 +426,7 @@ def main():
         needle = (args.impact or args.trace).casefold()
         results = [row for row in view["rows"] if needle in json.dumps(
             [row["fr"], row["dp"], row["parent"], row["system"], row["requirement"],
-             row["choice"], row.get("actions", []), row.get("routes", []), row.get("runtimeRefs", []), row.get("implementation", []), row.get("tests", [])], ensure_ascii=False).casefold()]
+             row["choice"], row.get("screen"), row.get("actions", []), row.get("routes", []), row.get("runtimeRefs", []), row.get("implementation", []), row.get("tests", [])], ensure_ascii=False).casefold()]
         exact = [r for r in results if needle in (r["fr"].casefold(), r["dp"].casefold())]
         results = exact or results
         require(results, f"no results: {needle}")
