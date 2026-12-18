@@ -384,7 +384,7 @@
         "automated": true
       },
       "implementation": [
-        "EntireWorld/Private/Frontier/EWFronts.cpp#FMatch::Discover",
+        "EntireWorld/Private/Frontier/EWFronts.cpp#FTerritoryState::Discover",
         "EntireWorld/Private/Frontier/EWFrontierBoard.cpp#AEWFrontierBoard::BuildTrack"
       ],
       "actions": [
@@ -409,7 +409,7 @@
         "automated": true
       },
       "implementation": [
-        "EntireWorld/Private/Frontier/EWFronts.cpp#FMatch::Explore"
+        "EntireWorld/Private/Frontier/EWFronts.cpp#FExplorationState::Explore"
       ],
       "actions": [
         "Frontier.Simulate",
@@ -437,7 +437,7 @@
       },
       "implementation": [
         "EntireWorld/Private/Frontier/EWCampaign.cpp#FMatch::CanRoute",
-        "EntireWorld/Private/Frontier/EWCampaign.cpp#FMatch::Dispatch"
+        "EntireWorld/Private/Frontier/EWCampaign.cpp#FCityState::Reserve"
       ],
       "actions": [
         "Frontier.Dispatch",
@@ -464,7 +464,7 @@
         "automated": true
       },
       "implementation": [
-        "EntireWorld/Private/Frontier/EWFrontierCombat.cpp#FMatch::ResolveRoads"
+        "EntireWorld/Private/Frontier/EWFrontierCombat.cpp#FBattleState::ResolveRoads"
       ],
       "actions": [
         "Frontier.Simulate"
@@ -517,7 +517,7 @@
         "automated": true
       },
       "implementation": [
-        "EntireWorld/Private/Frontier/EWCampaign.cpp#FMatch::Buy"
+        "EntireWorld/Private/Frontier/EWCampaign.cpp#FCityState::Upgrade"
       ],
       "actions": [
         "Frontier.ChooseSchool"
@@ -542,11 +542,11 @@
         "automated": true
       },
       "implementation": [
-        "EntireWorld/Private/Frontier/EWInvasion.cpp#FMatch::PlanWave",
-        "EntireWorld/Private/Frontier/EWInvasion.cpp#FMatch::RebuildWave",
-        "EntireWorld/Private/Frontier/EWInvasion.cpp#FMatch::Invade",
-        "EntireWorld/Private/Frontier/EWInvasion.cpp#FMatch::OnConquest",
-        "EntireWorld/Private/Frontier/EWInvasion.cpp#FMatch::Reinforce"
+        "EntireWorld/Private/Frontier/EWInvasion.cpp#FInvasionState::PlanWave",
+        "EntireWorld/Private/Frontier/EWInvasion.cpp#FInvasionState::RebuildWave",
+        "EntireWorld/Private/Frontier/EWInvasion.cpp#FInvasionState::Invade",
+        "EntireWorld/Private/Frontier/EWInvasion.cpp#FInvasionState::OnConquest",
+        "EntireWorld/Private/Frontier/EWInvasion.cpp#FInvasionState::Reinforce"
       ],
       "actions": [
         "Frontier.Simulate"
@@ -571,10 +571,10 @@
         "automated": true
       },
       "implementation": [
-        "EntireWorld/Private/Frontier/EWCampaign.cpp#FMatch::SetRepeat",
-        "EntireWorld/Private/Frontier/EWCampaign.cpp#FMatch::ClearRepeat",
-        "EntireWorld/Private/Frontier/EWCampaign.cpp#FMatch::SendReady",
-        "EntireWorld/Private/Frontier/EWCampaign.cpp#FMatch::Recruit"
+        "EntireWorld/Private/Frontier/EWCampaign.cpp#FCityState::SetRepeat",
+        "EntireWorld/Private/Frontier/EWCampaign.cpp#FCityState::ClearRepeat",
+        "EntireWorld/Private/Frontier/EWCampaign.cpp#FCityState::SendReady",
+        "EntireWorld/Private/Frontier/EWCampaign.cpp#FCityState::Recruit"
       ],
       "actions": [
         "Frontier.Repeat",
@@ -601,8 +601,8 @@
         "automated": true
       },
       "implementation": [
-        "EntireWorld/Private/Frontier/EWInvasion.cpp#FMatch::ScoutWave",
-        "EntireWorld/Private/Frontier/EWInvasion.cpp#FMatch::MainReport"
+        "EntireWorld/Private/Frontier/EWInvasion.cpp#FInvasionState::ScoutWave",
+        "EntireWorld/Private/Frontier/EWInvasion.cpp#FInvasionState::MainReport"
       ],
       "actions": [
         "Frontier.Recon",
@@ -628,7 +628,7 @@
         "automated": true
       },
       "implementation": [
-        "EntireWorld/Private/Frontier/EWFronts.cpp#FMatch::Fall"
+        "EntireWorld/Private/Frontier/EWFronts.cpp#FHeroState::Fall"
       ],
       "actions": [
         "Frontier.MoveHero"

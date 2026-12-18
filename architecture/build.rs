@@ -19,7 +19,14 @@ fn main() {
     fs::write(out.join("pipeline.mmd"), flow.mermaid()).unwrap();
     fs::write(
         out.join("frontier.sources.txt"),
-        flow.sources("Frontier.CampaignState"),
+        [
+            "SessionState", "CityState", "ArmyState", "BattleState", "HeroState",
+            "TerritoryState", "ExplorationState", "InvasionState", "CampaignState",
+        ]
+        .iter()
+        .map(|state| flow.sources(&format!("Frontier.{state}")))
+        .collect::<Vec<_>>()
+        .join("\n"),
     )
     .unwrap();
     fs::write(

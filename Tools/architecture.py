@@ -297,7 +297,8 @@ def cpp_endpoints(files):
     roles = {}
     methods = defaultdict(list)
     declaration = re.compile(
-        r"\b(?:class|struct)\s+(\w+)\s+final\s*:\s*public\s+(?:ga_\w+::)?(Engine|Adapter)_(\w+)\s*\{")
+        r"\b(?:class|struct)\s+(\w+)\s+final\s*:\s*public\s+(?:ga_\w+::)?(Engine|Adapter)_(\w+)"
+        r"(?:\s*,\s*public\s+[\w:<>]+)*\s*\{")
     method = re.compile(
         r"(?m)^[ \t]*(?:[\w:<>,*&]+[ \t]+)+(?:(\w+)::)?(\w+)"
         r"\s*\([^;{}]*\)\s*(?:const\s*)?(override\s*)?\{")
@@ -362,7 +363,7 @@ def attach_contracts(view, summary, structure):
         elif line.startswith("Screen "):
             component, action = line[7:].split(" -> ")
             screens[f"{program}.{action}"].append(component)
-        elif match := re.match(r"FR \[([^]]+)\] (?:via |using )?(\w+)\(", line):
+        elif match := re.match(r"FR \[([^]]+)\] (?:via |using |Handler )?(\w+)\(", line):
             triggers[f"{program}.{match[2]}"] = match[1]
 
     declared = {key for row in view["rows"] for key in row.get("actions", [])}

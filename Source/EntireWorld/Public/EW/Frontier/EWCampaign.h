@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include <functional>
+#include <utility>
 #include "EW/Frontier/EWGlobe.h"
 #include "EW/Run/EWRunDataTypes.h"
 
@@ -102,31 +103,161 @@ private:
 	uint32 Version = 0;
 };
 
+class FMatch;
+
+struct FTransfer
+{
+	int32 From, To, Count, Wounds;
+};
+
+class FCityState
+{
+	TArray<FCity> Cities;
+	void Recruit(FMatch& Game,int32 From);
+public:
+	const TArray<FCity>& Towns() const { return Cities; }
+	void Found(const TArray<FVector2D>& Places);
+	void Muster(FMatch& Game,float Seconds);
+	bool Upgrade(FMatch& Game,EOrder Action,int32 School);
+	FTransfer Reserve(int32 From,int32 To,int32 Count);
+	void Restore(FTransfer Group);
+	bool SetRepeat(const FMatch& Game,int32 To,int32 Count);
+	bool ClearRepeat(int32 From);
+	FTransfer SendReady(const FMatch& Game,int32 From);
+	void Defend(int32 Town,int32 Damage,bool Besieged,float Seconds,TFunctionRef<void()> Counter);
+	void Capture(const FColumn& Group);
+	void Receive(const FColumn& Group);
+};
+
+class FArmyState
+{
+	TArray<FColumn> Columns;
+	int32 NextId = 1;
+public:
+	const TArray<FColumn>& Marches() const { return Columns; }
+	void Launch(const FMatch& Game,FTransfer Group,bool Friendly,int32 Wave=0,ERaidKind Kind=ERaidKind::Unknown);
+	bool Halt(int32 Id,bool Halted);
+	void Move(const FMatch& Game,float Seconds);
+	bool Engage(int32 Index,FColumn::ECombat Mode,float Seconds);
+	void Damage(int32 Index,int32 Amount);
+	void Disband(int32 Index) { Columns[Index].Troops=0; }
+	void RemoveFallen();
+};
+
+class FBattleState
+{
+	TArray<FImpact> Impacts;
+	void Capture(FMatch& Game,const FColumn& Group);
+public:
+	const TArray<FImpact>& Hits() const { return Impacts; }
+	void ResolveRoads(FMatch& Game,float Seconds);
+};
+
+class FHeroState
+{
+	FHero Hero;
+	void Fall(FMatch& Game);
+public:
+	const FHero& Leader() const { return Hero; }
+	void Spawn(FVector2D At) { Hero.At=Hero.Goal=At; }
+	bool Travel(FMatch& Game,FVector2D Goal);
+	bool Recruit(FMatch& Game);
+	void StepHero(FMatch& Game,float Seconds);
+	int32 Duel(FMatch& Game,int32 Opponent,int32 Damage,float Seconds);
+	void FinishDuel(FMatch& Game,int32 Next);
+};
+
+class FTerritoryState
+{
+	TArray<FIntPoint> Fronts, Roads;
+	TArray<int32> Components;
+	TArray<double> Unrolled;
+	void Discover(const FMatch& Game,int32 City);
+public:
+	const TArray<FIntPoint>& Links() const { return Fronts; }
+	const TArray<FIntPoint>& BuiltRoads() const { return Roads; }
+	bool Discovered(int32 City) const { return Components[City]>=0; }
+	void Initialize(int32 Count);
+	void Connect(FMatch& Game);
+	void Build(int32 From,int32 To);
+};
+
+class FExplorationState
+{
+	FExploration Territory;
+	TArray<FSite> Spots;
+public:
+	const FExploration& Map() const { return Territory; }
+	const TArray<FSite>& Camps() const { return Spots; }
+	void SeedSites(const TArray<FVector2D>& Sites,FRandomStream& Random);
+	void Explore(const FMatch& Game);
+	void RevealTown(FVector2D At) { Territory.Reveal(At,910); }
+	void RevealSites();
+	void Mark(int32 Index) { Spots[Index].Known=true; }
+	void Take(int32 Index) { Spots[Index].Taken=true; }
+	void Drop(int32 Index,int32 Count) { Spots[Index].LostGear+=Count; }
+	int32 Recover(int32 Index) { return std::exchange(Spots[Index].LostGear,0); }
+};
+
+class FInvasionState
+{
+	struct FEnemyLine
+	{
+		int32 From, To;
+		static constexpr float Period = 3.6f;
+		float Delay = Period, Interval = Period;
+		int32 Remaining = 0, WaveNumber = 0;
+		ERaidKind Kind = ERaidKind::Infantry;
+	};
+	TArray<FEnemyLine> EnemyLines;
+	TArray<FRaid> Raids;
+	TSet<int32> Scouted;
+	int32 WaveLoss = 0;
+	bool bWatch = false, bFrontsChanged = true;
+	void RebuildWave(FMatch& Game);
+	void Invade(FMatch& Game);
+public:
+	void PlanWave(FMatch& Game);
+	void FrontChanged() { bFrontsChanged=true; }
+	void OnConquest(int32 City,bool Friendly);
+	void Reinforce(FMatch& Game,float Seconds);
+	void ScoutWave(FMatch& Game);
+	bool EstablishWatch(FMatch& Game);
+	bool HasWatch() const { return bWatch; }
+	int32 Disrupted() const { return WaveLoss; }
+	TOptional<FRaid> MainReport(const FMatch& Game) const;
+	int32 Assembly(int32 City) const;
+};
+
 class ENTIREWORLD_API FMatch
 {
 	friend class FCampaignEngine;
 	friend class FSession;
+	friend class FCommand;
+	friend class FCityState;
+	friend class FBattleState;
+	friend class FHeroState;
+	friend class FTerritoryState;
+	friend class FInvasionState;
 	FMatch() = default;
 	bool Start(UEWRunStateSubsystem* Owner, const TArray<FVector2D>& Places,
 		const TArray<FVector2D>& Sites, int32 Seed);
-	void Advance(float Seconds);
-	bool Dispatch(int32 Index,int32 Troops);
-	FExploration Territory;
-	void Explore();
+	void Step(float Seconds);
+	bool Spend(EOrder Action,int32 School=-1);
 public:
-	const FExploration& Map() const { return Territory; }
+	const FExploration& Map() const { return Exploration.Map(); }
 	bool Visible(const FColumn& Group) const;
-	const TArray<FCity>& Towns() const { return Cities; }
-	const TArray<FImpact>& Hits() const { return Impacts; }
+	const TArray<FCity>& Towns() const { return City.Towns(); }
+	const TArray<FImpact>& Hits() const { return Battle.Hits(); }
 	int32 StrikeDamage(const FColumn& Group) const;
 	int32 CounterDamage(int32 Town) const;
-	const TArray<FColumn>& Marches() const { return Columns; }
-	const TArray<FSite>& Camps() const { return Spots; }
-	const TArray<FIntPoint>& Links() const { return Fronts; }
-	const TArray<FIntPoint>& BuiltRoads() const { return Roads; }
+	const TArray<FColumn>& Marches() const { return Army.Marches(); }
+	const TArray<FSite>& Camps() const { return Exploration.Camps(); }
+	const TArray<FIntPoint>& Links() const { return Land.Links(); }
+	const TArray<FIntPoint>& BuiltRoads() const { return Land.BuiltRoads(); }
 	static constexpr double Reach = 5300;
 	static constexpr double HeroOffset = 720;
-	const FHero& Leader() const { return Hero; }
+	const FHero& Leader() const { return Champion.Leader(); }
 	EPhase Phase() const { return State; }
 	int32 Chosen() const { return Selected; }
 	int32 Speed() const { return Rate; }
@@ -134,10 +265,10 @@ public:
 	int32 Stock(int32 Kind = -1) const;
 	int32 Wave() const;
 	int32 Target() const;
-	bool HasWatch() const { return bWatch; }
-	int32 Disrupted() const { return WaveLoss; }
-	TOptional<FRaid> MainReport() const;
-	int32 Assembly(int32 City) const;
+	bool HasWatch() const { return Invasion.HasWatch(); }
+	int32 Disrupted() const { return Invasion.Disrupted(); }
+	TOptional<FRaid> MainReport() const { return Invasion.MainReport(*this); }
+	int32 Assembly(int32 Index) const { return Invasion.Assembly(Index); }
 	static FString UnitName(ERaidKind Kind);
 	int32 Incoming() const;
 	float UntilWave() const;
@@ -163,53 +294,20 @@ public:
 	static constexpr int32 MaxRetinue = 12;
 private:
 	TWeakObjectPtr<UEWRunStateSubsystem> Run;
-	TArray<FCity> Cities;
-	TArray<FColumn> Columns;
-	TArray<FImpact> Impacts;
-	TArray<FIntPoint> Fronts, Roads;
-	TArray<int32> Components;
-	TArray<double> Unrolled;
-	void Discover(int32 City);
-	TArray<FSite> Spots;
-	FHero Hero;
+	FCityState City;
+	FArmyState Army;
+	FBattleState Battle;
+	FHeroState Champion;
+	FTerritoryState Land;
+	FExplorationState Exploration;
+	FInvasionState Invasion;
 	FRandomStream Random;
 	EPhase State = EPhase::Ready;
-	int32 Selected = 0, Rate = 1, NextId = 1, Event = 0;
+	int32 Selected = 0, Rate = 1, Event = 0;
 	float Elapsed = 0, IncomeTime = 0;
 	FString Message;
 	bool bError = false;
 	bool Tell(FString Text, bool Failed = false);
-	bool Buy(EOrder Action, int32 School);
-	void Launch(int32 From, int32 To, int32 Count, bool Friendly);
-	void Capture(FColumn& Group);
-	void ResolveRoads(float Seconds);
-	void StepHero(float Seconds);
-	struct FEnemyLine
-	{
-		int32 From, To;
-		static constexpr float Period = 3.6f;
-		float Delay = Period, Interval = Period;
-		int32 Remaining = 0, WaveNumber = 0;
-		ERaidKind Kind = ERaidKind::Infantry;
-	};
-	TArray<FEnemyLine> EnemyLines;
-	void Reinforce(float Seconds);
-	TArray<FRaid> Raids;
-	TSet<int32> Scouted;
-	int32 WaveLoss = 0;
-	bool bWatch = false, bFrontsChanged = true;
-	bool SetRepeat(int32 To,int32 Count);
-	bool ClearRepeat();
-	void Send(int32 From,int32 To,int32 Count);
-	void SendReady(int32 From);
-	void Recruit(int32 From);
-	void PlanWave();
-	void RebuildWave();
-	void ScoutWave();
-	void OnConquest(int32 City);
-	void Invade();
-	void Step(float Seconds);
-	void Fall();
 };
 
 class ENTIREWORLD_API FSession

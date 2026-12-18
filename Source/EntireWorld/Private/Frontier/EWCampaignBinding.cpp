@@ -6,33 +6,63 @@ namespace EW::Frontier
 {
 using namespace ga_Frontier;
 
-class FCampaignEngine final : public Engine_Campaign
+static OrderResult Result(bool Ok) { return OrderResult(OrderResult::Arg_accepted{Ok}); }
+
+static Batch Pack(FTransfer Group)
 {
+	return Batch(Batch::Arg_source{CityIndex::parse(Group.From)},Batch::Arg_target{CityIndex::parse(Group.To)},
+		Batch::Arg_troops{Group.Count},Batch::Arg_wounds{Group.Wounds});
+}
+
+static FTransfer Unpack(const Batch& Group)
+{
+	return {int32(Group.source.value()),int32(Group.target.value()),Group.troops,Group.wounds};
+}
+
+class FCommand
+{
+protected:
 	FMatch& Match;
+	explicit FCommand(FMatch& Game) : Match(Game) {}
+	bool Active() const
+	{
+		return Match.Run.IsValid() && !Match.Towns().IsEmpty() && Match.State!=EPhase::Won && Match.State!=EPhase::Lost;
+	}
+	bool CanPlay()
+	{
+		if (!Active()) return false;
+		if (Match.State==EPhase::Paused) return Refuse(TEXT("일시정지를 해제하세요"));
+		return true;
+	}
+	bool Refuse(const TCHAR* Message) { return Match.Tell(Message,true); }
+	template<class Action>
+	OrderResult Play(Action Apply)
+	{
+		if (!CanPlay() || !Apply()) return Result(false);
+		Match.State = EPhase::Playing;
+		return Result(true);
+	}
+};
+
+template<class State>
+class TCommand : public FCommand
+{
+protected:
+	State& Data;
+public:
+	TCommand(FMatch& Game,State& Domain) : FCommand(Game),Data(Domain) {}
+};
+
+class FCampaignEngine final : public Engine_Campaign, public FCommand
+{
 	TWeakObjectPtr<UEWRunStateSubsystem> Owner;
 	const TArray<FVector2D> Places;
 	const TArray<FVector2D> Sites;
 
-	static OrderResult Result(bool Ok) { return OrderResult(OrderResult::Arg_accepted{Ok}); }
-	bool Active() const
-	{
-		return Owner.IsValid() && !Match.Cities.IsEmpty() && Match.State!=EPhase::Won && Match.State!=EPhase::Lost;
-	}
-
-	template<class Action>
-	OrderResult Play(Action Apply)
-	{
-		if (!Active()) return Result(false);
-		if (Match.State==EPhase::Paused) return Result(Match.Tell(TEXT("일시정지를 해제하세요"),true));
-		if (!Apply()) return Result(false);
-		Match.State = EPhase::Playing;
-		return Result(true);
-	}
-
 public:
 	FCampaignEngine(FMatch& InMatch, UEWRunStateSubsystem* Run, const TArray<FVector2D>& Towns,
 		const TArray<FVector2D>& Camps)
-		: Match(InMatch), Owner(Run), Places(Towns), Sites(Camps) {}
+		: FCommand(InMatch), Owner(Run), Places(Towns), Sites(Camps) {}
 
 	OrderResult Initialize(const Seed& Input) override
 	{
@@ -45,39 +75,16 @@ public:
 			CampaignState::Arg_selected{CityIndex::parse(Match.Selected)},
 			CampaignState::Arg_attack{Match.Incoming()},CampaignState::Arg_income{Match.Income()},
 			CampaignState::Arg_time{Seconds::parse(Match.Elapsed)},
-			CampaignState::Arg_garrison{Match.Cities[Match.Selected].Guard},
-			CampaignState::Arg_batch{Match.Cities[Match.Selected].Repeat.IsSet() ? Match.Cities[Match.Selected].Repeat->Count : 0},
+			CampaignState::Arg_garrison{Match.Towns()[Match.Selected].Guard},
+			CampaignState::Arg_batch{Match.Towns()[Match.Selected].Repeat.IsSet() ? Match.Towns()[Match.Selected].Repeat->Count : 0},
 			CampaignState::Arg_watch{Match.HasWatch()});
 	}
 
-	WaveInfo Forecast() const override
+	OrderResult Advance(const Frame& Input) override
 	{
-		const auto Report = Match.MainReport();
-		return WaveInfo(WaveInfo::Arg_wave{Match.Wave()}, WaveInfo::Arg_remaining{Seconds::parse(Match.UntilWave())},
-			WaveInfo::Arg_total{Match.Incoming()}, WaveInfo::Arg_disrupted{Match.Disrupted()}, WaveInfo::Arg_watch{Match.HasWatch()},
-			WaveInfo::Arg_origin{Report.IsSet() ? Report->From : INDEX_NONE}, WaveInfo::Arg_target{Report.IsSet() ? Report->To : INDEX_NONE},
-			WaveInfo::Arg_troops{Report.IsSet() ? Report->Troops : 0}, WaveInfo::Arg_kind{int32(Report.IsSet() ? Report->Kind : ERaidKind::Unknown)});
-	}
-
-	MapAnchor Home() const override
-	{
-		return MapAnchor(MapAnchor::Arg_longitude{Coordinate::parse(Match.Towns()[0].At.X)});
-	}
-
-	CitySummary Garrison() const override
-	{
-		const int City = Match.Chosen();
-		int Moving = 0, Halted = 0;
-		for (const auto& G : Match.Marches())
-			if (G.Friendly && G.From==City) (G.Halted ? Halted : Moving) += G.Troops;
-		return CitySummary(CitySummary::Arg_city{CityIndex::parse(City)}, CitySummary::Arg_guard{Match.Towns()[City].Guard},
-			CitySummary::Arg_moving{Moving}, CitySummary::Arg_halted{Halted});
-	}
-
-	CampaignState Advance(const Frame& Input) override
-	{
-		Match.Advance(static_cast<float>(Input.delta.value()));
-		return Inspect();
+		if (!Active() || Match.Phase()!=EPhase::Playing) return Result(false);
+		Match.Step(float(Input.delta.value()));
+		return Result(true);
 	}
 
 	OrderResult ChangeSpeed(const SpeedChoice& Input) override
@@ -92,50 +99,213 @@ public:
 	OrderResult SelectCity(const CityTarget& Input) override
 	{
 		const int32 Index = static_cast<int32>(Input.index.value());
-		if (!Active() || !Match.Cities[Index].Friendly) return Result(false);
+		if (!Active() || !Match.Towns()[Index].Friendly) return Result(false);
 		Match.Selected = Index;
 		return Result(true);
 	}
 
-	RouteDecision SetRoute(const MarchOrder& Input) override
+};
+
+class FCityEngine final : public Engine_City, public TCommand<FCityState>
+{
+public:
+	using TCommand::TCommand;
+	CitySummary Garrison() const override
 	{
-		const auto ResultCode = Play([&]{ return Match.Dispatch(static_cast<int32>(Input.index.value()),static_cast<int32>(Input.troops.value())); });
-		if (ResultCode.accepted) return Case_RouteDecision_Routed{};
-		return Case_RouteDecision_Refused{};
+		const int City = Match.Chosen();
+		int Moving = 0, Halted = 0;
+		for (const auto& G : Match.Marches())
+			if (G.Friendly && G.From==City) (G.Halted ? Halted : Moving) += G.Troops;
+		return CitySummary(CitySummary::Arg_city{CityIndex::parse(City)}, CitySummary::Arg_guard{Match.Towns()[City].Guard},
+			CitySummary::Arg_moving{Moving}, CitySummary::Arg_halted{Halted});
 	}
 
-	OrderResult SetMarchHalt(const MarchControl& Input) override
+	OrderResult Muster(const Frame& Input) override
 	{
-		return Play([&] {
-			auto* Column = Match.Columns.FindByPredicate([&](const FColumn& G){ return G.Id==Input.id && G.Friendly; });
-			if (!Column || Column->Halted==Input.halted) return false;
-			Column->Halted = Input.halted;
-			return true;
-		});
+		Data.Muster(Match,float(Input.delta.value()));
+		return Result(true);
 	}
 
-	OrderResult Travel(const Destination& Input) override
+	Batch Reserve(const MarchOrder& Input) override
 	{
-		return Play([&] {
-			auto& Hero = Match.Hero;
-			if (Hero.Busy()) return Match.Tell(TEXT("영웅이 전투 또는 회복 중입니다"),true);
-			Hero.Goal = FGlobe::Canonical({Input.x.value(),Input.y.value()});
-			return true;
-		});
+		const int32 From=Match.Chosen(), To=int32(Input.index.value());
+		if (!CanPlay()) return Pack({From,To,0,0});
+		const auto Group=Data.Reserve(From,To,int32(Input.troops.value()));
+		if (!Group.Count) Refuse(TEXT("주둔 병력 수를 확인하세요"));
+		return Pack(Group);
 	}
 
-	OrderResult SetRepeat(const MarchOrder& Input) override
+	OrderResult Restore(const Batch& Input) override
 	{
-		return Play([&]{ return Match.SetRepeat(int32(Input.index.value()),int32(Input.troops.value())); });
+		Data.Restore(Unpack(Input));
+		return Result(true);
 	}
-	OrderResult ClearRepeat() override { return Play([&]{ return Match.ClearRepeat(); }); }
-	OrderResult EstablishWatch() override { return Play([&]{ return Match.Buy(EOrder::Watch,-1); }); }
-	OrderResult IncreasePopulation() override { return Play([&]{ return Match.Buy(EOrder::Grow,-1); }); }
-	OrderResult Fortify() override { return Play([&]{ return Match.Buy(EOrder::Wall,-1); }); }
-	OrderResult Recruit() override { return Play([&]{ return Match.Buy(EOrder::Train,-1); }); }
+
+	RepeatResult SetRepeat(const MarchOrder& Input) override
+	{
+		const int32 From=Match.Chosen();
+		const auto Order=Play([&]{ return Data.SetRepeat(Match,int32(Input.index.value()),int32(Input.troops.value())); });
+		const auto Group=Order.accepted ? Data.SendReady(Match,From) : FTransfer{From,From,0,0};
+		return RepeatResult(RepeatResult::Arg_accepted{Order.accepted},RepeatResult::Arg_release{Pack(Group)});
+	}
+	OrderResult ClearRepeat() override { return Play([&]{ return Data.ClearRepeat(Match.Chosen()); }); }
+	OrderResult IncreasePopulation() override { return Play([&]{ return Data.Upgrade(Match,EOrder::Grow,-1); }); }
+	OrderResult Fortify() override { return Play([&]{ return Data.Upgrade(Match,EOrder::Wall,-1); }); }
 	OrderResult Adopt(const SchoolChoice& Input) override
 	{
-		return Play([&]{ return Match.Buy(EOrder::School,static_cast<int32>(Input.school.value())); });
+		return Play([&]{ return Data.Upgrade(Match,EOrder::School,int32(Input.school.value())); });
+	}
+};
+
+class FArmyEngine final : public Engine_Army, public TCommand<FArmyState>
+{
+public:
+	using TCommand::TCommand;
+	OrderResult Form(const Batch& Input) override
+	{
+		Data.Launch(Match,Unpack(Input),true);
+		return Result(true);
+	}
+	RouteDecision SetRoute(const Batch& Input) override
+	{
+		const auto Group = Unpack(Input);
+		const auto Order = Play([&] {
+			if (!Match.CanRoute(Group.From,Group.To)) return Refuse(TEXT("출정 가능한 방향을 선택하세요"));
+			return Form(Input).accepted;
+		});
+		if (Order.accepted) return Case_RouteDecision_Routed{};
+		return Case_RouteDecision_Refused{};
+	}
+	OrderResult SetMarchHalt(const MarchControl& Input) override
+	{
+		return Play([&]{ return Data.Halt(Input.id,Input.halted); });
+	}
+	OrderResult Move(const Frame& Input) override
+	{
+		Data.Move(Match,float(Input.delta.value()));
+		return Result(true);
+	}
+};
+
+class FCombatEngine final : public Engine_Combat, public TCommand<FBattleState>
+{
+public:
+	using TCommand::TCommand;
+	OrderResult Resolve(const Frame& Input) override
+	{
+		Data.ResolveRoads(Match,float(Input.delta.value()));
+		return Result(true);
+	}
+};
+
+class FHeroEngine final : public Engine_Hero, public TCommand<FHeroState>
+{
+public:
+	using TCommand::TCommand;
+	OrderResult Travel(const Destination& Input) override
+	{
+		return Play([&]{ return Data.Travel(Match,{Input.x.value(),Input.y.value()}); });
+	}
+	OrderResult Recruit() override { return Play([&]{ return Data.Recruit(Match); }); }
+	OrderResult StepHero(const Frame& Input) override
+	{
+		Data.StepHero(Match,float(Input.delta.value()));
+		return Result(true);
+	}
+};
+
+class FTerritoryEngine final : public Engine_Territory, public TCommand<FTerritoryState>
+{
+public:
+	using TCommand::TCommand;
+	MapAnchor Home() const override
+	{
+		return MapAnchor(MapAnchor::Arg_longitude{Coordinate::parse(Match.Towns()[0].At.X)});
+	}
+
+	OrderResult Connect() override
+	{
+		Data.Connect(Match);
+		return Result(true);
+	}
+};
+
+class FExplorationEngine final : public Engine_Exploration, public TCommand<FExplorationState>
+{
+public:
+	using TCommand::TCommand;
+	OrderResult Explore() override
+	{
+		Data.Explore(Match);
+		return Result(true);
+	}
+};
+
+class FInvasionEngine final : public Engine_Invasion, public TCommand<FInvasionState>
+{
+public:
+	using TCommand::TCommand;
+	WaveInfo Forecast() const override
+	{
+		const auto Report = Match.MainReport();
+		return WaveInfo(WaveInfo::Arg_wave{Match.Wave()}, WaveInfo::Arg_remaining{Seconds::parse(Match.UntilWave())},
+			WaveInfo::Arg_total{Match.Incoming()}, WaveInfo::Arg_disrupted{Match.Disrupted()}, WaveInfo::Arg_watch{Match.HasWatch()},
+			WaveInfo::Arg_origin{Report.IsSet() ? Report->From : INDEX_NONE}, WaveInfo::Arg_target{Report.IsSet() ? Report->To : INDEX_NONE},
+			WaveInfo::Arg_troops{Report.IsSet() ? Report->Troops : 0}, WaveInfo::Arg_kind{int32(Report.IsSet() ? Report->Kind : ERaidKind::Unknown)});
+	}
+
+	OrderResult EstablishWatch() override { return Play([&]{ return Data.EstablishWatch(Match); }); }
+	OrderResult Reinforce(const Frame& Input) override
+	{
+		Data.Reinforce(Match,float(Input.delta.value()));
+		return Result(true);
+	}
+	OrderResult Scout() override
+	{
+		Data.ScoutWave(Match);
+		return Result(true);
+	}
+};
+
+struct FSimulate final : Handler_Simulate
+{
+	CampaignState run(const Frame& Input,const Deps_Simulate& Ops) override
+	{
+		if (Ops.Advance(Input).accepted)
+		{
+			Ops.StepHero(Input);
+			Ops.Muster(Input);
+			Ops.Reinforce(Input);
+			Ops.Move(Input);
+			Ops.Resolve(Input);
+			Ops.Explore();
+			Ops.Connect();
+			Ops.Scout();
+		}
+		return Ops.Inspect();
+	}
+};
+
+struct FDispatch final : Handler_Dispatch
+{
+	RouteDecision run(const MarchOrder& Input,const Deps_Dispatch& Ops) override
+	{
+		const auto Group=Ops.Reserve(Input);
+		if (!Group.troops) return Case_RouteDecision_Refused{};
+		const auto Decision=Ops.SetRoute(Group);
+		if (std::holds_alternative<Case_RouteDecision_Refused>(Decision))
+			Ops.Restore(Group);
+		return Decision;
+	}
+};
+
+struct FRepeat final : Handler_Repeat
+{
+	OrderResult run(const MarchOrder& Input,const Deps_Repeat& Ops) override
+	{
+		const auto Order=Ops.SetRepeat(Input);
+		if (Order.release.troops) return Ops.Form(Order.release);
+		return Result(Order.accepted);
 	}
 };
 
@@ -152,15 +322,23 @@ struct FSession::FBindings
 	Screen_EnemyCityPanel EnemyCityPanel = screen_EnemyCityPanel(Api);
 	Screen_HeroPanel HeroPanel = screen_HeroPanel(Api);
 	Screen_ArmyPanel ArmyPanel = screen_ArmyPanel(Api);
-	FBindings(std::shared_ptr<FCampaignEngine> Engine, std::function<void(const char*)> Observe)
-		: Api(ga_Frontier::bind({std::move(Engine)},std::move(Observe))) {}
+	FBindings(FMatch& Game,std::shared_ptr<FCampaignEngine> Engine, std::function<void(const char*)> Observe)
+		: Api(ga_Frontier::bind({std::move(Engine),
+			std::make_shared<FCityEngine>(Game,Game.City),
+			std::make_shared<FArmyEngine>(Game,Game.Army),
+			std::make_shared<FCombatEngine>(Game,Game.Battle),
+			std::make_shared<FHeroEngine>(Game,Game.Champion),
+			std::make_shared<FTerritoryEngine>(Game,Game.Land),
+			std::make_shared<FExplorationEngine>(Game,Game.Exploration),
+			std::make_shared<FInvasionEngine>(Game,Game.Invasion),
+			std::make_shared<FSimulate>(),std::make_shared<FDispatch>(),std::make_shared<FRepeat>()},std::move(Observe))) {}
 };
 
 bool FSession::Start(UEWRunStateSubsystem* Run, const TArray<FVector2D>& Places,
 	const TArray<FVector2D>& Sites, int32 RandomSeed,
 	std::function<void(const char*)> ObserveWrite)
 {
-	auto Candidate = MakeShared<FBindings>(std::make_shared<FCampaignEngine>(Match,Run,Places,Sites),std::move(ObserveWrite));
+	auto Candidate = MakeShared<FBindings>(Match,std::make_shared<FCampaignEngine>(Match,Run,Places,Sites),std::move(ObserveWrite));
 	if (!Candidate->Api.BeginMatch(Seed(Seed::Arg_value{RandomSeed})).accepted) return false;
 	Bindings = MoveTemp(Candidate);
 	return true;
@@ -173,8 +351,14 @@ bool FSession::Restart(int32 RandomSeed)
 
 void FSession::Advance(float Delta)
 {
-	if (Bindings && Match.Run.IsValid() && FMath::IsFinite(Delta) && Delta>0)
-		Bindings->Api.Simulate(Frame(Frame::Arg_delta{Seconds::parse(Delta)}));
+	if (!Bindings || !Match.Run.IsValid() || !FMath::IsFinite(Delta)) return;
+	double Left = Delta * double(Match.Speed());
+	while (Left>0 && Match.Phase()==EPhase::Playing)
+	{
+		const double Slice=FMath::Min(Left,0.05);
+		Bindings->Api.Simulate(Frame(Frame::Arg_delta{Seconds::parse(Slice)}));
+		Left -= Slice;
+	}
 }
 
 CampaignState FSession::Status() const

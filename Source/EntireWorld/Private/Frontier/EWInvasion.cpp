@@ -4,21 +4,22 @@
 namespace EW::Frontier
 {
 // EW: DP-MARCH
-void FMatch::PlanWave()
+void FInvasionState::PlanWave(FMatch& Game)
 {
 	WaveLoss=0;
 	Scouted.Reset();
 	Raids.Reset();
-	Run->SetWaveTimeRemaining(Random.FRandRange(28.f,40.f));
-	RebuildWave();
+	Game.Run->SetWaveTimeRemaining(Game.Random.FRandRange(28.f,40.f));
+	RebuildWave(Game);
 }
 
 // EW: DP-MARCH
-void FMatch::RebuildWave()
+void FInvasionState::RebuildWave(FMatch& Game)
 {
+	const auto& Cities=Game.Towns();
 	bFrontsChanged=false;
 	TArray<FIntPoint> Open;
-	for (const auto& Link : Fronts)
+	for (const auto& Link : Game.Links())
 	{
 		const bool A=Cities[Link.X].Friendly;
 		if (A!=Cities[Link.Y].Friendly) Open.Add(A ? FIntPoint(Link.Y,Link.X) : Link);
@@ -27,12 +28,12 @@ void FMatch::RebuildWave()
 	// This concealed approach grants neither a player route nor vision.
 	if (Open.IsEmpty())
 	{
-		double Best = Reach;
+		double Best = FMatch::Reach;
 		FIntPoint Nearest(INDEX_NONE,INDEX_NONE);
 		for (int I=0; I<Cities.Num(); ++I)
 			for (int J=0; J<Cities.Num(); ++J)
 			{
-				if (Cities[I].Friendly || !Cities[J].Friendly || (Components[I]>=0 && Components[J]>=0)) continue;
+				if (Cities[I].Friendly || !Cities[J].Friendly || (Game.Land.Discovered(I) && Game.Land.Discovered(J))) continue;
 				const double Distance = FGlobe::Distance(Cities[I].At,Cities[J].At);
 				if (Distance<=Best) { Best=Distance; Nearest={I,J}; }
 			}
@@ -51,35 +52,26 @@ void FMatch::RebuildWave()
 	if (!N) { Raids.Reset(); return; }
 	// Keep the reported main front stable until it closes. Discovery never resets the clock.
 	const int Previous = Raids.IsEmpty() ? INDEX_NONE : Open.IndexOfByKey(FIntPoint(Raids[0].From,Raids[0].To));
-	Open.Swap(0,Previous>=0 ? Previous : Random.RandRange(0,N-1));
+	Open.Swap(0,Previous>=0 ? Previous : Game.Random.RandRange(0,N-1));
 	Raids.Reset();
-	WaveLoss=FMath::Max(0,FMath::Min(WaveLoss,Incoming()+WaveLoss-N));
-	const int Total=Incoming();
+	WaveLoss=FMath::Max(0,FMath::Min(WaveLoss,Game.Incoming()+WaveLoss-N));
+	const int Total=Game.Incoming();
 	const int Main=N==1 ? Total : FMath::Clamp(FMath::RoundToInt(Total*.60),1,Total-N+1);
 	const int Rest=Total-Main;
 	for (int I=0; I<N; ++I)
 	{
 		const int Troops=I==0 ? Main : Rest/(N-1)+(I<=Rest%(N-1) ? 1 : 0);
 		const auto Edge=Open[I];
-		const auto Kind=Wave()==1 ? ERaidKind::Infantry : ERaidKind(1+(Wave()+Edge.X)%3);
+		const auto Kind=Game.Wave()==1 ? ERaidKind::Infantry : ERaidKind(1+(Game.Wave()+Edge.X)%3);
 		Raids.Add(FRaid{Edge.X,Edge.Y,Troops,Kind});
 	}
 }
 
 // EW: DP-MARCH
-void FMatch::OnConquest(int32 City)
+void FInvasionState::OnConquest(int32 City,bool Friendly)
 {
-	bFrontsChanged=true;
-	auto& C=Cities[City];
-	C.Repeat.Reset();
-	C.RecruitCredit = 0;
-	if (!C.Friendly)
-	{
-		// A supply order must not silently turn into an attack after the destination falls.
-		for (auto& Other : Cities)
-			if (Other.Repeat.IsSet() && Other.Repeat->Destination==City) Other.Repeat.Reset();
-		return;
-	}
+	FrontChanged();
+	if (!Friendly) return;
 	int Gathered=0;
 	for (const auto& Raid : Raids) if (Raid.From==City) Gathered+=Raid.Troops;
 	WaveLoss+=Gathered/2;
@@ -87,7 +79,7 @@ void FMatch::OnConquest(int32 City)
 }
 
 // EW: DP-MARCH
-void FMatch::Invade()
+void FInvasionState::Invade(FMatch& Game)
 {
 	if (Raids.IsEmpty()) return;
 	for (int I=0; I<Raids.Num(); ++I)
@@ -97,30 +89,28 @@ void FMatch::Invade()
 		check(Line && !Line->Remaining);
 		Line->Remaining = Raid.Troops;
 		Line->Kind = Raid.Kind;
-		Line->WaveNumber = Wave();
+		Line->WaveNumber = Game.Wave();
 		Line->Delay = 0;
 		// Complete the current wave within 16 seconds even on a single long-running front.
 		Line->Interval = FMath::Min(I==0 ? .75f : 1.25f,16.f/Raid.Troops);
 	}
-	Tell(FString::Printf(TEXT("제%d파  ·  %d개 전선  ·  총 %d명"),Wave(),Raids.Num(),Incoming()));
-	Run->AdvanceWaveIndex();
-	PlanWave();
+	Game.Tell(FString::Printf(TEXT("제%d파  ·  %d개 전선  ·  총 %d명"),Game.Wave(),Raids.Num(),Game.Incoming()));
+	Game.Run->AdvanceWaveIndex();
+	PlanWave(Game);
 }
 
 // EW: DP-MARCH
-void FMatch::Reinforce(float Seconds)
+void FInvasionState::Reinforce(FMatch& Game,float Seconds)
 {
+	if (Game.Run->ConsumeWaveTime(Seconds)) Invade(Game);
 	for (auto& Line : EnemyLines)
 	{
-		if (!Line.Remaining && !Adjacent(Line.From,Line.To)) continue;
+		if (!Line.Remaining && !Game.Adjacent(Line.From,Line.To)) continue;
 		Line.Delay -= Seconds;
 		while (Line.Delay<=0)
 		{
-			Launch(Line.From,Line.To,1,false);
-			auto& G = Columns.Last();
-			G.WaveNumber = Line.Remaining ? Line.WaveNumber : 0;
-			G.Kind = Line.Remaining ? Line.Kind : ERaidKind::Infantry;
-			if (G.Kind==ERaidKind::Raiders) G.Travel/=1.25f;
+			Game.Army.Launch(Game,{Line.From,Line.To,1,0},false,Line.Remaining ? Line.WaveNumber : 0,
+				Line.Remaining ? Line.Kind : ERaidKind::Infantry);
 			if (Line.Remaining) --Line.Remaining;
 			Line.Delay += Line.Remaining ? Line.Interval : FEnemyLine::Period;
 		}
@@ -128,16 +118,27 @@ void FMatch::Reinforce(float Seconds)
 }
 
 // EW: DP-FRONTIERINTEL
-void FMatch::ScoutWave()
+void FInvasionState::ScoutWave(FMatch& Game)
 {
+	if (Game.Phase()!=EPhase::Playing) return;
+	if (bFrontsChanged) RebuildWave(Game);
+	const auto& Hero=Game.Leader();
+	const auto& Cities=Game.Towns();
 	if (Hero.Recovery>0) return;
 	for (const auto& Raid : Raids)
-		if (!Scouted.Contains(Raid.From) && Territory.Known(Cities[Raid.From].At) &&
+		if (!Scouted.Contains(Raid.From) && Game.Map().Known(Cities[Raid.From].At) &&
 			FGlobe::Distance(Hero.At,Cities[Raid.From].At)<=1280.)
 			Scouted.Add(Raid.From);
 }
 
-int32 FMatch::Assembly(int32 City) const
+bool FInvasionState::EstablishWatch(FMatch& Game)
+{
+	if (bWatch || !Game.Spend(EOrder::Watch)) return false;
+	bWatch=true;
+	return true;
+}
+
+int32 FInvasionState::Assembly(int32 City) const
 {
 	if (!Scouted.Contains(City)) return INDEX_NONE;
 	int Total=0;
@@ -146,12 +147,13 @@ int32 FMatch::Assembly(int32 City) const
 }
 
 // EW: DP-FRONTIERINTEL
-TOptional<FRaid> FMatch::MainReport() const
+TOptional<FRaid> FInvasionState::MainReport(const FMatch& Game) const
 {
+	const auto& Cities=Game.Towns();
 	if (Raids.IsEmpty()) return {};
 	auto Result=Raids[0];
-	if (!Scouted.Contains(Result.From) && UntilWave()>(bWatch ? 20.f : 10.f)) return {};
-	if (!Territory.Known(Cities[Result.From].At)) Result.From=INDEX_NONE;
+	if (!Scouted.Contains(Result.From) && Game.UntilWave()>(bWatch ? 20.f : 10.f)) return {};
+	if (!Game.Map().Known(Cities[Result.From].At)) Result.From=INDEX_NONE;
 	if (!Cities.ContainsByPredicate([](const FCity& C){return C.Friendly && C.School==0;}))
 		Result.Kind=ERaidKind::Unknown;
 	return Result;

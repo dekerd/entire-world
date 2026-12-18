@@ -50,17 +50,27 @@ bool FEWFrontierTest::RunTest(const FString& Parameters)
 	auto Friendlies = [&] { return M.Marches().FilterByPredicate([](const FColumn& G){return G.Friendly;}); };
 	auto RouteState = [&] {
 		const auto& City = M.Towns()[M.Chosen()];
-		return FString::Printf(TEXT("%d,%d,%d,%d,%d,%d,%d"),M.Chosen(),M.Marches().IsEmpty() ? -1 : M.Marches()[0].To,City.Guard,
-			M.Marches().Num(),M.Stock(),M.Owned(),int32(M.Phase()));
+		return FString::Printf(TEXT("%d,%d,%d,%d,%d,%d,%d,%d,%d,%d"),M.Chosen(),M.Marches().IsEmpty() ? -1 : M.Marches()[0].To,City.Guard,
+			M.Marches().Num(),M.Stock(),M.Owned(),int32(M.Phase()),City.Wounds,
+			City.Repeat.IsSet() ? City.Repeat->Destination : INDEX_NONE,City.Repeat.IsSet() ? City.Repeat->Count : 0);
 	};
 	auto Dispatch = [&](const TCHAR* Case, int32 Target, int32 Count) {
 		Writes.Reset();
 		const FString Before = RouteState();
+		const int32 Guard=M.Towns()[M.Chosen()].Guard;
 		const bool Applied = Session.Dispatch(Target,Count);
 		const FString After = RouteState();
-		TestEqual(TEXT("Exactly one write attempt"), Writes.Num(), 1);
+		const FString Expected=Applied ? TEXT("Reserve,SetRoute") :
+			Count>Guard ? TEXT("Reserve") : TEXT("Reserve,SetRoute,Restore");
+		TestEqual(TEXT("Dispatch uses the expected owners"),FString::Join(Writes,TEXT(",")),Expected);
+		if (!Applied) TestEqual(TEXT("Refusal preserves garrison, wounds, orders and phase"),After,Before);
+		const bool Reserved=Writes.Contains(TEXT("SetRoute"));
+		const bool Restored=Writes.Contains(TEXT("Restore"));
+		FString Results=Reserved ? TEXT("+") : TEXT("-");
+		if (Reserved) Results+=Applied ? TEXT("+") : TEXT("-");
+		if (Restored) Results+=After==Before ? TEXT("+") : TEXT("-");
 		UE_LOG(LogTemp,Display,TEXT("EW_SCENARIO %s %s %s %s %s %s"), Case, Applied ? TEXT("Routed") : TEXT("Refused"),
-			*FString::Join(Writes,TEXT(",")), Applied ? TEXT("+") : TEXT("-"), *Before,*After);
+			*FString::Join(Writes,TEXT(",")), *Results, *Before,*After);
 		return Applied;
 	};
 	auto Reset = [&](){ return Session.Start(Run,Board->Places,Board->Sites,94,

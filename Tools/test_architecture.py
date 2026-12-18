@@ -21,13 +21,17 @@ class Design(unittest.TestCase):
 
     def test_runtime_dispatch(self):
         view = {"rows": [{"actions": ["Frontier.Dispatch"]}]}
-        a.attach_contracts(view, "[Frontier]\nFR Dispatch -> SetRoute(Campaign)",
-                           "Program Frontier\nFR [User MayWrite] via Dispatch(MarchOrder) -> RouteDecision uses SetRoute\n"
-                           "Screen Deployment.Route -> Dispatch")
+        a.attach_contracts(view, "[Frontier]\nFR Dispatch -> Reserve(City)\nFR Dispatch -> SetRoute(Army)\n"
+                           "FR Dispatch -> Restore(City)",
+                           "Program Frontier\nFR [User MayWrite] Handler Dispatch(MarchOrder) -> RouteDecision "
+                           "uses Reserve, SetRoute, Restore\nScreen Deployment.Route -> Dispatch")
         a.contract_sources(view, self.source)
-        self.assertEqual(view["rows"][0]["routes"], ["Deployment.Route → Frontier.Dispatch → SetRoute(Campaign)"])
-        self.assertEqual(view["rows"][0]["runtimeRefs"][0]["symbol"], "FCampaignEngine::SetRoute")
-        self.source["duplicate.cpp"] = "class Replica final : public Engine_Campaign {\n};"
+        self.assertEqual(view["rows"][0]["routes"], [
+            f"Deployment.Route → Frontier.Dispatch → {op}" for op in
+            ("Reserve(City)", "SetRoute(Army)", "Restore(City)")])
+        self.assertEqual([ref["symbol"] for ref in view["rows"][0]["runtimeRefs"]],
+                         ["FCityEngine::Reserve", "FArmyEngine::SetRoute", "FCityEngine::Restore"])
+        self.source["duplicate.cpp"] = "class Replica final : public Engine_Army {\n};"
         with self.assertRaisesRegex(ValueError, "multiple runtime implementations"):
             a.contract_sources(view, self.source)
 

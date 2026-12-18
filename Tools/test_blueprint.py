@@ -44,6 +44,15 @@ class Blueprint(unittest.TestCase):
     def test_route_requires_refusal_case(self):
         self.reject("frontier.rs", "Routed; Refused;", "Routed; Refused; Unknown;", "MISSING_CASE")
 
+    def test_army_requires_owner(self):
+        self.reject("frontier.rs", "Army [owns ArmyState]", "Army", "STATE_ACCESS")
+
+    def test_city_requires_owner(self):
+        self.reject("frontier.rs", "City [owns CityState]", "City", "STATE_ACCESS")
+
+    def test_combat_requires_owner(self):
+        self.reject("frontier.rs", "Combat [owns BattleState]", "Combat", "STATE_ACCESS")
+
     def test_clock_requires_owner(self):
         self.reject("run.rs", "WaveClock [owns WaveState]", "WaveClock", "STATE_ACCESS")
 

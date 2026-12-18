@@ -24,44 +24,86 @@ pub fn campaign() -> Blueprint {
             WaveInfo { wave:I32, remaining:Seconds, total:I32, disrupted:I32, watch:Bool, origin:I32, target:I32, troops:I32, kind:I32 }
             MapAnchor { longitude:Coordinate }
             CitySummary { city:CityIndex, guard:I32, moving:I32, halted:I32 }
+            Batch { source:CityIndex, target:CityIndex, troops:I32, wounds:I32 }
+            Town { at:Destination, friendly:Bool, guard:I32, wounds:I32, health:I32, population:I32, fort:I32, school:I32, production:Seconds, credit:Seconds, volley:Seconds, besieged:Bool, repeatTarget:I32, repeatCount:I32 }
+            CityState { towns:List(Town,7) }
+            Column { id:I32, group:Batch, friendly:Bool, school:I32, progress:Seconds, travel:Seconds, halted:Bool, initial:I32, combat:I32, swing:Seconds, wave:I32, kind:I32 }
+            ArmyState { columns:List(Column,2147483647), nextId:I32 }
+            Impact { origin:Destination, at:Destination, damage:I32, friendly:Bool, age:Seconds }
+            BattleState { impacts:List(Impact,2147483647) }
+            HeroState { at:Destination, goal:Destination, retinue:I32, xp:I32, gear:I32, fighting:I32, battle:Seconds, recovery:Seconds, duel:I32, wounds:I32, swing:Seconds }
+            Edge { origin:CityIndex, target:CityIndex }
+            TerritoryState { fronts:List(Edge,21), roads:List(Edge,21), components:List(I32,7), unrolled:List(Coordinate,7) }
+            Site { at:Destination, resource:I32, danger:I32, known:Bool, taken:Bool, lostGear:I32 }
+            ExplorationState { sites:List(Site,2147483647), clarity:List(I32,2147483647), revision:I32 }
+            Raid { route:Edge, troops:I32, kind:I32 }
+            Line { route:Edge, delay:Seconds, interval:Seconds, remaining:I32, wave:I32, kind:I32 }
+            InvasionState { lines:List(Line,42), raids:List(Raid,21), scouted:List(CityIndex,7), disrupted:I32, watch:Bool, dirty:Bool }
+            SessionState { phase:I32, selected:CityIndex, speed:Pace, time:Seconds, incomeTime:Seconds, seed:I32 }
+            RepeatResult { accepted:Bool, release:Batch }
             CampaignState { occupied:I32, selected:CityIndex, attack:I32, income:I32, time:Seconds, garrison:I32, batch:I32, watch:Bool }
         }
         engines {
-            Campaign [owns CampaignState] {
+            Campaign [owns SessionState] {
                 Initialize(Seed)->OrderResult [Write];
-                Advance(Frame)->CampaignState [Write];
+                Advance(Frame)->OrderResult [Write];
                 Inspect()->CampaignState [Read];
-                Forecast()->WaveInfo [Read];
-                Home()->MapAnchor [Read];
-                Garrison()->CitySummary [Read];
                 SelectCity(CityTarget)->OrderResult [Write];
-                SetRoute(MarchOrder)->RouteDecision [Write];
-                SetMarchHalt(MarchControl)->OrderResult [Write];
+                ChangeSpeed(SpeedChoice)->OrderResult [Write];
+            }
+            City [owns CityState] {
+                Garrison()->CitySummary [Read];
+                Muster(Frame)->OrderResult [Write];
+                Reserve(MarchOrder)->Batch [Write];
+                Restore(Batch)->OrderResult [Write];
                 IncreasePopulation()->OrderResult [Write];
                 Fortify()->OrderResult [Write];
-                SetRepeat(MarchOrder)->OrderResult [Write];
+                SetRepeat(MarchOrder)->RepeatResult [Write];
                 ClearRepeat()->OrderResult [Write];
-                EstablishWatch()->OrderResult [Write];
-                Recruit()->OrderResult [Write];
                 Adopt(SchoolChoice)->OrderResult [Write];
+            }
+            Army [owns ArmyState] {
+                Form(Batch)->OrderResult [Write];
+                SetRoute(Batch)->RouteDecision [Write];
+                SetMarchHalt(MarchControl)->OrderResult [Write];
+                Move(Frame)->OrderResult [Write];
+            }
+            Combat [owns BattleState] {
+                Resolve(Frame)->OrderResult [Write];
+            }
+            Hero [owns HeroState] {
+                Recruit()->OrderResult [Write];
                 Travel(Destination)->OrderResult [Write];
-                ChangeSpeed(SpeedChoice)->OrderResult [Write];
+                StepHero(Frame)->OrderResult [Write];
+            }
+            Territory [owns TerritoryState] {
+                Home()->MapAnchor [Read];
+                Connect()->OrderResult [Write];
+            }
+            Exploration [owns ExplorationState] {
+                Explore()->OrderResult [Write];
+            }
+            Invasion [owns InvasionState] {
+                Forecast()->WaveInfo [Read];
+                EstablishWatch()->OrderResult [Write];
+                Reinforce(Frame)->OrderResult [Write];
+                Scout()->OrderResult [Write];
             }
         }
         requirements {
             BeginMatch [Lifecycle MayWrite] via Initialize;
             RestartMatch [User MayWrite] via Initialize;
-            Simulate [Tick MayWrite] via Advance;
+            Simulate [Tick MayWrite] using (Frame,CampaignState,[Advance,StepHero,Muster,Reinforce,Move,Resolve,Explore,Connect,Scout,Inspect]);
             Observe [User ReadOnly] via Inspect;
             ReadWave [User ReadOnly] via Forecast;
             LocateHome [User ReadOnly] via Home;
             ReadGarrison [User ReadOnly] via Garrison;
             Pick [User MayWrite] via SelectCity;
-            Dispatch [User MayWrite] via SetRoute;
+            Dispatch [User MayWrite] using (MarchOrder,RouteDecision,[Reserve,SetRoute,Restore]);
             Hold [User MayWrite] via SetMarchHalt;
             Grow [User MayWrite] via IncreasePopulation;
             Wall [User MayWrite] via Fortify;
-            Repeat [User MayWrite] via SetRepeat;
+            Repeat [User MayWrite] using (MarchOrder,OrderResult,[SetRepeat,Form]);
             StopRepeat [User MayWrite] via ClearRepeat;
             Recon [User MayWrite] via EstablishWatch;
             Train [User MayWrite] via Recruit;
@@ -74,7 +116,7 @@ pub fn campaign() -> Blueprint {
             Display [ReadWave, LocateHome, ReadGarrison];
             Front [Pick, Dispatch, Hold, Repeat, StopRepeat, Recon];
             Growth [Grow, Wall, ChooseSchool];
-            Hero [Train, MoveHero];
+            Leadership [Train, MoveHero];
         }
         screens {
             ResourceBar {
