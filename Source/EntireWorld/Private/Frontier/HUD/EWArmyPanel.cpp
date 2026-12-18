@@ -4,11 +4,12 @@
 #include "Engine/Texture2D.h"
 
 using namespace EW::Frontier;
-using namespace EW::Frontier::HUD;
+using EW::Frontier::HUD::FArmyPanel;
 
 // EW: DP-HUD-ARMY
 void AEWFrontierHUD::ColumnPanel(float X, float W,const FArmyPanel& View)
 {
+	using namespace EW::Frontier::HUD;
 	const auto& G=View.Group;
 	const bool Known=View.SourceKnown;
 	const bool Scouting=!View.Target;

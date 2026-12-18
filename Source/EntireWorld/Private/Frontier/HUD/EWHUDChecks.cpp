@@ -9,11 +9,11 @@
 #include "EW/Run/EWRunStateSubsystem.h"
 
 using namespace EW::Frontier;
-using namespace EW::Frontier::HUD;
 
 #if !UE_BUILD_SHIPPING
 void AEWFrontierHUD::RunInputChecks()
 {
+	using namespace EW::Frontier::HUD;
 	if (FParse::Param(FCommandLine::Get(),TEXT("EWSolenheimOrders")))
 	{
 		if (GetWorld()->GetTimeSeconds()<5.f) return;

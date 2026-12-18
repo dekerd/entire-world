@@ -3,10 +3,11 @@
 #include "EWHUDViews.h"
 
 using namespace EW::Frontier;
-using namespace EW::Frontier::HUD;
+using EW::Frontier::HUD::FHeroPanel;
 
 void AEWFrontierHUD::HeroCard(const FHero& Hero,bool Selected,bool Multi)
 {
+	using namespace EW::Frontier::HUD;
 	const float Y=139+Hero.Id*97;
 	Chrome.Emplace(FVector2D(10,Y-41),FVector2D(192,Y+41));
 	const bool Hover=Hit(10,Y-41,182,82,Multi ? EOrder::Lead : EOrder::InspectHero,Multi ? Hero.Id : -1,{});
@@ -25,6 +26,7 @@ void AEWFrontierHUD::HeroCard(const FHero& Hero,bool Selected,bool Multi)
 // EW: DP-HUD-HERO
 void AEWFrontierHUD::HeroPanel(float X,float W,const FHeroPanel& View)
 {
+	using namespace EW::Frontier::HUD;
 	const auto& H=View.Hero;
 	const bool Moving=!H.At.Equals(H.Goal,1.);
 	const FString State=H.Recovery>0 ? TEXT("회복 중") : H.Busy() ? TEXT("교전 중") : Moving ? TEXT("이동 중") : TEXT("대기 중");

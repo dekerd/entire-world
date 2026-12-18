@@ -5,10 +5,10 @@
 #include "Sound/SoundBase.h"
 
 using namespace EW::Frontier;
-using namespace EW::Frontier::HUD;
 
 bool AEWFrontierHUD::BeginMapPress(FVector2D Pixel)
 {
+	using namespace EW::Frontier::HUD;
 	if (!Board.IsValid() || bHelp || Board->Session.View().Encounter().Active() || Ended(Board->Session.View().Phase())) return false;
 	const FVector2D P=(Pixel-FVector2D(Left,Top))/Scale;
 	if (P.X<0 || P.X>1600 || P.Y<0 || P.Y>900 || MiniBounds.IsInsideOrOn(P) ||
@@ -27,6 +27,7 @@ void AEWFrontierHUD::CancelMapPress()
 
 void AEWFrontierHUD::TrackMapPress(FVector2D Pixel,bool Released)
 {
+	using namespace EW::Frontier::HUD;
 	if (!PressPixel.IsSet()) return;
 	if (!Board.IsValid() || bHelp || Board->Session.View().Encounter().Active() || Ended(Board->Session.View().Phase()))
 	{
@@ -73,6 +74,7 @@ const FColumn* AEWFrontierHUD::SelectedColumn() const
 
 void AEWFrontierHUD::BattleCommand(FKey Key,TOptional<FVector2D> Pointer)
 {
+	using namespace EW::Frontier::HUD;
 	auto& Session=Board->Session;
 	const auto& Arena=Session.View().Encounter();
 	EOrder Action=EOrder::Close;
@@ -127,6 +129,7 @@ void AEWFrontierHUD::BattleCommand(FKey Key,TOptional<FVector2D> Pointer)
 
 void AEWFrontierHUD::Command(FKey Key, TOptional<FVector2D> Pointer)
 {
+	using namespace EW::Frontier::HUD;
 	if (!Board.IsValid() || Board->Session.View().Towns().IsEmpty()) return;
 	auto& M = Board->Session.View();
 	if (M.Encounter().Active()) { BattleCommand(Key,Pointer); return; }
@@ -227,6 +230,7 @@ void AEWFrontierHUD::Command(FKey Key, TOptional<FVector2D> Pointer)
 
 void AEWFrontierHUD::ExecuteOrder(EOrder Action,int32 Index,FVector2D Point)
 {
+	using namespace EW::Frontier::HUD;
 	const auto& M=Board->Session.View();
 	if (Action == EOrder::Help)
 	{

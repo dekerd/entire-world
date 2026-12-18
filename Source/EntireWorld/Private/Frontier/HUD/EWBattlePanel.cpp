@@ -4,11 +4,12 @@
 #include "Engine/Texture2D.h"
 
 using namespace EW::Frontier;
-using namespace EW::Frontier::HUD;
+using EW::Frontier::HUD::FBattlePanel;
 
 // EW: DP-HUD-BATTLE
 void AEWFrontierHUD::BattlePanel(const FBattlePanel& View)
 {
+	using namespace EW::Frontier::HUD;
 	const auto& A=View.Arena;
 	const bool Prep=A.Stage==EStage::Formation, Live=A.Stage==EStage::Live;
 	Rect(-Left/Scale,-Top/Scale,1600+2*Left/Scale,900+2*Top/Scale,Dark);

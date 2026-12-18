@@ -9,7 +9,6 @@
 #include "Styling/CoreStyle.h"
 
 using namespace EW::Frontier;
-using namespace EW::Frontier::HUD;
 
 FVector2D AEWFrontierHUD::Screen(FVector2D Point)
 {
@@ -91,6 +90,7 @@ void AEWFrontierHUD::Fade(float X,float Y,float W,float H,FLinearColor Start,FLi
 
 void AEWFrontierHUD::Sheet(float X,float Y,float W,float H,FLinearColor Accent)
 {
+	using namespace EW::Frontier::HUD;
 	Rect(X-3,Y-3,W+6,H+6,Ink(0x040813,.6f));
 	Fade(X,Y,W,H,Ink(0x1b2b41),Base);
 	Box(X,Y,W,H,FLinearColor::Transparent,Border);
@@ -100,6 +100,7 @@ void AEWFrontierHUD::Sheet(float X,float Y,float W,float H,FLinearColor Accent)
 
 void AEWFrontierHUD::Meter(float X,float Y,float W,float H,float Ratio,FLinearColor Tint)
 {
+	using namespace EW::Frontier::HUD;
 	Rect(X,Y,W,H,Rule);
 	const float Filled=W*FMath::Clamp(Ratio,0.f,1.f);
 	if (Filled>0) Rect(X,Y,Filled,H,Tint);
@@ -112,6 +113,7 @@ void AEWFrontierHUD::Disc(float X,float Y,float R,FLinearColor Fill)
 
 void AEWFrontierHUD::Portrait(int Id,float X,float Y,float Radius,FLinearColor Edge)
 {
+	using namespace EW::Frontier::HUD;
 	Disc(X,Y,Radius+2,Dark);
 	Disc(X,Y,Radius,Edge);
 	Disc(X,Y,Radius-1.5f,Dark);
@@ -161,6 +163,7 @@ void AEWFrontierHUD::Plate(float X,float Y,float W,float H,FLinearColor Fill,FLi
 
 void AEWFrontierHUD::Badge(float X,float Y,int32 Strength,bool Friendly)
 {
+	using namespace EW::Frontier::HUD;
 	Disc(X,Y,19,Dark);
 	Disc(X,Y,18,Paper);
 	Disc(X,Y,16.5f,Friendly ? Teal : Red);
@@ -178,6 +181,7 @@ bool AEWFrontierHUD::Hit(float X,float Y,float W,float H,EOrder Action,int32 Ind
 
 void AEWFrontierHUD::Button(float X,float Y,float W,float H,FString Text,EOrder Action,int32 Index,FString Tooltip,bool Active,bool Enabled)
 {
+	using namespace EW::Frontier::HUD;
 	const bool Hover = Enabled && Hit(X,Y,W,H,Action,Index,Tooltip);
 	const bool Primary=Active && Enabled;
 	const auto TopColor=Primary ? (Hover ? Paper : Gold) : Hover ? Ink(0x39506b) : Ink(0x243449);
@@ -188,6 +192,7 @@ void AEWFrontierHUD::Button(float X,float Y,float W,float H,FString Text,EOrder 
 
 void AEWFrontierHUD::Tab(float X,float Y,float W,FString Title,EOrder Action,int Id,bool Selected)
 {
+	using namespace EW::Frontier::HUD;
 	const bool Hover=Hit(X,Y,W,42,Action,Id,{});
 	if (Selected || Hover)
 	{
@@ -199,6 +204,7 @@ void AEWFrontierHUD::Tab(float X,float Y,float W,FString Title,EOrder Action,int
 
 void AEWFrontierHUD::Section(float X, float W, float Y, const TCHAR* Name)
 {
+	using namespace EW::Frontier::HUD;
 	Gem(X+10,Y,8,Border);
 	Label(X+30,Y,Name,20,Gold);
 	Line(X+147,Y,X+W-11,Y,Border);
@@ -207,6 +213,7 @@ void AEWFrontierHUD::Section(float X, float W, float Y, const TCHAR* Name)
 
 void AEWFrontierHUD::Stat(float X, float W, float Y, int32 Symbol, FString Name, FString Value)
 {
+	using namespace EW::Frontier::HUD;
 	Icon(Symbol,X+18,Y,29);
 	Label(X+44,Y,Name,17,Muted);
 	Label(X+W-80,Y,Value,18,Paper,1);

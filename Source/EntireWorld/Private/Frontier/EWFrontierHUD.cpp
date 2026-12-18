@@ -7,7 +7,7 @@
 #include "UObject/ConstructorHelpers.h"
 
 using namespace EW::Frontier;
-using namespace EW::Frontier::HUD;
+using EW::Frontier::HUD::FHeroPanel;
 
 AEWFrontierHUD::AEWFrontierHUD()
 {
@@ -29,6 +29,7 @@ AEWFrontierHUD::AEWFrontierHUD()
 
 void AEWFrontierHUD::DrawSelection(const FSession& Session,const FHeroPanel& Hero)
 {
+	using namespace EW::Frontier::HUD;
 	if (!bPanel) return;
 	const auto& M = Session.View();
 	if (SideOpen())
@@ -59,6 +60,7 @@ void AEWFrontierHUD::DrawSelection(const FSession& Session,const FHeroPanel& Her
 // EW: DP-FRONTIERHUD
 void AEWFrontierHUD::DrawHUD()
 {
+	using namespace EW::Frontier::HUD;
 	Super::DrawHUD();
 	if (!Board.IsValid())
 	{

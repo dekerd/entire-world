@@ -3,11 +3,12 @@
 #include "EWHUDViews.h"
 
 using namespace EW::Frontier;
-using namespace EW::Frontier::HUD;
+using EW::Frontier::HUD::FResourceBar;
 
 // EW: DP-HUD-RESOURCES
 void AEWFrontierHUD::Banner(const FResourceBar& M)
 {
+	using namespace EW::Frontier::HUD;
 	Chrome.Emplace(FVector2D(0,0),FVector2D(1600,68));
 	Fade(0,0,1600,68,Ink(0x0a0f1b),Ink(0x172336,.95f));
 	Line(0,67,1600,67,Border);

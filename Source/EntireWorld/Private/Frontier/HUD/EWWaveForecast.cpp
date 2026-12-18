@@ -3,11 +3,12 @@
 #include "EWHUDViews.h"
 
 using namespace EW::Frontier;
-using namespace EW::Frontier::HUD;
+using EW::Frontier::HUD::FWaveForecast;
 
 // EW: DP-HUD-WAVE
 void AEWFrontierHUD::Forecast(const FWaveForecast& Wave)
 {
+	using namespace EW::Frontier::HUD;
 	const int T=Wave.Remaining;
 	const bool Alert=T<=10;
 	const auto Tint=Alert ? Enemy : Gold;

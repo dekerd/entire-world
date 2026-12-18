@@ -3,11 +3,12 @@
 #include "EWHUDViews.h"
 
 using namespace EW::Frontier;
-using namespace EW::Frontier::HUD;
+using EW::Frontier::HUD::FEnemyCityPanel;
 
 // EW: DP-HUD-ENEMY
 void AEWFrontierHUD::EnemyPanel(float X,float W,int City,const FCity& C,const FEnemyCityPanel& View)
 {
+	using namespace EW::Frontier::HUD;
 	const int Gathered = View.Assembly;
 	if (View.Commander)
 	{

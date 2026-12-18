@@ -6,10 +6,12 @@
 #include "Engine/Texture2D.h"
 
 using namespace EW::Frontier;
-using namespace EW::Frontier::HUD;
+using EW::Frontier::HUD::FWaveForecast;
+using EW::Frontier::HUD::FWorldMap;
 
 void AEWFrontierHUD::DrawRoute(FVector2D From,FVector2D To,bool Marching)
 {
+	using namespace EW::Frontier::HUD;
 	// Project a continuous arc. Clipping the arc at the viewport edges must not
 	// join its endpoints across the entire map when looking away from the front.
 	const auto A = Board->Display(From);
@@ -109,6 +111,7 @@ void AEWFrontierHUD::DrawFog(const FExploration& Territory)
 
 void AEWFrontierHUD::SelectionFrame(FVector2D Center, float HalfW, float HalfH, bool Hover)
 {
+	using namespace EW::Frontier::HUD;
 	const auto Tint=Hover ? Paper : Gold;
 	for (int Outline : {1,0})
 	for (int I=-4; I<36; ++I)
@@ -123,6 +126,7 @@ void AEWFrontierHUD::SelectionFrame(FVector2D Center, float HalfW, float HalfH, 
 // EW: DP-HUD-WORLD
 void AEWFrontierHUD::Map(const FWorldMap& M,const FWaveForecast& Wave)
 {
+	using namespace EW::Frontier::HUD;
 	const auto& Hero=M.Hero;
 	const int Sel=M.Selected;
 	for (const auto& Link : M.Links)

@@ -4,10 +4,11 @@
 #include "Engine/Texture2D.h"
 
 using namespace EW::Frontier;
-using namespace EW::Frontier::HUD;
+using EW::Frontier::HUD::FMinimap;
 
 void AEWFrontierHUD::NavigateMinimap(FVector2D P,double HomeX)
 {
+	using namespace EW::Frontier::HUD;
 	if (auto* Controller = Cast<AEWFrontierController>(PlayerOwner))
 		Controller->LookAtMap(FVector2D(HomeX,0)+(P-MiniCenter)*(FGlobe::Circumference/MiniWidth));
 }
@@ -15,6 +16,7 @@ void AEWFrontierHUD::NavigateMinimap(FVector2D P,double HomeX)
 // EW: DP-FRONTIERMAP
 void AEWFrontierHUD::Minimap(const FMinimap& Mini)
 {
+	using namespace EW::Frontier::HUD;
 	const auto& M = Mini.Markers;
 	constexpr float W = MiniWidth, H = W/2;
 	const double HomeX = Mini.HomeX;

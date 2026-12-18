@@ -4,10 +4,11 @@
 #include "Engine/Texture2D.h"
 
 using namespace EW::Frontier;
-using namespace EW::Frontier::HUD;
+using EW::Frontier::HUD::FCityPanel;
 
 void AEWFrontierHUD::CityFrame(int Sel,const FCity& C)
 {
+	using namespace EW::Frontier::HUD;
 	const auto Tint=C.Friendly && !C.Besieged ? Gold : Enemy;
 	Chrome.Emplace(FVector2D(CityLeft,CityTop),FVector2D(1584,886));
 	Sheet(CityLeft,CityTop,1584-CityLeft,886-CityTop,Tint);
@@ -54,6 +55,7 @@ void AEWFrontierHUD::CityFrame(int Sel,const FCity& C)
 
 void AEWFrontierHUD::RecruitPanel(int Id,const FCity& C)
 {
+	using namespace EW::Frontier::HUD;
 	const auto Unit=C.Recruits();
 	Label(649,653,C.Friendly ? TEXT("생산 병종") : TEXT("점령 시 해금"),17,Gold);
 	for (int I=0; I<FMatch::MaxPop; ++I) Gem(817+I*17,653,5,I<C.Population ? Gold : Rule);
@@ -69,6 +71,7 @@ void AEWFrontierHUD::RecruitPanel(int Id,const FCity& C)
 // EW: DP-HUD-CITY
 void AEWFrontierHUD::CityPanel(float X,float W,const FCityPanel& View)
 {
+	using namespace EW::Frontier::HUD;
 	CityFrame(View.Id,View.Town);
 	if (View.Legion)
 	{

@@ -3,11 +3,12 @@
 #include "EWHUDViews.h"
 
 using namespace EW::Frontier;
-using namespace EW::Frontier::HUD;
+using EW::Frontier::HUD::FDeployment;
 
 // EW: DP-HUD-DEPLOYMENT
 void AEWFrontierHUD::OrdersPanel(float X,float W,const FDeployment& View)
 {
+	using namespace EW::Frontier::HUD;
 	const int Sel=View.Source;
 	if (View.Commander)
 	{

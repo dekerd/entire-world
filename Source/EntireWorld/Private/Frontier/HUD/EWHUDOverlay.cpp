@@ -3,10 +3,11 @@
 #include "EWHUDViews.h"
 
 using namespace EW::Frontier;
-using namespace EW::Frontier::HUD;
+using EW::Frontier::HUD::FOverlay;
 
 void AEWFrontierHUD::Overlay(const FOverlay& M)
 {
+	using namespace EW::Frontier::HUD;
 	if (Ended(M.Phase))
 	{
 		bHelp = false;

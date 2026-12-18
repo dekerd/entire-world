@@ -3,11 +3,12 @@
 #include "EWHUDViews.h"
 
 using namespace EW::Frontier;
-using namespace EW::Frontier::HUD;
+using EW::Frontier::HUD::FManagement;
 
 // EW: DP-HUD-MANAGEMENT
 void AEWFrontierHUD::ManagePanel(float X,float W,const FManagement& View)
 {
+	using namespace EW::Frontier::HUD;
 	const auto& C=View.Town;
 	if (!View.Legion)
 	{
