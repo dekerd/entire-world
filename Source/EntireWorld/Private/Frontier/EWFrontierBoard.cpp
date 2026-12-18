@@ -36,6 +36,12 @@ AEWFrontierBoard::AEWFrontierBoard()
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> Plane(TEXT("/Engine/BasicShapes/Plane.Plane"));
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> Gravel(TEXT("/Game/Levels/FrontierArt/M_FrontierTrack.M_FrontierTrack"));
 	static ConstructorHelpers::FObjectFinder<UAnimSequence> Punch(TEXT("/Game/1-Units/StoneGolem/Mesh/Mutant_Punch_Anim.Mutant_Punch_Anim"));
+	for (int Stage=1; Stage<=EW::Frontier::FMatch::MaxPop; ++Stage)
+	{
+		const FString Path=FString::Printf(TEXT("/Game/Levels/FrontierArt/Solenheim/SM_Solenheim_%02d.SM_Solenheim_%02d"),Stage,Stage);
+		ConstructorHelpers::FObjectFinder<UStaticMesh> City(*Path);
+		CapitalStages.Add(City.Object);
+	}
 	AttackAnimation = Punch.Object;
 	TrackMesh = Plane.Object;
 	TrackMaterial = Gravel.Object;
@@ -60,6 +66,8 @@ void AEWFrontierBoard::TileLevel()
 			}
 		}
 		const double East = Transform.GetLocation().Y;
+		const bool Capital=CityFacing.Contains(Source->GetStaticMesh()->GetFName()) &&
+			FVector::Dist2D(Transform.GetLocation(),Ground(Places[0]))<1.;
 		const bool GroundPlane = Source->GetStaticMesh()==TrackMesh && Transform.GetScale3D().X>100;
 		if (!GroundPlane && FMath::Abs(East)>=FGlobe::Circumference*.5)
 		{
@@ -74,6 +82,11 @@ void AEWFrontierBoard::TileLevel()
 			Source->SetMobility(EComponentMobility::Movable);
 			Source->SetWorldTransform(Transform);
 		}
+		if (Capital)
+		{
+			Source->SetMobility(EComponentMobility::Movable);
+			CapitalTiles.Add(Source);
+		}
 		for (int Side : {-1,1})
 		{
 			if (!GroundPlane && East*Side>0) continue;
@@ -86,7 +99,57 @@ void AEWFrontierBoard::TileLevel()
 			Copy.AddToTranslation(FVector(0,Side*FGlobe::Circumference,0));
 			Image->SetWorldTransform(Copy);
 			Image->RegisterComponent();
+			if (Capital) CapitalTiles.Add(Image);
 		}
+	}
+}
+
+double AEWFrontierBoard::CapitalHeight() const
+{
+	return CapitalTiles.IsEmpty() ? 0. : CapitalTiles[0]->Bounds.BoxExtent.Z*2;
+}
+
+#if !UE_BUILD_SHIPPING
+void AEWFrontierBoard::CheckCapitalStage(int Stage) const
+{
+	ensure(CapitalTiles.Num()>=2);
+#if WITH_EDITOR
+	if (CapitalStages.IsValidIndex(Stage-1) && CapitalStages[Stage-1])
+	{
+		TMap<FVector3f,FColor> Colors;
+		CapitalStages[Stage-1]->GetVertexColorData(Colors);
+		bool HasColor=false;
+		for (const auto& Pair : Colors)
+			if (int(Pair.Value.R)>int(Pair.Value.B)+20) { HasColor=true; break; }
+		ensure(HasColor);
+	}
+#endif
+	for (const UStaticMeshComponent* Tile : CapitalTiles)
+	{
+		ensure(Tile->GetMaterial(0) && Tile->GetMaterial(0)->GetName()==TEXT("M_Solenheim"));
+		ensure(Tile->GetStaticMesh()->GetName()==FString::Printf(TEXT("SM_Solenheim_%02d"),Stage));
+		ensure(FMath::Abs(Tile->Bounds.Origin.Z-Tile->Bounds.BoxExtent.Z)<1.);
+	}
+}
+#endif
+
+void AEWFrontierBoard::UpdateCapital()
+{
+	// Preserve each tile's longitude. The level contains a shared placement marker.
+	const int Index=Session.View().Towns()[0].Population-1;
+	if (!CapitalStages.IsValidIndex(Index) || !CapitalStages[Index]) return;
+	auto* Mesh=CapitalStages[Index].Get();
+	for (UStaticMeshComponent* Tile : CapitalTiles)
+	{
+		if (Tile->GetStaticMesh()==Mesh) continue;
+		Tile->EmptyOverrideMaterials();
+		Tile->SetStaticMesh(Mesh);
+		const auto Bounds=Mesh->GetBounds();
+		// Fit the tallest spire inside the starting fog aperture.
+		const double Size=FMath::Min(925./(2*FMath::Max(Bounds.BoxExtent.X,Bounds.BoxExtent.Y)),1430./(2*Bounds.BoxExtent.Z));
+		FVector Position=Tile->GetComponentLocation();
+		Position.Z=(Bounds.BoxExtent.Z-Bounds.Origin.Z)*Size;
+		Tile->SetWorldTransform(FTransform(FRotator(0,90,0),Position,FVector(Size)));
 	}
 }
 
@@ -100,6 +163,7 @@ void AEWFrontierBoard::BeginPlay()
 	{
 		Meridian = Places[0].X;
 		TileLevel();
+		UpdateCapital();
 	}
 }
 
@@ -113,6 +177,7 @@ void AEWFrontierBoard::Restart()
 	RoadCount = 0;
 	CenterY = 0;
 	Meridian = Places[0].X;
+	UpdateCapital();
 	++Generation;
 }
 
@@ -174,6 +239,7 @@ void AEWFrontierBoard::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	Session.Advance(DeltaSeconds);
+	UpdateCapital();
 	const auto& Match = Session.View();
 	while (RoadCount<Match.BuiltRoads().Num()) BuildTrack(Match.BuiltRoads()[RoadCount]);
 	const auto& H = Match.Leader();

@@ -22,7 +22,7 @@
       "parent": "FR-RUN",
       "requirement": "별도 전장에서 첫 출정부터 통일 또는 수도 함락까지 한 판을 진행한다",
       "dp": "DP-FRONTIER",
-      "choice": "Frontier 레벨 전용 게임 모드와 공유 자원을 사용하는 실시간 전투 시뮬레이션",
+      "choice": "Frontier 레벨 전용 게임 모드와 공유 자원을 사용하는 실시간 전투 시뮬레이션. 월드맵 수도 모델과 경계 복사본은 같은 인구 단계를 참조한다.",
       "related": [
         "DP-LIFETIME",
         "DP-POPULATION"

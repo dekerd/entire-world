@@ -14,6 +14,36 @@ using namespace EW::Frontier::HUD;
 #if !UE_BUILD_SHIPPING
 void AEWFrontierHUD::RunInputChecks()
 {
+	if (FParse::Param(FCommandLine::Get(),TEXT("EWSolenheimOrders")))
+	{
+		if (GetWorld()->GetTimeSeconds()<5.f) return;
+		static int Step=0;
+		if (Step>6) return;
+		if (!Step)
+		{
+			GetGameInstance()->GetSubsystem<UEWRunStateSubsystem>()->AddResource(EEWResourceType::Gold,500);
+			ExecuteOrder(EOrder::Pick,0,{});
+		}
+		else
+		{
+			const int Stage=Step==6 ? 1 : Step;
+			ensure(Board->Session.View().Towns()[0].Population==Stage);
+			Board->CheckCapitalStage(Stage);
+			if (Step==5)
+			{
+				Deselect();
+				Command(EKeys::LeftMouseButton,Screen(Board->Places[0])-FVector2D(0,106));
+				ensure(CityOpen());
+			}
+			if (Step<=5)
+				FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/(TEXT("Capital")+Num(Stage)+TEXT(".png")),false,false);
+			if (Step<5) Command(EKeys::Q);
+			else if (Step==5) { Board->Restart(); Deselect(); }
+			else UE_LOG(LogTemp,Display,TEXT("Solenheim population stages, wrapped tiles and restart verified"));
+		}
+		++Step;
+		return;
+	}
 	if (FParse::Param(FCommandLine::Get(),TEXT("EWBranfordOrders")))
 	{
 		const auto& M=Board->Session.View();

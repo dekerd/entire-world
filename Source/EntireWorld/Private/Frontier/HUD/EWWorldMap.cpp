@@ -133,13 +133,21 @@ void AEWFrontierHUD::Map(const FWorldMap& M,const FWaveForecast& Wave)
 		const int I=C.Id;
 		const auto P = Screen(C.At);
 		const bool RouteTarget = !bManage && Draft.Destination==I;
-		const bool Hover = Hit(P.X-71,P.Y-79,142,128,C.Friendly ? EOrder::Pick : EOrder::InspectEnemy,I,{});
+		// The top of the fifth-stage keep extends above the original city marker.
+		FVector2D Roof;
+		float RoofY=P.Y-79;
+		if (I==0 && PlayerOwner->ProjectWorldLocationToScreen(
+			AEWFrontierBoard::Ground(Board->Display(C.At),Board->CapitalHeight()),Roof,true))
+		{
+			RoofY=FMath::Min(RoofY,float((Roof.Y-Top)/Scale)-18);
+		}
+		const bool Hover = Hit(P.X-75,RoofY,150,P.Y+64-RoofY,C.Friendly ? EOrder::Pick : EOrder::InspectEnemy,I,{});
 		const bool Selected = bPanel && ((Subject==ESubject::City && I==Sel) ||
 			(Subject==ESubject::EnemyCity && I==SubjectId));
 		if (Hover && !C.Recruit.IsEmpty())
 			Hint=(C.Friendly ? TEXT("생산  ·  ") : TEXT("점령 후 생산  ·  "))+C.Recruit;
 		if (Selected || Hover || RouteTarget)
-			SelectionFrame(P+FVector2D(0,19),73,39,Hover);
+			SelectionFrame(P+FVector2D(0,19),I==0 ? 76 : 73,I==0 ? 48 : 39,Hover);
 		if (C.Besieged)
 		{
 			Rect(P.X-55,P.Y+31,110,7,Dark);
@@ -147,8 +155,8 @@ void AEWFrontierHUD::Map(const FWorldMap& M,const FWaveForecast& Wave)
 		}
 		if (Wave.Target==I && Wave.Remaining<=10)
 		{
-			Box(P.X-98,P.Y-111,196,29,Ink(0x511d23),Enemy);
-			Label(P.X,P.Y-97,TEXT("적군 ")+Num(Wave.Troops)+TEXT("명 침공 예정"),16,Paper,1);
+			Box(P.X-98,RoofY-32,196,29,Ink(0x511d23),Enemy);
+			Label(P.X,RoofY-18,TEXT("적군 ")+Num(Wave.Troops)+TEXT("명 침공 예정"),16,Paper,1);
 		}
 
 	}

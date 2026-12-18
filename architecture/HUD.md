@@ -48,6 +48,12 @@ General Architecture는 사용자 명령과 자원 요약, 침공 예고, 미니
 
 도시 화면의 `Deployment.Recipient`와 영웅 패널의 `HeroPanel.Captain`은 `Lead`를 공유한다. 전자는 도시의 배정 화면을 유지하고 후자는 오른쪽 영웅 패널을 연다. 인원 조절은 주둔군과 영웅의 인원 변화 및 배정 후 지도력을 미리 보여준다. 확정하면 `Transfer`를 호출한다. 브랜포드 전경의 번호는 인구 단계다. 텍스처는 비공개 자산 이력의 `Content/Levels/FrontierArt/Branford`에 보관한다.
 
+### 수도의 월드 모델
+
+`AEWFrontierBoard::UpdateCapital`은 브랜포드의 인구 단계를 읽고 지도에 놓인 수도와 경도 경계의 복사본에 같은 메시를 적용한다. 각 메시의 바닥 높이를 지면에 맞춘다. 월드맵은 투영한 지붕까지 클릭 영역을 늘린다. 하단 그림과 월드 모델이 모두 같은 인구 단계를 읽으며 전경을 접거나 펼쳐도 월드 모델은 바뀌지 않는다.
+
+원본 Solenheim GLB를 갱신할 때는 프로젝트 루트에서 Blender 4.2를 `--background --factory-startup --python Tools/PrepareSolenheim.py -- <GLB 경로>`로 실행한다. S1~S5 부품을 단계별로 합치고 색과 음영을 정점에 기록한다. UE PythonScript 명령렛에서 `Tools/ImportSolenheim.py`를 실행해 `Saved/Solenheim`의 FBX 5개와 공용 정점 색 재질을 `/Game/Levels/FrontierArt/Solenheim`에 가져온다. 검증 후 비공개 자산 이력을 갱신한다.
+
 ## 전투 중 입력
 
 월드와 전투 화면은 동시에 입력을 받지 않는다. `BattleCommand`는 주문 조준과 진형의 첫 클릭을 HUD 내부에만 기록한다. 화면에서 전장 원점을 뺀 실수 좌표를 진형과 주문이 함께 사용한다. 두 번째 클릭을 받으면 `FSession::Tactical`에서 생성된 화면 계약을 호출한다. `BattlePanel.Report`로 읽은 병력과 마나, 그 프레임의 읽기 전용 전장 데이터를 [전투 화면](../Source/EntireWorld/Private/Frontier/HUD/EWBattlePanel.cpp)에 전달한다.

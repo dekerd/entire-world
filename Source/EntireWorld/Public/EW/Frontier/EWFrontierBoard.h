@@ -40,6 +40,7 @@ public:
 	virtual void Tick(float DeltaSeconds) override;
 	EW::Frontier::FSession Session;
 	void Restart();
+	double CapitalHeight() const;
 	double Meridian = 0, CenterY = 0;
 	uint32 Generation = 0;
 	FVector2D Display(FVector2D Point) const { return EW::Frontier::FGlobe::Near(Point,Meridian); }
@@ -50,7 +51,15 @@ private:
 	UPROPERTY() TObjectPtr<UStaticMesh> TrackMesh;
 	UPROPERTY() TObjectPtr<UMaterialInterface> TrackMaterial;
 	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> Tracks;
+	UPROPERTY() TArray<TObjectPtr<UStaticMesh>> CapitalStages;
+	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> CapitalTiles;
 	void TileLevel();
+	void UpdateCapital();
+#if !UE_BUILD_SHIPPING
+public:
+	void CheckCapitalStage(int Stage) const;
+private:
+#endif
 	int32 RoadCount = 0;
 	void BuildTrack(FIntPoint Link);
 	void Piece(int32 Key, FVector2D Point, FVector2D Direction, int32 Style, float Swing = -1.f);
