@@ -93,8 +93,8 @@ class ENTIREWORLD_API AEWFrontierHUD : public AHUD
 public:
 	AEWFrontierHUD();
 	static constexpr float PanelX = 1224.f;
-	static constexpr float CityTop = 638.f;
-	static constexpr float CityLeft = 314.f;
+	static constexpr float CityTop = 622.f;
+	static constexpr float CityLeft = 310.f;
 	bool CityOpen() const { return bPanel && (Subject==ESubject::City || Subject==ESubject::EnemyCity); }
 	bool SideOpen() const { return bPanel && !CityOpen(); }
 	bool ShowingHelp() const { return bHelp; }
@@ -138,7 +138,7 @@ private:
 	void HeroPanel(float X,float W,const EW::Frontier::HUD::FHeroPanel& View);
 	void OrdersPanel(float X,float W,const EW::Frontier::HUD::FDeployment& View);
 	void ManagePanel(float X,float W,const EW::Frontier::HUD::FManagement& View);
-	void RecruitPanel(const EW::Frontier::FCity& City);
+	void RecruitPanel(int Id,const EW::Frontier::FCity& City);
 	void CityFrame(int Sel,const EW::Frontier::FCity& City);
 	void CityPanel(float X,float W,const EW::Frontier::HUD::FCityPanel& View);
 	void EnemyPanel(float X,float W,int City,const EW::Frontier::FCity& Town,const EW::Frontier::HUD::FEnemyCityPanel& View);
@@ -169,10 +169,16 @@ private:
 	void Box(float X,float Y,float W,float H,FLinearColor Fill,FLinearColor Edge);
 	void Gem(float X,float Y,float Radius,FLinearColor Tint);
 	void Icon(int32 Index,float X,float Y,float W,float Opacity=1.f);
-	void Disc(float X,float Y,float R,FLinearColor Fill,bool Hero=false);
+	UPROPERTY() TObjectPtr<UTexture2D> ArtAtlas;
+	void Disc(float X,float Y,float R,FLinearColor Fill);
+	void Portrait(int Id,float X,float Y,float Radius,FLinearColor Edge);
+	void Fade(float X,float Y,float W,float H,FLinearColor Start,FLinearColor End,bool Horizontal=false);
+	void Meter(float X,float Y,float W,float H,float Ratio,FLinearColor Tint);
+	void Tab(float X,float Y,float W,FString Title,EW::Frontier::EOrder Action,int Id,bool Selected);
+	void Sheet(float X,float Y,float W,float H,FLinearColor Accent);
 	void Badge(float X,float Y,int32 Strength,bool Friendly);
 	void Plate(float X,float Y,float W,float H,FLinearColor Fill,FLinearColor Edge,float Cut=6.f);
-	void HeroCard(const EW::Frontier::FHero& Hero);
+	void HeroCard(const EW::Frontier::FHero& Hero,bool Selected,bool Multi);
 	void Forecast(const EW::Frontier::HUD::FWaveForecast& Wave);
 	void DrawRoute(FVector2D From,FVector2D To,bool Marching);
 	bool Hit(float X,float Y,float W,float H,EW::Frontier::EOrder Action,int32 Index,FString Tooltip);

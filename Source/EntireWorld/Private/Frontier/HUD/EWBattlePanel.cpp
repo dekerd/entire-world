@@ -11,30 +11,40 @@ void AEWFrontierHUD::BattlePanel(const FBattlePanel& View)
 {
 	const auto& A=View.Arena;
 	const bool Prep=A.Stage==EStage::Formation, Live=A.Stage==EStage::Live;
-	const auto Ground=Ink(0x102321);
-	Rect(-Left/Scale,-Top/Scale,1600+2*Left/Scale,900+2*Top/Scale,Ground);
-	DrawTexture(MiniTerrain,Left,Top,1600*Scale,900*Scale,.16f,.18f,.54f,.59f,Ink(0xffffff,.43f));
-	Rect(0,0,1600,86,Base);
-	Line(0,86,1600,86,Border,2);
-	Label(800,31,A.Title,26,Paper,1);
-	Label(800,64,Prep ? TEXT("진형 배치") : Live ? Clock(A.Elapsed)+TEXT("   ×")+Num(A.Speed) : TEXT("전투 종료"),17,Gold,1);
+	Rect(-Left/Scale,-Top/Scale,1600+2*Left/Scale,900+2*Top/Scale,Dark);
+	DrawTexture(MiniTerrain,Left,Top,1600*Scale,900*Scale,.16f,.18f,.54f,.59f,Ink(0xffffff,.55f));
+	Fade(0,0,420,900,Dark,Mist,true);
+	Fade(1180,0,420,900,Mist,Dark,true);
+	Fade(0,0,1600,135,Dark,Mist);
+	Fade(0,615,1600,285,Mist,Dark);
+	Fade(0,0,1600,83,Well,Base);
+	Line(0,83,1600,83,Border);
+	Label(800,27,A.Title,25,Paper,1);
+	Label(800,59,Prep ? TEXT("진형 배치") : Live ? Clock(A.Elapsed)+TEXT("    ×")+Num(A.Speed) : TEXT("전투 종료"),17,Gold,1);
 	for (bool Friendly : {true,false})
 	{
-		const float X=Friendly ? 24 : 1280;
+		const float X=Friendly ? 25 : 1283;
 		const auto Tint=Friendly ? Ally : Enemy;
 		const int Total=Friendly ? View.Alive : View.Hostile;
-		Label(X+148,42,(Friendly ? TEXT("아군    ") : TEXT("적군    "))+Num(Total)+TEXT("명"),24,Tint,1);
+		Gem(X+11,42,9,Tint);
+		Label(X+36,42,Friendly ? TEXT("아군") : TEXT("적군"),21,Paper);
+		Label(X+244,42,Num(Total)+TEXT("명"),24,Tint,1);
+		Line(X,83,X+292,83,Tint,2);
 		int Row=0;
-		for (const auto& U : A.Units)
+		for (int I=0; I<A.Units.Num(); ++I)
 		{
+			const auto& U=A.Units[I];
 			if (U.Ally!=Friendly) continue;
-			const float Y=111+Row++*66;
-			Plate(X,Y,296,57,Base,U.HP ? Border : Dark);
-			Icon(U.Hero ? (U.Ally ? 9 : 14) : U.Tower ? 11 : U.Range>200 ? 13 : 12,X+28,Y+27,35,U.HP ? 1 : .38f);
-			Label(X+55,Y+19,U.Hero || U.Tower ? U.Name : U.Name+TEXT(" ×")+Num(U.Count()),17,U.HP ? Paper : Muted);
-			Label(X+240,Y+19,U.HP ? Num(U.HP)+TEXT(" HP") : TEXT("전멸"),16,Tint,1);
-			Label(X+55,Y+40,TEXT("공격 ")+Num(U.Attack*U.Count()+(!U.Hero && A.Commanding(U.Ally) ? (U.Attack*U.Count()+4)/5 : 0))+TEXT("    사거리 ")+Num(U.Range),15,Gold);
-			Rect(X+10,Y+53,276.f*U.HP/U.MaxHP,3,Tint);
+			const float Y=128+Row++*66;
+			const bool Selected=Prep && SelectedFighter==I;
+			Fade(X+20,Y-28,270,56,Selected ? Teal : Base,Ink(0x0d1422,.63f),true);
+			Portrait(View.Portraits[I],X+29,Y,25,Selected ? Gold : Tint);
+			if (!U.HP) Disc(X+29,Y,25,Ink(0x080e16,.74f));
+			Label(X+66,Y-12,U.Hero || U.Tower ? U.Name : U.Name+TEXT(" ×")+Num(U.Count()),18,U.HP ? Paper : Muted);
+			Label(X+245,Y-12,U.HP ? Num(U.HP)+TEXT(" HP") : TEXT("전멸"),16,Tint,1);
+			Meter(X+66,Y+2,217,3,float(U.HP)/U.MaxHP,Tint);
+			const int Attack=U.Attack*U.Count();
+			Label(X+66,Y+17,TEXT("공격 ")+Num(Attack+(!U.Hero && A.Commanding(U.Ally) ? (Attack+4)/5 : 0))+TEXT("     사거리 ")+Num(U.Range),15,Muted);
 		}
 	}
 	auto Ring=[&](FVector2D Center,double Radius,FLinearColor Color,float Weight)
@@ -107,19 +117,21 @@ void AEWFrontierHUD::BattlePanel(const FBattlePanel& View)
 		if (Prep && SelectedFighter==I) Ring(P,40,Gold,3);
 		if (Live && !U.Velocity.IsNearlyZero())
 		{
-			const auto Tail=P-U.Velocity.GetSafeNormal()*48;
-			Line(Tail.X,Tail.Y,P.X,P.Y,Ink(0xffeecd,.3f),5);
+			const auto Tail=P-U.Velocity.GetSafeNormal()*40;
+			Line(Tail.X,Tail.Y,P.X,P.Y,Ink(0xcdb583),2);
 		}
 		const auto Tint=U.Ally ? Ally : Enemy;
-		Disc(P.X,P.Y+3,35,Dark);
+		Portrait(View.Portraits[I],P.X,P.Y,32,U.Ward>0 ? Schools[0] : U.Haste>0 ? Gold : Tint);
+		if (U.Flash>0 && Live) Disc(P.X,P.Y,29,Ink(0xffedd0,.54f));
 		Rect(P.X-29,P.Y-37,58,6,Dark);
-		Rect(P.X-28,P.Y-36,56.f*U.HP/U.MaxHP,4,Tint);
-		Disc(P.X,P.Y,34,U.Ward>0 ? Schools[0] : U.Haste>0 ? Gold : Tint);
-		Disc(P.X,P.Y,30,U.Flash>0 && Live ? Paper : U.Ally ? Teal : Red);
-		if (U.Hero && U.Ally) Disc(P.X,P.Y,28,Paper,true);
-		else Icon(U.Hero ? 14 : U.Tower ? 11 : U.Range>200 ? 13 : 12,P.X,P.Y-4,45);
-		Plate(P.X-25,P.Y+14,50,24,Dark,Tint);
-		Label(P.X,P.Y+25,U.Hero ? TEXT("영웅") : U.Tower ? TEXT("성") : Num(U.Count()),15,Paper,1);
+		Meter(P.X-28,P.Y-36,56,4,float(U.HP)/U.MaxHP,Tint);
+		if (U.Tower || U.Hero) Gem(P.X,P.Y+30,6,Gold);
+		else
+		{
+			Disc(P.X+21,P.Y+21,15,Tint);
+			Disc(P.X+21,P.Y+21,13,Dark);
+			Label(P.X+21,P.Y+21,Num(U.Count()),16,Paper,1);
+		}
 	}
 	if (Live)
 		for (const auto& Fx : A.Effects)
@@ -133,35 +145,51 @@ void AEWFrontierHUD::BattlePanel(const FBattlePanel& View)
 			}
 			Label(W.X,W.Y-65+Fx.Life*50,TEXT("−")+Num(Fx.Value),19,Paper,1);
 		}
-	Rect(0,731,1600,169,Base);
-	Line(0,731,1600,731,Gold,2);
+	Fade(0,743,1600,157,Ink(0x18263a),Well);
+	Line(0,743,1600,743,Border);
+	Gem(800,743,6,Gold);
 	if (Prep)
 	{
-		Label(800,774,TEXT("아군 선택 후 초록 영역에 배치    ·    우클릭 취소"),19,Paper,1);
-		Button(640,809,320,59,TEXT("전투 시작     [Enter]"),EOrder::Engage,0,{},true);
+		Label(800,781,SelectedFighter<0 ? TEXT("배치할 아군 선택") : A.Units[SelectedFighter].Name+TEXT("    ·    녹색 영역에 배치    /    우클릭 취소"),18,Paper,1);
+		Button(628,810,344,57,TEXT("전투 시작     [Enter]"),EOrder::Engage,0,{},true);
 	}
 	else if (Live)
 	{
-		Label(175,789,A.Commanding() ? TEXT("마나   ")+Num(View.Mana) : A.Kind==EClash::Defense ? TEXT("도시 주둔군") : TEXT("영웅 전투 불능"),21,Ally,1);
-		Label(175,834,Aim>=0 ? TEXT("우클릭 취소") : TEXT("자동 전투"),16,Gold,1);
-		const TCHAR* Names[]={TEXT("Q  화염구"),TEXT("W  가속"),TEXT("E  보호막"),TEXT("R  운석")};
+		Label(160,804,A.Commanding() ? TEXT("마나    ")+Num(View.Mana) : A.Kind==EClash::Defense ? TEXT("도시 주둔군") : TEXT("영웅 전투 불능"),22,Schools[0],1);
+		Label(160,844,Aim>=0 ? TEXT("우클릭 취소") : TEXT("자동 전투"),17,Muted,1);
+		const TCHAR* Names[]={TEXT("화염구"),TEXT("가속"),TEXT("보호막"),TEXT("운석")};
+		const TCHAR* Keys[]={TEXT("Q"),TEXT("W"),TEXT("E"),TEXT("R")};
 		const TCHAR* Details[]={TEXT("광역 피해 32"),TEXT("4초간 가속"),TEXT("4초간 피해 감소"),TEXT("1.2초 후 피해 95")};
 		for (int I=0; I<4; ++I)
 		{
-			const float X=338+I*231;
-			const bool Allowed=A.Commanding() && View.Mana>=A.Cost[I] && A.Cooldown[I]<=0;
-			Button(X,763,217,57,FString(Names[I])+TEXT("    ")+Num(A.Cost[I]),EOrder::Aim,I,{},Aim==I,Allowed);
-			Label(X+108,848,A.Cooldown[I]>0 ? Num(FMath::CeilToInt(A.Cooldown[I]))+TEXT("초") : FString(Details[I]),16,Paper,1);
+			const float X=310+I*246;
+			const bool Ready=A.Commanding() && View.Mana>=A.Cost[I] && A.Cooldown[I]<=0;
+			const bool Hover=Ready && Hit(X,766,235,113,EOrder::Aim,I,{});
+			if (Aim==I || Hover)
+			{
+				Fade(X,745,235,135,Ink(0xc79347,.27f),Mist);
+				Rect(X,743,235,3,Gold);
+			}
+			Line(X-6,787,X-6,857,Rule);
+			Portrait(SpellArt+I,X+50,821,39,Ready ? Gold : Rule);
+			if (!Ready) Disc(X+50,821,37,Ink(0x07101d,.74f));
+			if (A.Cooldown[I]>0) Label(X+50,819,Num(FMath::CeilToInt(A.Cooldown[I])),24,Paper,1);
+			Disc(X+22,849,15,Gold);
+			Disc(X+22,849,14,Dark);
+			Label(X+22,849,Keys[I],17,Gold,1);
+			Label(X+104,804,Names[I],20,Aim==I ? Gold : Ready ? Paper : Muted);
+			Label(X+201,804,Num(A.Cost[I]),18,View.Mana>=A.Cost[I] ? Schools[0] : Enemy,1);
+			Label(X+104,839,Details[I],15,Muted);
 		}
-		for (int I=0; I<3; ++I) Button(1310+I*82,785,72,48,Num(1<<I)+TEXT("×"),EOrder::Tempo,1<<I,{},A.Speed==(1<<I));
+		for (int I=0; I<3; ++I) Tab(1310+I*82,798,72,Num(1<<I)+TEXT("×"),EOrder::Tempo,1<<I,A.Speed==(1<<I));
 	}
 	else
 	{
 		Label(229,814,A.Won ? TEXT("승리") : TEXT("패배"),38,A.Won ? Ally : Enemy,1);
-		Label(765,787,TEXT("아군 손실  ")+Num(A.Won ? A.Initial-View.Alive : A.Initial)+TEXT("명      적군 손실  ")+Num(A.Hostile-View.Hostile)+TEXT("명"),22,Paper,1);
+		Label(765,800,TEXT("아군 손실  ")+Num(A.Won ? A.Initial-View.Alive : A.Initial)+TEXT("명      적군 손실  ")+Num(A.Hostile-View.Hostile)+TEXT("명"),22,Paper,1);
 		const FString Outcome=A.Kind==EClash::Defense ? (A.Won ? TEXT("수성 성공") : TEXT("도시 함락")) :
 			!A.Won ? TEXT("군단 전멸  ·  수도 귀환") : A.Commanding() ? TEXT("경험치 +2") : TEXT("경험치 +2  ·  부상 6초");
-		Label(765,837,Outcome,19,Gold,1);
-		Button(1190,783,337,60,TEXT("월드맵으로    [Enter]"),EOrder::ContinueWorld,0,{},true);
+		Label(765,841,Outcome,19,Gold,1);
+		Button(1190,793,337,60,TEXT("월드맵으로    [Enter]"),EOrder::ContinueWorld,0,{},true);
 	}
 }

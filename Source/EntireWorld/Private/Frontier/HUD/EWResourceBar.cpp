@@ -8,34 +8,37 @@ using namespace EW::Frontier::HUD;
 // EW: DP-HUD-RESOURCES
 void AEWFrontierHUD::Banner(const FResourceBar& M)
 {
-	const float Right = SideOpen() ? PanelX : 1600;
-	Chrome.Emplace(FVector2D(0,0),FVector2D(517,66));
-	Chrome.Emplace(FVector2D(16,66),FVector2D(298,108));
-	Plate(16,12,495,48,Base,Gold,13);
-	Icon(8,46,36,36);
-	Label(73,36,Num(M.Gold)+TEXT(" G"),22,Paper);
+	Chrome.Emplace(FVector2D(0,0),FVector2D(1600,68));
+	Fade(0,0,1600,68,Ink(0x0a0f1b),Ink(0x172336,.95f));
+	Line(0,67,1600,67,Border);
+	Icon(8,42,34,40);
+	Label(70,33,Num(M.Gold),25,Gold);
+	Label(155,34,TEXT("+")+Num(M.Income),17,Ally);
+	if (Mouse.Y<=67 && Mouse.X<212) Hint=TEXT("금 수입   +")+Num(M.Income)+TEXT(" / 5초");
+	Line(206,18,206,50,Rule);
 	for (int I=0; I<4; ++I)
 	{
-		const float X = 155+I*88;
-		Line(X,21,X,51,Border);
-		Icon(4+I,X+27,36,30);
-		Label(X+57,36,Num(M.Tokens[I]),21,Paper,1);
-		if (Mouse.X>=X && Mouse.X<X+88 && Mouse.Y>=12 && Mouse.Y<=60) Hint = M.Names[I];
+		const float X=218+I*81;
+		Icon(4+I,X+19,34,33);
+		Label(X+53,34,Num(M.Tokens[I]),20,Paper,1);
+		if (Mouse.X>=X && Mouse.X<X+81 && Mouse.Y<=67) Hint=M.Names[I];
 	}
-	Plate(16,69,282,39,Base,Border,9);
-	Icon(9,39,89,28);
-	Label(60,89,TEXT("영토  ")+Num(M.Occupied)+TEXT(" / ")+Num(M.Total),17,Paper);
-	if (Mouse.X>=16 && Mouse.X<155 && Mouse.Y>=12 && Mouse.Y<=60) Hint = TEXT("골드 수입   +")+Num(M.Income)+TEXT(" G / 5초");
-	const int Degrees = FMath::RoundToInt(360.*Board->Meridian/FGlobe::Circumference);
-	Line(154,77,154,100,Border);
-	Label(226,89,FString::Printf(TEXT("←   %d°%s   →"),FMath::Abs(Degrees),Degrees<0 ? TEXT("W") : TEXT("E")),16,Gold,1);
 
-	const bool Running = M.Phase==EPhase::Playing;
-	const float X = Right-251;
-	Chrome.Emplace(FVector2D(X,0),FVector2D(Right,63));
-	Plate(X,13,88,42,Base,Gold);
-	Label(X+44,34,Clock(M.Time),19,Paper,1);
-	Button(X+94,13,46,42,Running ? TEXT("II") : TEXT("시작"),EOrder::Pace,Running ? 0 : M.Speed,{},true);
-	Button(X+146,13,46,42,Num(M.Speed)+TEXT("×"),EOrder::Pace,M.Speed==1 ? 2 : 1,{},true);
-	Button(X+198,13,42,42,TEXT("?"),EOrder::Help,-1,{},true);
+	Icon(9,1136,34,33);
+	Label(1163,34,TEXT("영토"),16,Muted);
+	Label(1210,34,Num(M.Occupied)+TEXT(" / ")+Num(M.Total),19,Paper);
+	Line(1277,18,1277,50,Rule);
+	Label(1338,34,Clock(M.Time),22,Paper,1);
+	const bool Running=M.Phase==EPhase::Playing;
+	const bool Hover=Hit(1390,9,72,50,EOrder::Pace,Running ? 0 : M.Speed,TEXT("시간 정지 / 재개    Space"));
+	if (Running)
+	{
+		for (int I : {-1,1}) Rect(1423+I*5,25,6,18,Hover ? Paper : Gold);
+	}
+	else Label(1426,34,M.Phase==EPhase::Ready ? TEXT("시작") : TEXT("재개"),19,Hover ? Paper : Gold,1);
+	const bool Fast=Hit(1464,9,56,50,EOrder::Pace,M.Speed==1 ? 2 : 1,TEXT("배속 전환    Tab"));
+	Label(1492,34,Num(M.Speed)+TEXT("×"),21,Fast || M.Speed==2 ? Gold : Paper,1);
+	Line(1530,18,1530,50,Rule);
+	const bool HelpHover=Hit(1536,9,60,50,EOrder::Help,-1,TEXT("조작법    H"));
+	Label(1566,34,TEXT("?"),23,HelpHover ? Gold : Muted,1);
 }

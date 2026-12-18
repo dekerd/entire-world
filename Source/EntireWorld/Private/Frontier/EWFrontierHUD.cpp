@@ -20,6 +20,8 @@ AEWFrontierHUD::AEWFrontierHUD()
 		ConstructorHelpers::FObjectFinder<UTexture2D> Picture(*Path);
 		BranfordArt.Add(Picture.Object);
 	}
+	static ConstructorHelpers::FObjectFinder<UTexture2D> Portraits(TEXT("/Game/Levels/FrontierArt/HUDArt/T_FrontierAtlas.T_FrontierAtlas"));
+	ArtAtlas = Portraits.Object;
 	MiniTerrain = Terrain.Object;
 	CitiesAtlas = Cities.Object;
 	IconsAtlas = Icons.Object;
@@ -31,14 +33,11 @@ void AEWFrontierHUD::DrawSelection(const FSession& Session,const FHeroPanel& Her
 	const auto& M = Session.View();
 	if (SideOpen())
 	{
-		const float X = PanelX+18, W = 1600-PanelX-36;
-		Chrome.Emplace(FVector2D(PanelX,0),FVector2D(1600,900));
-		Rect(PanelX-6,0,6,900,Ink(0x0d1c19,.48f));
-		const bool HeroMode=Subject==ESubject::Hero && Hero.Other;
-		Box(PanelX,0,1600-PanelX,900,HeroMode ? Ink(0x102635) : Parchment,Dark);
-		Box(PanelX+4,4,1600-PanelX-8,892,FLinearColor::Transparent,Border);
-		Box(PanelX+7,7,1600-PanelX-14,886,FLinearColor::Transparent,HeroMode ? Ink(0x265167) : Ink(0xd2b885));
-		Button(X+W-36,17,36,36,TEXT("×"),EOrder::Close,-1,{},true);
+		const float X=PanelX+19, W=1600-PanelX-38;
+		Chrome.Emplace(FVector2D(PanelX,78),FVector2D(1600,900));
+		Fade(PanelX-54,78,54,822,Mist,Ink(0x030914,.6f),true);
+		Sheet(PanelX,78,1604-PanelX,825,Subject==ESubject::Hero ? Ally : Enemy);
+		Button(1546,94,36,36,TEXT("×"),EOrder::Close,-1,TEXT("닫기"));
 		if (Subject==ESubject::Hero) HeroPanel(X,W,Hero);
 		else if (const auto* G = SelectedColumn()) ColumnPanel(X,W,ReadArmy(M,*G));
 		return;
@@ -99,25 +98,19 @@ void AEWFrontierHUD::DrawHUD()
 	const auto Resources=ReadResources(Session);
 	const auto Hero=ReadHero(M);
 	DrawFog(World.Fog);
+	Fade(0,0,1600,210,Ink(0x080e1a,.65f),Mist);
+	Fade(0,655,1600,245,Mist,Ink(0x060d18,.66f));
 	Hint.Reset();
 	if (Left > 0) { Rect(-Left/Scale,0,Left/Scale,900,Dark); Rect(1600,0,Left/Scale,900,Dark); }
 	if (Top > 0) { Rect(0,-Top/Scale,1600,Top/Scale,Dark); Rect(0,900,1600,Top/Scale,Dark); }
 	Map(World,Wave);
 	MapHitCount = Hits.Num();
-	if ((SideOpen() && Mouse.X>=PanelX) || (CityOpen() && Mouse.X>=CityLeft && Mouse.Y>=CityTop && Mouse.X<=1584 && Mouse.Y<=886)) Hint.Reset();
+	if ((SideOpen() && Mouse.X>=PanelX && Mouse.Y>=78) || (CityOpen() && Mouse.X>=CityLeft && Mouse.Y>=CityTop && Mouse.X<=1584 && Mouse.Y<=886)) Hint.Reset();
 	Banner(Resources);
 	Forecast(Wave);
 	Minimap({World,Session.HomeLongitude(),Resources.Phase});
-	HeroCard(Hero.Hero);
-	if (Hero.Other)
-	{
-		Chrome.Emplace(FVector2D(18,565),FVector2D(295,621));
-		for (int I=0; I<2; ++I)
-		{
-			const auto& H=Hero.Hero.Id==I ? Hero.Hero : *Hero.Other;
-			Button(19+I*140,571,133,43,Num(I+1)+TEXT("  ")+H.Name()+TEXT("  ")+Num(H.Retinue),EOrder::Lead,I,{},I==Hero.Hero.Id);
-		}
-	}
+	HeroCard(Hero.Hero,true,Hero.Other!=nullptr);
+	if (Hero.Other) HeroCard(*Hero.Other,false,true);
 	DrawSelection(Session,Hero);
 	Overlay({Resources.Phase,Resources.Time,Resources.Occupied,Wave.Number,M.Revision(),M.Notice(),M.Error(),M.Legions()});
 #if !UE_BUILD_SHIPPING

@@ -1,4 +1,5 @@
 #include "EWHUDViews.h"
+#include "EWHUDStyle.h"
 #include "EWFrontier.hpp"
 
 namespace EW::Frontier::HUD
@@ -74,7 +75,22 @@ FWorldMap::FWorldMap(const FMatch& M,int ColumnId)
 FBattlePanel ReadBattle(const FSession& Session)
 {
 	const auto Report=Session.BattleReport();
-	return {Session.View().Encounter(),Report.mana,Report.alive,Report.hostile};
+	const auto& M=Session.View();
+	const auto& A=M.Encounter();
+	FBattlePanel View{A,Report.mana,Report.alive,Report.hostile,{}};
+	for (const auto& U : A.Units)
+	{
+		// Defense and siege slots belong to a garrison, not the hero's formation.
+		int Picture=2;
+		if (U.Tower) Picture=11;
+		else if (U.Hero) Picture=U.Ally ? M.Leader().Id : 2;
+		else if (U.Ally && A.Kind!=EClash::Defense) Picture=CityArt+M.Leader().Formation.Groups[U.Slot].Origin;
+		else if (U.Ally || A.Kind==EClash::Siege) Picture=CityArt+A.Town;
+		else if (A.Kind==EClash::Camp) Picture=3;
+		else Picture=U.Range>200 ? 8 : 10;
+		View.Portraits.Add(Picture);
+	}
+	return View;
 }
 
 FHeroPanel ReadHero(const FMatch& M)

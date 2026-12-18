@@ -22,10 +22,12 @@ void AEWFrontierHUD::RunInputChecks()
 		auto Click=[&](float X,float Y){ Command(EKeys::LeftMouseButton,FVector2D(X,Y)); };
 		auto Shot=[&](FString Name){ FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/(TEXT("Branford")+Name+TEXT(".png")),false,false); };
 		const auto Center=FVector2D(Left,Top)+Screen(M.Towns()[0].At)*Scale;
-		if (GetWorld()->GetTimeSeconds()<1.f || Step>=16) return;
+		if (GetWorld()->GetTimeSeconds()<1.f || Step>=18) return;
 		switch (Step)
 		{
 		case 0:
+			Shot(TEXT("World"));
+			ensure(ArtAtlas && ArtAtlas->GetResource());
 			StartX=Board->Meridian;
 			ensure(!BeginMapPress(FVector2D(Left,Top)+MiniCenter*Scale));
 			ensure(BeginMapPress(Center));
@@ -40,25 +42,25 @@ void AEWFrontierHUD::RunInputChecks()
 			break;
 		case 2:
 			ensure(!BeginMapPress(FVector2D(Left,Top)+FVector2D(1200,785)*Scale));
-			Click(1150,735);
+			Click(1150,712);
 			ensure(CityOpen() && M.Leader().Id==1);
 			break;
 		case 3:
-			Click(1150,786);
+			Click(1180,839);
 			ensure(Draft.Count==7 && M.Towns()[0].Guard==15);
 			break;
 		case 4:
 			Shot(TEXT("Assign"));
-			Click(1400,786);
+			Click(1400,839);
 			ensure(M.Leader().Retinue==11 && M.Deputy().Retinue==4 && M.Towns()[0].Guard==8);
 			break;
 		case 5:
-			Click(1470,735);
+			Click(1470,715);
 			break;
 		case 6:
-			Click(1400,786);
+			Click(1400,839);
 			ensure(M.Leader().Retinue==10 && M.Towns()[0].Guard==9);
-			Click(85,593);
+			Click(60,139);
 			ensure(SideOpen() && Subject==ESubject::Hero && M.Leader().Id==0);
 			break;
 		case 7:
@@ -66,7 +68,7 @@ void AEWFrontierHUD::RunInputChecks()
 			ExecuteOrder(EOrder::Pick,0,{});
 			break;
 		case 8:
-			Click(1110,674);
+			Click(1110,659);
 			GetGameInstance()->GetSubsystem<UEWRunStateSubsystem>()->AddResource(EEWResourceType::Gold,500);
 			break;
 		case 9: case 10: case 11: case 12: case 13:
@@ -85,6 +87,15 @@ void AEWFrontierHUD::RunInputChecks()
 			Deselect();
 			break;
 		case 15:
+			Click(1564,34);
+			ensure(bHelp);
+			break;
+		case 16:
+			Shot(TEXT("Help"));
+			Click(975,654);
+			ensure(!bHelp);
+			break;
+		case 17:
 			ensure(M.Towns()[0].Population==1 && !bPanel);
 			UE_LOG(LogTemp,Display,TEXT("Branford 1-5, pan vs click, selection, transfer and return verified"));
 			break;
@@ -110,13 +121,13 @@ void AEWFrontierHUD::RunInputChecks()
 		else if (Step==1)
 		{
 			FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("LegionCity.png"),false,false);
-			Click(1230,786);
+			Click(1260,839);
 			ensure(Draft.Count==15 && M.Towns()[0].Guard==15);
 			Step=11;
 		}
 		else if (Step==11)
 		{
-			Click(1380,786);
+			Click(1380,839);
 			Step=1;
 			ensure(M.Leader().Retinue>=19);
 			ExecuteOrder(EOrder::Regroup,0,{});
@@ -142,13 +153,13 @@ void AEWFrontierHUD::RunInputChecks()
 			FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("LegionFormation.png"),false,false);
 			Click(800,610);
 			Click(488,489);
-			Command(EKeys::Enter);
+			Click(800,834);
 			ensure(M.Leader().Formation.Commander.Equals({148,389},.001) && A.Stage==EStage::Live);
 			++Step;
 		}
 		else if (Step==3 && A.Stage==EStage::Live)
 		{
-			Command(EKeys::Q);
+			Click(370,820);
 			ensure(Aim==0);
 			++Step;
 		}
@@ -174,7 +185,7 @@ void AEWFrontierHUD::RunInputChecks()
 		else if (Step==6 && A.Stage==EStage::Result)
 		{
 			FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("LegionResult.png"),false,false);
-			Command(EKeys::Enter);
+			Click(1310,826);
 			ensure(M.Time()==Now && !A.Active() && M.Towns()[1].Friendly);
 			UE_LOG(LogTemp,Display,TEXT("Legion orders, formation, live targeting and settlement verified"));
 			++Step;
@@ -216,7 +227,7 @@ void AEWFrontierHUD::RunInputChecks()
 			FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("FogColumn.png"),false,false);
 			Command(EKeys::E);
 			ensure(SelectedColumn() && SelectedColumn()->Halted);
-			Command(EKeys::LeftMouseButton,FVector2D(1564,34));
+			Command(EKeys::LeftMouseButton,FVector2D(1564,110));
 			++Step;
 		}
 		else if (Step==5 && M.UntilWave()<=9.f)
@@ -382,9 +393,9 @@ void AEWFrontierHUD::RunInputChecks()
 				if (GetWorld()->GetTimeSeconds()<1.25f) return;
 				if (FParse::Param(FCommandLine::Get(),TEXT("EWFrontierPreview")))
 					FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("HeroPanel.png"),false,false);
-				Command(EKeys::LeftMouseButton,FVector2D(80,823));
+				Command(EKeys::LeftMouseButton,FVector2D(60,139));
 				ensure(Subject==ESubject::Hero);
-				Command(EKeys::LeftMouseButton,FVector2D(1564,34));
+				Command(EKeys::LeftMouseButton,FVector2D(1564,110));
 				ensure(!bPanel);
 				return;
 			}

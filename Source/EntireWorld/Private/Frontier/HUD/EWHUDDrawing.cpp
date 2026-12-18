@@ -2,6 +2,7 @@
 #include "EWHUDStyle.h"
 #include "EWHUDViews.h"
 #include "CanvasItem.h"
+#include "GlobalRenderResources.h"
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
 #include "Engine/Texture2D.h"
@@ -67,16 +68,59 @@ void AEWFrontierHUD::Icon(int32 Index,float X,float Y,float W,float Opacity)
 		(Index%4)*.25f+.002f,(Index/4)*.25f+.002f,.246f,.246f,FLinearColor(1,1,1,Opacity));
 }
 
-void AEWFrontierHUD::Disc(float X,float Y,float R,FLinearColor Fill,bool Hero)
+void AEWFrontierHUD::Fade(float X,float Y,float W,float H,FLinearColor Start,FLinearColor End,bool Horizontal)
 {
-	const FVector2D Center(Left+X*Scale,Top+Y*Scale);
-	if (!Hero)
+	const FVector2D A(Left+X*Scale,Top+Y*Scale), D=A+FVector2D(W,H)*Scale;
+	TArray<FCanvasUVTri> Quad;
+	Quad.SetNum(2);
+	for (int I=0; I<2; ++I)
 	{
-		Canvas->K2_DrawPolygon(nullptr,Center,FVector2D(R*Scale,R*Scale),36,Fill);
-		return;
+		auto& T=Quad[I];
+		T.V0_Pos=A;
+		T.V1_Pos=I ? D : FVector2D(D.X,A.Y);
+		T.V2_Pos=I ? FVector2D(A.X,D.Y) : D;
+		T.V0_Color=Start;
+		T.V1_Color=I || Horizontal ? End : Start;
+		T.V2_Color=!I || !Horizontal ? End : Start;
 	}
+	// The convenience triangle call uses opaque blending, including zero-alpha vertices.
+	FCanvasTriangleItem Gradient(Quad,GWhiteTexture);
+	Gradient.BlendMode=SE_BLEND_Translucent;
+	Canvas->DrawItem(Gradient);
+}
+
+void AEWFrontierHUD::Sheet(float X,float Y,float W,float H,FLinearColor Accent)
+{
+	Rect(X-3,Y-3,W+6,H+6,Ink(0x040813,.6f));
+	Fade(X,Y,W,H,Ink(0x1b2b41),Base);
+	Box(X,Y,W,H,FLinearColor::Transparent,Border);
+	Line(X+1,Y+1,X+W-1,Y+1,Accent);
+	for (float L : {X+9,X+W-9}) Gem(L,Y+1,4,Accent);
+}
+
+void AEWFrontierHUD::Meter(float X,float Y,float W,float H,float Ratio,FLinearColor Tint)
+{
+	Rect(X,Y,W,H,Rule);
+	const float Filled=W*FMath::Clamp(Ratio,0.f,1.f);
+	if (Filled>0) Rect(X,Y,Filled,H,Tint);
+}
+
+void AEWFrontierHUD::Disc(float X,float Y,float R,FLinearColor Fill)
+{
+	Canvas->K2_DrawPolygon(nullptr,FVector2D(Left+X*Scale,Top+Y*Scale),FVector2D(R*Scale,R*Scale),48,Fill);
+}
+
+void AEWFrontierHUD::Portrait(int Id,float X,float Y,float Radius,FLinearColor Edge)
+{
+	Disc(X,Y,Radius+2,Dark);
+	Disc(X,Y,Radius,Edge);
+	Disc(X,Y,Radius-1.5f,Dark);
+	if (!ArtAtlas || Id<0 || Id>=16) return;
+	const float R=Radius-3;
+	const FVector2D Center(Left+X*Scale,Top+Y*Scale);
+	const FVector2D UV((Id%4+.5)*.25,(Id/4+.5)*.25);
 	TArray<FCanvasUVTri> Fan;
-	const FVector2D UV(.75,.875);
+	Fan.Reserve(48);
 	for (int I=0; I<48; ++I)
 	{
 		const auto A = FVector2D(1,0).GetRotated(I*7.5);
@@ -86,11 +130,11 @@ void AEWFrontierHUD::Disc(float X,float Y,float R,FLinearColor Fill,bool Hero)
 		T.V1_Pos = Center+A*R*Scale;
 		T.V2_Pos = Center+B*R*Scale;
 		T.V0_UV = UV;
-		T.V1_UV = UV+A*.123;
-		T.V2_UV = UV+B*.123;
-		T.V0_Color = T.V1_Color = T.V2_Color = Fill;
+		T.V1_UV = UV+A*.120;
+		T.V2_UV = UV+B*.120;
+		T.V0_Color = T.V1_Color = T.V2_Color = FLinearColor::White;
 	}
-	Canvas->K2_DrawTriangle(CitiesAtlas,MoveTemp(Fan));
+	Canvas->K2_DrawTriangle(ArtAtlas,MoveTemp(Fan));
 }
 
 void AEWFrontierHUD::Plate(float X,float Y,float W,float H,FLinearColor Fill,FLinearColor Edge,float Cut)
@@ -135,14 +179,28 @@ bool AEWFrontierHUD::Hit(float X,float Y,float W,float H,EOrder Action,int32 Ind
 void AEWFrontierHUD::Button(float X,float Y,float W,float H,FString Text,EOrder Action,int32 Index,FString Tooltip,bool Active,bool Enabled)
 {
 	const bool Hover = Enabled && Hit(X,Y,W,H,Action,Index,Tooltip);
-	Plate(X,Y,W,H,Active ? Teal : Hover ? Ink(0xffdf9b) : Enabled ? Paper : Ink(0xe8dec9),Hover ? Teal : Border);
-	Label(X+W*.5,Y+H*.5,Text,18,Active ? Paper : Enabled ? Dark : Muted,1);
+	const bool Primary=Active && Enabled;
+	const auto TopColor=Primary ? (Hover ? Paper : Gold) : Hover ? Ink(0x39506b) : Ink(0x243449);
+	Fade(X,Y,W,H,Enabled ? TopColor : Well,Primary ? Ink(0xd39f53) : Well);
+	Box(X,Y,W,H,FLinearColor::Transparent,Hover || Primary ? Gold : Enabled ? Ink(0x57677a) : Rule);
+	Label(X+W*.5,Y+H*.5,Text,Primary ? 19 : 17,Primary ? Dark : Enabled ? Paper : Muted,1);
+}
+
+void AEWFrontierHUD::Tab(float X,float Y,float W,FString Title,EOrder Action,int Id,bool Selected)
+{
+	const bool Hover=Hit(X,Y,W,42,Action,Id,{});
+	if (Selected || Hover)
+	{
+		Fade(X,Y,W,42,Mist,Ink(0xd9a54d,Selected ? .22f : .1f));
+		Rect(X,Y+40,W,2,Selected ? Gold : Border);
+	}
+	Label(X+W/2,Y+20,Title,18,Selected ? Gold : Hover ? Paper : Muted,1);
 }
 
 void AEWFrontierHUD::Section(float X, float W, float Y, const TCHAR* Name)
 {
 	Gem(X+10,Y,8,Border);
-	Label(X+30,Y,Name,21,Dark);
+	Label(X+30,Y,Name,20,Gold);
 	Line(X+147,Y,X+W-11,Y,Border);
 	Gem(X+W-6,Y,5,Border);
 }
@@ -151,6 +209,6 @@ void AEWFrontierHUD::Stat(float X, float W, float Y, int32 Symbol, FString Name,
 {
 	Icon(Symbol,X+18,Y,29);
 	Label(X+44,Y,Name,17,Muted);
-	Label(X+W-80,Y,Value,18,Dark,1);
-	Line(X+4,Y+21,X+W-4,Y+21,Ink(0xdccbaf));
+	Label(X+W-80,Y,Value,18,Paper,1);
+	Line(X+4,Y+21,X+W-4,Y+21,Rule);
 }

@@ -62,7 +62,7 @@ void AEWFrontierHUD::DrawFog(const FExploration& Territory)
 			const FVector UV(FMath::Cos(Angle)*1.2,FMath::Sin(Angle)*1.2,Y*.031);
 			const float Noise = FMath::PerlinNoise3D(UV)+.5f*FMath::PerlinNoise3D(UV*2.7)+.22f*FMath::PerlinNoise3D(UV*6.1);
 			const float Light = FMath::Clamp(.46f+Noise*.43f,0.f,1.f);
-			Clouds.Emplace(11+Light*51,29+Light*62,44+Light*69,255);
+			Clouds.Emplace(10+Light*47,17+Light*69,36+Light*78,255);
 		}
 	}
 	if (FogRevision!=Territory.Revision())
@@ -109,16 +109,15 @@ void AEWFrontierHUD::DrawFog(const FExploration& Territory)
 
 void AEWFrontierHUD::SelectionFrame(FVector2D Center, float HalfW, float HalfH, bool Hover)
 {
-	for (int A : {-1,1}) for (int B : {-1,1})
+	const auto Tint=Hover ? Paper : Gold;
+	for (int Outline : {1,0})
+	for (int I=-4; I<36; ++I)
 	{
-		const auto U = Center+FVector2D(A*HalfW,B*HalfH);
-		for (int Outline : {1,0})
-		{
-			const auto Tint = Outline ? Teal : Hover ? Gold : FLinearColor::White;
-			Line(U.X,U.Y,U.X-A*13,U.Y,Tint,Outline ? 6 : 3);
-			Line(U.X,U.Y,U.X,U.Y-B*12,Tint,Outline ? 6 : 3);
-		}
+		const auto A=Center+FVector2D(HalfW*1.18,HalfH)*FVector2D(1,0).GetRotated(I*360./64);
+		const auto B=Center+FVector2D(HalfW*1.18,HalfH)*FVector2D(1,0).GetRotated((I+1)*360./64);
+		Line(A.X,A.Y,B.X,B.Y,Outline ? Dark : Tint,Outline ? 4 : 2);
 	}
+	Gem(Center.X,Center.Y+HalfH,5,Tint);
 }
 
 // EW: DP-HUD-WORLD
@@ -140,7 +139,7 @@ void AEWFrontierHUD::Map(const FWorldMap& M,const FWaveForecast& Wave)
 		if (Hover && !C.Recruit.IsEmpty())
 			Hint=(C.Friendly ? TEXT("생산  ·  ") : TEXT("점령 후 생산  ·  "))+C.Recruit;
 		if (Selected || Hover || RouteTarget)
-			SelectionFrame(P-FVector2D(0,15),64,35,Hover);
+			SelectionFrame(P+FVector2D(0,19),73,39,Hover);
 		if (C.Besieged)
 		{
 			Rect(P.X-55,P.Y+31,110,7,Dark);
@@ -184,9 +183,8 @@ void AEWFrontierHUD::Map(const FWorldMap& M,const FWaveForecast& Wave)
 	if (M.Deputy)
 	{
 		const auto P=Screen(M.Deputy->At);
-		Hit(P.X-34,P.Y-72,68,94,EOrder::Lead,M.Deputy->Id,{});
-		Plate(P.X-36,P.Y-79,72,26,Base,Gold);
-		Label(P.X,P.Y-66,M.Deputy->Name(),16,Gold,1);
+		Hit(P.X-34,P.Y-78,68,100,EOrder::Lead,M.Deputy->Id,M.Deputy->Name());
+		Portrait(M.Deputy->Id,P.X,P.Y-57,19,Muted);
 	}
 	if (!Hero.At.Equals(Hero.Goal,1))
 	{
@@ -194,12 +192,12 @@ void AEWFrontierHUD::Map(const FWorldMap& M,const FWaveForecast& Wave)
 		Gem(Dest.X,Dest.Y,13,Ally);
 	}
 	const auto H = Screen(Hero.At);
-	const bool OverHero = Hit(H.X-32,H.Y-69,64,85,EOrder::InspectHero,-1,{});
-	if (OverHero || Subject==ESubject::Hero) SelectionFrame(H-FVector2D(0,14),29,25,OverHero);
+	const bool OverHero = Hit(H.X-32,H.Y-78,64,94,EOrder::InspectHero,-1,{});
+	if (OverHero || Subject==ESubject::Hero) SelectionFrame(H+FVector2D(0,1),23,12,OverHero);
 	const bool Fighting = Hero.Fighting >= 0 || Hero.Duel>=0;
 	const FString Tag = Fighting ? TEXT("교전 중") : Hero.Recovery > 0 ? TEXT("회복 중") : M.Deputy ? Hero.Name() : TEXT("Lv. ")+Num(Hero.Level());
-	Box(H.X-31,H.Y-67,62,24,Base,Gold);
-	Label(H.X,H.Y-56,Tag,15,Gold,1);
+	Portrait(Hero.Id,H.X,H.Y-54,21,Gold);
+	if (OverHero || Hero.Busy()) Hint=Tag;
 	if (Fighting) Rect(H.X-31,H.Y-43,62*(Hero.Duel>=0 ? Hero.Swing/StrikePeriod : Hero.BattleTime/2.5f),3,Enemy);
 	for (const auto& March : M.Marches)
 	{

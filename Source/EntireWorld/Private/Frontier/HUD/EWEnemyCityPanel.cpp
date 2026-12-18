@@ -11,16 +11,17 @@ void AEWFrontierHUD::EnemyPanel(float X,float W,int City,const FCity& C,const FE
 	const int Gathered = View.Assembly;
 	if (View.Commander)
 	{
-		RecruitPanel(C);
-		const float L=X+316;
+		RecruitPanel(City,C);
+		const float L=950;
 		Section(L,265,674,TEXT("도시 방어"));
 		Stat(L,265,731,11,TEXT("성벽 등급"),Num(C.Fort));
 		Stat(L,265,781,12,TEXT("적군 집결"),Gathered<0 ? TEXT("미확인") : Num(Gathered)+TEXT("명"));
 		Stat(L,265,831,8,TEXT("점령 보상"),TEXT("+")+Num(View.CaptureGold)+TEXT(" G"));
-		const float R=X+615;
+		const float R=1244;
 		Section(R,W-673,674,TEXT("공성 준비"));
-		Label(R+(W-615)/2,749,View.Commander->Name()+TEXT("  ·  ")+Num(View.Commander->Retinue)+TEXT("명"),21,Teal,1);
-		Button(R,785,W-615,58,TEXT("공성 출발"),EOrder::Target,City,{},true,!View.Commander->Busy());
+		Portrait(View.Commander->Id,R+48,741,34,Gold);
+		Label(R+104,741,View.Commander->Name()+TEXT("    ")+Num(View.Commander->Retinue)+TEXT("명"),23,Paper);
+		Button(R,794,313,57,TEXT("공성 출발"),EOrder::Target,City,{},true,!View.Commander->Busy());
 		return;
 	}
 	Section(X,290,674,TEXT("방어 전력"));

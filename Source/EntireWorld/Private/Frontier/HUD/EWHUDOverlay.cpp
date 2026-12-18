@@ -12,7 +12,7 @@ void AEWFrontierHUD::Overlay(const FOverlay& M)
 		bHelp = false;
 		Hits.Reset();
 		Rect(0,0,1600,900,Ink(0x061017,.67f));
-		Box(498,274,604,302,Base,Gold);
+		Sheet(498,274,604,302,M.Phase==EPhase::Won ? Gold : Enemy);
 		Gem(800,318,17,Gold);
 		Label(800,375,M.Phase==EPhase::Won ? TEXT("대륙 통일") : TEXT("브랜포드 함락"),38,Paper,1);
 		Label(800,436,Clock(M.Time)+TEXT("    /    점령 ")+Num(M.Owned)+TEXT("개    /    침공 ")+Num(M.Wave-1)+TEXT("회"),19,Gold,1);
@@ -23,8 +23,9 @@ void AEWFrontierHUD::Overlay(const FOverlay& M)
 	{
 		Hits.Reset();
 		Rect(0,0,1600,900,Ink(0x061017,.65f));
-		Box(403,162,794,550,Base,Gold);
-		Label(800,212,TEXT("브랜포드 전선   /   작전 지침"),26,Gold,1);
+		Sheet(403,162,794,550,Gold);
+		Line(438,246,1162,246,Border);
+		Label(800,212,TEXT("Entire World     ·     조작법"),26,Gold,1);
 		const TCHAR* Tips[] = {
 			TEXT("브랜포드를 지키고 일곱 도시를 모두 점령하세요. 첫 명령부터 시간이 흐릅니다."),
 			TEXT("영웅은 우클릭으로 정찰합니다. 병력은 미탐험 방향으로 출정해 안개를 밝힙니다."),
@@ -56,8 +57,8 @@ void AEWFrontierHUD::Overlay(const FOverlay& M)
 	}
 	if (M.Phase==EPhase::Paused)
 	{
-		Plate(539,110,152,33,Base,Gold);
-		Label(615,126,TEXT("일시정지"),17,Gold,1);
+		Sheet(724,101,152,36,Gold);
+		Label(800,119,TEXT("일시정지"),17,Gold,1);
 	}
 	if (GetWorld()->GetTimeSeconds()<NoticeUntil && LastEvent>0)
 	{
@@ -65,15 +66,16 @@ void AEWFrontierHUD::Overlay(const FOverlay& M)
 		const float Width = FMath::Clamp(15.f*M.Notice.Len()+24,200.f,650.f);
 		const float Y = CityOpen() ? CityTop-49 : 836;
 		Chrome.Emplace(FVector2D(Center-Width/2,Y),FVector2D(Center+Width/2,Y+37));
-		Plate(Center-Width/2,Y,Width,37,Base,M.Error ? Enemy : Gold);
+		Fade(Center-Width/2,Y,Width,37,Base,Well);
+		Rect(Center-Width/2,Y,3,37,M.Error ? Enemy : Gold);
 		Label(Center,Y+18,M.Notice,16,M.Error ? Enemy : Paper,1);
 	}
-	if (!Hint.IsEmpty() && Mouse.X>=0 && Mouse.Y>=0)
+	if (!Hint.IsEmpty() && Mouse.X>0 && Mouse.Y>0)
 	{
-		const float Width = FMath::Clamp(15.f*Hint.Len()+20,102.f,330.f);
+		const float Width = FMath::Clamp(15.f*Hint.Len()+20,102.f,460.f);
 		const float X = FMath::Clamp(float(Mouse.X)-Width/2,10.f,1590.f-Width);
-		const float Y = Mouse.Y>62 ? Mouse.Y-55 : Mouse.Y+34;
-		Plate(X,Y,Width,31,Base,Border);
+		const float Y = Mouse.Y<=82 ? 91.f : Mouse.Y-55;
+		Box(X,Y,Width,31,Well,Border);
 		Label(X+Width/2,Y+15,Hint,15,Paper,1);
 	}
 }

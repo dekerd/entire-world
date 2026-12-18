@@ -5,71 +5,64 @@
 using namespace EW::Frontier;
 using namespace EW::Frontier::HUD;
 
-void AEWFrontierHUD::HeroCard(const FHero& Hero)
+void AEWFrontierHUD::HeroCard(const FHero& Hero,bool Selected,bool Multi)
 {
-	Chrome.Emplace(FVector2D(16,781),FVector2D(279,886));
-	const bool Hover = Hit(16,781,263,105,EOrder::InspectHero,-1,{});
-	const auto Tint = Subject==ESubject::Hero ? Ally : Hover ? Paper : Gold;
-	Plate(57,794,217,80,Base,Tint,12);
-	Disc(71,833,52,Dark);
-	Disc(71,833,50,Tint);
-	Disc(71,833,48,Dark);
-	Disc(71,833,46,FLinearColor::White,true);
-	Label(136,816,Hero.Name()+TEXT("   Lv. ")+Num(Hero.Level()),19,Paper);
-	Line(136,833,259,833,Border);
-	Icon(14,147,853,22);
-	Label(164,853,Num(Hero.Power()),17,Paper);
-	Icon(12,213,853,22);
-	Label(230,853,Num(Hero.Retinue),17,Paper);
+	const float Y=139+Hero.Id*97;
+	Chrome.Emplace(FVector2D(10,Y-41),FVector2D(192,Y+41));
+	const bool Hover=Hit(10,Y-41,182,82,Multi ? EOrder::Lead : EOrder::InspectHero,Multi ? Hero.Id : -1,{});
+	const auto Tint=Selected ? Gold : Hover ? Paper : Muted;
+	Fade(42,Y-34,173,68,Hover ? Ink(0x294461) : Base,Mist,true);
+	Line(61,Y+34,170,Y+34,Selected ? Gold : Rule);
+	Portrait(Hero.Id,57,Y,38,Tint);
+	Disc(30,Y+25,13,Tint);
+	Disc(30,Y+25,12,Dark);
+	Label(30,Y+25,Num(Hero.Id+1),16,Paper,1);
+	Label(107,Y-13,Hero.Name(),19,Tint);
+	Label(108,Y+13,Hero.Busy() ? TEXT("회복 중") : Num(Hero.Retinue)+TEXT("명"),17,Paper);
+	if (Selected) Gem(174,Y+34,4,Gold);
 }
 
 // EW: DP-HUD-HERO
-void AEWFrontierHUD::HeroPanel(float X, float W,const FHeroPanel& View)
+void AEWFrontierHUD::HeroPanel(float X,float W,const FHeroPanel& View)
 {
-	const auto& H = View.Hero;
+	const auto& H=View.Hero;
+	const bool Moving=!H.At.Equals(H.Goal,1.);
+	const FString State=H.Recovery>0 ? TEXT("회복 중") : H.Busy() ? TEXT("교전 중") : Moving ? TEXT("이동 중") : TEXT("대기 중");
+	Label(X+5,112,TEXT("영웅"),18,Ally);
+	Line(X+60,112,X+W-54,112,Rule);
+	Portrait(H.Id,X+70,207,62,Gold);
+	Label(X+155,168,TEXT("Lv. ")+Num(H.Level())+TEXT("     ")+State,17,Gold);
+	Label(X+153,209,H.Name(),32,Paper);
+	Label(X+155,249,TEXT("경험치    ")+Num(H.XP%3)+TEXT(" / 3"),16,Muted);
+	for (int I=0; I<3; ++I) Rect(X+155+I*59,268,55,4,I<H.XP%3 ? Gold : Rule);
 	if (View.Other)
 	{
-		Icon(14,X+20,36,36);
-		Label(X+49,35,TEXT("영웅  ·  ")+H.Name(),25,Gold);
-	}
-	else
-	{
-		Icon(9,X+20,36,38);
-		Label(X+48,35,TEXT("영웅"),28,Teal);
-	}
-	Plate(X,63,W,169,Base,Border,14);
-	Disc(X+87,147,73,Gold);
-	Disc(X+87,147,71,Dark);
-	Disc(X+87,147,68,FLinearColor::White,true);
-	const bool Moving = !H.At.Equals(H.Goal,1.);
-	const FString State = H.Recovery>0 ? TEXT("회복 중") : H.Busy() ? TEXT("교전 중") : Moving ? TEXT("정찰 중") : TEXT("대기 중");
-	Label(X+243,102,TEXT("Lv. ")+Num(H.Level()),29,Gold,1);
-	Label(X+243,147,State,20,Paper,1);
-	Line(X+181,171,X+W-27,171,Border);
-	Label(X+243,194,TEXT("전력  ")+Num(H.Power()),20,Ally,1);
-	Label(X,265,TEXT("경험치"),18,View.Other ? Paper : Dark);
-	Label(X+W-30,265,Num(H.XP%3)+TEXT(" / 3"),18,View.Other ? Ally : Teal,1);
-	for (int I=0; I<3; ++I) Rect(X+I*115,286,110,8,I<H.XP%3 ? (View.Other ? Ally : Teal) : (View.Other ? Ink(0x33566a) : Ink(0xd2c1a2)));
-	if (View.Other)
-	{
-		Label(X+W/2,328,TEXT("지도력  ")+Num(H.Formation.Total(true))+TEXT(" / ")+Num(H.Capacity())+TEXT("    장비 ")+Num(H.Gear),18,Paper,1);
+		Line(X,297,X+W,297,Rule);
+		Label(X+5,330,TEXT("전력  ")+Num(H.Power()),18,Paper);
+		Label(X+131,330,TEXT("장비  ")+Num(H.Gear),18,Paper);
+		Label(X+248,330,TEXT("군단  ")+Num(H.Retinue),18,Paper);
+		Label(X+5,376,TEXT("지도력"),17,Muted);
+		Label(X+W-42,376,Num(H.Formation.Total(true))+TEXT(" / ")+Num(H.Capacity()),19,Ally,1);
+		Meter(X+4,397,W-8,6,float(H.Formation.Total(true))/H.Capacity(),Ally);
+		Section(X,W,447,TEXT("군단 편성"));
 		for (int I=0; I<FFormation::Slots; ++I)
 		{
 			const auto& G=H.Formation.Groups[I];
-			const float Y=360+I*46;
-			const bool Hover=G.Count && !H.Busy() && Hit(X,Y,W,40,EOrder::Regroup,I,TEXT("반으로 분할 · 같은 부대의 뒷칸은 합치기"));
-			Plate(X,Y,W,40,Hover ? Teal : G.Count ? Ink(0x1f4558) : Ink(0x122e3e),Hover ? Gold : Ink(0x325365));
-			Label(X+20,Y+20,Num(I+1),16,Gold,1);
-			if (G.Count)
+			const float L=X+(I%2)*173, Y=475+(I/2)*77;
+			if (!G.Count)
 			{
-				Icon(G.Origin==1 || G.Origin==4 ? 13 : 12,X+54,Y+20,29);
-				Label(X+80,Y+20,View.Units[I]+TEXT("  T")+Num(G.Tier),17,Paper);
-				Label(X+W-42,Y+20,Num(G.Count)+TEXT("명"),18,Ally,1);
+				Box(L,Y,164,68,Well,Ink(0x263244));
+				Label(L+82,Y+34,Num(I+1),17,Rule,1);
+				continue;
 			}
-			else Label(X+80,Y+20,TEXT("빈 슬롯"),16,Ink(0x85a7b5));
+			const bool Hover=!H.Busy() && Hit(L,Y,164,68,EOrder::Regroup,I,TEXT("클릭해 분할  ·  같은 부대의 뒷칸은 합치기"));
+			Box(L,Y,164,68,Hover ? Teal : Ink(0x233248),Hover ? Gold : Rule);
+			Portrait(CityArt+G.Origin,L+32,Y+34,25,Border);
+			Label(L+66,Y+21,View.Units[I],17,Paper);
+			Label(L+66,Y+47,TEXT("T")+Num(G.Tier),15,Gold);
+			Label(L+126,Y+47,Num(G.Count)+TEXT("명"),17,Ally,1);
 		}
-		Button(X,747,W,45,View.Other->Name()+TEXT(" 군단으로 전환"),EOrder::Lead,View.Other->Id,{});
-		Button(X,816,W,47,View.ReturnName+TEXT("  도시 정보"),EOrder::Pick,View.ReturnCity,{});
+		Button(X,813,W,54,View.ReturnName+TEXT("    병력 관리"),EOrder::Pick,View.ReturnCity,{});
 		return;
 	}
 	Section(X,W,337,TEXT("직속 부대"));

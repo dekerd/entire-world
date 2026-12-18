@@ -21,14 +21,18 @@ void AEWFrontierHUD::OrdersPanel(float X,float W,const FDeployment& View)
 			const bool Chosen=H.Id==I;
 			const auto& Hero=Chosen ? H : *View.Other;
 			const bool Here=Chosen ? View.Nearby : View.OtherNearby;
-			const FString Status=Hero.Busy() ? TEXT("회복 중") : Here ? Num(Hero.Retinue)+TEXT("명") : TEXT("원정 중");
-			Button(905+I*164,715,157,39,Hero.Name()+TEXT("   ")+Status,EOrder::Recipient,I,{},Chosen);
+			const float L=945+I*148;
+			const bool Hover=Hit(L,688,143,54,EOrder::Recipient,I,{});
+			if (Chosen || Hover) Fade(L,688,143,54,Ink(0x29535d),Mist,true);
+			Portrait(I,L+26,715,22,Chosen ? Ally : Hover ? Paper : Border);
+			Label(L+53,714,Hero.Name(),18,Chosen ? Ally : Paper);
+			Label(L+117,715,Hero.Busy() ? TEXT("회복") : Here ? Num(Hero.Retinue)+TEXT("명") : TEXT("원정"),15,Muted,1);
 		}
-		Button(1251,715,147,39,TEXT("영웅에게"),EOrder::AllocationMode,0,{},!bReturning);
-		Button(1405,715,157,39,TEXT("성으로 복귀"),EOrder::AllocationMode,1,{},bReturning);
+		Tab(1271,694,138,TEXT("영웅에게"),EOrder::AllocationMode,0,!bReturning);
+		Tab(1412,694,147,TEXT("도시로"),EOrder::AllocationMode,1,bReturning);
 		if (!View.Nearby)
 		{
-			Button(908,781,650,59,H.Busy() ? H.Name()+TEXT(" 회복 중") : H.Name()+TEXT("  ·  이 도시로 호출"),
+			Button(952,777,600,62,H.Busy() ? H.Name()+TEXT(" 회복 중") : H.Name()+TEXT("  ·  이 도시로 호출"),
 				EOrder::Target,Sel,{},true,!H.Busy());
 			return;
 		}
@@ -36,18 +40,11 @@ void AEWFrontierHUD::OrdersPanel(float X,float W,const FDeployment& View)
 		{
 			const TCHAR* Reason=bReturning ? TEXT("이 도시 출신 병사가 없습니다") :
 				!View.Guard ? TEXT("주둔군이 없습니다") : !View.Space ? TEXT("군단의 8칸이 모두 찼습니다") : TEXT("남은 지도력이 부족합니다");
-			Label(1233,802,Reason,20,Muted,1);
-			Label(1233,841,TEXT("주둔군 ")+Num(View.Guard)+TEXT("명     ·     ")+H.Name()+TEXT(" ")+Num(H.Retinue)+TEXT("명"),17,Teal,1);
+			Label(1252,796,Reason,20,Paper,1);
+			Label(1252,836,TEXT("주둔군 ")+Num(View.Guard)+TEXT("명     ·     ")+H.Name()+TEXT(" ")+Num(H.Retinue)+TEXT("명"),17,Muted,1);
 			return;
 		}
-		Button(905,766,46,47,TEXT("−"),EOrder::Adjust,-1,{},false,N>1);
-		Label(1003,789,Num(N)+TEXT("명"),24,Dark,1);
-		Button(1055,766,46,47,TEXT("+"),EOrder::Adjust,1,{},false,N<Limit);
-		Button(1112,766,76,47,TEXT("절반"),EOrder::SetCount,FMath::Max(1,Limit/2),{});
-		Button(1195,766,90,47,TEXT("최대 ")+Num(Limit),EOrder::SetCount,Limit,{});
 		const int Change=bReturning ? -N : N;
-		const FString Confirm=bReturning ? TEXT("주둔군으로 ")+Num(N)+TEXT("명 복귀") : H.Name()+TEXT("에게 ")+Num(N)+TEXT("명 배정");
-		Button(1296,766,266,47,Confirm,EOrder::Transfer,Change,{},true);
 		int Load=H.Formation.Total(true);
 		if (bReturning)
 		{
@@ -61,9 +58,17 @@ void AEWFrontierHUD::OrdersPanel(float X,float W,const FDeployment& View)
 				}
 		}
 		else Load+=N*View.Weight;
-		Label(909,846,TEXT("주둔  ")+Num(View.Guard)+TEXT(" → ")+Num(View.Guard-Change)+TEXT("명"),18,Dark);
-		Label(1125,846,H.Name()+TEXT("  ")+Num(H.Retinue)+TEXT(" → ")+Num(H.Retinue+Change)+TEXT("명"),18,Teal);
-		Label(1453,846,TEXT("배정 후 지도력  ")+Num(Load)+TEXT(" / ")+Num(H.Capacity()),17,Muted,1);
+		Label(947,778,TEXT("주둔군   ")+Num(View.Guard)+TEXT(" → ")+Num(View.Guard-Change),18,Paper);
+		Label(1144,778,H.Name()+TEXT("   ")+Num(H.Retinue)+TEXT(" → ")+Num(H.Retinue+Change),18,Ally);
+		Label(1360,774,TEXT("지도력    ")+Num(Load)+TEXT(" / ")+Num(H.Capacity()),16,Muted);
+		Meter(1360,791,200,4,float(Load)/H.Capacity(),Ally);
+		Button(947,815,45,49,TEXT("−"),EOrder::Adjust,-1,{},false,N>1);
+		Label(1040,839,Num(N)+TEXT("명"),23,Paper,1);
+		Button(1087,815,45,49,TEXT("+"),EOrder::Adjust,1,{},false,N<Limit);
+		Button(1146,815,68,49,TEXT("절반"),EOrder::SetCount,FMath::Max(1,Limit/2),{});
+		Button(1221,815,91,49,TEXT("최대 ")+Num(Limit),EOrder::SetCount,Limit,{});
+		const FString Confirm=bReturning ? TEXT("도시로 ")+Num(N)+TEXT("명 복귀") : H.Name()+TEXT("에게 ")+Num(N)+TEXT("명 배정");
+		Button(1326,815,234,49,Confirm,EOrder::Transfer,Change,{},true);
 		return;
 	}
 	const auto& Routes=View.Routes;
@@ -103,10 +108,10 @@ void AEWFrontierHUD::OrdersPanel(float X,float W,const FDeployment& View)
 	Button(CountX+217,714,78,34,TEXT("전원"),EOrder::Adjust,0,{},false,View.Guard>0);
 	Button(CountX,759,49,46,TEXT("−5"),EOrder::Adjust,-5,{},false,N>1);
 	Button(CountX+55,759,42,46,TEXT("−"),EOrder::Adjust,-1,{},false,N>1);
-	Label(CountX+147,782,Num(N)+TEXT("명"),N>999 ? 17 : 24,Dark,1);
+	Label(CountX+147,782,Num(N)+TEXT("명"),N>999 ? 17 : 24,Paper,1);
 	Button(CountX+198,759,42,46,TEXT("+"),EOrder::Adjust,1,{});
 	Button(CountX+246,759,49,46,TEXT("+5"),EOrder::Adjust,5,{});
-	Label(CountX+147,840,Ready ? TEXT("출정 후 주둔  ")+Num(View.Guard-N)+TEXT("명") : Num(N-View.Guard)+TEXT("명 부족"),17,Ready ? Muted : Red,1);
+	Label(CountX+147,840,Ready ? TEXT("출정 후 주둔  ")+Num(View.Guard-N)+TEXT("명") : Num(N-View.Guard)+TEXT("명 부족"),17,Ready ? Muted : Enemy,1);
 
 	X+=667;
 	W-=667;
@@ -119,7 +124,7 @@ void AEWFrontierHUD::OrdersPanel(float X,float W,const FDeployment& View)
 	{
 		const auto& Order=View.Repeat.GetValue();
 		const float Y=Active ? 779 : 831;
-		Label(X,Y+19,View.Find(Order.Destination)->Label+TEXT("  ·  ")+Num(Order.Count)+TEXT("명씩 자동"),16,Teal);
+		Label(X,Y+19,View.Find(Order.Destination)->Label+TEXT("  ·  ")+Num(Order.Count)+TEXT("명씩 자동"),16,Ally);
 		Button(X+W-100,Y,100,38,TEXT("자동 해제"),EOrder::StopRepeat,-1,{});
 	}
 }

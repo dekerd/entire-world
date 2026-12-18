@@ -61,6 +61,7 @@ struct FBattlePanel
 {
 	const FEncounter& Arena;
 	int32 Mana, Alive, Hostile;
+	TArray<int32,TInlineAllocator<16>> Portraits;
 };
 
 struct FArmyPanel

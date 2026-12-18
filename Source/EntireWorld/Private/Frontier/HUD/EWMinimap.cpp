@@ -27,7 +27,11 @@ void AEWFrontierHUD::Minimap(const FMinimap& Mini)
 		bMiniDrag = !bHelp && !Ended(Mini.Phase) && PlayerOwner->IsInputKeyDown(EKeys::LeftMouseButton);
 		if (bMiniDrag && MiniBounds.IsInsideOrOn(Mouse)) NavigateMinimap(Mouse,HomeX);
 	}
-	Plate(X-7,Y-7,W+14,H+14,Base,Gold,8);
+	const int Degrees=FMath::RoundToInt(360.*Board->Meridian/FGlobe::Circumference);
+	Chrome.Emplace(FVector2D(16,Y-42),MiniBounds.Max);
+	Sheet(X-7,Y-42,W+14,H+49,Gold);
+	Label(X+10,Y-20,TEXT("세계 지도"),16,Paper);
+	Label(X+W-47,Y-20,FString::Printf(TEXT("%d° %s"),FMath::Abs(Degrees),Degrees<0 ? TEXT("W") : TEXT("E")),16,Gold,1);
 	auto Surface = [&](UTexture2D* Texture, double Height)
 	{
 		if (!Texture || !Texture->GetResource()) return;
@@ -88,7 +92,7 @@ void AEWFrontierHUD::Minimap(const FMinimap& Mini)
 	};
 	const float Right=SideOpen() ? PanelX : 1600;
 	const float Bottom=CityOpen() ? CityTop : 900;
-	const FVector2D View[] = {Corner(0,0),Corner(Right,0),Corner(Right,Bottom),Corner(0,Bottom)};
+	const FVector2D View[] = {Corner(0,68),Corner(Right,68),Corner(Right,Bottom),Corner(0,Bottom)};
 	for (int I=0; I<4; ++I) Segment(View[I],View[(I+1)%4],Paper,1.6f);
 	for (const auto& Camp : M.Camps)
 	{
