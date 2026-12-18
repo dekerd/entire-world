@@ -358,7 +358,7 @@
       },
       "implementation": [
         "EntireWorld/Public/EW/Frontier/EWGlobe.h",
-        "EntireWorld/Private/Frontier/EWFronts.cpp#FExploration::Reveal"
+        "EntireWorld/Private/Frontier/EWFrontierExploration.cpp#FExploration::Reveal"
       ],
       "actions": [
         "Frontier.Simulate",
@@ -409,7 +409,7 @@
         "automated": true
       },
       "implementation": [
-        "EntireWorld/Private/Frontier/EWFronts.cpp#FExplorationState::Explore"
+        "EntireWorld/Private/Frontier/EWFrontierExploration.cpp#FExplorationState::Explore"
       ],
       "actions": [
         "Frontier.Simulate",
@@ -436,8 +436,9 @@
         "automated": true
       },
       "implementation": [
-        "EntireWorld/Private/Frontier/EWCampaign.cpp#FMatch::CanRoute",
-        "EntireWorld/Private/Frontier/EWCampaign.cpp#FCityState::Reserve"
+        "EntireWorld/Private/Frontier/EWFronts.cpp#FMatch::CanRoute",
+        "EntireWorld/Private/Frontier/EWFrontierArmy.cpp#FArmyState::Launch",
+        "EntireWorld/Private/Frontier/EWFrontierCity.cpp#FCityState::Reserve"
       ],
       "actions": [
         "Frontier.Dispatch",
@@ -464,7 +465,8 @@
         "automated": true
       },
       "implementation": [
-        "EntireWorld/Private/Frontier/EWFrontierCombat.cpp#FBattleState::ResolveRoads"
+        "EntireWorld/Private/Frontier/EWFrontierCombat.cpp#FBattleState::ResolveRoads",
+        "EntireWorld/Private/Frontier/EWFrontierCombatRules.h"
       ],
       "actions": [
         "Frontier.Simulate"
@@ -491,7 +493,7 @@
         "automated": true
       },
       "implementation": [
-        "EntireWorld/Private/Frontier/EWFronts.cpp#FMatch::Step"
+        "EntireWorld/Private/Frontier/EWCampaign.cpp#FMatch::Step"
       ],
       "actions": [
         "Frontier.Simulate"
@@ -517,7 +519,7 @@
         "automated": true
       },
       "implementation": [
-        "EntireWorld/Private/Frontier/EWCampaign.cpp#FCityState::Upgrade"
+        "EntireWorld/Private/Frontier/EWFrontierCity.cpp#FCityState::Upgrade"
       ],
       "actions": [
         "Frontier.ChooseSchool"
@@ -571,10 +573,10 @@
         "automated": true
       },
       "implementation": [
-        "EntireWorld/Private/Frontier/EWCampaign.cpp#FCityState::SetRepeat",
-        "EntireWorld/Private/Frontier/EWCampaign.cpp#FCityState::ClearRepeat",
-        "EntireWorld/Private/Frontier/EWCampaign.cpp#FCityState::SendReady",
-        "EntireWorld/Private/Frontier/EWCampaign.cpp#FCityState::Recruit"
+        "EntireWorld/Private/Frontier/EWFrontierCity.cpp#FCityState::SetRepeat",
+        "EntireWorld/Private/Frontier/EWFrontierCity.cpp#FCityState::ClearRepeat",
+        "EntireWorld/Private/Frontier/EWFrontierCity.cpp#FCityState::SendReady",
+        "EntireWorld/Private/Frontier/EWFrontierCity.cpp#FCityState::Recruit"
       ],
       "actions": [
         "Frontier.Repeat",
@@ -628,7 +630,7 @@
         "automated": true
       },
       "implementation": [
-        "EntireWorld/Private/Frontier/EWFronts.cpp#FHeroState::Fall"
+        "EntireWorld/Private/Frontier/EWFrontierHero.cpp#FHeroState::Fall"
       ],
       "actions": [
         "Frontier.MoveHero"

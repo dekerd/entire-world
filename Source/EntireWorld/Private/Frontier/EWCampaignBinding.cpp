@@ -171,7 +171,8 @@ public:
 		const auto Group = Unpack(Input);
 		const auto Order = Play([&] {
 			if (!Match.CanRoute(Group.From,Group.To)) return Refuse(TEXT("출정 가능한 방향을 선택하세요"));
-			return Form(Input).accepted;
+			Data.Launch(Match,Group,true);
+			return true;
 		});
 		if (Order.accepted) return Case_RouteDecision_Routed{};
 		return Case_RouteDecision_Refused{};

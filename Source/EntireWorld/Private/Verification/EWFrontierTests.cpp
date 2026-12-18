@@ -115,7 +115,11 @@ bool FEWFrontierTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Orders reveal no city or road"),M.Towns()[0].Guard==Garrison-8 && !M.Map().Known(M.Towns()[1].At) &&
 		M.Links().IsEmpty() && M.BuiltRoads().IsEmpty());
 	const int Expedition = M.Marches()[0].Id;
-	Session.Advance(2);
+	Writes.Reset();
+	Session.Advance(.04f);
+	TestEqual(TEXT("One slice visits all seven state owners in gameplay order"),FString::Join(Writes,TEXT(",")),
+		FString(TEXT("Advance,StepHero,Muster,Reinforce,Move,Resolve,Explore,Connect,Scout")));
+	Session.Advance(1.96f);
 	TestTrue(TEXT("Halt in fog"),Session.Submit(EOrder::Hold,Expedition));
 	TestTrue(TEXT("CityPanel moves all eight soldiers to halted"),Session.Garrison().moving==0 && Session.Garrison().halted==8);
 	const auto HaltedAt = M.Location(M.Marches()[0]);
@@ -212,7 +216,8 @@ bool FEWFrontierTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Expedition to the last camp"),Session.Submit(EOrder::Travel,-1,M.Camps().Last().At));
 	Until([&]{return M.Leader().Recovery>0;},20);
 	TestTrue(TEXT("Discovery persists after retreat"),M.Map().Known(M.Camps().Last().At) && M.Map().Known(M.Towns()[3].At));
-	TestFalse(TEXT("No skipping front"),Dispatch(TEXT("disconnected"),3,1));
+	TestTrue(TEXT("Refusal exercises the wounded last defender"),M.Towns()[M.Chosen()].Wounds>0);
+	TestFalse(TEXT("No skipping front"),Dispatch(TEXT("disconnected"),3,M.Towns()[M.Chosen()].Guard));
 	TestTrue(TEXT("Defeat and return"),M.Leader().Recovery>0 && M.Leader().Retinue==0 && M.Leader().Gear==0);
 	const FSite* Lost = M.Camps().FindByPredicate([](const FSite& S){return S.LostGear==1;});
 	if (!TestNotNull(TEXT("Recoverable gear"),Lost)) return false;

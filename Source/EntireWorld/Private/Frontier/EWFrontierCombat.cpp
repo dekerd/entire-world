@@ -1,4 +1,5 @@
 #include "EW/Frontier/EWCampaign.h"
+#include "EWFrontierCombatRules.h"
 #include "EW/Run/EWRunStateSubsystem.h"
 
 namespace EW::Frontier
@@ -6,24 +7,7 @@ namespace EW::Frontier
 namespace
 {
 constexpr double Contact = 490.;
-constexpr double SiegeRange = 640.;
 int Melee(int Soldiers) { return 4*FMath::Min(Soldiers,5); }
-
-bool Strike(float& Timer, float Delta)
-{
-	Timer += Delta;
-	if (Timer+1.e-5f<StrikePeriod) return false;
-	Timer = FMath::Max(0.f,Timer-StrikePeriod);
-	return true;
-}
-
-// Only the front soldier can have partial health. Carry the remainder between blows.
-void Hurt(int& Count, int& Wounds, int Damage)
-{
-	const int Remaining = FMath::Max(0,Count*SoldierHP-Wounds-Damage);
-	Count = (Remaining+SoldierHP-1)/SoldierHP;
-	Wounds = Count*SoldierHP-Remaining;
-}
 }
 
 int32 FMatch::StrikeDamage(const FColumn& G) const
@@ -46,29 +30,6 @@ int32 FMatch::CounterDamage(int32 Town) const
 	return Count ? Melee(Count)+Defense(Town) : 0;
 }
 
-void FCityState::Capture(const FColumn& G)
-{
-	auto& C = Cities[G.To];
-	C.Friendly = G.Friendly;
-	C.Guard = G.Troops;
-	C.Wounds = G.Wounds;
-	C.Production = C.Volley = C.RecruitCredit = 0;
-	C.Besieged = false;
-	C.Health = C.MaxHealth()/2;
-	C.Repeat.Reset();
-	// A supply order must not silently turn into an attack after the destination falls.
-	if (!C.Friendly)
-		for (auto& Other : Cities)
-			if (Other.Repeat.IsSet() && Other.Repeat->Destination==G.To) Other.Repeat.Reset();
-}
-
-void FCityState::Receive(const FColumn& G)
-{
-	auto& C = Cities[G.To];
-	C.Guard += G.Troops;
-	Hurt(C.Guard,C.Wounds,G.Wounds);
-}
-
 void FBattleState::Capture(FMatch& Game,const FColumn& G)
 {
 	Game.City.Capture(G);
@@ -87,69 +48,6 @@ void FBattleState::Capture(FMatch& Game,const FColumn& G)
 		Game.Tell(C.Name + TEXT(" 함락"),true);
 		if (G.To==0) Game.State = EPhase::Lost;
 	}
-}
-
-void FArmyState::Move(const FMatch& Game,float Seconds)
-{
-	const auto& Cities=Game.Towns();
-	for (auto& G : Columns)
-	{
-		const auto& C = Cities[G.To];
-		const double Length = FGlobe::Distance(Cities[G.From].At,C.At);
-		const float Limit = C.Friendly==G.Friendly ? 1.f : FMath::Max(0.,1.-SiegeRange/Length);
-		if (!G.Halted && !G.Attacking()) G.Progress = FMath::Max(G.Progress,FMath::Min(Limit,G.Progress+Seconds/G.Travel));
-	}
-}
-
-bool FArmyState::Engage(int32 Index,FColumn::ECombat Mode,float Seconds)
-{
-	auto& G=Columns[Index];
-	G.Combat=Mode;
-	if (!G.Attacking()) { G.Swing=0; return false; }
-	return Strike(G.Swing,Seconds);
-}
-
-void FArmyState::Damage(int32 Index,int32 Amount)
-{
-	auto& G=Columns[Index];
-	Hurt(G.Troops,G.Wounds,Amount);
-}
-
-void FArmyState::RemoveFallen()
-{
-	Columns.RemoveAll([](const FColumn& G){ return G.Troops<=0; });
-}
-
-void FCityState::Defend(int32 Town,int32 Damage,bool Besieged,float Seconds,TFunctionRef<void()> Counter)
-{
-	auto& C = Cities[Town];
-	C.Besieged=Besieged;
-	if (!Besieged || !C.Guard) C.Volley=0;
-	else if (Strike(C.Volley,Seconds)) Counter();
-	// One layer per volley. The castle is vulnerable only after the garrison falls.
-	if (C.Guard) Hurt(C.Guard,C.Wounds,Damage);
-	else C.Health = FMath::Max(0,C.Health-Damage);
-}
-
-int32 FHeroState::Duel(FMatch& Game,int32 Opponent,int32 Damage,float Seconds)
-{
-	Hero.Duel=Opponent;
-	if (Opponent<0) { Hero.Swing=0; return 0; }
-	const int32 Amount=Strike(Hero.Swing,Seconds) ? 4*Hero.Power() : 0;
-	Hero.Wounds+=Damage;
-	if (Hero.Wounds>=Hero.Power()*SoldierHP) Fall(Game);
-	return Amount;
-}
-
-void FHeroState::FinishDuel(FMatch& Game,int32 Next)
-{
-	Hero.Duel=Next;
-	Hero.Swing=0;
-	if (Next>=0) return;
-	Hero.Retinue = FMath::Max(0,Hero.Retinue-Hero.Wounds/SoldierHP);
-	Hero.Wounds = 0;
-	++Hero.XP;
-	Game.Tell(TEXT("영웅이 적 부대를 차단했습니다"));
 }
 
 // EW: DP-FRONTIERCOMBAT
@@ -192,12 +90,12 @@ void FBattleState::ResolveRoads(FMatch& Game,float Seconds)
 		if (Target!=INDEX_NONE) Mode = ECombat::Field;
 		// A scout standing on the spawn point cannot pin the whole army inside its keep.
 		else if (!G.Friendly && Hero.Fighting<0 && Hero.Recovery<=0 &&
-			FGlobe::Distance(At,Cities[G.From].At)>SiegeRange && FGlobe::Distance(At,Hero.At)<=400)
+			FGlobe::Distance(At,Cities[G.From].At)>CombatRules::SiegeRange && FGlobe::Distance(At,Hero.At)<=400)
 		{
 			Mode = ECombat::Hero;
 			if (Duel<0 || G.Id==Hero.Duel) Duel=I;
 		}
-		else if (C.Friendly!=G.Friendly && FGlobe::Distance(At,C.At)<=SiegeRange+.1)
+		else if (C.Friendly!=G.Friendly && FGlobe::Distance(At,C.At)<=CombatRules::SiegeRange+.1)
 		{
 			Mode = ECombat::Siege;
 			if (Counter[G.To]<0) Counter[G.To]=I;

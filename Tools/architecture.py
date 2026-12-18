@@ -348,6 +348,7 @@ def attach_contracts(view, summary, structure):
     calls = defaultdict(list)
     screens = defaultdict(list)
     triggers = {}
+    access = {}
     program = None
     for line in summary.splitlines():
         if line.startswith("["):
@@ -360,6 +361,8 @@ def attach_contracts(view, summary, structure):
         line = raw.strip()
         if line.startswith("Program "):
             program = line.split()[1]
+        elif op := re.fullmatch(r"Operation \[Engine (\w+)\] (\w+)\(.*\) -> \w+ (Read|Write) (\w+)", line):
+            access[program, f"{op[2]}({op[1]})"] = f"{op[3]} {op[4]}"
         elif line.startswith("Screen "):
             component, action = line[7:].split(" -> ")
             screens[f"{program}.{action}"].append(component)
@@ -392,7 +395,9 @@ def attach_contracts(view, summary, structure):
                 if "screen" in row and start.split(".")[0] != row["screen"]["name"]:
                     continue
                 for path in calls[key]:
-                    paths.append(f"{start} → {key} → {path}")
+                    effect = access.get((key.split(".")[0], path))
+                    suffix = f" · {effect}" if effect else ""
+                    paths.append(f"{start} → {key} → {path}{suffix}")
         row["routes"] = paths
 
 

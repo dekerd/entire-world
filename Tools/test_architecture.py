@@ -24,11 +24,15 @@ class Design(unittest.TestCase):
         a.attach_contracts(view, "[Frontier]\nFR Dispatch -> Reserve(City)\nFR Dispatch -> SetRoute(Army)\n"
                            "FR Dispatch -> Restore(City)",
                            "Program Frontier\nFR [User MayWrite] Handler Dispatch(MarchOrder) -> RouteDecision "
-                           "uses Reserve, SetRoute, Restore\nScreen Deployment.Route -> Dispatch")
+                           "uses Reserve, SetRoute, Restore\nScreen Deployment.Route -> Dispatch\n"
+                           "Operation [Engine City] Reserve(MarchOrder) -> Batch Write CityState\n"
+                           "Operation [Engine Army] SetRoute(Batch) -> RouteDecision Write ArmyState\n"
+                           "Operation [Engine City] Restore(Batch) -> OrderResult Write CityState")
         a.contract_sources(view, self.source)
         self.assertEqual(view["rows"][0]["routes"], [
             f"Deployment.Route → Frontier.Dispatch → {op}" for op in
-            ("Reserve(City)", "SetRoute(Army)", "Restore(City)")])
+            ("Reserve(City) · Write CityState", "SetRoute(Army) · Write ArmyState",
+             "Restore(City) · Write CityState")])
         self.assertEqual([ref["symbol"] for ref in view["rows"][0]["runtimeRefs"]],
                          ["FCityEngine::Reserve", "FArmyEngine::SetRoute", "FCityEngine::Restore"])
         self.source["duplicate.cpp"] = "class Replica final : public Engine_Army {\n};"

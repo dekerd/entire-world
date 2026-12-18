@@ -57,44 +57,6 @@ bool FMatch::Start(UEWRunStateSubsystem* Owner, const TArray<FVector2D>& Places,
 	return true;
 }
 
-void FCityState::Found(const TArray<FVector2D>& Places)
-{
-	static const TCHAR* Titles[] = {TEXT("여명성"),TEXT("달샘"),TEXT("돌마루"),TEXT("왕의 관문"),TEXT("별의 첨탑"),TEXT("잿빛 성소"),TEXT("심연의 눈")};
-	static const TCHAR* Units[] = {TEXT("근위대"),TEXT("마도사"),TEXT("돌 수호자"),TEXT("창기병"),TEXT("별술사"),TEXT("거신병"),TEXT("심연 기사")};
-	static constexpr int32 Guard[] = {15, 5, 6, 13, 12, 14, 24};
-	for (int32 I = 0; I < Places.Num(); ++I)
-	{
-		auto& Town = Cities.AddDefaulted_GetRef();
-		Town.At = Places[I];
-		Town.Name = Titles[I];
-		Town.Unit = Units[I];
-		Town.Guard = Guard[I];
-		switch (I)
-		{
-		case 0: Town.BasePeriod = .9f; Town.Trait = TEXT("빠른 모집"); break;
-		case 1: Town.Assault = 1; Town.Trait = TEXT("공격 +1"); break;
-		case 2: Town.Armor = 2; Town.Trait = TEXT("방어 +2"); break;
-		case 3: Town.Speed = 720; Town.Trait = TEXT("행군 +50%"); break;
-		case 4: Town.BasePeriod = .8f; Town.Trait = TEXT("빠른 모집"); break;
-		case 5: Town.Assault = 3; Town.Speed = 360; Town.Trait = TEXT("공격 +3, 감속"); break;
-		case 6: Town.Trait = TEXT("통일"); break;
-		}
-		Town.Friendly = I == 0;
-	}
-}
-
-void FExplorationState::SeedSites(const TArray<FVector2D>& Sites,FRandomStream& Random)
-{
-	TArray<int32> Kinds;
-	for (int32 I = 0; I < Sites.Num(); ++I) Kinds.Add(I % 4);
-	for (int32 I = Kinds.Num()-1; I > 0; --I) Kinds.Swap(I, Random.RandRange(0, I));
-	for (int32 I = 0; I < Sites.Num(); ++I)
-	{
-		const int32 Danger = Sites[I].X < -1000 ? 2 : Sites[I].X < 1000 ? 6 : 10;
-		Spots.Add(FSite{Sites[I], Kinds[I], Danger});
-	}
-}
-
 int32 FMatch::Owned() const
 {
 	int32 N = 0;
@@ -103,10 +65,15 @@ int32 FMatch::Owned() const
 }
 
 int32 FMatch::Stock(int32 Kind) const { return Run->GetResourceAmount(Currency(Kind)); }
+
 int32 FMatch::Wave() const { return Run->GetCurrentWaveIndex(); }
+
 float FMatch::UntilWave() const { return Run->GetWaveTimeRemaining(); }
+
 int32 FMatch::Incoming() const { return 8 + 4 * Wave() - Disrupted(); }
+
 int32 FMatch::Income() const { return 6 + Owned() * 2 + (Region(0) ? 4 : 0); }
+
 bool FMatch::Region(int32 Side) const
 {
 	const int32 I = Side == 0 ? 0 : 3;
@@ -118,11 +85,6 @@ int32 FMatch::Schools() const
 	TSet<int32> Active;
 	for (const auto& C : Towns()) if (C.Friendly && C.School >= 0) Active.Add(C.School);
 	return Active.Num();
-}
-
-bool FMatch::Adjacent(int32 A, int32 B) const
-{
-	return Links().Contains(FIntPoint(A,B)) || Links().Contains(FIntPoint(B,A));
 }
 
 int32 FMatch::Defense(int32 Town) const
@@ -169,7 +131,6 @@ bool FMatch::Spend(EOrder Action,int32 School)
 	TArray<FEWResourceCost> Costs{Gold};
 	if (Action == EOrder::School)
 	{
-
 		FEWResourceCost Token;
 		Token.ResourceType = Currency(School);
 		Token.Amount = 1;
@@ -180,96 +141,10 @@ bool FMatch::Spend(EOrder Action,int32 School)
 	return true;
 }
 
-// EW: DP-IDEOLOGY
-bool FCityState::Upgrade(FMatch& Game,EOrder Action,int32 School)
+// EW: DP-CONTINUOUS
+void FMatch::Step(float Seconds)
 {
-	auto& C = Cities[Game.Chosen()];
-	if ((Action == EOrder::Grow && C.Population >= FMatch::MaxPop) || (Action == EOrder::Wall && C.Fort >= FMatch::MaxWall))
-		return Game.Tell(TEXT("최고 단계에 도달했습니다"), true);
-	if (Action == EOrder::School && (School < 0 || School >= 4 || C.School >= 0))
-		return Game.Tell(TEXT("도시의 사상은 한 번만 선택할 수 있습니다"),true);
-	if (Action!=EOrder::Grow && Action!=EOrder::Wall && Action!=EOrder::School) return false;
-	if (!Game.Spend(Action,School)) return false;
-	if (Action==EOrder::Grow) ++C.Population;
-	else if (Action==EOrder::Wall) { ++C.Fort; C.Health += FCity::WallHP; }
-	else C.School = School;
-	return true;
-}
-
-bool FHeroState::Recruit(FMatch& Game)
-{
-	if (Hero.Busy() || Hero.Retinue >= FMatch::MaxRetinue)
-		return Game.Tell(TEXT("전투·회복 중이거나 직속대가 가득 찼습니다"),true);
-	if (!Game.Spend(EOrder::Train)) return false;
-	Hero.Retinue = FMath::Min(FMatch::MaxRetinue,Hero.Retinue+3);
-	return true;
-}
-
-// EW: DP-DEPLOY
-bool FMatch::CanRoute(int32 From,int32 To) const
-{
-	if (!Towns().IsValidIndex(From) || !Towns()[From].Friendly || !Towns().IsValidIndex(To) || From==To) return false;
-	if (Map().Known(Towns()[To].At)) return Adjacent(From,To);
-	// A march can scout a single leg through fog. It does not create a visible front.
-	return FGlobe::Distance(Towns()[From].At,Towns()[To].At)<=Reach;
-}
-
-// EW: DP-DEPLOY
-FTransfer FCityState::Reserve(int32 From,int32 To,int32 Count)
-{
-	auto& C = Cities[From];
-	if (Count<1 || Count>C.Guard) return {From,To,0,0};
-	C.Guard -= Count;
-	// Wounded soldiers leave last. Splitting a garrison cannot heal them.
-	return {From,To,Count,C.Guard ? 0 : std::exchange(C.Wounds,0)};
-}
-
-void FCityState::Restore(FTransfer Group)
-{
-	auto& C = Cities[Group.From];
-	C.Guard += Group.Count;
-	C.Wounds += Group.Wounds;
-}
-
-// EW: DP-FRONTIERREPEAT
-bool FCityState::SetRepeat(const FMatch& Game,int32 To,int32 Count)
-{
-	if (Count<1 || !Game.CanRoute(Game.Chosen(),To)) return false;
-	auto& Order = Cities[Game.Chosen()].Repeat;
-	if (Order.IsSet() && Order->Destination==To && Order->Count==Count) return false;
-	Order = FRepeatOrder{To,Count};
-	return true;
-}
-
-// EW: DP-FRONTIERREPEAT
-bool FCityState::ClearRepeat(int32 From)
-{
-	auto& Order = Cities[From].Repeat;
-	if (!Order.IsSet()) return false;
-	Order.Reset();
-	return true;
-}
-
-// EW: DP-FRONTIERREPEAT
-FTransfer FCityState::SendReady(const FMatch& Game,int32 From)
-{
-	auto& C = Cities[From];
-	if (!C.Repeat.IsSet()) return {From,From,0,0};
-	const auto Order = C.Repeat.GetValue();
-	if (!Game.CanRoute(From,Order.Destination)) { C.Repeat.Reset(); return {From,From,0,0}; }
-	// At most one batch per muster, even if a large garrison was already waiting.
-	return Reserve(From,Order.Destination,Order.Count);
-}
-
-// EW: DP-FRONTIERREPEAT
-void FCityState::Recruit(FMatch& Game,int32 From)
-{
-	auto& C = Cities[From];
-	C.RecruitCredit += Game.RecruitsPerSecond(From);
-	const int32 Count = FMath::FloorToInt(C.RecruitCredit);
-	C.RecruitCredit -= Count;
-	C.Guard += Count;
-	const auto Group = SendReady(Game,From);
-	if (Group.Count) Game.Army.Launch(Game,Group,true);
+	Elapsed += Seconds;
+	if (Production::Advance(IncomeTime,Seconds,5)>0) Run->AddResource(EEWResourceType::Gold,Income());
 }
 }
