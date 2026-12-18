@@ -37,8 +37,9 @@ General Architecture는 사용자 명령과 자원 요약, 침공 예고, 미니
 
 1. 적 도시에서 출발지를 선택하면 `EnemyCityPanel.Origin → Pick → SelectCity`를 거친다. 전장에서 아군 도시를 선택하면 `WorldMap.City`에서 같은 기능을 호출한다.
 2. 출정 방향과 인원 조정은 HUD의 편성 값만 바꾼다. 미발견 방향은 방위로 표시한다.
-3. 즉시 출정은 `Deployment.Route → Dispatch → SetRoute`, 자동 출정은 `Deployment.AutoRoute → Repeat → SetRepeat`를 거친다. 캠페인이 경로와 병력 수를 판정한다.
-4. 다음 프레임에 `CityPanel.Garrison`이 주둔과 이동 상태를 다시 읽는다. 닫기, 탭 전환과 미니맵 카메라 이동은 게임 상태를 변경하지 않는다.
+3. 즉시 출정은 `Deployment.Route → Dispatch`를 거친다. `City.Reserve`가 병력을 확보하고 `Army.SetRoute`가 이동 가능 여부를 판정한다. 경로가 거절되면 `City.Restore`가 부상 수치까지 복구한다.
+4. 자동 출정은 `Deployment.AutoRoute → Repeat → City.SetRepeat`로 등록한다. 이미 모인 병력이 충분하면 `Army.Form`이 한 부대를 즉시 편성한다. 이후 생산 시 판정은 [도시 모델](Frontier.md)이 맡는다.
+5. 다음 프레임에 `CityPanel.Garrison`이 주둔과 이동 상태를 다시 읽는다. 닫기, 탭 전환과 미니맵 카메라 이동은 게임 상태를 변경하지 않는다.
 
 ## 추적과 검증
 

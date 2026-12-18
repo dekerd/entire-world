@@ -13,19 +13,23 @@
 
 [화면별 표시 데이터와 명령](HUD.md)은 8개 화면과 도시 패널의 두 탭을 설명한다. 탐색기에서 **HUD 설계도**를 선택하면 화면에서 구현까지 이동할 수 있다.
 
+## 한 판의 데이터 모델
+
+[Frontier 상태 소유권](Frontier.md)에서 각 데이터의 변경 책임과 구현 파일, 출정이 실패할 때의 복구 순서를 확인할 수 있다. 탐색기 검색창에 `CityState` 또는 `ArmyState`를 입력하면 해당 상태를 다루는 실행 계약이 표시된다.
+
 ## 실행 계약
 
 [general-architecture v1.1.0](https://github.com/dekerd/general-architecture/tree/v1.1.0)의 Rust 설계도를 사용한다. [build.rs](build.rs)가 세 프로그램을 함께 검증한다. 각각의 C++ 계약과 조립 함수가 다른 이름 공간에 생성되고, 실제 상태는 언리얼에서 해당 수명이 시작될 때 생성한다.
 
 | 설계 원본 | 상태 수명 | 실제 호출 |
 |---|---|---|
-| [Frontier](blueprint/frontier.rs) | 새 레벨에서 한 판 | Deployment.Route → Dispatch → Campaign.SetRoute → FMatch::Dispatch |
-| [Frontier](blueprint/frontier.rs) | 도시별 자동 출정 | Deployment.AutoRoute → Repeat → Campaign.SetRepeat → FMatch::SetRepeat |
-| [Frontier](blueprint/frontier.rs) | 한 판의 정찰망 | Management.Watchtower → Recon → Campaign.EstablishWatch → FMatch::Buy |
+| [Frontier](blueprint/frontier.rs) | 새 레벨에서 한 판 | Deployment.Route → Dispatch → City.Reserve → Army.SetRoute → 거절 시 City.Restore |
+| [Frontier](blueprint/frontier.rs) | 도시별 자동 출정 | Deployment.AutoRoute → Repeat → City.SetRepeat → 즉시 출정할 병력이 있으면 Army.Form |
+| [Frontier](blueprint/frontier.rs) | 한 판의 정찰망 | Management.Watchtower → Recon → Invasion.EstablishWatch → FInvasionState::EstablishWatch |
 | [World](blueprint/world.rs) | StartMap 플레이어 컨트롤러 | WorldMap.MoveButton → Move → PlayerOrders.MoveUnits → MoveToLocation |
 | [Run](blueprint/run.rs) | 게임 인스턴스 | SettleGold → Treasury.CompareGold → GoldChanged → RefreshGold → Notifications.UpdateDisplay → BroadcastGold |
 
-저장소 루트에서 `cargo run --locked --manifest-path architecture/Cargo.toml -- generate`를 실행하면 `Intermediate/Blueprint/`에 세 프로그램의 선언된 데이터 흐름을 `pipeline.txt`와 Mermaid 형식의 `pipeline.mmd`로 생성한다. `frontier.sources.txt`는 캠페인 상태를 갱신할 수 있는 연산을, `frontier.impact.txt`는 자동 출정 입력부터 영향을 받는 항목을 보여 준다. 실행 중 거절된 명령도 설계상 쓰기 시도로 포함된다.
+저장소 루트에서 `cargo run --locked --manifest-path architecture/Cargo.toml -- generate`를 실행하면 `Intermediate/Blueprint/`에 세 프로그램의 선언된 데이터 흐름을 `pipeline.txt`와 Mermaid 형식의 `pipeline.mmd`로 생성한다. `frontier.sources.txt`는 각 상태 소유자와 요약 값에 연결된 연산을, `frontier.impact.txt`는 자동 출정 입력부터 영향을 받는 항목을 보여 준다. 실행 중 거절된 명령도 설계상 쓰기 시도로 포함된다.
 
 - 입력 타입, 허용 효과, 상태 소유자, 화면 연결, 사건과 외부 전달은 [blueprint](blueprint/)에 정의한다. 레벨의 도시·도로, UE 리플렉션 타입과 게임 내부 규칙은 C++과 에셋에 둔다. 두 레벨에서 판의 자원을 사용할 때는 `UEWRunStateSubsystem`을 통한다. 레벨 간 C++ 호출과 UE의 내부 작업 전체가 Rust로 검증되는 범위에는 들어가지 않는다.
 - 제품 목표와 설계 근거는 JSON에 남긴다. 설계 결정의 `actions`는 실행 FR의 정규 이름을 참조한다. 여러 결정을 함께 만족하는 동작은 여러 곳에서 참조할 수 있다. `--contracts`는 생성 결과에만 있거나 색인에만 있는 동작과 구현 위치를 특정할 수 없는 연산을 거부한다. 검색은 화면 구성 요소, 사건, 연산, 구현 메서드 이름을 지원한다.
