@@ -11,6 +11,69 @@ using namespace EW::Frontier::HUD;
 #if !UE_BUILD_SHIPPING
 void AEWFrontierHUD::RunInputChecks()
 {
+	if (FParse::Param(FCommandLine::Get(),TEXT("EWLegionOrders")))
+	{
+		const auto& M=Board->Session.View();
+		const auto& A=M.Encounter();
+		static int Step=0;
+		static float Now=0;
+		auto Click=[&](float X,float Y){ Command(EKeys::LeftMouseButton,FVector2D(X,Y)); };
+		if (!Step && GetWorld()->GetTimeSeconds()>1.f)
+		{
+			Command(EKeys::Two);
+			ensure(M.Leader().Id==1);
+			Command(EKeys::One);
+			ExecuteOrder(EOrder::Pick,0,FVector2D::ZeroVector);
+			++Step;
+		}
+		else if (Step==1)
+		{
+			FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("LegionCity.png"),false,false);
+			Click(1050,838);
+			ensure(M.Leader().Retinue>=19);
+			ExecuteOrder(EOrder::Travel,-1,M.Towns()[1].At);
+			++Step;
+		}
+		else if (Step==2 && A.Stage==EStage::Formation)
+		{
+			Now=M.Time();
+			FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("LegionFormation.png"),false,false);
+			Click(800,610);
+			Click(488,489);
+			Command(EKeys::Enter);
+			ensure(M.Leader().Formation.Commander.Equals({148,389},.001) && A.Stage==EStage::Live);
+			++Step;
+		}
+		else if (Step==3 && A.Stage==EStage::Live)
+		{
+			Command(EKeys::Q);
+			ensure(Aim==0);
+			++Step;
+		}
+		else if (Step==4 && A.Elapsed>.8f)
+		{
+			ensure(Aim==0 && M.Time()==Now);
+			FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("LegionMagic.png"),false,false);
+			const int Mana=A.Mana;
+			Click(776,157);
+			ensure(A.Mana==Mana-15);
+			Command(EKeys::W);
+			ensure(Aim==1);
+			Command(EKeys::RightMouseButton);
+			Click(1500,810);
+			ensure(A.Speed==4);
+			++Step;
+		}
+		else if (Step==5 && A.Stage==EStage::Result)
+		{
+			FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("LegionResult.png"),false,false);
+			Command(EKeys::Enter);
+			ensure(M.Time()==Now && !A.Active() && M.Towns()[1].Friendly);
+			UE_LOG(LogTemp,Display,TEXT("Legion orders, formation, live targeting and settlement verified"));
+			++Step;
+		}
+		return;
+	}
 	if (FParse::Param(FCommandLine::Get(),TEXT("EWFogOrders")))
 	{
 		const auto& M = Board->Session.View();

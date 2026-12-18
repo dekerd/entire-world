@@ -72,6 +72,16 @@ void AEWFrontierHUD::DrawHUD()
 	if (Draft.Source!=Board->Session.View().Chosen()) Draft = {};
 	const auto& Session=Board->Session;
 	const auto& M=Session.View();
+	if (M.Encounter().Active())
+	{
+		bMiniDrag=false;
+		BattlePanel(ReadBattle(Session));
+#if !UE_BUILD_SHIPPING
+		RunInputChecks();
+#endif
+		return;
+	}
+	if (M.Legions() && !M.Towns()[M.Chosen()].Friendly) Deselect();
 	const FWorldMap World(M,Subject==ESubject::Column ? SubjectId : INDEX_NONE);
 	const auto Wave=ReadForecast(Session);
 	const auto Resources=ReadResources(Session);
@@ -87,6 +97,15 @@ void AEWFrontierHUD::DrawHUD()
 	Forecast(Wave);
 	Minimap({World,Session.HomeLongitude(),Resources.Phase});
 	HeroCard(Hero.Hero);
+	if (Hero.Other)
+	{
+		Chrome.Emplace(FVector2D(18,565),FVector2D(295,621));
+		for (int I=0; I<2; ++I)
+		{
+			const auto& H=Hero.Hero.Id==I ? Hero.Hero : *Hero.Other;
+			Button(19+I*140,571,133,43,Num(I+1)+TEXT("  ")+H.Name()+TEXT("  ")+Num(H.Retinue),EOrder::Lead,I,{},I==Hero.Hero.Id);
+		}
+	}
 	DrawSelection(Session,Hero);
 	Overlay({Resources.Phase,Resources.Time,Resources.Occupied,Wave.Number,M.Revision(),M.Notice(),M.Error()});
 #if !UE_BUILD_SHIPPING

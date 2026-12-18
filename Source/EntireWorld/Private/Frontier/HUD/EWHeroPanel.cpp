@@ -28,7 +28,7 @@ void AEWFrontierHUD::HeroPanel(float X, float W,const FHeroPanel& View)
 {
 	const auto& H = View.Hero;
 	Icon(9,X+20,36,38);
-	Label(X+48,35,TEXT("영웅"),28,Teal);
+	Label(X+48,35,View.Other ? H.Name() : FString(TEXT("영웅")),28,Teal);
 	Plate(X,63,W,169,Base,Border,14);
 	Disc(X+87,147,73,Gold);
 	Disc(X+87,147,71,Dark);
@@ -42,6 +42,22 @@ void AEWFrontierHUD::HeroPanel(float X, float W,const FHeroPanel& View)
 	Label(X,265,TEXT("경험치"),18,Dark);
 	Label(X+W-30,265,Num(H.XP%3)+TEXT(" / 3"),18,Teal,1);
 	for (int I=0; I<3; ++I) Rect(X+I*115,286,110,8,I<H.XP%3 ? Teal : Ink(0xd2c1a2));
+	if (View.Other)
+	{
+		Label(X+W/2,328,TEXT("지도력  ")+Num(H.Formation.Total(true))+TEXT(" / ")+Num(H.Capacity())+TEXT("    장비 ")+Num(H.Gear),18,Dark,1);
+		for (int I=0; I<FFormation::Slots; ++I)
+		{
+			const auto& G=H.Formation.Groups[I];
+			const float Y=360+I*46;
+			FString Title=Num(I+1)+TEXT("    ");
+			if (G.Count) Title+=View.Units[I]+TEXT("  T")+Num(G.Tier)+TEXT("   × ")+Num(G.Count);
+			else Title+=TEXT("빈 슬롯");
+			Button(X,Y,W,40,Title,EOrder::Regroup,I,TEXT("반으로 분할 · 같은 부대의 뒷칸은 합치기"),false,G.Count && !H.Busy());
+		}
+		Button(X,747,W,45,View.Other->Name()+TEXT(" 군단으로 전환"),EOrder::Lead,View.Other->Id,{});
+		Button(X,816,W,47,View.ReturnName+TEXT("  도시 정보"),EOrder::Pick,View.ReturnCity,{});
+		return;
+	}
 	Section(X,W,337,TEXT("직속 부대"));
 	Stat(X,W,389,12,TEXT("직속대"),Num(H.Retinue)+TEXT(" / ")+Num(View.Capacity)+TEXT("명"));
 	Stat(X,W,438,15,TEXT("보유 장비"),Num(H.Gear)+TEXT("개"));

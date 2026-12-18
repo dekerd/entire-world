@@ -34,6 +34,7 @@ struct FWorldMap
 	TOptional<FLink> SelectedRoute;
 	const FExploration& Fog;
 	const FHero& Hero;
+	const FHero* Deputy;
 	TConstArrayView<FImpact> Impacts;
 	int Selected;
 	FWorldMap(const FMatch& Match, int ColumnId);
@@ -52,6 +53,14 @@ struct FHeroPanel
 	int ReturnCity, Known, Cleared, Capacity, TrainCount, TrainCost;
 	bool CanTrain;
 	FString ReturnName;
+	const FHero* Other=nullptr;
+	TArray<FString> Units{};
+};
+
+struct FBattlePanel
+{
+	const FEncounter& Arena;
+	int32 Mana, Alive, Hostile;
 };
 
 struct FArmyPanel
@@ -77,6 +86,9 @@ struct FDeployment
 	TArray<FDirection,TInlineAllocator<6>> Routes;
 	TOptional<FRepeatOrder> Repeat;
 	int Source, Guard;
+	const FHero* Commander=nullptr;
+	int32 Weight=1, Available=0;
+	bool Nearby=false;
 	const FDirection* Find(int City) const;
 };
 
@@ -93,6 +105,7 @@ struct FEnemyCityPanel
 {
 	struct FOrigin { int Id; FString Name; int Guard; };
 	int Counter, Assembly, CaptureGold;
+	const FHero* Commander;
 	TArray<FOrigin,TInlineAllocator<6>> Origins;
 };
 
@@ -108,6 +121,7 @@ struct FOverlay
 FString RouteLabel(const FMatch& M,int32 From,int32 To);
 FResourceBar ReadResources(const FSession& Session);
 FWaveForecast ReadForecast(const FSession& Session);
+FBattlePanel ReadBattle(const FSession& Session);
 FHeroPanel ReadHero(const FMatch& M);
 FArmyPanel ReadArmy(const FMatch& M,const FColumn& G);
 FCityPanel ReadCity(const FSession& Session);

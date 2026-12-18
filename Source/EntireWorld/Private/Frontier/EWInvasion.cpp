@@ -85,6 +85,11 @@ void FInvasionState::Invade(FMatch& Game)
 	for (int I=0; I<Raids.Num(); ++I)
 	{
 		const auto& Raid = Raids[I];
+		if (Game.Legions())
+		{
+			Game.Army.Launch(Game,{Raid.From,Raid.To,Raid.Troops,0},false,Game.Wave(),Raid.Kind);
+			continue;
+		}
 		auto* Line = EnemyLines.FindByPredicate([&](const FEnemyLine& L){return L.From==Raid.From && L.To==Raid.To;});
 		check(Line && !Line->Remaining);
 		Line->Remaining = Raid.Troops;
@@ -103,6 +108,7 @@ void FInvasionState::Invade(FMatch& Game)
 void FInvasionState::Reinforce(FMatch& Game,float Seconds)
 {
 	if (Game.Run->ConsumeWaveTime(Seconds)) Invade(Game);
+	if (Game.Legions()) return;
 	for (auto& Line : EnemyLines)
 	{
 		if (!Line.Remaining && !Game.Adjacent(Line.From,Line.To)) continue;
@@ -124,10 +130,10 @@ void FInvasionState::ScoutWave(FMatch& Game)
 	if (bFrontsChanged) RebuildWave(Game);
 	const auto& Hero=Game.Leader();
 	const auto& Cities=Game.Towns();
-	if (Hero.Recovery>0) return;
+	auto Near=[&](const FHero& H,int32 From){return H.Recovery<=0 && FGlobe::Distance(H.At,Cities[From].At)<=1280.;};
 	for (const auto& Raid : Raids)
 		if (!Scouted.Contains(Raid.From) && Game.Map().Known(Cities[Raid.From].At) &&
-			FGlobe::Distance(Hero.At,Cities[Raid.From].At)<=1280.)
+			(Near(Hero,Raid.From) || (Game.Legions() && Near(Game.Deputy(),Raid.From))))
 			Scouted.Add(Raid.From);
 }
 

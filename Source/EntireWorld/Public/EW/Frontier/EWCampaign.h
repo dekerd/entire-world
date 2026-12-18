@@ -2,17 +2,18 @@
 
 #include "CoreMinimal.h"
 #include <functional>
+#include "EW/Frontier/EWLegions.h"
 #include <utility>
 #include "EW/Frontier/EWGlobe.h"
 #include "EW/Run/EWRunDataTypes.h"
 
 class UEWRunStateSubsystem;
-namespace ga_Frontier { struct CampaignState; struct WaveInfo; struct CitySummary; }
+namespace ga_Frontier { struct CampaignState; struct WaveInfo; struct CitySummary; struct BattleInfo; }
 
 namespace EW::Frontier
 {
 enum class EPhase : uint8 { Ready, Playing, Paused, Won, Lost };
-enum class EOrder : uint8 { Pick, Target, Adjust, Dispatch, Hold, Resume, Grow, Wall, Train, School, Travel, Pace, Restart, Help, Close, InspectHero, InspectColumn, InspectEnemy, PrepareFrom, Repeat, StopRepeat, Manage, Watch };
+enum class EOrder : uint8 { Pick, Target, Adjust, Dispatch, Hold, Resume, Grow, Wall, Train, School, Travel, Pace, Restart, Help, Close, InspectHero, InspectColumn, InspectEnemy, PrepareFrom, Repeat, StopRepeat, Manage, Watch, Lead, Transfer, Regroup, Arrange, Engage, Magic, Tempo, ContinueWorld, Aim };
 
 inline constexpr int SoldierHP = 10;
 inline constexpr float StrikePeriod = 1.f;
@@ -79,6 +80,10 @@ struct FSite
 struct FHero
 {
 	FVector2D At, Goal;
+	int32 Id = 0;
+	FFormation Formation;
+	int32 Capacity() const { return 24+6*(Level()-1)+Gear*2; }
+	FString Name() const { return Id ? TEXT("세린") : TEXT("레온"); }
 	int32 Retinue = 4, XP = 0, Gear = 0, Fighting = -1;
 	float BattleTime = 0, Recovery = 0;
 	int32 Duel = INDEX_NONE, Wounds = 0;
@@ -116,6 +121,7 @@ class FCityState
 	void Recruit(FMatch& Game,int32 From);
 public:
 	const TArray<FCity>& Towns() const { return Cities; }
+	void AfterSiege(int32 Index,int32 Count,int32 HP);
 	void Found(const TArray<FVector2D>& Places);
 	void Muster(FMatch& Game,float Seconds);
 	bool Upgrade(FMatch& Game,EOrder Action,int32 School);
@@ -147,18 +153,36 @@ public:
 class FBattleState
 {
 	TArray<FImpact> Impacts;
+	FEncounter Arena;
+	void CheckEncounters(FMatch& Game);
+	void Open(FMatch& Game,EClash Kind,int32 Town,int32 Enemy,int32 Site);
 	void Capture(FMatch& Game,const FColumn& Group);
 public:
 	const TArray<FImpact>& Hits() const { return Impacts; }
+	const FEncounter& Encounter() const { return Arena; }
+	bool Arrange(int32 From,FVector2D To) { return Arena.Arrange(From,To); }
+	bool Magic(int32 Index,FVector2D Point) { return Arena.Spell(Index,Point); }
+	bool Tick(float Delta) { return Arena.Tick(Delta); }
+	bool Tempo(int32 Speed);
+	bool Engage(FMatch& Game);
+	bool Settle(FMatch& Game);
 	void ResolveRoads(FMatch& Game,float Seconds);
 };
 
 class FHeroState
 {
-	FHero Hero;
+	FHero Hero, ReserveHero;
+	void StepParty(FMatch& Game,float Seconds);
 	void Fall(FMatch& Game);
 public:
 	const FHero& Leader() const { return Hero; }
+	const FHero& Deputy() const { return ReserveHero; }
+	void Prepare(FVector2D At);
+	bool Select(int32 Id);
+	bool Enlist(FMatch& Game,int32 Count);
+	bool Regroup(int32 Slot);
+	void Remember(const FEncounter& Arena);
+	void Return(FMatch& Game,const FEncounter& Arena);
 	void Spawn(FVector2D At) { Hero.At=Hero.Goal=At; }
 	bool Travel(FMatch& Game,FVector2D Goal);
 	bool Recruit(FMatch& Game);
@@ -241,7 +265,7 @@ class ENTIREWORLD_API FMatch
 	friend class FInvasionState;
 	FMatch() = default;
 	bool Start(UEWRunStateSubsystem* Owner, const TArray<FVector2D>& Places,
-		const TArray<FVector2D>& Sites, int32 Seed);
+		const TArray<FVector2D>& Sites, int32 Seed, ERules Rules);
 	void Step(float Seconds);
 	bool Spend(EOrder Action,int32 School=-1);
 public:
@@ -258,6 +282,9 @@ public:
 	static constexpr double Reach = 5300;
 	static constexpr double HeroOffset = 720;
 	const FHero& Leader() const { return Champion.Leader(); }
+	const FHero& Deputy() const { return Champion.Deputy(); }
+	const FEncounter& Encounter() const { return Battle.Encounter(); }
+	bool Legions() const { return Mode==ERules::Legions; }
 	EPhase Phase() const { return State; }
 	int32 Chosen() const { return Selected; }
 	int32 Speed() const { return Rate; }
@@ -298,6 +325,7 @@ private:
 	FArmyState Army;
 	FBattleState Battle;
 	FHeroState Champion;
+	ERules Mode=ERules::Legions;
 	FTerritoryState Land;
 	FExplorationState Exploration;
 	FInvasionState Invasion;
@@ -321,8 +349,10 @@ public:
 	FSession& operator=(const FSession&) = delete;
 	bool Start(UEWRunStateSubsystem* Owner, const TArray<FVector2D>& Places,
 		const TArray<FVector2D>& Sites, int32 Seed,
-		std::function<void(const char*)> ObserveWrite = {});
+		std::function<void(const char*)> ObserveWrite = {}, ERules Rules=ERules::Legions);
 	bool Restart(int32 Seed);
+	bool Tactical(EOrder Action,int32 Index=-1,FVector2D Target=FVector2D::ZeroVector);
+	ga_Frontier::BattleInfo BattleReport() const;
 	bool Dispatch(int32 Target,int32 Troops);
 	bool SetRepeat(int32 Target,int32 Troops);
 	bool Submit(EOrder Action, int32 Index = -1, FVector2D Point = FVector2D::ZeroVector);

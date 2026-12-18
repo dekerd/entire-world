@@ -11,6 +11,7 @@ fn main() -> io::Result<()> {
             fs::create_dir_all(&dir)?;
             for (name, data) in [
                 ("architecture.txt", view),
+                ("battle.traces.txt", include_str!(concat!(env!("OUT_DIR"), "/battle.traces.txt"))),
                 (
                     "pipeline.txt",
                     include_str!(concat!(env!("OUT_DIR"), "/pipeline.txt")),

@@ -1,5 +1,5 @@
 mod blueprint;
-use general_architecture::Blueprint;
+use general_architecture::{Blueprint, Change, Direction};
 use std::{env, fs, path::PathBuf};
 
 fn main() {
@@ -34,6 +34,15 @@ fn main() {
         flow.impact("Frontier.Repeat.in"),
     )
     .unwrap();
+    let traces = [
+        flow.structural("Frontier.Cast", Change::Rule),
+        flow.data("Frontier.Invoke.in", Direction::Impact),
+        flow.rendering("Frontier.BattlePanel.Report", Direction::Sources),
+    ];
+    for trace in &traces {
+        assert!(trace.ids.len() > 1, "unresolved battle trace {trace:?}");
+    }
+    fs::write(out.join("battle.traces.txt"), format!("{traces:#?}")).unwrap();
     let mut summary = String::new();
     for name in names {
         let program = graph.get(name).unwrap();

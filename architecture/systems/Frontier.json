@@ -6,7 +6,8 @@
     "정찰로 발견한 지도 영역",
     "전선별 배치와 행군",
     "영웅 탐험과 유실 장비",
-    "전선 명령 HUD"
+    "전선 명령 HUD",
+    "영웅별 편성과 실시간 조우 전투"
   ],
   "uses": [
     "Production",
@@ -231,7 +232,8 @@
       "actions": [
         "Frontier.Dispatch",
         "Frontier.Repeat",
-        "Frontier.StopRepeat"
+        "Frontier.StopRepeat",
+        "Frontier.Transfer"
       ],
       "implementation": [
         "EntireWorld/Private/Frontier/HUD/EWDeployment.cpp#AEWFrontierHUD::OrdersPanel"
@@ -307,7 +309,9 @@
         "model": "FHeroPanel"
       },
       "actions": [
-        "Frontier.Train"
+        "Frontier.Train",
+        "Frontier.Lead",
+        "Frontier.SplitMerge"
       ],
       "implementation": [
         "EntireWorld/Private/Frontier/HUD/EWHeroPanel.cpp#AEWFrontierHUD::HeroPanel"
@@ -634,6 +638,115 @@
       ],
       "actions": [
         "Frontier.MoveHero"
+      ]
+    },
+    {
+      "fr": "FR-EXPEDITION",
+      "parent": "FR-ARMY",
+      "requirement": "각 영웅이 독립된 군단을 지휘한다",
+      "dp": "DP-EXPEDITION",
+      "choice": "출신 도시와 생산 등급, 사상을 기록하고 지도력과 여덟 칸을 검사한다. 병사는 경험치를 갖지 않는다.",
+      "related": [
+        "DP-FRONTIER"
+      ],
+      "contract": {
+        "when": "근처 아군 도시와 병력을 교환하거나 같은 부대를 분할한다",
+        "failure": "정원 또는 주둔 수를 넘기면 양쪽 병력 수를 유지한다",
+        "automated": true
+      },
+      "tests": [
+        "EntireWorld.Map.FrontierLegions"
+      ],
+      "implementation": [
+        "EntireWorld/Private/Frontier/EWExpedition.cpp#FHeroState::Enlist",
+        "EntireWorld/Public/EW/Frontier/EWLegions.h"
+      ],
+      "actions": [
+        "Frontier.Lead",
+        "Frontier.Transfer",
+        "Frontier.SplitMerge"
+      ]
+    },
+    {
+      "fr": "FR-LEGIONBATTLE",
+      "parent": "FR-ARMY",
+      "requirement": "조우한 두 진영만 싸우고 결과를 한 번 적용한다",
+      "dp": "DP-LEGIONBATTLE",
+      "choice": "야전, 주둔군 수성, 공성, 중립 탐험은 같은 전투를 사용한다. 생존 인원만 복귀한다.",
+      "related": [
+        "DP-FRONTIER"
+      ],
+      "contract": {
+        "when": "월드 이동 중 한 조우를 선택하고 결과를 확인한다",
+        "failure": "전투 중 추가 합류 및 월드 명령을 차단한다",
+        "automated": true
+      },
+      "tests": [
+        "EntireWorld.Map.FrontierLegions"
+      ],
+      "implementation": [
+        "EntireWorld/Private/Frontier/EWEncounter.cpp#FBattleState::CheckEncounters",
+        "EntireWorld/Private/Frontier/EWEncounter.cpp#FBattleState::Settle"
+      ],
+      "actions": [
+        "Frontier.Simulate",
+        "Frontier.ReturnWorld"
+      ]
+    },
+    {
+      "fr": "FR-LEGIONCLOCK",
+      "parent": "FR-ARMY",
+      "requirement": "전투가 시작되면 주문 조준과 시전 중에도 교전이 이어진다",
+      "dp": "DP-LEGIONCLOCK",
+      "choice": "월드 시계와 분리된 25ms 간격으로 연속 좌표에서 이동, 충돌 분리와 동시 피해를 처리한다. 클릭한 지점과 부대의 거리로 주문 범위를 판정한다.",
+      "related": [
+        "DP-FRONTIER"
+      ],
+      "contract": {
+        "when": "아군 영웅이 생존한 동안 실시간으로 주문을 시전한다",
+        "failure": "재사용 대기, 마나 부족, 잘못된 대상은 소모 없이 거절한다",
+        "automated": true
+      },
+      "tests": [
+        "EntireWorld.Map.FrontierLegions"
+      ],
+      "implementation": [
+        "EntireWorld/Private/Frontier/EWLegions.cpp#FEncounter::Spell"
+      ],
+      "actions": [
+        "Frontier.SimulateBattle",
+        "Frontier.Invoke",
+        "Frontier.Engage",
+        "Frontier.BattleSpeed"
+      ]
+    },
+    {
+      "fr": "FR-HUD-BATTLE",
+      "parent": "FR-COMMAND",
+      "requirement": "전투 준비, 실시간 명령, 전투 결과를 한 화면에서 구분한다",
+      "dp": "DP-HUD-BATTLE",
+      "choice": "전장 양측에 현재 병력을 표시하고 아래쪽에 단계별 명령만 표시한다.",
+      "related": [
+        "DP-FRONTIER"
+      ],
+      "contract": {
+        "when": "전투 준비 중 진형을 조정하고 실시간으로 주문을 쓴다",
+        "failure": "영웅 없는 수성전은 주문을 비활성화한다"
+      },
+      "screen": {
+        "name": "BattlePanel",
+        "model": "FBattlePanel"
+      },
+      "implementation": [
+        "EntireWorld/Private/Frontier/HUD/EWBattlePanel.cpp#AEWFrontierHUD::BattlePanel"
+      ],
+      "actions": [
+        "Frontier.ReadBattle",
+        "Frontier.Arrange",
+        "Frontier.Engage",
+        "Frontier.Invoke",
+        "Frontier.BattleSpeed",
+        "Frontier.ReturnWorld"
       ]
     }
   ]

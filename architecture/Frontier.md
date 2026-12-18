@@ -15,7 +15,15 @@
 
 공유 자원은 [Run](blueprint/run.rs)의 `Treasury / Portfolio`, 웨이브 번호와 남은 시간은 `WaveClock / WaveState`가 관리한다. `CampaignState`는 `Inspect`가 계산한 HUD용 요약이다. [Rust 선언](blueprint/frontier.rs)에는 논리적인 상태와 명령의 타입을 둔다. [C++ 모델](../Source/EntireWorld/Public/EW/Frontier/EWCampaign.h)은 UE 컨테이너와 캐시를 포함하며 프레임마다 전체 상태를 Rust 레코드로 복사하지 않는다.
 
-## 출정과 복구
+## 영웅과 전투
+
+[영웅](../Source/EntireWorld/Private/Frontier/EWExpedition.cpp)은 두 편성 및 지도력 한도를 관리한다. 영웅은 각자 독립적으로 이동하며 도시에 합류를 요청할 때 남은 지도력, 주둔군, 거리, 빈 칸을 먼저 검사한다.
+
+[조우](../Source/EntireWorld/Private/Frontier/EWEncounter.cpp)는 가장 먼저 접촉한 양측의 전투원만 복사한다. FSession은 조우 중 월드 Simulate를 차단하고 전투 중에만 SimulateBattle을 호출한다. [전투](../Source/EntireWorld/Private/Frontier/EWLegions.cpp)는 25ms 단위로 연속 좌표와 속도를 적분한다. 사거리와 범위 주문은 두 점 사이 거리로 판정하고 부대가 겹치면 원의 반지름을 기준으로 분리한다. 좌표를 타일로 변환하지 않는다. 주문은 입력 시점에 반영하고 운석은 1.2초 뒤 지정 지점에 떨어진다. 준비 단계에서 저장한 위치는 다음 전투에도 유지된다.
+
+전투 결과를 확인하면 Settle이 영웅, 주둔군, 침공군과 영토 소유자에게 변경을 요청한 뒤 전투를 종료한다. 영웅 패배 시 잃어버린 장비는 탐험 영역이 보관한다. 같은 결과를 다시 요청하면 거부한다.
+
+## 도로 실험 모드 출정과 복구
 
 ```mermaid
 flowchart LR

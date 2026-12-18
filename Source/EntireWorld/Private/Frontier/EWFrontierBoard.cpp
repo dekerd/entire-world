@@ -93,7 +93,8 @@ void AEWFrontierBoard::TileLevel()
 void AEWFrontierBoard::BeginPlay()
 {
 	Super::BeginPlay();
-	if (!ensure(Session.Start(GetGameInstance()->GetSubsystem<UEWRunStateSubsystem>(),Places,Sites,FMath::Rand())))
+	if (!ensure(Session.Start(GetGameInstance()->GetSubsystem<UEWRunStateSubsystem>(),Places,Sites,FMath::Rand(),{},
+		FParse::Param(FCommandLine::Get(),TEXT("EWRoads")) ? EW::Frontier::ERules::Roads : EW::Frontier::ERules::Legions)))
 		SetActorTickEnabled(false);
 	else
 	{
@@ -117,7 +118,7 @@ void AEWFrontierBoard::Restart()
 
 void AEWFrontierBoard::Piece(int32 Key, FVector2D Point, FVector2D Direction, int32 Style, float Swing)
 {
-	const int32 MeshIndex = Key == 0 ? 0 : 1;
+	const int32 MeshIndex = Key <= 0 ? 0 : 1;
 	if (!Figures.IsValidIndex(MeshIndex) || !Figures[MeshIndex] || !Animations.IsValidIndex(Style)) return;
 	auto& Sk = Pieces.FindOrAdd(Key);
 	if (!Sk)
@@ -128,7 +129,7 @@ void AEWFrontierBoard::Piece(int32 Key, FVector2D Point, FVector2D Direction, in
 		Sk->SetAnimationMode(EAnimationMode::AnimationSingleNode);
 		Sk->RegisterComponent();
 		const double H = FMath::Max(1.,Figures[MeshIndex]->GetBounds().BoxExtent.Z*2.);
-		Sk->SetWorldScale3D(FVector((Key == 0 ? 465. : 268.)/H));
+		Sk->SetWorldScale3D(FVector((Key <= 0 ? 465. : 268.)/H));
 	}
 	const bool Attack = Swing>=0 && AttackAnimation;
 	auto* Clip = Attack ? AttackAnimation.Get() : Animations[Style].Get();
@@ -178,6 +179,12 @@ void AEWFrontierBoard::Tick(float DeltaSeconds)
 	const auto& H = Match.Leader();
 	Piece(0,H.At,FGlobe::Heading(H.At,H.Goal),H.Goal.Equals(H.At,1) ? 0 : 1);
 	TSet<int32> Active{0}, Stopped;
+	if (Match.Legions())
+	{
+		const auto& Other=Match.Deputy();
+		Piece(-1,Other.At,FGlobe::Heading(Other.At,Other.Goal),Other.Goal.Equals(Other.At,1) ? 0 : 1);
+		Active.Add(-1);
+	}
 	for (const auto& G : Match.Marches())
 	{
 		if (!Match.Visible(G)) continue;
@@ -199,7 +206,7 @@ void AEWFrontierBoard::Tick(float DeltaSeconds)
 			It.Value()->DestroyComponent();
 			It.RemoveCurrent();
 		}
-		else It.Value()->GlobalAnimRateScale = (Stopped.Contains(It.Key()) || Match.Phase()==EW::Frontier::EPhase::Paused) ? 0 : Match.Speed();
+		else It.Value()->GlobalAnimRateScale = (Match.Encounter().Active() || Stopped.Contains(It.Key()) || Match.Phase()==EW::Frontier::EPhase::Paused) ? 0 : Match.Speed();
 	}
 }
 
@@ -242,7 +249,7 @@ void AEWFrontierController::BeginPlay()
 void AEWFrontierController::SetupInputComponent()
 {
 	Super::SetupInputComponent();
-	for (auto K : {EKeys::LeftMouseButton,EKeys::RightMouseButton,EKeys::SpaceBar,EKeys::Q,EKeys::B,EKeys::E,EKeys::R,
+	for (auto K : {EKeys::LeftMouseButton,EKeys::RightMouseButton,EKeys::SpaceBar,EKeys::Q,EKeys::W,EKeys::B,EKeys::E,EKeys::R,
 		EKeys::One,EKeys::Two,EKeys::Three,EKeys::Four,EKeys::H,EKeys::Enter,EKeys::Tab})
 		InputComponent->BindKey(K,IE_Pressed,this,&AEWFrontierController::Command);
 }
@@ -264,6 +271,7 @@ void AEWFrontierController::PlayerTick(float DeltaSeconds)
 	auto* Camera = Cast<ACameraActor>(GetViewTarget());
 	if (Size.Y<=0 || !PlayerCameraManager || !Camera || !Board.IsValid()) return;
 	const auto& M = Board->Session.View();
+	if (M.Encounter().Active()) return;
 	if (M.Towns().IsEmpty()) return;
 	const auto& Hero = M.Leader();
 	FVector2D Center(Board->Meridian,Board->CenterY);

@@ -31,10 +31,65 @@ const FColumn* AEWFrontierHUD::SelectedColumn() const
 	return M.Marches().FindByPredicate([&](const FColumn& G){ return G.Id==SubjectId && M.Visible(G); });
 }
 
+void AEWFrontierHUD::BattleCommand(FKey Key,TOptional<FVector2D> Pointer)
+{
+	auto& Session=Board->Session;
+	const auto& Arena=Session.View().Encounter();
+	EOrder Action=EOrder::Close;
+	int Index=-1;
+	if (Key==EKeys::RightMouseButton) { Aim=SelectedFighter=-1; return; }
+	if (Key==EKeys::Enter)
+		Action=Arena.Stage==EStage::Formation ? EOrder::Engage : EOrder::ContinueWorld;
+	else if (Key==EKeys::LeftMouseButton)
+	{
+		FVector2D P=Mouse;
+		float X,Y;
+		if (Pointer) P=*Pointer;
+		else if (PlayerOwner->GetMousePosition(X,Y)) P={(X-Left)/Scale,(Y-Top)/Scale};
+		const auto Ground=P-Battlefield;
+		if (FEncounter::Valid(Ground))
+		{
+			if (Arena.Stage==EStage::Formation)
+			{
+				if (SelectedFighter<0)
+					SelectedFighter=Arena.Units.IndexOfByPredicate([&](const FFighter& U){
+						return U.Ally && !U.Tower && (U.At-Ground).Size()<=Arena.Radius;
+					});
+				else if (Session.Tactical(EOrder::Arrange,SelectedFighter,Ground)) SelectedFighter=-1;
+			}
+			else if (Aim>=0 && Session.Tactical(EOrder::Magic,Aim,Ground)) Aim=-1;
+			return;
+		}
+		const int I=Hits.FindLastByPredicate([&](const FHit& H){return H.Box.IsInsideOrOn(P);});
+		if (I<0) return;
+		Action=Hits[I].Action;
+		Index=Hits[I].Index;
+	}
+	else
+	{
+		const TArray<FKey> Keys{EKeys::Q,EKeys::W,EKeys::E,EKeys::R};
+		Index=Keys.IndexOfByKey(Key);
+		if (Index<0) return;
+		Action=EOrder::Aim;
+	}
+	if (Action==EOrder::Aim)
+	{
+		if (Arena.Stage==EStage::Live && Arena.Commanding() && Arena.Cooldown[Index]<=0 && Arena.Mana>=Arena.Cost[Index])
+			Aim=Aim==Index ? -1 : Index;
+		return;
+	}
+	if (Session.Tactical(Action,Index))
+	{
+		Aim=SelectedFighter=-1;
+		if (Action==EOrder::ContinueWorld) { Deselect(); Hits.Reset(); }
+	}
+}
+
 void AEWFrontierHUD::Command(FKey Key, TOptional<FVector2D> Pointer)
 {
 	if (!Board.IsValid() || Board->Session.View().Towns().IsEmpty()) return;
 	auto& M = Board->Session.View();
+	if (M.Encounter().Active()) { BattleCommand(Key,Pointer); return; }
 	EOrder Action = EOrder::Close;
 	int32 Index = -1;
 	FVector2D Point = FVector2D::ZeroVector;
@@ -93,6 +148,9 @@ void AEWFrontierHUD::Command(FKey Key, TOptional<FVector2D> Pointer)
 			const FVector World = Origin - Ray*(Origin.Z/Ray.Z);
 			Action = EOrder::Travel;
 			Point = FVector2D(World.Y,-World.X);
+			if (M.Legions())
+				for (const auto& C : M.Towns())
+					if (M.Map().Known(C.At) && FVector2D::Distance(Screen(C.At),P)<85) Point=C.At;
 			for (const auto& S : M.Camps())
 				if (M.Map().Known(S.At) && FVector2D::Distance(Screen(S.At),P)<55) Point = S.At;
 		}
@@ -122,7 +180,7 @@ void AEWFrontierHUD::Command(FKey Key, TOptional<FVector2D> Pointer)
 		const TArray<FKey> Keys{EKeys::One,EKeys::Two,EKeys::Three,EKeys::Four};
 		Index = Keys.IndexOfByKey(Key);
 		if (Index == -1) return;
-		Action = EOrder::School;
+		Action = M.Legions() && Index<2 && !(CityOpen() && bManage) ? EOrder::Lead : EOrder::School;
 	}
 	ExecuteOrder(Action,Index,Point);
 }
@@ -151,6 +209,17 @@ void AEWFrontierHUD::ExecuteOrder(EOrder Action,int32 Index,FVector2D Point)
 		return;
 	}
 	if (bHelp || Ended(M.Phase())) return;
+	if (Action==EOrder::Lead)
+	{
+		if (Board->Session.Submit(Action,Index) && !CityOpen()) Inspect(ESubject::Hero);
+		return;
+	}
+	if (Action==EOrder::Target && M.Legions())
+	{
+		if (M.Towns().IsValidIndex(Index) && M.Map().Known(M.Towns()[Index].At)
+			&& Board->Session.Submit(EOrder::Travel,-1,M.Towns()[Index].At)) Deselect();
+		return;
+	}
 	if (Action==EOrder::Manage)
 	{
 		if (bPanel && Subject==ESubject::City) bManage = Index!=0;

@@ -179,6 +179,13 @@ void AEWFrontierHUD::Map(const FWorldMap& M,const FWaveForecast& Wave)
 			Label(P.X,P.Y+26,Num(S.Danger),16,S.Danger > Hero.Power() ? Enemy : Paper,1);
 		}
 	}
+	if (M.Deputy)
+	{
+		const auto P=Screen(M.Deputy->At);
+		Hit(P.X-34,P.Y-72,68,94,EOrder::Lead,M.Deputy->Id,{});
+		Plate(P.X-36,P.Y-79,72,26,Base,Gold);
+		Label(P.X,P.Y-66,M.Deputy->Name(),16,Gold,1);
+	}
 	if (!Hero.At.Equals(Hero.Goal,1))
 	{
 		const auto Dest = Screen(Hero.Goal);

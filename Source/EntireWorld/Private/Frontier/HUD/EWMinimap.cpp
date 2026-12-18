@@ -107,6 +107,11 @@ void AEWFrontierHUD::Minimap(const FMinimap& Mini)
 		Disc(P.X,P.Y,4,Dark);
 		Disc(P.X,P.Y,2.8f,March.Group->Friendly ? Ally : Enemy);
 	}
+	if (M.Deputy)
+	{
+		const auto P=Pixel(M.Deputy->At);
+		Gem(P.X,P.Y,5,Ally);
+	}
 	const auto Leader=Pixel(M.Hero.At);
 	Disc(Leader.X,Leader.Y,5,Dark);
 	Gem(Leader.X,Leader.Y,5,Gold);

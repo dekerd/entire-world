@@ -53,6 +53,7 @@ void FBattleState::Capture(FMatch& Game,const FColumn& G)
 // EW: DP-FRONTIERCOMBAT
 void FBattleState::ResolveRoads(FMatch& Game,float Seconds)
 {
+	if (Game.Legions()) { CheckEncounters(Game); return; }
 	const auto& Cities=Game.Towns();
 	const auto& Columns=Game.Marches();
 	const auto& Hero=Game.Leader();

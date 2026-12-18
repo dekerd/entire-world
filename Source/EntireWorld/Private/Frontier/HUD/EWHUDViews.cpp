@@ -42,7 +42,7 @@ FWaveForecast ReadForecast(const FSession& Session)
 }
 
 FWorldMap::FWorldMap(const FMatch& M,int ColumnId)
-	: Fog(M.Map()), Hero(M.Leader()), Impacts(M.Hits()), Selected(M.Chosen())
+	: Fog(M.Map()), Hero(M.Leader()), Deputy(M.Legions() ? &M.Deputy() : nullptr), Impacts(M.Hits()), Selected(M.Chosen())
 {
 	const auto& Cities = M.Towns();
 	for (int I=0; I<Cities.Num(); ++I)
@@ -71,12 +71,24 @@ FWorldMap::FWorldMap(const FMatch& M,int ColumnId)
 	}
 }
 
+FBattlePanel ReadBattle(const FSession& Session)
+{
+	const auto Report=Session.BattleReport();
+	return {Session.View().Encounter(),Report.mana,Report.alive,Report.hostile};
+}
+
 FHeroPanel ReadHero(const FMatch& M)
 {
 	const auto& H=M.Leader();
 	const int Count=FMath::Min(3,M.MaxRetinue-H.Retinue);
 	const int Cost=M.Price(EOrder::Train);
 	FHeroPanel View{H,M.Chosen(),0,0,M.MaxRetinue,Count,Cost,Count>0 && !H.Busy() && M.Stock()>=Cost,M.Towns()[M.Chosen()].Name};
+	if (M.Legions())
+	{
+		View.Other=&M.Deputy();
+		for (const auto& G : H.Formation.Groups)
+			View.Units.Add(G.Count ? M.Towns()[G.Origin].Unit : FString());
+	}
 	for (const auto& S : M.Camps())
 	{
 		View.Known+=M.Map().Known(S.At);
@@ -116,6 +128,15 @@ FDeployment ReadDeployment(const FMatch& M)
 	const int From=M.Chosen();
 	const auto& Home=M.Towns()[From];
 	FDeployment View{{},Home.Repeat,From,Home.Guard};
+	if (M.Legions())
+	{
+		View.Commander=&M.Leader();
+		View.Nearby=!M.Leader().Busy() && FGlobe::Distance(M.Leader().At,Home.At)<=960;
+		View.Weight=FCompany{From,1,{},Home.Population}.Weight();
+		for (const auto& G : M.Leader().Formation.Groups)
+			if (G.Origin==From) View.Available+=G.Count;
+		return View;
+	}
 	for (int I=0; I<M.Towns().Num(); ++I)
 	{
 		if (!M.CanRoute(From,I)) continue;
@@ -139,7 +160,7 @@ FManagement ReadManagement(const FMatch& M)
 
 FEnemyCityPanel ReadEnemy(const FMatch& M,int City)
 {
-	FEnemyCityPanel View{M.CounterDamage(City),M.Assembly(City),M.CaptureGold,{}};
+	FEnemyCityPanel View{M.CounterDamage(City),M.Assembly(City),M.CaptureGold,M.Legions() ? &M.Leader() : nullptr,{}};
 	for (int I=0; I<M.Towns().Num(); ++I)
 	{
 		const auto& Home=M.Towns()[I];

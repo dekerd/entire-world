@@ -18,6 +18,7 @@ namespace EW::Frontier::HUD
 	struct FManagement;
 	struct FEnemyCityPanel;
 	struct FHeroPanel;
+	struct FBattlePanel;
 	struct FArmyPanel;
 	struct FOverlay;
 }
@@ -122,6 +123,9 @@ private:
 	void Inspect(ESubject Next, int32 Id = INDEX_NONE);
 	const EW::Frontier::FColumn* SelectedColumn() const;
 	void SelectionFrame(FVector2D Center, float HalfW, float HalfH, bool Hover);
+	int32 Aim=-1, SelectedFighter=-1;
+	void BattlePanel(const EW::Frontier::HUD::FBattlePanel& View);
+	void BattleCommand(FKey Key,TOptional<FVector2D> Pointer);
 	void HeroPanel(float X,float W,const EW::Frontier::HUD::FHeroPanel& View);
 	void OrdersPanel(float X,float W,const EW::Frontier::HUD::FDeployment& View);
 	void ManagePanel(float X,float W,const EW::Frontier::HUD::FManagement& View);

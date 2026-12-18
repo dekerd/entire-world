@@ -74,7 +74,7 @@ bool FEWFrontierTest::RunTest(const FString& Parameters)
 		return Applied;
 	};
 	auto Reset = [&](){ return Session.Start(Run,Board->Places,Board->Sites,94,
-		[&](const char* Operation){ Writes.Add(UTF8_TO_TCHAR(Operation)); }); };
+		[&](const char* Operation){ Writes.Add(UTF8_TO_TCHAR(Operation)); }, ERules::Roads); };
 	if (!TestTrue(TEXT("Connected graph"),Reset())) return false;
 	auto Isolated = Board->Places;
 	Isolated.Last() = {50000,50000};
@@ -464,6 +464,93 @@ bool FEWFrontierTest::RunTest(const FString& Parameters)
 		}
 	}
 	TestTrue(TEXT("All seven cities can be secured"),M.Phase()==EPhase::Won && M.Owned()==7);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FEWLegionTest,"EntireWorld.Map.FrontierLegions",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FEWLegionTest::RunTest(const FString& Parameters)
+{
+	using namespace EW::Frontier;
+	const TArray<FVector2D> Towns{{0,0},{3300,0},{-3800,0},{7000,0},{-7000,0},{3300,3000},{0,-3100}};
+	const TArray<FVector2D> Sites{{1700,0},{-1900,0},{0,2300},{5400,0}};
+	auto* Run=NewObject<UEWRunStateSubsystem>(NewObject<UGameInstance>());
+	FSession S;
+	const auto& M=S.View();
+	const auto& A=M.Encounter();
+	if (!TestTrue(TEXT("Default legions"),S.Start(Run,Towns,Sites,42) && M.Legions())) return false;
+	TestFalse(TEXT("No road dispatch"),S.Dispatch(1,1) || S.SetRepeat(1,1));
+	TestTrue(TEXT("Enlist"),S.Submit(EOrder::Transfer,12));
+	TestFalse(TEXT("Over capacity or guard"),S.Submit(EOrder::Transfer,9) || S.Submit(EOrder::Transfer,4));
+	TestTrue(TEXT("Conservation"),M.Leader().Retinue==16 && M.Towns()[0].Guard==3);
+	TestTrue(TEXT("Split and merge"),S.Submit(EOrder::Regroup,0) && M.Leader().Formation.Groups[1].Count==8 &&
+		S.Submit(EOrder::Regroup,1) && M.Leader().Formation.Groups[0].Count==16);
+	TestTrue(TEXT("Return soldiers"),S.Submit(EOrder::Transfer,-2));
+	TestTrue(TEXT("Separate commander"),S.Submit(EOrder::Lead,1) && M.Leader().Retinue==4);
+	S.Submit(EOrder::Travel,-1,{-2100,500});
+	S.Submit(EOrder::Lead,0);
+	S.Submit(EOrder::Travel,-1,Sites[0]);
+	S.Advance(5);
+	if (!TestTrue(TEXT("Camp"),A.Kind==EClash::Camp && A.Stage==EStage::Formation)) return false;
+	const auto Now=M.Time(), Wave=M.UntilWave();
+	const auto Pos=M.Deputy().At;
+	const int Gold=M.Stock(), Guard=M.Towns()[0].Guard;
+	S.Advance(4);
+	TestTrue(TEXT("Formation clock"),A.Elapsed==0 && M.Time()==Now && A.Initial==14);
+	const FVector2D Point{148.375,421.75};
+	TestFalse(TEXT("No enemy deployment"),S.Tactical(EOrder::Arrange,0,{443,133}));
+	TestTrue(TEXT("Saved deployment"),S.Tactical(EOrder::Arrange,0,Point) &&
+		S.Tactical(EOrder::Engage) && M.Leader().Formation.Commander==Point);
+	TestFalse(TEXT("No world input"),S.Submit(EOrder::Pace,0) || S.Submit(EOrder::Lead,1) ||
+		S.Submit(EOrder::Transfer,1) || S.Restart(5) || S.Tactical(EOrder::Arrange,0,{201,401}));
+	TestTrue(TEXT("Haste"),S.Tactical(EOrder::Magic,1,Point));
+	const int Mana=A.Mana;
+	TestFalse(TEXT("Invalid target or cooldown"),S.Tactical(EOrder::Magic,1,Point) || S.Tactical(EOrder::Magic,2,{0,0}));
+	TestEqual(TEXT("No double charge"),A.Mana,Mana);
+	S.Advance(.3f);
+	TestTrue(TEXT("Continuous movement"),(A.Units[0].At-Point).Size()>1 && (A.Units[0].At-Point).Size()<62);
+	TestTrue(TEXT("Continuous clock and cooldown"),A.Elapsed>.25 && A.Cooldown[1]<7 && A.Stage==EStage::Live);
+	TestTrue(TEXT("Instant and delayed damage"),S.Tactical(EOrder::Magic,0,{460,202}) && S.Tactical(EOrder::Magic,3,{460,202}));
+	TestFalse(TEXT("Insufficient mana"),S.Tactical(EOrder::Magic,2,Point));
+	S.Advance(130);
+	TestTrue(TEXT("Won"),A.Stage==EStage::Result && A.Won);
+	S.Advance(10);
+	TestTrue(TEXT("Freeze"),M.Time()==Now && M.UntilWave()==Wave && M.Deputy().At==Pos &&
+		M.Stock()==Gold && M.Towns()[0].Guard==Guard && !M.Camps()[0].Taken);
+	const int Alive=A.Survivors(true);
+	TestTrue(TEXT("Unique settlement"),S.Tactical(EOrder::ContinueWorld) && !S.Tactical(EOrder::ContinueWorld));
+	TestTrue(TEXT("Loot, XP, survivors"),M.Leader().XP==2 && M.Leader().Retinue==Alive &&
+		M.Leader().Gear==1 && M.Camps()[0].Taken);
+	S.Submit(EOrder::Travel,-1,Towns[1]);
+	S.Advance(5);
+	if (!TestTrue(TEXT("Siege"),A.Kind==EClash::Siege && S.Tactical(EOrder::Engage))) return false;
+	S.Tactical(EOrder::Magic,3,{460,60});
+	S.Advance(130);
+	TestTrue(TEXT("Conquest and leadership"),A.Won && S.Tactical(EOrder::ContinueWorld) &&
+		M.Towns()[1].Friendly && M.Owned()==2 && M.Leader().Level()==2 && M.Leader().Capacity()>24);
+	for (bool Intercept : {false,true})
+	{
+		S.Restart(42);
+		for (int I=0; I<2; ++I)
+		{
+			S.Submit(EOrder::Lead,I);
+			S.Submit(EOrder::Travel,-1,Intercept ? FVector2D(0,-1550) : Towns[0]);
+		}
+		S.Advance(M.UntilWave()+.1f);
+		TestTrue(TEXT("One wave commander"),M.Marches().Num()==1 && M.Marches()[0].Troops==12);
+		S.Advance(15);
+		if (!TestTrue(TEXT("Wave encounter"),A.Stage==EStage::Formation)) return false;
+		TestTrue(TEXT("One leader or garrison only"),Intercept ? A.Kind==EClash::Field && A.Initial==4 :
+			A.Kind==EClash::Defense && !A.Commanding() && A.Initial==M.Towns()[0].Guard);
+		S.Tactical(EOrder::Engage);
+		if (!Intercept) TestFalse(TEXT("Garrison cannot cast"),S.Tactical(EOrder::Magic,0,{460,66}));
+		S.Advance(130);
+		TestTrue(TEXT("Battle terminates"),A.Stage==EStage::Result);
+		const bool Defeat=!A.Won;
+		S.Tactical(EOrder::ContinueWorld);
+		if (Intercept && Defeat) TestTrue(TEXT("Recovery"),M.Leader().Recovery>0 && !M.Leader().Retinue);
+	}
 	return true;
 }
 #endif

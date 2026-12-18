@@ -9,6 +9,32 @@ using namespace EW::Frontier::HUD;
 void AEWFrontierHUD::OrdersPanel(float X,float W,const FDeployment& View)
 {
 	const int Sel=View.Source;
+	if (View.Commander)
+	{
+		const auto& H=*View.Commander;
+		const int Free=H.Capacity()-H.Formation.Total(true);
+		const int Max=FMath::Min(Free/View.Weight,View.Guard);
+		if (Draft.Source!=Sel) Draft={Sel,-1,1};
+		Section(X,280,733,*(H.Name()+TEXT(" 군단")));
+		Label(X,780,TEXT("지도력  ")+Num(H.Capacity()-Free)+TEXT(" / ")+Num(H.Capacity()),20,Teal);
+		Label(X,831,TEXT("이 도시 출신  ")+Num(View.Available)+TEXT("명"),17,Muted);
+		if (!View.Nearby)
+		{
+			Button(X+370,764,475,59,H.Name()+TEXT("  ·  이 도시로 이동"),EOrder::Target,Sel,{},true,!H.Busy());
+			return;
+		}
+		const int Count=Draft.Count;
+		Label(X+460,733,TEXT("1명당 지도력 ")+Num(View.Weight),19,Dark,1);
+		Button(X+300,762,50,45,TEXT("−5"),EOrder::Adjust,-5,{});
+		Button(X+355,762,45,45,TEXT("−"),EOrder::Adjust,-1,{});
+		Label(X+460,784,Num(Count)+TEXT("명"),21,Dark,1);
+		Button(X+520,762,45,45,TEXT("+"),EOrder::Adjust,1,{});
+		Button(X+570,762,50,45,TEXT("+5"),EOrder::Adjust,5,{});
+		Button(X+300,818,320,42,TEXT("최대 ")+Num(Max)+TEXT("명 합류"),EOrder::Transfer,Max,{},false,Max>0);
+		Button(X+658,734,294,53,TEXT("군단 합류  +")+Num(Count),EOrder::Transfer,Count,{},Count<=Max,Count<=Max);
+		Button(X+658,800,294,53,TEXT("주둔 복귀  −")+Num(Count),EOrder::Transfer,-Count,{},false,View.Available>=Count);
+		return;
+	}
 	const auto& Routes=View.Routes;
 	if (Routes.IsEmpty())
 	{

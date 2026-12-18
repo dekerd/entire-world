@@ -139,11 +139,29 @@ void FCityState::Defend(int32 Town,int32 Damage,bool Besieged,float Seconds,TFun
 	else C.Health = FMath::Max(0,C.Health-Damage);
 }
 
+void FCityState::AfterSiege(int32 Index,int32 Count,int32 HP)
+{
+	auto& C=Cities[Index];
+	C.Guard=Count;
+	C.Health=HP;
+}
+
 void FCityState::Muster(FMatch& Game,float Seconds)
 {
 	for (int32 I = 0; I < Cities.Num(); ++I)
 	{
 		auto& C = Cities[I];
+		if (Game.Legions())
+		{
+			if (C.Health<C.MaxHealth() && C.Production+Seconds>=1.f) ++C.Health;
+			if (!C.Friendly)
+			{
+				C.Population=FMath::Clamp(FMath::Max(C.Population,1+Game.Wave()/4),1,FMatch::MaxPop);
+				if (Production::Advance(C.Production,Seconds,6.f)>0 && C.Guard<20+Game.Wave()*3)
+					C.Guard+=C.Population;
+				continue;
+			}
+		}
 		if (!C.Friendly) continue;
 		if (Production::Advance(C.Production,Seconds,1.f)>0) Recruit(Game,I);
 	}

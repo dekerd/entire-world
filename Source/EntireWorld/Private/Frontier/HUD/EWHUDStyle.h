@@ -4,6 +4,7 @@
 
 namespace EW::Frontier::HUD
 {
+inline const FVector2D Battlefield(340.,100.);
 inline constexpr float MiniWidth = 268.f;
 inline const FVector2D MiniCenter(157,702);
 inline const FBox2D MiniBounds(FVector2D(16,628),FVector2D(298,776));

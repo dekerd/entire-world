@@ -25,7 +25,7 @@ FString FMatch::ResourceName(int32 I)
 
 // EW: DP-FRONTIER
 bool FMatch::Start(UEWRunStateSubsystem* Owner, const TArray<FVector2D>& Places,
-	const TArray<FVector2D>& Sites, int32 Seed)
+	const TArray<FVector2D>& Sites, int32 Seed, ERules Rules)
 {
 	if (!Owner || Places.Num() != 7 || Sites.Num() < 4) return false;
 	for (const auto& Points : {&Places,&Sites})
@@ -43,6 +43,7 @@ bool FMatch::Start(UEWRunStateSubsystem* Owner, const TArray<FVector2D>& Places,
 			}
 	if (Connected.Num()!=Places.Num()) return false;
 	*this = FMatch();
+	Mode=Rules;
 	Run = Owner;
 	Owner->ResetRunState();
 	Owner->InitializeGold(150);
@@ -51,6 +52,7 @@ bool FMatch::Start(UEWRunStateSubsystem* Owner, const TArray<FVector2D>& Places,
 	Land.Initialize(Places.Num());
 	Exploration.SeedSites(Sites,Random);
 	Champion.Spawn(FGlobe::Canonical(Places[0]+FVector2D(HeroOffset,0)));
+	if (Legions()) Champion.Prepare(FGlobe::Canonical(Places[0]-FVector2D(HeroOffset,0)));
 	Exploration.Explore(*this);
 	Land.Connect(*this);
 	Invasion.PlanWave(*this);
@@ -90,7 +92,7 @@ int32 FMatch::Schools() const
 int32 FMatch::Defense(int32 Town) const
 {
 	const auto& C = Towns()[Town];
-	const bool Nearby = FGlobe::Distance(C.At, Leader().At) < 620 && Leader().Recovery <= 0 && Leader().Fighting < 0;
+	const bool Nearby = !Legions() && FGlobe::Distance(C.At, Leader().At) < 620 && Leader().Recovery <= 0 && Leader().Fighting < 0;
 	return (C.Friendly ? C.Armor : 0) + C.Fort * 3 + (C.School == 1 ? 3 : 0) + (C.Friendly && Nearby ? Leader().Power()/2 : 0);
 }
 

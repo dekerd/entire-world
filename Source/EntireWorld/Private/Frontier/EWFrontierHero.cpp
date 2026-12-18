@@ -41,6 +41,7 @@ void FHeroState::Fall(FMatch& Game)
 	Hero.Wounds = 0;
 	Hero.Swing = 0;
 	Hero.Retinue = 0;
+	Hero.Formation=FFormation();
 	const int32 Lost = (Hero.Gear+1)/2;
 	Game.Exploration.Drop(Game.Random.RandRange(0,Game.Camps().Num()-1),Lost);
 	Hero.Gear -= Lost;
@@ -58,6 +59,7 @@ bool FHeroState::Travel(FMatch& Game,FVector2D Goal)
 
 void FHeroState::StepHero(FMatch& Game,float Seconds)
 {
+	if (Game.Legions()) { StepParty(Game,Seconds); return; }
 	const auto& Spots=Game.Camps();
 	if (Hero.Recovery > 0)
 	{

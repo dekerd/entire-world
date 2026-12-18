@@ -19,12 +19,13 @@
 
 ## 실행 계약
 
-[general-architecture v1.1.0](https://github.com/dekerd/general-architecture/tree/v1.1.0)의 Rust 설계도를 사용한다. [build.rs](build.rs)가 세 프로그램을 함께 검증한다. 각각의 C++ 계약과 조립 함수가 다른 이름 공간에 생성되고, 실제 상태는 언리얼에서 해당 수명이 시작될 때 생성한다.
+[general-architecture v1.3.0](https://github.com/dekerd/general-architecture/tree/v1.3.0)의 Rust 설계도를 사용한다. [build.rs](build.rs)가 세 프로그램을 함께 검증한다. 각각의 C++ 계약과 조립 함수가 다른 이름 공간에 생성되고, 실제 상태는 언리얼에서 해당 수명이 시작될 때 생성한다.
 
 | 설계 원본 | 상태 수명 | 실제 호출 |
 |---|---|---|
-| [Frontier](blueprint/frontier.rs) | 새 레벨에서 한 판 | Deployment.Route → Dispatch → City.Reserve → Army.SetRoute → 거절 시 City.Restore |
-| [Frontier](blueprint/frontier.rs) | 도시별 자동 출정 | Deployment.AutoRoute → Repeat → City.SetRepeat → 즉시 출정할 병력이 있으면 Army.Form |
+| [Frontier](blueprint/frontier.rs) | 실시간 마법 | BattlePanel.Magic → Invoke → Combat.Cast → FEncounter::Spell |
+| [Frontier](blueprint/frontier.rs) | 도로 실험의 출정 | Deployment.Route → Dispatch → City.Reserve → Army.SetRoute → 거절 시 City.Restore |
+| [Frontier](blueprint/frontier.rs) | 도로 실험의 자동 출정 | Deployment.AutoRoute → Repeat → City.SetRepeat → 즉시 출정할 병력이 있으면 Army.Form |
 | [Frontier](blueprint/frontier.rs) | 한 판의 정찰망 | Management.Watchtower → Recon → Invasion.EstablishWatch → FInvasionState::EstablishWatch |
 | [World](blueprint/world.rs) | StartMap 플레이어 컨트롤러 | WorldMap.MoveButton → Move → PlayerOrders.MoveUnits → MoveToLocation |
 | [Run](blueprint/run.rs) | 게임 인스턴스 | SettleGold → Treasury.CompareGold → GoldChanged → RefreshGold → Notifications.UpdateDisplay → BroadcastGold |
@@ -78,3 +79,5 @@
 참조 관계는 소스에 명시한 EW 헤더와 설계의 파일 연결을 근거로 계산한다. 간접 영향은 검토 후보이며, C++ 전방 선언·동적 호출·블루프린트와 런타임 동작 전체를 판정하지 않는다. 한 파일을 여러 결정이 공유하면 영향 범위가 넓게 잡힐 수 있다. 두 세션이 같은 소스나 헤더를 변경한다면 공유 범위부터 조정한다.
 
 GitHub Actions는 공개 소스 구조, 검사기 결함 주입, 실제 C++ 결제·정산 규칙과 자산 이력 도구를 검사한다. 월드와 에셋이 필요한 UE 테스트는 로컬에서 `./Tools/Build.ps1 StartMap`으로 실행한다.
+
+General Architecture 1.3.0의 세 가지 추적 결과를 `Intermediate/Blueprint/battle.traces.txt`에서 확인할 수 있다. `Cast` 규칙 변경의 구조적 영향, `Invoke.in`의 데이터 영향, `BattlePanel.Report`가 표시하는 값의 출처를 각각 조회한다. 생성 시 시작점만 남은 추적은 실패한다. 선언된 경로와 실제 실행 결과는 별도로 확인한다.

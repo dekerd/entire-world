@@ -12,6 +12,9 @@ pub fn campaign() -> Blueprint {
         }
         variants { RouteDecision { Routed; Refused; } }
         records {
+            Selection { index:I32 }
+            Placement { unit:I32, point:Destination }
+            SpellCast { spell:I32, point:Destination }
             Seed { value:I32 }
             CityTarget { index:CityIndex }
             MarchOrder { index:CityIndex, troops:TroopCount }
@@ -30,8 +33,12 @@ pub fn campaign() -> Blueprint {
             Column { id:I32, group:Batch, friendly:Bool, school:I32, progress:Seconds, travel:Seconds, halted:Bool, initial:I32, combat:I32, swing:Seconds, wave:I32, kind:I32 }
             ArmyState { columns:List(Column,2147483647), nextId:I32 }
             Impact { origin:Destination, at:Destination, damage:I32, friendly:Bool, age:Seconds }
-            BattleState { impacts:List(Impact,2147483647) }
-            HeroState { at:Destination, goal:Destination, retinue:I32, xp:I32, gear:I32, fighting:I32, battle:Seconds, recovery:Seconds, duel:I32, wounds:I32, swing:Seconds }
+            StackInfo { city:I32, count:I32, atBattle:Destination, tier:I32, school:I32 }
+            FighterInfo { stack:StackInfo, hp:I32, friendly:Bool, delay:Seconds, ward:Seconds, haste:Seconds }
+            BattleState { impacts:List(Impact,2147483647), phase:I32, mode:I32, fighters:List(FighterInfo,18), mana:I32, clock:Seconds, cooldowns:List(Seconds,4), town:I32, enemy:I32, site:I32 }
+            BattleInfo { phase:I32, mana:I32, alive:I32, hostile:I32 }
+            HeroState { selected:I32, heroes:List(Commander,2) }
+            Commander { id:I32, formation:List(StackInfo,8), atBattle:Destination, at:Destination, goal:Destination, retinue:I32, xp:I32, gear:I32, fighting:I32, battle:Seconds, recovery:Seconds, duel:I32, wounds:I32, swing:Seconds }
             Edge { origin:CityIndex, target:CityIndex }
             TerritoryState { fronts:List(Edge,21), roads:List(Edge,21), components:List(I32,7), unrolled:List(Coordinate,7) }
             Site { at:Destination, resource:I32, danger:I32, known:Bool, taken:Bool, lostGear:I32 }
@@ -69,9 +76,19 @@ pub fn campaign() -> Blueprint {
                 Move(Frame)->OrderResult [Write];
             }
             Combat [owns BattleState] {
+                Snapshot()->BattleInfo [Read];
+                Place(Placement)->OrderResult [Write];
+                Fight()->OrderResult [Write];
+                Cast(SpellCast)->OrderResult [Write];
+                FastForward(Selection)->OrderResult [Write];
+                BattleTick(Frame)->OrderResult [Write];
+                Settle()->OrderResult [Write];
                 Resolve(Frame)->OrderResult [Write];
             }
             Hero [owns HeroState] {
+                SelectHero(Selection)->OrderResult [Write];
+                Enlist(Selection)->OrderResult [Write];
+                Divide(Selection)->OrderResult [Write];
                 Recruit()->OrderResult [Write];
                 Travel(Destination)->OrderResult [Write];
                 StepHero(Frame)->OrderResult [Write];
@@ -91,6 +108,16 @@ pub fn campaign() -> Blueprint {
             }
         }
         requirements {
+            Lead [User MayWrite] via SelectHero;
+            Transfer [User MayWrite] via Enlist;
+            SplitMerge [User MayWrite] via Divide;
+            ReadBattle [User ReadOnly] via Snapshot;
+            Arrange [User MayWrite] via Place;
+            Engage [User MayWrite] via Fight;
+            Invoke [User MayWrite] via Cast;
+            BattleSpeed [User MayWrite] via FastForward;
+            SimulateBattle [Tick MayWrite] via BattleTick;
+            ReturnWorld [User MayWrite] via Settle;
             BeginMatch [Lifecycle MayWrite] via Initialize;
             RestartMatch [User MayWrite] via Initialize;
             Simulate [Tick MayWrite] using (Frame,CampaignState,[Advance,StepHero,Muster,Reinforce,Move,Resolve,Explore,Connect,Scout,Inspect]);
@@ -116,7 +143,8 @@ pub fn campaign() -> Blueprint {
             Display [ReadWave, LocateHome, ReadGarrison];
             Front [Pick, Dispatch, Hold, Repeat, StopRepeat, Recon];
             Growth [Grow, Wall, ChooseSchool];
-            Leadership [Train, MoveHero];
+            Leadership [Train, MoveHero, Lead, Transfer, SplitMerge];
+            Encounter [ReadBattle, Arrange, Engage, Invoke, BattleSpeed, SimulateBattle, ReturnWorld];
         }
         screens {
             ResourceBar {
@@ -138,6 +166,7 @@ pub fn campaign() -> Blueprint {
                 Garrison => ReadGarrison;
             }
             Deployment {
+                Enlistment => Transfer;
                 Route => Dispatch;
                 AutoRoute => Repeat;
                 CancelRoute => StopRepeat;
@@ -152,7 +181,17 @@ pub fn campaign() -> Blueprint {
                 Origin => Pick;
             }
             HeroPanel {
+                Captain => Lead;
+                Reorganize => SplitMerge;
                 Retinue => Train;
+            }
+            BattlePanel {
+                Report => ReadBattle;
+                Formation => Arrange;
+                BeginFight => Engage;
+                Magic => Invoke;
+                Tempo => BattleSpeed;
+                ContinueWorld => ReturnWorld;
             }
             ArmyPanel {
                 MarchToggle => Hold;

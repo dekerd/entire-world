@@ -9,8 +9,16 @@ using namespace EW::Frontier::HUD;
 void AEWFrontierHUD::EnemyPanel(float X,float W,int City,const FCity& C,const FEnemyCityPanel& View)
 {
 	Section(X,290,674,TEXT("방어 전력"));
+	if (View.Commander)
+	{
+		Stat(X,290,731,11,TEXT("수비대 등급"),Num(C.Population));
+		Stat(X,290,781,14,TEXT("성벽 등급"),Num(C.Fort));
+	}
+	else
+	{
 	Stat(X,290,731,11,TEXT("수비대 체력"),Num(C.Guard*SoldierHP-C.Wounds)+TEXT(" / ")+Num(C.Guard*SoldierHP));
 	Stat(X,290,781,14,TEXT("초당 반격 피해"),Num(View.Counter));
+	}
 	const int Gathered = View.Assembly;
 	Stat(X,290,831,12,TEXT("적군 집결"),Gathered<0 ? TEXT("미확인") : Num(Gathered)+TEXT("명"));
 
@@ -26,6 +34,12 @@ void AEWFrontierHUD::EnemyPanel(float X,float W,int City,const FCity& C,const FE
 	X+=615;
 	W-=615;
 	Section(X,W-58,674,TEXT("출정 준비"));
+	if (View.Commander)
+	{
+		Label(X+W/2,749,View.Commander->Name()+TEXT("  ·  ")+Num(View.Commander->Retinue)+TEXT("명"),21,Teal,1);
+		Button(X,785,W,58,TEXT("공성 출발"),EOrder::Target,City,{},true,!View.Commander->Busy());
+		return;
+	}
 	const auto& Origins=View.Origins;
 	if (Origins.IsEmpty())
 	{

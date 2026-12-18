@@ -58,15 +58,16 @@ class FCampaignEngine final : public Engine_Campaign, public FCommand
 	TWeakObjectPtr<UEWRunStateSubsystem> Owner;
 	const TArray<FVector2D> Places;
 	const TArray<FVector2D> Sites;
+	ERules Rules;
 
 public:
 	FCampaignEngine(FMatch& InMatch, UEWRunStateSubsystem* Run, const TArray<FVector2D>& Towns,
-		const TArray<FVector2D>& Camps)
-		: FCommand(InMatch), Owner(Run), Places(Towns), Sites(Camps) {}
+		const TArray<FVector2D>& Camps,ERules Mode)
+		: FCommand(InMatch), Owner(Run), Places(Towns), Sites(Camps), Rules(Mode) {}
 
 	OrderResult Initialize(const Seed& Input) override
 	{
-		return Result(Match.Start(Owner.Get(),Places,Sites,Input.value));
+		return Result(Match.Start(Owner.Get(),Places,Sites,Input.value,Rules));
 	}
 
 	CampaignState Inspect() const override
@@ -192,6 +193,18 @@ class FCombatEngine final : public Engine_Combat, public TCommand<FBattleState>
 {
 public:
 	using TCommand::TCommand;
+	BattleInfo Snapshot() const override
+	{
+		const auto& A=Data.Encounter();
+		return BattleInfo(BattleInfo::Arg_phase{int(A.Stage)},BattleInfo::Arg_mana{A.Mana},
+			BattleInfo::Arg_alive{A.Survivors(true)},BattleInfo::Arg_hostile{A.Survivors(false)});
+	}
+	OrderResult Place(const Placement& P) override { return Result(Data.Arrange(P.unit,{P.point.x.value(),P.point.y.value()})); }
+	OrderResult Fight() override { return Result(Data.Engage(Match)); }
+	OrderResult Cast(const SpellCast& S) override { return Result(Data.Magic(S.spell,{S.point.x.value(),S.point.y.value()})); }
+	OrderResult FastForward(const Selection& S) override { return Result(Data.Tempo(S.index)); }
+	OrderResult BattleTick(const Frame& F) override { return Result(Data.Tick(float(F.delta.value()))); }
+	OrderResult Settle() override { return Result(Data.Settle(Match)); }
 	OrderResult Resolve(const Frame& Input) override
 	{
 		Data.ResolveRoads(Match,float(Input.delta.value()));
@@ -203,6 +216,9 @@ class FHeroEngine final : public Engine_Hero, public TCommand<FHeroState>
 {
 public:
 	using TCommand::TCommand;
+	OrderResult SelectHero(const Selection& S) override { return Result(Active() && Data.Select(S.index)); }
+	OrderResult Enlist(const Selection& S) override { return Play([&]{return Data.Enlist(Match,S.index);}); }
+	OrderResult Divide(const Selection& S) override { return Result(Active() && Data.Regroup(S.index)); }
 	OrderResult Travel(const Destination& Input) override
 	{
 		return Play([&]{ return Data.Travel(Match,{Input.x.value(),Input.y.value()}); });
@@ -321,6 +337,7 @@ struct FSession::FBindings
 	Screen_Deployment Deployment = screen_Deployment(Api);
 	Screen_Management Management = screen_Management(Api);
 	Screen_EnemyCityPanel EnemyCityPanel = screen_EnemyCityPanel(Api);
+	Screen_BattlePanel BattlePanel = screen_BattlePanel(Api);
 	Screen_HeroPanel HeroPanel = screen_HeroPanel(Api);
 	Screen_ArmyPanel ArmyPanel = screen_ArmyPanel(Api);
 	FBindings(FMatch& Game,std::shared_ptr<FCampaignEngine> Engine, std::function<void(const char*)> Observe)
@@ -337,9 +354,9 @@ struct FSession::FBindings
 
 bool FSession::Start(UEWRunStateSubsystem* Run, const TArray<FVector2D>& Places,
 	const TArray<FVector2D>& Sites, int32 RandomSeed,
-	std::function<void(const char*)> ObserveWrite)
+	std::function<void(const char*)> ObserveWrite,ERules Rules)
 {
-	auto Candidate = MakeShared<FBindings>(Match,std::make_shared<FCampaignEngine>(Match,Run,Places,Sites),std::move(ObserveWrite));
+	auto Candidate = MakeShared<FBindings>(Match,std::make_shared<FCampaignEngine>(Match,Run,Places,Sites,Rules),std::move(ObserveWrite));
 	if (!Candidate->Api.BeginMatch(Seed(Seed::Arg_value{RandomSeed})).accepted) return false;
 	Bindings = MoveTemp(Candidate);
 	return true;
@@ -347,14 +364,20 @@ bool FSession::Start(UEWRunStateSubsystem* Run, const TArray<FVector2D>& Places,
 
 bool FSession::Restart(int32 RandomSeed)
 {
-	return Bindings && Bindings->ResourceBar.Restart(Seed(Seed::Arg_value{RandomSeed})).accepted;
+	return Bindings && !Match.Encounter().Active() && Bindings->ResourceBar.Restart(Seed(Seed::Arg_value{RandomSeed})).accepted;
 }
 
 void FSession::Advance(float Delta)
 {
 	if (!Bindings || !Match.Run.IsValid() || !FMath::IsFinite(Delta)) return;
+	if (Match.Encounter().Active())
+	{
+		if (Delta>0 && Match.Encounter().Stage==EStage::Live)
+			Bindings->Api.SimulateBattle(Frame(Frame::Arg_delta{Seconds::parse(Delta)}));
+		return;
+	}
 	double Left = Delta * double(Match.Speed());
-	while (Left>0 && Match.Phase()==EPhase::Playing)
+	while (Left>0 && !Match.Encounter().Active() && Match.Phase()==EPhase::Playing)
 	{
 		const double Slice=FMath::Min(Left,0.05);
 		Bindings->Api.Simulate(Frame(Frame::Arg_delta{Seconds::parse(Slice)}));
@@ -388,7 +411,7 @@ double FSession::HomeLongitude() const
 
 bool FSession::Dispatch(int32 Target,int32 Troops)
 {
-	if (!Bindings) return false;
+	if (!Bindings || Match.Legions()) return false;
 	try
 	{
 		const MarchOrder Order(MarchOrder::Arg_index{CityIndex::parse(Target)},
@@ -404,7 +427,7 @@ bool FSession::Dispatch(int32 Target,int32 Troops)
 
 bool FSession::SetRepeat(int32 Target,int32 Troops)
 {
-	if (!Bindings) return false;
+	if (!Bindings || Match.Legions()) return false;
 	try
 	{
 		return Bindings->Deployment.AutoRoute(MarchOrder(MarchOrder::Arg_index{CityIndex::parse(Target)},
@@ -413,10 +436,44 @@ bool FSession::SetRepeat(int32 Target,int32 Troops)
 	catch (const std::range_error&) { return false; }
 }
 
+BattleInfo FSession::BattleReport() const
+{
+	return Bindings->BattlePanel.Report();
+}
+
+bool FSession::Tactical(EOrder Action,int32 Index,FVector2D Target)
+{
+	if (!Bindings || !Match.Encounter().Active()) return false;
+	const auto& Panel=Bindings->BattlePanel;
+	if (!FEncounter::Valid(Target)) return false;
+	const Destination Point(Destination::Arg_x{Coordinate::parse(Target.X)},Destination::Arg_y{Coordinate::parse(Target.Y)});
+	switch (Action)
+	{
+	case EOrder::Arrange: return Panel.Formation(Placement(Placement::Arg_unit{Index},Placement::Arg_point{Point})).accepted;
+	case EOrder::Engage: return Panel.BeginFight().accepted;
+	case EOrder::Magic: return Panel.Magic(SpellCast(SpellCast::Arg_spell{Index},SpellCast::Arg_point{Point})).accepted;
+	case EOrder::Tempo: return Panel.Tempo(Selection(Selection::Arg_index{Index})).accepted;
+	case EOrder::ContinueWorld: return Panel.ContinueWorld().accepted;
+	default: return false;
+	}
+}
+
 bool FSession::Submit(EOrder Action, int32 Index, FVector2D Point)
 {
-	if (!Bindings) return false;
+	if (!Bindings || Match.Encounter().Active()) return false;
 	const auto& Screens = *Bindings;
+	if (Match.Legions())
+	{
+		const Selection Input(Selection::Arg_index{Index});
+		switch (Action)
+		{
+		case EOrder::Lead: return Screens.HeroPanel.Captain(Input).accepted;
+		case EOrder::Transfer: return Screens.Deployment.Enlistment(Input).accepted;
+		case EOrder::Regroup: return Screens.HeroPanel.Reorganize(Input).accepted;
+		case EOrder::Train: return false;
+		default: break;
+		}
+	}
 	try
 	{
 		switch (Action)

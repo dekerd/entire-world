@@ -1,6 +1,6 @@
 # Frontier HUD 설계도
 
-[화면과 명령](blueprint/frontier.rs)은 General Architecture v1.1.0으로 선언한다. [화면 계층과 설계 결정](systems/Frontier.json)의 `screen`은 화면 이름, 표시 데이터 타입과 상위 화면을 지정한다. `Deployment`와 `Management`는 General Architecture에서는 별도 화면이고, 게임에서는 `CityPanel`의 두 탭이다.
+[화면과 명령](blueprint/frontier.rs)은 General Architecture v1.3.0으로 선언한다. [화면 계층과 설계 결정](systems/Frontier.json)의 `screen`은 화면 이름, 표시 데이터 타입과 상위 화면을 지정한다. `Deployment`와 `Management`는 General Architecture에서는 별도 화면이고, 게임에서는 `CityPanel`의 두 탭이다.
 
 ```text
 Frontier HUD
@@ -9,10 +9,11 @@ Frontier HUD
 ├─ WorldMap          시야, 도시, 영웅, 이동 병력과 전투
 ├─ Minimap           발견한 지형, 전선과 카메라 위치
 ├─ CityPanel         아군 도시와 주둔·진군·정지 인원
-│  ├─ Deployment     출정 방향, 인원과 자동 출정
+│  ├─ Deployment     군단과 도시 간 병력 인수 및 복귀
 │  └─ Management     인구, 성벽, 정찰망과 사상
-├─ EnemyCityPanel    적 방어, 보상과 출발지 선택
-├─ HeroPanel         영웅 카드, 상세 정보와 충원
+├─ EnemyCityPanel    적 방어, 보상과 공성 출발
+├─ HeroPanel         영웅 선택과 스택 분할·합병
+├─ BattlePanel       진형, 실시간 전투, 주문과 결과 확인
 └─ ArmyPanel         부대 상세 정보와 진군 정지·재개
 ```
 
@@ -33,7 +34,11 @@ Frontier HUD
 
 General Architecture는 사용자 명령과 자원 요약, 침공 예고, 미니맵 기준점, 주둔 현황 조회의 타입과 허용 효과를 검사한다. 안개 텍스처와 가변 길이의 부대 목록 등은 C++에서 읽기 전용으로 구성한다. 표시 파일에서 직접 캠페인 세션에 접근하면 설계 검사가 실패한다.
 
-## 출정 흐름
+## 전투 중 입력
+
+월드와 전투 화면은 동시에 입력을 받지 않는다. `BattleCommand`는 주문 조준과 진형의 첫 클릭을 HUD 내부에만 기록한다. 화면에서 전장 원점을 뺀 실수 좌표를 진형과 주문이 함께 사용한다. 두 번째 클릭을 받으면 `FSession::Tactical`에서 생성된 화면 계약을 호출한다. `BattlePanel.Report`로 읽은 병력과 마나, 그 프레임의 읽기 전용 전장 데이터를 [전투 화면](../Source/EntireWorld/Private/Frontier/HUD/EWBattlePanel.cpp)에 전달한다.
+
+## 도로 실험 모드 출정 흐름
 
 1. 적 도시에서 출발지를 선택하면 `EnemyCityPanel.Origin → Pick → SelectCity`를 거친다. 전장에서 아군 도시를 선택하면 `WorldMap.City`에서 같은 기능을 호출한다.
 2. 출정 방향과 인원 조정은 HUD의 편성 값만 바꾼다. 미발견 방향은 방위로 표시한다.
