@@ -470,6 +470,7 @@ bool FSession::Submit(EOrder Action, int32 Index, FVector2D Point)
 		const Selection Input(Selection::Arg_index{Index});
 		switch (Action)
 		{
+		case EOrder::Recipient: return Screens.Deployment.Recipient(Input).accepted;
 		case EOrder::Lead: return Screens.HeroPanel.Captain(Input).accepted;
 		case EOrder::Transfer: return Screens.Deployment.Enlistment(Input).accepted;
 		case EOrder::Regroup: return Screens.HeroPanel.Reorganize(Input).accepted;

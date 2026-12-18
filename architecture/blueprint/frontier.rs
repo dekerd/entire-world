@@ -166,6 +166,7 @@ pub fn campaign() -> Blueprint {
                 Garrison => ReadGarrison;
             }
             Deployment {
+                Recipient => Lead;
                 Enlistment => Transfer;
                 Route => Dispatch;
                 AutoRoute => Repeat;

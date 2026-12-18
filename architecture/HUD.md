@@ -34,6 +34,12 @@ Frontier HUD
 
 General Architecture는 사용자 명령과 자원 요약, 침공 예고, 미니맵 기준점, 주둔 현황 조회의 타입과 허용 효과를 검사한다. 안개 텍스처와 가변 길이의 부대 목록 등은 C++에서 읽기 전용으로 구성한다. 표시 파일에서 직접 캠페인 세션에 접근하면 설계 검사가 실패한다.
 
+## 도시와 영웅 선택
+
+월드맵은 왼쪽 버튼을 놓을 때 클릭을 확정한다. 누른 위치에서 6 화면 단위보다 멀리 움직이면 카메라만 이동한다. 미니맵과 패널에서 시작한 입력은 지도 이동에 쓰지 않는다.
+
+도시 화면의 `Deployment.Recipient`와 영웅 패널의 `HeroPanel.Captain`은 `Lead`를 공유한다. 전자는 도시의 배정 화면을 유지하고 후자는 오른쪽 영웅 패널을 연다. 인원 조절은 표시 상태만 바꾸며 확정하면 `Transfer`를 호출한다. 브랜포드 전경의 번호는 인구 단계다. 텍스처는 비공개 자산 이력의 `Content/Levels/FrontierArt/Branford`에 보관한다.
+
 ## 전투 중 입력
 
 월드와 전투 화면은 동시에 입력을 받지 않는다. `BattleCommand`는 주문 조준과 진형의 첫 클릭을 HUD 내부에만 기록한다. 화면에서 전장 원점을 뺀 실수 좌표를 진형과 주문이 함께 사용한다. 두 번째 클릭을 받으면 `FSession::Tactical`에서 생성된 화면 계약을 호출한다. `BattlePanel.Report`로 읽은 병력과 마나, 그 프레임의 읽기 전용 전장 데이터를 [전투 화면](../Source/EntireWorld/Private/Frontier/HUD/EWBattlePanel.cpp)에 전달한다.

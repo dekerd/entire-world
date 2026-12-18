@@ -89,6 +89,9 @@ struct FDeployment
 	TOptional<FRepeatOrder> Repeat;
 	int Source, Guard;
 	const FHero* Commander=nullptr;
+	const FHero* Other=nullptr;
+	bool OtherNearby=false, Space=false;
+	int Limit=0;
 	int32 Weight=1, Available=0;
 	bool Nearby=false;
 	const FDirection* Find(int City) const;

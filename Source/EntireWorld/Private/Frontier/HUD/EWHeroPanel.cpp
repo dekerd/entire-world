@@ -27,8 +27,16 @@ void AEWFrontierHUD::HeroCard(const FHero& Hero)
 void AEWFrontierHUD::HeroPanel(float X, float W,const FHeroPanel& View)
 {
 	const auto& H = View.Hero;
-	Icon(9,X+20,36,38);
-	Label(X+48,35,View.Other ? H.Name() : FString(TEXT("영웅")),28,Teal);
+	if (View.Other)
+	{
+		Icon(14,X+20,36,36);
+		Label(X+49,35,TEXT("영웅  ·  ")+H.Name(),25,Gold);
+	}
+	else
+	{
+		Icon(9,X+20,36,38);
+		Label(X+48,35,TEXT("영웅"),28,Teal);
+	}
 	Plate(X,63,W,169,Base,Border,14);
 	Disc(X+87,147,73,Gold);
 	Disc(X+87,147,71,Dark);
@@ -39,20 +47,26 @@ void AEWFrontierHUD::HeroPanel(float X, float W,const FHeroPanel& View)
 	Label(X+243,147,State,20,Paper,1);
 	Line(X+181,171,X+W-27,171,Border);
 	Label(X+243,194,TEXT("전력  ")+Num(H.Power()),20,Ally,1);
-	Label(X,265,TEXT("경험치"),18,Dark);
-	Label(X+W-30,265,Num(H.XP%3)+TEXT(" / 3"),18,Teal,1);
-	for (int I=0; I<3; ++I) Rect(X+I*115,286,110,8,I<H.XP%3 ? Teal : Ink(0xd2c1a2));
+	Label(X,265,TEXT("경험치"),18,View.Other ? Paper : Dark);
+	Label(X+W-30,265,Num(H.XP%3)+TEXT(" / 3"),18,View.Other ? Ally : Teal,1);
+	for (int I=0; I<3; ++I) Rect(X+I*115,286,110,8,I<H.XP%3 ? (View.Other ? Ally : Teal) : (View.Other ? Ink(0x33566a) : Ink(0xd2c1a2)));
 	if (View.Other)
 	{
-		Label(X+W/2,328,TEXT("지도력  ")+Num(H.Formation.Total(true))+TEXT(" / ")+Num(H.Capacity())+TEXT("    장비 ")+Num(H.Gear),18,Dark,1);
+		Label(X+W/2,328,TEXT("지도력  ")+Num(H.Formation.Total(true))+TEXT(" / ")+Num(H.Capacity())+TEXT("    장비 ")+Num(H.Gear),18,Paper,1);
 		for (int I=0; I<FFormation::Slots; ++I)
 		{
 			const auto& G=H.Formation.Groups[I];
 			const float Y=360+I*46;
-			FString Title=Num(I+1)+TEXT("    ");
-			if (G.Count) Title+=View.Units[I]+TEXT("  T")+Num(G.Tier)+TEXT("   × ")+Num(G.Count);
-			else Title+=TEXT("빈 슬롯");
-			Button(X,Y,W,40,Title,EOrder::Regroup,I,TEXT("반으로 분할 · 같은 부대의 뒷칸은 합치기"),false,G.Count && !H.Busy());
+			const bool Hover=G.Count && !H.Busy() && Hit(X,Y,W,40,EOrder::Regroup,I,TEXT("반으로 분할 · 같은 부대의 뒷칸은 합치기"));
+			Plate(X,Y,W,40,Hover ? Teal : G.Count ? Ink(0x1f4558) : Ink(0x122e3e),Hover ? Gold : Ink(0x325365));
+			Label(X+20,Y+20,Num(I+1),16,Gold,1);
+			if (G.Count)
+			{
+				Icon(G.Origin==1 || G.Origin==4 ? 13 : 12,X+54,Y+20,29);
+				Label(X+80,Y+20,View.Units[I]+TEXT("  T")+Num(G.Tier),17,Paper);
+				Label(X+W-42,Y+20,Num(G.Count)+TEXT("명"),18,Ally,1);
+			}
+			else Label(X+80,Y+20,TEXT("빈 슬롯"),16,Ink(0x85a7b5));
 		}
 		Button(X,747,W,45,View.Other->Name()+TEXT(" 군단으로 전환"),EOrder::Lead,View.Other->Id,{});
 		Button(X,816,W,47,View.ReturnName+TEXT("  도시 정보"),EOrder::Pick,View.ReturnCity,{});

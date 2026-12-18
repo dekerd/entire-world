@@ -252,11 +252,27 @@ void AEWFrontierController::SetupInputComponent()
 	for (auto K : {EKeys::LeftMouseButton,EKeys::RightMouseButton,EKeys::SpaceBar,EKeys::Q,EKeys::W,EKeys::B,EKeys::E,EKeys::R,
 		EKeys::One,EKeys::Two,EKeys::Three,EKeys::Four,EKeys::H,EKeys::Enter,EKeys::Tab})
 		InputComponent->BindKey(K,IE_Pressed,this,&AEWFrontierController::Command);
+	InputComponent->BindKey(EKeys::LeftMouseButton,IE_Released,this,&AEWFrontierController::ReleasePrimary);
 }
 
 void AEWFrontierController::Command(FKey Key)
 {
-	if (auto* Hud = Cast<AEWFrontierHUD>(GetHUD())) Hud->Command(Key);
+	if (auto* Hud=Cast<AEWFrontierHUD>(GetHUD()))
+	{
+		float X,Y;
+		if (Key==EKeys::LeftMouseButton && GetMousePosition(X,Y) && Hud->BeginMapPress({X,Y})) return;
+		Hud->Command(Key);
+	}
+}
+
+void AEWFrontierController::ReleasePrimary()
+{
+	if (auto* Hud=Cast<AEWFrontierHUD>(GetHUD()))
+	{
+		float X,Y;
+		if (GetMousePosition(X,Y)) Hud->TrackMapPress({X,Y},true);
+		else Hud->CancelMapPress();
+	}
 }
 
 // EW: DP-FRONTIERHUD
@@ -265,13 +281,18 @@ void AEWFrontierController::PlayerTick(float DeltaSeconds)
 	Super::PlayerTick(DeltaSeconds);
 	FIntPoint Size;
 	GetViewportSize(Size.X,Size.Y);
-	const auto* Hud = Cast<AEWFrontierHUD>(GetHUD());
+	auto* Hud = Cast<AEWFrontierHUD>(GetHUD());
 	const bool bSide = Hud && Hud->SideOpen();
 	const bool bCity = Hud && Hud->CityOpen();
 	auto* Camera = Cast<ACameraActor>(GetViewTarget());
 	if (Size.Y<=0 || !PlayerCameraManager || !Camera || !Board.IsValid()) return;
 	const auto& M = Board->Session.View();
-	if (M.Encounter().Active()) return;
+	if (M.Encounter().Active())
+	{
+		bDragging=false;
+		if (Hud) Hud->CancelMapPress();
+		return;
+	}
 	if (M.Towns().IsEmpty()) return;
 	const auto& Hero = M.Leader();
 	FVector2D Center(Board->Meridian,Board->CenterY);
@@ -305,15 +326,23 @@ void AEWFrontierController::PlayerTick(float DeltaSeconds)
 	const FVector2D Direction(Held(EKeys::D,EKeys::Right)-Held(EKeys::A,EKeys::Left),
 		Held(EKeys::S,EKeys::Down)-Held(EKeys::W,EKeys::Up));
 	float X=0,Y=0;
+	FVector2D LeftPan=FVector2D::ZeroVector;
+	if (Hud)
+	{
+		if (!Free) Hud->CancelMapPress();
+		else if (IsInputKeyDown(EKeys::LeftMouseButton) && GetMousePosition(X,Y))
+			Hud->TrackMapPress({X,Y},false);
+		LeftPan=Hud->ConsumePan();
+	}
 	const bool Drag = Free && IsInputKeyDown(EKeys::MiddleMouseButton) && GetMousePosition(X,Y);
 	const FVector2D Mouse(X,Y);
-	if (!Direction.IsZero() || Drag)
+	if (!Direction.IsZero() || Drag || !LeftPan.IsZero())
 	{
 		bFollow = false;
 		Center += Direction.GetSafeNormal()*DeltaSeconds*4000.;
-		if (Drag && bDragging)
+		if ((Drag && bDragging) || !LeftPan.IsZero())
 		{
-			const FVector2D Delta = LastMouse-Mouse;
+			const FVector2D Delta = !LeftPan.IsZero() ? LeftPan : LastMouse-Mouse;
 			Center += FVector2D(Delta.X,Delta.Y/.829)*Span/FMath::Max(1.f,FMath::Min(float(Size.X),Size.Y*16.f/9));
 		}
 	}

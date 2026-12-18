@@ -13,7 +13,7 @@ FUnitProfile FCity::Profile(int32 Tier,int32 Doctrine) const
 
 void FCityState::Found(const TArray<FVector2D>& Places)
 {
-	static const TCHAR* Titles[] = {TEXT("여명성"),TEXT("달샘"),TEXT("돌마루"),TEXT("왕의 관문"),TEXT("별의 첨탑"),TEXT("잿빛 성소"),TEXT("심연의 눈")};
+	static const TCHAR* Titles[] = {TEXT("브랜포드"),TEXT("달샘"),TEXT("돌마루"),TEXT("왕의 관문"),TEXT("별의 첨탑"),TEXT("잿빛 성소"),TEXT("심연의 눈")};
 	static const TCHAR* Units[] = {TEXT("근위대"),TEXT("마도사"),TEXT("돌 수호자"),TEXT("창기병"),TEXT("별술사"),TEXT("거신병"),TEXT("심연 기사")};
 	static const TCHAR* Roles[]={TEXT("근접 보병"),TEXT("원거리 화력"),TEXT("중장 보병"),TEXT("기동 돌격"),
 		TEXT("원거리 지원"),TEXT("근접 강타"),TEXT("근접 기사")};

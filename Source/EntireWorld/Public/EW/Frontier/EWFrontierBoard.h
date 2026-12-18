@@ -76,6 +76,7 @@ public:
 	void LookAtMap(FVector2D Point) { PendingView = Point; }
 private:
 	void Command(FKey Key);
+	void ReleasePrimary();
 	TWeakObjectPtr<AEWFrontierBoard> Board;
 	uint32 Generation = 0;
 	bool bFollow = false;
@@ -98,6 +99,10 @@ public:
 	bool SideOpen() const { return bPanel && !CityOpen(); }
 	bool ShowingHelp() const { return bHelp; }
 	virtual void DrawHUD() override;
+	bool BeginMapPress(FVector2D Pixel);
+	void TrackMapPress(FVector2D Pixel,bool Released);
+	FVector2D ConsumePan() { return std::exchange(PanPixels,FVector2D::ZeroVector); }
+	void CancelMapPress();
 	void Command(FKey Key, TOptional<FVector2D> Pointer = {});
 private:
 	struct FHit
@@ -107,6 +112,10 @@ private:
 		int32 Index;
 	};
 	UPROPERTY() TObjectPtr<UTexture2D> CitiesAtlas;
+	UPROPERTY() TArray<TObjectPtr<UTexture2D>> BranfordArt;
+	bool bPanorama=false, bReturning=false, bPanning=false;
+	TOptional<FVector2D> PressPixel;
+	FVector2D PanPixels=FVector2D::ZeroVector, PanLast=FVector2D::ZeroVector;
 	UPROPERTY() TObjectPtr<UTexture2D> IconsAtlas;
 	bool bPanel = false, bManage = false;
 	UPROPERTY() TObjectPtr<UTexture2D> MiniTerrain;

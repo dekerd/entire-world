@@ -14,7 +14,7 @@ void AEWFrontierHUD::Overlay(const FOverlay& M)
 		Rect(0,0,1600,900,Ink(0x061017,.67f));
 		Box(498,274,604,302,Base,Gold);
 		Gem(800,318,17,Gold);
-		Label(800,375,M.Phase==EPhase::Won ? TEXT("대륙 통일") : TEXT("여명성 함락"),38,Paper,1);
+		Label(800,375,M.Phase==EPhase::Won ? TEXT("대륙 통일") : TEXT("브랜포드 함락"),38,Paper,1);
 		Label(800,436,Clock(M.Time)+TEXT("    /    점령 ")+Num(M.Owned)+TEXT("개    /    침공 ")+Num(M.Wave-1)+TEXT("회"),19,Gold,1);
 		Button(653,486,294,52,TEXT("새 판 시작     [Enter]"),EOrder::Restart,-1,TEXT(""),true);
 		return;
@@ -24,16 +24,16 @@ void AEWFrontierHUD::Overlay(const FOverlay& M)
 		Hits.Reset();
 		Rect(0,0,1600,900,Ink(0x061017,.65f));
 		Box(403,162,794,550,Base,Gold);
-		Label(800,212,TEXT("여명성 전선   /   작전 지침"),26,Gold,1);
+		Label(800,212,TEXT("브랜포드 전선   /   작전 지침"),26,Gold,1);
 		const TCHAR* Tips[] = {
-			TEXT("여명성을 지키고 일곱 도시를 모두 점령하세요. 첫 명령부터 시간이 흐릅니다."),
+			TEXT("브랜포드를 지키고 일곱 도시를 모두 점령하세요. 첫 명령부터 시간이 흐릅니다."),
 			TEXT("영웅은 우클릭으로 정찰합니다. 병력은 미탐험 방향으로 출정해 안개를 밝힙니다."),
 			TEXT("영웅과 부대는 클릭해 선택합니다. E로 선택한 부대 또는 도시의 병력을 정지·재개합니다."),
 			TEXT("도시에서 방향과 인원을 정해 지금 출정하거나, 그만큼 모일 때마다 자동 출정합니다."),
 			TEXT("수비대를 먼저 쓰러뜨린 뒤 성 체력을 0으로 만들면 점령합니다. 정지한 부대도 싸웁니다."),
 			TEXT("Q 인구   /   B 성벽   /   R 직속대   /   1~4 사상 선택   /   Space 정지   /   Tab 배속"),
 			TEXT("영웅으로 집결지를 정찰하세요. 침공 전 점령하면 집결 병력의 절반이 사라집니다."),
-			TEXT("WASD · 방향키 · 휠 드래그 · 미니맵으로 시점 이동    /    F 영웅    /    Home 여명성")
+			TEXT("WASD · 왼쪽 / 휠 드래그 · 미니맵    /    F 영웅    /    Home 브랜포드")
 		};
 		if (M.Legion)
 		{

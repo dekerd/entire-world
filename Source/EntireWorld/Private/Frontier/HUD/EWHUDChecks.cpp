@@ -4,6 +4,9 @@
 #include "InputKeyEventArgs.h"
 #include "UnrealClient.h"
 #include "EWFrontier.hpp"
+#include "Engine/GameInstance.h"
+#include "Engine/Texture2D.h"
+#include "EW/Run/EWRunStateSubsystem.h"
 
 using namespace EW::Frontier;
 using namespace EW::Frontier::HUD;
@@ -11,6 +14,84 @@ using namespace EW::Frontier::HUD;
 #if !UE_BUILD_SHIPPING
 void AEWFrontierHUD::RunInputChecks()
 {
+	if (FParse::Param(FCommandLine::Get(),TEXT("EWBranfordOrders")))
+	{
+		const auto& M=Board->Session.View();
+		static int Step=0;
+		static double StartX=0;
+		auto Click=[&](float X,float Y){ Command(EKeys::LeftMouseButton,FVector2D(X,Y)); };
+		auto Shot=[&](FString Name){ FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/(TEXT("Branford")+Name+TEXT(".png")),false,false); };
+		const auto Center=FVector2D(Left,Top)+Screen(M.Towns()[0].At)*Scale;
+		if (GetWorld()->GetTimeSeconds()<1.f || Step>=16) return;
+		switch (Step)
+		{
+		case 0:
+			StartX=Board->Meridian;
+			ensure(!BeginMapPress(FVector2D(Left,Top)+MiniCenter*Scale));
+			ensure(BeginMapPress(Center));
+			TrackMapPress(Center+FVector2D(104,20)*Scale,true);
+			ensure(!bPanel);
+			break;
+		case 1:
+			ensure(Board->Meridian<StartX-200 && !bPanel);
+			ensure(BeginMapPress(Center));
+			TrackMapPress(Center+FVector2D(1,1),true);
+			ensure(CityOpen());
+			break;
+		case 2:
+			ensure(!BeginMapPress(FVector2D(Left,Top)+FVector2D(1200,785)*Scale));
+			Click(1150,735);
+			ensure(CityOpen() && M.Leader().Id==1);
+			break;
+		case 3:
+			Click(1150,786);
+			ensure(Draft.Count==7 && M.Towns()[0].Guard==15);
+			break;
+		case 4:
+			Shot(TEXT("Assign"));
+			Click(1400,786);
+			ensure(M.Leader().Retinue==11 && M.Deputy().Retinue==4 && M.Towns()[0].Guard==8);
+			break;
+		case 5:
+			Click(1470,735);
+			break;
+		case 6:
+			Click(1400,786);
+			ensure(M.Leader().Retinue==10 && M.Towns()[0].Guard==9);
+			Click(85,593);
+			ensure(SideOpen() && Subject==ESubject::Hero && M.Leader().Id==0);
+			break;
+		case 7:
+			Shot(TEXT("Hero"));
+			ExecuteOrder(EOrder::Pick,0,{});
+			break;
+		case 8:
+			Click(1110,674);
+			GetGameInstance()->GetSubsystem<UEWRunStateSubsystem>()->AddResource(EEWResourceType::Gold,500);
+			break;
+		case 9: case 10: case 11: case 12: case 13:
+		{
+			const int Stage=Step-8;
+			ensure(bManage && bPanorama && M.Towns()[0].Population==Stage && M.Towns()[0].Name==TEXT("브랜포드"));
+			ensure(BranfordArt.Num()==5 && BranfordArt[Stage-1] && BranfordArt[Stage-1]->GetName()==TEXT("T_Branford_0")+Num(Stage));
+			Shot(Num(Stage));
+			if (Stage<5) Click(1030,735);
+			break;
+		}
+		case 14:
+			Click(435,744);
+			ensure(!bPanorama);
+			Board->Restart();
+			Deselect();
+			break;
+		case 15:
+			ensure(M.Towns()[0].Population==1 && !bPanel);
+			UE_LOG(LogTemp,Display,TEXT("Branford 1-5, pan vs click, selection, transfer and return verified"));
+			break;
+		}
+		++Step;
+		return;
+	}
 	if (FParse::Param(FCommandLine::Get(),TEXT("EWLegionOrders")))
 	{
 		const auto& M=Board->Session.View();
@@ -29,7 +110,14 @@ void AEWFrontierHUD::RunInputChecks()
 		else if (Step==1)
 		{
 			FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("LegionCity.png"),false,false);
-			Click(1050,838);
+			Click(1230,786);
+			ensure(Draft.Count==15 && M.Towns()[0].Guard==15);
+			Step=11;
+		}
+		else if (Step==11)
+		{
+			Click(1380,786);
+			Step=1;
 			ensure(M.Leader().Retinue>=19);
 			ExecuteOrder(EOrder::Regroup,0,{});
 			ExecuteOrder(EOrder::Regroup,0,{});

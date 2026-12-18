@@ -14,6 +14,12 @@ AEWFrontierHUD::AEWFrontierHUD()
 	static ConstructorHelpers::FObjectFinder<UTexture2D> Cities(TEXT("/Game/Levels/FrontierArt/T_AtlasCities.T_AtlasCities"));
 	static ConstructorHelpers::FObjectFinder<UTexture2D> Icons(TEXT("/Game/Levels/FrontierArt/T_AtlasIcons.T_AtlasIcons"));
 	static ConstructorHelpers::FObjectFinder<UTexture2D> Terrain(TEXT("/Game/Levels/FrontierArt/T_Frontier.T_Frontier"));
+	for (int Stage=1; Stage<=FMatch::MaxPop; ++Stage)
+	{
+		const auto Path=FString::Printf(TEXT("/Game/Levels/FrontierArt/Branford/T_Branford_%02d.T_Branford_%02d"),Stage,Stage);
+		ConstructorHelpers::FObjectFinder<UTexture2D> Picture(*Path);
+		BranfordArt.Add(Picture.Object);
+	}
 	MiniTerrain = Terrain.Object;
 	CitiesAtlas = Cities.Object;
 	IconsAtlas = Icons.Object;
@@ -28,9 +34,10 @@ void AEWFrontierHUD::DrawSelection(const FSession& Session,const FHeroPanel& Her
 		const float X = PanelX+18, W = 1600-PanelX-36;
 		Chrome.Emplace(FVector2D(PanelX,0),FVector2D(1600,900));
 		Rect(PanelX-6,0,6,900,Ink(0x0d1c19,.48f));
-		Box(PanelX,0,1600-PanelX,900,Parchment,Dark);
+		const bool HeroMode=Subject==ESubject::Hero && Hero.Other;
+		Box(PanelX,0,1600-PanelX,900,HeroMode ? Ink(0x102635) : Parchment,Dark);
 		Box(PanelX+4,4,1600-PanelX-8,892,FLinearColor::Transparent,Border);
-		Box(PanelX+7,7,1600-PanelX-14,886,FLinearColor::Transparent,Ink(0xd2b885));
+		Box(PanelX+7,7,1600-PanelX-14,886,FLinearColor::Transparent,HeroMode ? Ink(0x265167) : Ink(0xd2b885));
 		Button(X+W-36,17,36,36,TEXT("×"),EOrder::Close,-1,{},true);
 		if (Subject==ESubject::Hero) HeroPanel(X,W,Hero);
 		else if (const auto* G = SelectedColumn()) ColumnPanel(X,W,ReadArmy(M,*G));
@@ -75,6 +82,7 @@ void AEWFrontierHUD::DrawHUD()
 	if (M.Encounter().Active())
 	{
 		bMiniDrag=false;
+		CancelMapPress();
 #if !UE_BUILD_SHIPPING
 		// Offscreen verification supplies a virtual cursor at the test's cast point.
 		if (Aim==0 && FParse::Param(FCommandLine::Get(),TEXT("EWLegionOrders"))) Mouse={800,302};

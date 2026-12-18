@@ -13,7 +13,7 @@ namespace ga_Frontier { struct CampaignState; struct WaveInfo; struct CitySummar
 namespace EW::Frontier
 {
 enum class EPhase : uint8 { Ready, Playing, Paused, Won, Lost };
-enum class EOrder : uint8 { Pick, Target, Adjust, Dispatch, Hold, Resume, Grow, Wall, Train, School, Travel, Pace, Restart, Help, Close, InspectHero, InspectColumn, InspectEnemy, PrepareFrom, Repeat, StopRepeat, Manage, Watch, Lead, Transfer, Regroup, Arrange, Engage, Magic, Tempo, ContinueWorld, Aim };
+enum class EOrder : uint8 { Pick, Target, Adjust, Dispatch, Hold, Resume, Grow, Wall, Train, School, Travel, Pace, Restart, Help, Close, InspectHero, InspectColumn, InspectEnemy, PrepareFrom, Repeat, StopRepeat, Manage, Watch, Lead, Transfer, Regroup, Arrange, Engage, Magic, Tempo, ContinueWorld, Aim, Recipient, AllocationMode, SetCount, Panorama };
 
 inline constexpr int SoldierHP = 10;
 inline constexpr float StrikePeriod = 1.f;

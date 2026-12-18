@@ -131,10 +131,17 @@ FDeployment ReadDeployment(const FMatch& M)
 	if (M.Legions())
 	{
 		View.Commander=&M.Leader();
+		View.Other=&M.Deputy();
+		View.OtherNearby=!M.Deputy().Busy() && FGlobe::Distance(M.Deputy().At,Home.At)<=960;
 		View.Nearby=!M.Leader().Busy() && FGlobe::Distance(M.Leader().At,Home.At)<=960;
 		View.Weight=FCompany{From,1,{},Home.Population}.Weight();
 		for (const auto& G : M.Leader().Formation.Groups)
-			if (G.Origin==From) View.Available+=G.Count;
+			{
+				if (G.Origin==From) View.Available+=G.Count;
+				View.Space|=!G.Count || (G.Origin==From && G.Tier==Home.Population && G.School==Home.School);
+			}
+		if (View.Space && View.Nearby)
+			View.Limit=FMath::Min(Home.Guard,(M.Leader().Capacity()-M.Leader().Formation.Total(true))/View.Weight);
 		return View;
 	}
 	for (int I=0; I<M.Towns().Num(); ++I)
