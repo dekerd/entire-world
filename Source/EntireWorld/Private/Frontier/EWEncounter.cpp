@@ -5,11 +5,8 @@ namespace EW::Frontier
 {
 static void AddSoldiers(FEncounter& A,const FCity& C,const FCompany& G,int Slot,bool Ally)
 {
-	const bool Ranged=G.Origin==1 || G.Origin==4;
-	const int HP=18+C.Armor*3+G.Tier*4+(G.School==1 ? 8 : 0);
-	const int Attack=2+G.Tier+C.Assault+(G.School==0 ? 2 : 0);
-	A.Units.Add({C.Unit,Ally,false,false,Slot,G.At,HP*G.Count,HP,Attack,Ranged ? 315 : 82,
-		(480.f/C.Speed)*(G.School==2 ? .75f : 1.f)});
+	const auto Unit=C.Profile(G.Tier,G.School);
+	A.Units.Add({C.Unit,Ally,false,false,Slot,G.At,Unit.Health*G.Count,Unit.Health,Unit.Attack,Unit.Range,Unit.Interval});
 }
 
 static void AddGarrison(FEncounter& A,const FCity& C,int Town,bool Ally)

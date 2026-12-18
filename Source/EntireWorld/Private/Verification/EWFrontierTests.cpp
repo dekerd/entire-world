@@ -480,6 +480,23 @@ bool FEWLegionTest::RunTest(const FString& Parameters)
 	const auto& M=S.View();
 	const auto& A=M.Encounter();
 	if (!TestTrue(TEXT("Default legions"),S.Start(Run,Towns,Sites,42) && M.Legions())) return false;
+	TestTrue(TEXT("Capital recruit period"),FMath::IsNearlyEqual(S.Garrison().recruitPeriod.value(),4.5,1.e-5));
+	S.Submit(EOrder::Pace,1);
+	S.Advance(4.4f);
+	TestTrue(TEXT("No premature recruit"),M.Towns()[0].Guard==15 && S.Garrison().remaining.value()<.11);
+	S.Advance(.1f);
+	TestEqual(TEXT("First recruit at 4.5s"),M.Towns()[0].Guard,16);
+	S.Advance(22.5f);
+	TestEqual(TEXT("Six new recruits before the earliest wave"),M.Towns()[0].Guard,21);
+	S.Advance(2.25f);
+	const float Credit=M.Towns()[0].RecruitCredit;
+	TestTrue(TEXT("Growth preserves partial recruitment"),S.Submit(EOrder::Grow) &&
+		FMath::IsNearlyEqual(Credit,.5f,.0001f) && M.Towns()[0].RecruitCredit==Credit &&
+		S.Garrison().recruitPeriod.value()<4.5);
+	TestTrue(TEXT("Distinct city units"),M.Towns()[0].Recruits().Range<M.Towns()[1].Recruits().Range &&
+		M.Towns()[2].Recruits().Health>M.Towns()[1].Recruits().Health &&
+		M.Towns()[3].Recruits().Interval<M.Towns()[5].Recruits().Interval);
+	S.Restart(42);
 	TestFalse(TEXT("No road dispatch"),S.Dispatch(1,1) || S.SetRepeat(1,1));
 	TestTrue(TEXT("Enlist"),S.Submit(EOrder::Transfer,12));
 	TestFalse(TEXT("Over capacity or guard"),S.Submit(EOrder::Transfer,9) || S.Submit(EOrder::Transfer,4));
@@ -525,6 +542,11 @@ bool FEWLegionTest::RunTest(const FString& Parameters)
 	S.Submit(EOrder::Travel,-1,Towns[1]);
 	S.Advance(5);
 	if (!TestTrue(TEXT("Siege"),A.Kind==EClash::Siege && S.Tactical(EOrder::Engage))) return false;
+	const auto Recruits=M.Towns()[1].Recruits();
+	TestTrue(TEXT("City preview matches actual garrison"),A.Units.ContainsByPredicate([&](const FFighter& U){
+		return !U.Ally && !U.Tower && U.Name==M.Towns()[1].Unit && U.Attack==Recruits.Attack &&
+			U.Vitality==Recruits.Health && U.Range==Recruits.Range && U.Interval==Recruits.Interval;
+	}));
 	S.Tactical(EOrder::Magic,3,{460,60});
 	S.Advance(130);
 	TestTrue(TEXT("Conquest and leadership"),A.Won && S.Tactical(EOrder::ContinueWorld) &&

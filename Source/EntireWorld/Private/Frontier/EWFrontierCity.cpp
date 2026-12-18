@@ -4,10 +4,19 @@
 
 namespace EW::Frontier
 {
+FUnitProfile FCity::Profile(int32 Tier,int32 Doctrine) const
+{
+	return {18+Armor*3+Tier*4+(Doctrine==1 ? 8 : 0),
+		2+Tier+Assault+(Doctrine==0 ? 2 : 0),Range,
+		(480.f/Speed)*(Doctrine==2 ? .75f : 1.f)};
+}
+
 void FCityState::Found(const TArray<FVector2D>& Places)
 {
 	static const TCHAR* Titles[] = {TEXT("여명성"),TEXT("달샘"),TEXT("돌마루"),TEXT("왕의 관문"),TEXT("별의 첨탑"),TEXT("잿빛 성소"),TEXT("심연의 눈")};
 	static const TCHAR* Units[] = {TEXT("근위대"),TEXT("마도사"),TEXT("돌 수호자"),TEXT("창기병"),TEXT("별술사"),TEXT("거신병"),TEXT("심연 기사")};
+	static const TCHAR* Roles[]={TEXT("근접 보병"),TEXT("원거리 화력"),TEXT("중장 보병"),TEXT("기동 돌격"),
+		TEXT("원거리 지원"),TEXT("근접 강타"),TEXT("근접 기사")};
 	static constexpr int32 Guard[] = {15, 5, 6, 13, 12, 14, 24};
 	for (int32 I = 0; I < Places.Num(); ++I)
 	{
@@ -15,6 +24,8 @@ void FCityState::Found(const TArray<FVector2D>& Places)
 		Town.At = Places[I];
 		Town.Name = Titles[I];
 		Town.Unit = Units[I];
+		Town.Role = Roles[I];
+		if (I==1 || I==4) Town.Range=315;
 		Town.Guard = Guard[I];
 		switch (I)
 		{
@@ -153,15 +164,23 @@ void FCityState::Muster(FMatch& Game,float Seconds)
 		auto& C = Cities[I];
 		if (Game.Legions())
 		{
-			const float Period=C.Friendly ? 1.f : 6.f;
-			if (C.Health<C.MaxHealth() && C.Production+Seconds>=Period) ++C.Health;
+			const int Cycles=Production::Advance(C.Production,Seconds,C.Friendly ? 1.f : 6.f);
+			if (Cycles && C.Health<C.MaxHealth()) ++C.Health;
 			if (!C.Friendly)
 			{
 				C.Population=FMath::Clamp(FMath::Max(C.Population,1+Game.Wave()/4),1,FMatch::MaxPop);
-				if (Production::Advance(C.Production,Seconds,6.f)>0 && C.Guard<20+Game.Wave()*3)
+				if (Cycles && C.Guard<20+Game.Wave()*3)
 					C.Guard+=C.Population;
-				continue;
 			}
+			else
+			{
+				// Keep fractional progress when a population or doctrine upgrade changes the rate.
+				C.RecruitCredit+=Seconds*Game.RecruitsPerSecond(I);
+				const int Completed=FMath::FloorToInt(C.RecruitCredit+1.e-5f);
+				C.RecruitCredit=FMath::Max(0.f,C.RecruitCredit-Completed);
+				C.Guard+=Completed;
+			}
+			continue;
 		}
 		if (!C.Friendly) continue;
 		if (Production::Advance(C.Production,Seconds,1.f)>0) Recruit(Game,I);

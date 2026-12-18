@@ -48,7 +48,7 @@ FWorldMap::FWorldMap(const FMatch& M,int ColumnId)
 	for (int I=0; I<Cities.Num(); ++I)
 	{
 		const auto& C=Cities[I];
-		if (Fog.Known(C.At)) Towns.Add(FTown{I,C.At,C.Friendly,C.Besieged,C.Health,C.MaxHealth()});
+		if (Fog.Known(C.At)) Towns.Add(FTown{I,C.At,C.Friendly,C.Besieged,C.Health,C.MaxHealth(),M.Legions() ? C.Unit : FString()});
 	}
 	for (int I=0; I<M.Camps().Num(); ++I)
 	{
@@ -115,7 +115,7 @@ FCityPanel ReadCity(const FSession& Session)
 	const auto Data=Session.Garrison();
 	const auto& M=Session.View();
 	const int Id=int(Data.city.value());
-	return {M.Towns()[Id],Id,Data.moving,Data.halted,M.RecruitsPerSecond(Id),M.Legions()};
+	return {M.Towns()[Id],Id,Data.moving,Data.halted,float(Data.recruitPeriod.value()),float(Data.remaining.value()),M.Legions()};
 }
 
 const FDeployment::FDirection* FDeployment::Find(int City) const

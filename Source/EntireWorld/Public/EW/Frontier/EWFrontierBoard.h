@@ -129,6 +129,7 @@ private:
 	void HeroPanel(float X,float W,const EW::Frontier::HUD::FHeroPanel& View);
 	void OrdersPanel(float X,float W,const EW::Frontier::HUD::FDeployment& View);
 	void ManagePanel(float X,float W,const EW::Frontier::HUD::FManagement& View);
+	void RecruitPanel(const EW::Frontier::FCity& City);
 	void CityFrame(int Sel,const EW::Frontier::FCity& City);
 	void CityPanel(float X,float W,const EW::Frontier::HUD::FCityPanel& View);
 	void EnemyPanel(float X,float W,int City,const EW::Frontier::FCity& Town,const EW::Frontier::HUD::FEnemyCityPanel& View);

@@ -99,7 +99,9 @@ int32 FMatch::Defense(int32 Town) const
 float FMatch::RecruitsPerSecond(int32 Town) const
 {
 	const auto& C = Towns()[Town];
-	const float Period = Production::Cooldown(C.BasePeriod, C.Population, .42f) * (C.School == 2 ? .70f : 1.f);
+	// One basic recruit every five world seconds before city and doctrine bonuses.
+	const float Base = Legions() ? 5.f*C.BasePeriod : C.BasePeriod;
+	const float Period = Production::Cooldown(Base, C.Population, .42f) * (C.School == 2 ? .70f : 1.f);
 	return (C.School==3 ? 2.f : 1.f)/Period;
 }
 

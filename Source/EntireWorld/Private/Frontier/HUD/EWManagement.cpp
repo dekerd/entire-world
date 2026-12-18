@@ -9,17 +9,12 @@ using namespace EW::Frontier::HUD;
 void AEWFrontierHUD::ManagePanel(float X,float W,const FManagement& View)
 {
 	const auto& C=View.Town;
-	if (View.Legion)
-	{
-		Stat(X,290,737,12,TEXT("병력 등급"),Num(C.Population));
-		Stat(X,290,786,14,TEXT("성 공격력"),Num(4+C.Fort*3));
-	}
-	else
+	if (!View.Legion)
 	{
 		Stat(X,290,737,12,TEXT("수비대 체력"),Num(C.Guard*SoldierHP-C.Wounds)+TEXT(" / ")+Num(C.Guard*SoldierHP));
 		Stat(X,290,786,14,TEXT("초당 반격 피해"),Num(View.Counter));
+		Stat(X,290,835,15,C.Unit,C.Trait);
 	}
-	Stat(X,290,835,15,C.Unit,C.Trait);
 
 	const float L = X+318;
 	for (int I=0; I<2; ++I)

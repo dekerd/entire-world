@@ -117,8 +117,11 @@ public:
 		int Moving = 0, Halted = 0;
 		for (const auto& G : Match.Marches())
 			if (G.Friendly && G.From==City) (G.Halted ? Halted : Moving) += G.Troops;
+		const double Period=1./Match.RecruitsPerSecond(City);
+		const double Remaining=Period*(1.-Match.Towns()[City].RecruitCredit);
 		return CitySummary(CitySummary::Arg_city{CityIndex::parse(City)}, CitySummary::Arg_guard{Match.Towns()[City].Guard},
-			CitySummary::Arg_moving{Moving}, CitySummary::Arg_halted{Halted});
+			CitySummary::Arg_moving{Moving}, CitySummary::Arg_halted{Halted},CitySummary::Arg_recruitPeriod{Seconds::parse(Period)},
+			CitySummary::Arg_remaining{Seconds::parse(Remaining)});
 	}
 
 	OrderResult Muster(const Frame& Input) override

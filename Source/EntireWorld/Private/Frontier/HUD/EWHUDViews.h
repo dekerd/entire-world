@@ -23,7 +23,7 @@ struct FWaveForecast
 
 struct FWorldMap
 {
-	struct FTown { int Id; FVector2D At; bool Friendly, Besieged; int Health, Maximum; };
+	struct FTown { int Id; FVector2D At; bool Friendly, Besieged; int Health, Maximum; FString Recruit; };
 	struct FCamp { int Id; const FSite* Site; };
 	struct FMarch { FVector2D At; const FColumn* Group; };
 	struct FLink { FVector2D From, To; bool Built, Contested; };
@@ -78,7 +78,7 @@ struct FCityPanel
 {
 	const FCity& Town;
 	int Id, Moving, Halted;
-	float Rate;
+	float Period, Remaining;
 	bool Legion;
 };
 

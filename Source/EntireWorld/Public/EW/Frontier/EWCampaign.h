@@ -35,10 +35,18 @@ struct FRepeatOrder
 {
 	int32 Destination, Count;
 };
+struct FUnitProfile
+{
+	int32 Health, Attack, Range;
+	float Interval;
+};
 struct FCity
 {
 	FVector2D At;
-	FString Name, Unit, Trait;
+	FString Name, Unit, Trait, Role;
+	int32 Range=82;
+	FUnitProfile Profile(int32 Tier,int32 Doctrine) const;
+	FUnitProfile Recruits() const { return Profile(Population,School); }
 	int32 Assault = 0, Armor = 0;
 	float BasePeriod = 1.f, Speed = 480;
 	int32 Guard = 0, Population = 1, Fort = 0, School = -1;

@@ -26,7 +26,7 @@ pub fn campaign() -> Blueprint {
             OrderResult { accepted:Bool }
             WaveInfo { wave:I32, remaining:Seconds, total:I32, disrupted:I32, watch:Bool, origin:I32, target:I32, troops:I32, kind:I32 }
             MapAnchor { longitude:Coordinate }
-            CitySummary { city:CityIndex, guard:I32, moving:I32, halted:I32 }
+            CitySummary { city:CityIndex, guard:I32, moving:I32, halted:I32, recruitPeriod:Seconds, remaining:Seconds }
             Batch { source:CityIndex, target:CityIndex, troops:I32, wounds:I32 }
             Town { at:Destination, friendly:Bool, guard:I32, wounds:I32, health:I32, population:I32, fort:I32, school:I32, production:Seconds, credit:Seconds, volley:Seconds, besieged:Bool, repeatTarget:I32, repeatCount:I32 }
             CityState { towns:List(Town,7) }

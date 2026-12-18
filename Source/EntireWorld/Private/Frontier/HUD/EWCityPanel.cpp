@@ -23,20 +23,51 @@ void AEWFrontierHUD::CityFrame(int Sel,const FCity& C)
 	Label(Portrait+12,800,C.Besieged ? TEXT("공성 중") : TEXT("성 체력"),17,C.Besieged ? Enemy : Paper);
 	Label(Portrait+178,800,Num(C.Health)+TEXT(" / ")+Num(C.MaxHealth()),17,Paper,1);
 	Rect(Portrait,815,236*C.Health/C.MaxHealth(),5,Hostile || C.Besieged ? Enemy : Ally);
-	Icon(Hostile ? 12 : Sel==1 ? 13 : 15,Portrait+18,846,32);
-	Label(Portrait+41,846,Hostile ? TEXT("수비대") : C.Unit+TEXT(" 주둔"),16,Muted);
+	Icon(C.Range>200 ? 13 : 12,Portrait+18,846,32);
+	Label(Portrait+41,846,Hostile ? TEXT("수비대") : TEXT("주둔군"),16,Muted);
 	Label(Portrait+197,846,Num(C.Guard)+TEXT("명"),23,Hostile ? Red : Teal,1);
 
 	Line(580,657,580,866,Border);
+}
+
+void AEWFrontierHUD::RecruitPanel(const FCity& C)
+{
+	const auto Unit=C.Recruits();
+	const auto Tint=C.Friendly ? Ally : Gold;
+	Plate(595,653,288,215,Base,Border,12);
+	Label(614,677,C.Friendly ? TEXT("생산 병종") : TEXT("점령 후 생산"),17,Tint);
+	Label(837,677,TEXT("등급 ")+Num(C.Population),16,Gold,1);
+	Line(613,695,865,695,Border);
+	Disc(640,739,32,Dark);
+	Icon(Unit.Range>200 ? 13 : Unit.Attack>=6 ? 14 : 12,640,739,54);
+	Label(686,723,C.Unit,26,Paper);
+	Label(686,755,C.Role,17,Tint);
+	Line(613,782,865,782,Border);
+	Label(616,807,TEXT("공격  ")+Num(Unit.Attack),17,Paper);
+	Label(747,807,TEXT("체력  ")+Num(Unit.Health),17,Paper);
+	Label(616,840,TEXT("사거리  ")+Num(Unit.Range),16,Paper);
+	Label(747,840,FString::Printf(TEXT("%.2f초 / 타"),Unit.Interval),16,Paper);
 }
 
 // EW: DP-HUD-CITY
 void AEWFrontierHUD::CityPanel(float X,float W,const FCityPanel& View)
 {
 	CityFrame(View.Id,View.Town);
-	Button(X,653,140,40,View.Legion ? TEXT("병력 편성") : TEXT("병력 출정"),EOrder::Manage,0,{},!bManage);
+	if (View.Legion)
+	{
+		RecruitPanel(View.Town);
+		Button(906,653,135,40,TEXT("병력 편성"),EOrder::Manage,0,{},!bManage);
+		Button(1051,653,135,40,TEXT("도시 관리"),EOrder::Manage,1,{},bManage);
+		Label(1210,666,FString::Printf(TEXT("%.1f초마다 1명"),View.Period),17,Dark);
+		Label(1443,666,FString::Printf(TEXT("다음 %.1f초"),View.Remaining),17,Teal,1);
+		Rect(1210,685,300,7,Ink(0xd2c1a2));
+		Rect(1210,685,300*(1.f-View.Remaining/View.Period),7,Teal);
+		Line(905,704,1563,704,Border);
+		return;
+	}
+	Button(X,653,140,40,TEXT("병력 출정"),EOrder::Manage,0,{},!bManage);
 	Button(X+150,653,140,40,TEXT("도시 관리"),EOrder::Manage,1,{},bManage);
-	Label(1012,667,FString::Printf(TEXT("모집  +%.1f명 / 초"),View.Rate),17,Dark,1);
+	Label(1012,667,FString::Printf(TEXT("모집  +%.1f명 / 초"),1.f/View.Period),17,Dark,1);
 	Rect(916,685,192,6,Ink(0xd2c1a2));
 	Rect(916,685,192*View.Town.Production,6,Teal);
 	const int Moving=View.Moving, Stopped=View.Halted;

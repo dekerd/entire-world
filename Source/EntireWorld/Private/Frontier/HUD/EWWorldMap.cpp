@@ -137,6 +137,8 @@ void AEWFrontierHUD::Map(const FWorldMap& M,const FWaveForecast& Wave)
 		const bool Hover = Hit(P.X-71,P.Y-79,142,128,C.Friendly ? EOrder::Pick : EOrder::InspectEnemy,I,{});
 		const bool Selected = bPanel && ((Subject==ESubject::City && I==Sel) ||
 			(Subject==ESubject::EnemyCity && I==SubjectId));
+		if (Hover && !C.Recruit.IsEmpty())
+			Hint=(C.Friendly ? TEXT("생산  ·  ") : TEXT("점령 후 생산  ·  "))+C.Recruit;
 		if (Selected || Hover || RouteTarget)
 			SelectionFrame(P-FVector2D(0,15),64,35,Hover);
 		if (C.Besieged)

@@ -37,8 +37,19 @@ void AEWFrontierHUD::RunInputChecks()
 			ExecuteOrder(EOrder::Travel,-1,M.Towns()[1].At);
 			++Step;
 		}
-		else if (Step==2 && A.Stage==EStage::Formation)
+		else if (Step==2 && A.Stage==EStage::World && M.Map().Known(M.Towns()[1].At))
 		{
+			if (Subject!=ESubject::EnemyCity)
+				ExecuteOrder(EOrder::InspectEnemy,1,{});
+			else
+			{
+				FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("LegionEnemy.png"),false,false);
+				Step=10;
+			}
+		}
+		else if ((Step==2 || Step==10) && A.Stage==EStage::Formation)
+		{
+			Step=2;
 			Now=M.Time();
 			FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("LegionFormation.png"),false,false);
 			Click(800,610);
