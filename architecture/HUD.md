@@ -52,7 +52,7 @@ General Architecture는 사용자 명령과 자원 요약, 침공 예고, 미니
 
 `AEWFrontierBoard::UpdateCapital`은 브랜포드의 인구 단계를 읽고 지도에 놓인 수도와 경도 경계의 복사본에 같은 메시를 적용한다. 각 메시의 바닥 높이를 지면에 맞춘다. 월드맵은 투영한 지붕까지 클릭 영역을 늘린다. 하단 그림과 월드 모델이 모두 같은 인구 단계를 읽으며 전경을 접거나 펼쳐도 월드 모델은 바뀌지 않는다.
 
-원본 Solenheim GLB를 갱신할 때는 프로젝트 루트에서 Blender 4.2를 `--background --factory-startup --python Tools/PrepareSolenheim.py -- <GLB 경로>`로 실행한다. S1~S5 부품을 단계별로 합치고 색과 음영을 정점에 기록한다. UE PythonScript 명령렛에서 `Tools/ImportSolenheim.py`를 실행해 `Saved/Solenheim`의 FBX 5개와 공용 정점 색 재질을 `/Game/Levels/FrontierArt/Solenheim`에 가져온다. 검증 후 비공개 자산 이력을 갱신한다.
+Kingdom 모델을 갱신할 때는 프로젝트 루트에서 Blender 5.2를 `--background --factory-startup --disable-autoexec --python Tools/PrepareKingdom.py -- <Kingdom_Blender_5.2.zip 경로>`로 실행한다. 농촌, 시장, 요새, 성, 대성당을 각각 하나의 메시로 합친다. 원본의 재질별 기본색과 주변 차폐 음영을 정점에 기록한다. 지도 축척에서 한 픽셀보다 작은 모서리 둥글림은 생략한다. UE PythonScript 명령렛에서 `Tools/ImportKingdom.py`를 실행해 `Saved/Kingdom/Prepared`의 FBX 5개와 공용 정점 색 재질을 `/Game/Levels/FrontierArt/Kingdom`에 가져온다. `-EWCapitalOrders`로 단계별 모델과 재질, 지붕 클릭, 경계 복사본, 재시작을 검증한 뒤 비공개 자산 이력을 갱신한다.
 
 ## 전투 중 입력
 

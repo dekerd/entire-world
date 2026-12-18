@@ -14,7 +14,7 @@ using namespace EW::Frontier;
 void AEWFrontierHUD::RunInputChecks()
 {
 	using namespace EW::Frontier::HUD;
-	if (FParse::Param(FCommandLine::Get(),TEXT("EWSolenheimOrders")))
+	if (FParse::Param(FCommandLine::Get(),TEXT("EWCapitalOrders")))
 	{
 		if (GetWorld()->GetTimeSeconds()<5.f) return;
 		static int Step=0;
@@ -39,7 +39,7 @@ void AEWFrontierHUD::RunInputChecks()
 				FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/(TEXT("Capital")+Num(Stage)+TEXT(".png")),false,false);
 			if (Step<5) Command(EKeys::Q);
 			else if (Step==5) { Board->Restart(); Deselect(); }
-			else UE_LOG(LogTemp,Display,TEXT("Solenheim population stages, wrapped tiles and restart verified"));
+			else UE_LOG(LogTemp,Display,TEXT("Kingdom population stages, wrapped tiles and restart verified"));
 		}
 		++Step;
 		return;

@@ -38,7 +38,7 @@ AEWFrontierBoard::AEWFrontierBoard()
 	static ConstructorHelpers::FObjectFinder<UAnimSequence> Punch(TEXT("/Game/1-Units/StoneGolem/Mesh/Mutant_Punch_Anim.Mutant_Punch_Anim"));
 	for (int Stage=1; Stage<=EW::Frontier::FMatch::MaxPop; ++Stage)
 	{
-		const FString Path=FString::Printf(TEXT("/Game/Levels/FrontierArt/Solenheim/SM_Solenheim_%02d.SM_Solenheim_%02d"),Stage,Stage);
+		const FString Path=FString::Printf(TEXT("/Game/Levels/FrontierArt/Kingdom/SM_Kingdom_%02d.SM_Kingdom_%02d"),Stage,Stage);
 		ConstructorHelpers::FObjectFinder<UStaticMesh> City(*Path);
 		CapitalStages.Add(City.Object);
 	}
@@ -126,8 +126,8 @@ void AEWFrontierBoard::CheckCapitalStage(int Stage) const
 #endif
 	for (const UStaticMeshComponent* Tile : CapitalTiles)
 	{
-		ensure(Tile->GetMaterial(0) && Tile->GetMaterial(0)->GetName()==TEXT("M_Solenheim"));
-		ensure(Tile->GetStaticMesh()->GetName()==FString::Printf(TEXT("SM_Solenheim_%02d"),Stage));
+		ensure(Tile->GetMaterial(0) && Tile->GetMaterial(0)->GetName()==TEXT("M_Kingdom"));
+		ensure(Tile->GetStaticMesh()->GetName()==FString::Printf(TEXT("SM_Kingdom_%02d"),Stage));
 		ensure(FMath::Abs(Tile->Bounds.Origin.Z-Tile->Bounds.BoxExtent.Z)<1.);
 	}
 }

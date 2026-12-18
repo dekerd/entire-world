@@ -1,13 +1,13 @@
-"""Import the five meshes produced by PrepareSolenheim.py into Frontier."""
+"""Import the five meshes produced by PrepareKingdom.py into Frontier."""
 from pathlib import Path
 import unreal as u
 
-base = Path(u.Paths.convert_relative_path_to_full(u.Paths.project_saved_dir())) / "Solenheim"
-dest = "/Game/Levels/FrontierArt/Solenheim"
+base = Path(u.Paths.convert_relative_path_to_full(u.Paths.project_saved_dir())) / "Kingdom" / "Prepared"
+dest = "/Game/Levels/FrontierArt/Kingdom"
 tools = u.AssetToolsHelpers.get_asset_tools()
 assets = u.EditorAssetLibrary
 lib = u.MaterialEditingLibrary
-material = "M_Solenheim"
+material = "M_Kingdom"
 if not assets.does_asset_exist(dest + "/" + material):
     mat = tools.create_asset(material, dest, u.Material, u.MaterialFactoryNew())
 else:
@@ -29,10 +29,10 @@ if isinstance(color, u.MaterialExpressionVertexColor):
     assert assets.save_loaded_asset(mat, False)
 else:
     assert isinstance(color, u.MaterialExpressionMultiply)
-u.log("SOLENHEIM vertex material ready")
+u.log("KINGDOM vertex material ready")
 
 for stage in range(1, 6):
-    name = f"SM_Solenheim_{stage:02}"
+    name = f"SM_Kingdom_{stage:02}"
     task = u.AssetImportTask()
     options = u.FbxImportUI()
     options.import_as_skeletal = False
@@ -52,4 +52,4 @@ for stage in range(1, 6):
     assert mesh and len(mesh.get_editor_property("static_materials")) == 1, name
     mesh.set_material(0, mat)
     assert assets.save_loaded_asset(mesh, False)
-    u.log(f"SOLENHEIM {name} {mesh.get_bounds().box_extent}")
+    u.log(f"KINGDOM {name} {mesh.get_bounds().box_extent}")
