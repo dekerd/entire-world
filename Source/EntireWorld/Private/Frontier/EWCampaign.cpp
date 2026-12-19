@@ -52,7 +52,7 @@ bool FMatch::Start(UEWRunStateSubsystem* Owner, const TArray<FVector2D>& Places,
 	Land.Initialize(Places.Num());
 	Exploration.SeedSites(Sites,Random);
 	Champion.Spawn(FGlobe::Canonical(Places[0]+FVector2D(HeroOffset,0)));
-	if (Legions()) Champion.Prepare(FGlobe::Canonical(Places[0]-FVector2D(HeroOffset,0)));
+	if (Legions()) Champion.Prepare();
 	Exploration.Explore(*this);
 	Land.Connect(*this);
 	Invasion.PlanWave(*this);

@@ -13,7 +13,7 @@ namespace ga_Frontier { struct CampaignState; struct WaveInfo; struct CitySummar
 namespace EW::Frontier
 {
 enum class EPhase : uint8 { Ready, Playing, Paused, Won, Lost };
-enum class EOrder : uint8 { Pick, Target, Adjust, Dispatch, Hold, Resume, Grow, Wall, Train, School, Travel, Pace, Restart, Help, Close, InspectHero, InspectColumn, InspectEnemy, PrepareFrom, Repeat, StopRepeat, Manage, Watch, Lead, Transfer, Regroup, Arrange, Engage, Magic, Tempo, ContinueWorld, Aim, Recipient, AllocationMode, SetCount, Panorama };
+enum class EOrder : uint8 { Pick, Target, Adjust, Dispatch, Hold, Resume, Grow, Wall, Train, School, Travel, Pace, Restart, Help, Close, InspectHero, InspectColumn, InspectEnemy, PrepareFrom, Repeat, StopRepeat, Manage, Watch, Lead, Transfer, Regroup, Arrange, Engage, Magic, Tempo, ContinueWorld, Aim, Recipient, Panorama };
 
 inline constexpr int SoldierHP = 10;
 inline constexpr float StrikePeriod = 1.f;
@@ -179,13 +179,15 @@ public:
 
 class FHeroState
 {
-	FHero Hero, ReserveHero;
+	FHero Hero;
+	TOptional<FHero> ReserveHero;
 	void StepParty(FMatch& Game,float Seconds);
 	void Fall(FMatch& Game);
 public:
 	const FHero& Leader() const { return Hero; }
-	const FHero& Deputy() const { return ReserveHero; }
-	void Prepare(FVector2D At);
+	const FHero* Deputy() const { return ReserveHero ? &*ReserveHero : nullptr; }
+	void Prepare();
+	void WelcomeDeputy(FVector2D At);
 	bool Select(int32 Id);
 	bool Enlist(FMatch& Game,int32 Count);
 	bool Regroup(int32 Slot);
@@ -290,7 +292,7 @@ public:
 	static constexpr double Reach = 5300;
 	static constexpr double HeroOffset = 720;
 	const FHero& Leader() const { return Champion.Leader(); }
-	const FHero& Deputy() const { return Champion.Deputy(); }
+	const FHero* Deputy() const { return Champion.Deputy(); }
 	const FEncounter& Encounter() const { return Battle.Encounter(); }
 	bool Legions() const { return Mode==ERules::Legions; }
 	EPhase Phase() const { return State; }

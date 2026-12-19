@@ -91,8 +91,8 @@ void FBattleState::CheckEncounters(FMatch& Game)
 			if (G.Progress>=1.f) { Game.City.Receive(G); Game.Army.Disband(I); Game.Army.RemoveFallen(); return; }
 			continue;
 		}
-		for (const FHero* H : {&Game.Leader(),&Game.Deputy()})
-			if (!H->Busy() && FGlobe::Distance(H->At,At)<410)
+		for (const FHero* H : {&Game.Leader(),Game.Deputy()})
+			if (H && !H->Busy() && FGlobe::Distance(H->At,At)<410)
 			{
 				Game.Champion.Select(H->Id);
 				Open(Game,EClash::Field,G.To,I,-1);
@@ -104,9 +104,9 @@ void FBattleState::CheckEncounters(FMatch& Game)
 			return;
 		}
 	}
-	for (const FHero* H : {&Game.Leader(),&Game.Deputy()})
+	for (const FHero* H : {&Game.Leader(),Game.Deputy()})
 	{
-		if (H->Busy()) continue;
+		if (!H || H->Busy()) continue;
 		for (int I=0; I<Towns.Num(); ++I)
 			if (!Towns[I].Friendly && FGlobe::Distance(H->Goal,Towns[I].At)<470 && FGlobe::Distance(H->At,Towns[I].At)<480)
 			{
@@ -157,6 +157,11 @@ bool FBattleState::Settle(FMatch& Game)
 				for (int I=0; I<Game.Towns().Num(); ++I)
 					if (Game.Towns()[I].Friendly && Game.Adjacent(I,Target)) { From=I; break; }
 			Capture(Game,FColumn{0,From,Target,Defense ? Arena.Survivors(false) : 0,1,1,!Defense,-1});
+			if (!Defense && !Game.Deputy())
+			{
+				const auto Home=Game.Towns()[0].Friendly ? Game.Towns()[0].At : Game.Towns()[Target].At;
+				Game.Champion.WelcomeDeputy(FGlobe::Canonical(Home-FVector2D(FMatch::HeroOffset,0)));
+			}
 			Game.Invasion.ScoutWave(Game);
 		}
 		else

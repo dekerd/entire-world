@@ -23,6 +23,7 @@ void AEWFrontierHUD::RunInputChecks()
 		{
 			GetGameInstance()->GetSubsystem<UEWRunStateSubsystem>()->AddResource(EEWResourceType::Gold,500);
 			ExecuteOrder(EOrder::Pick,0,{});
+			if (bPanorama) ExecuteOrder(EOrder::Panorama,0,{});
 		}
 		else
 		{
@@ -52,6 +53,8 @@ void AEWFrontierHUD::RunInputChecks()
 		auto Click=[&](float X,float Y){ Command(EKeys::LeftMouseButton,FVector2D(X,Y)); };
 		auto Shot=[&](FString Name){ FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/(TEXT("Branford")+Name+TEXT(".png")),false,false); };
 		const auto Center=FVector2D(Left,Top)+Screen(M.Towns()[0].At)*Scale;
+		const auto Guard=FVector2D(Left,Top)+FVector2D(946,718)*Scale;
+		const auto Captain=FVector2D(Left,Top)+FVector2D(1301,758)*Scale;
 		if (GetWorld()->GetTimeSeconds()<1.f || Step>=18) return;
 		switch (Step)
 		{
@@ -71,43 +74,57 @@ void AEWFrontierHUD::RunInputChecks()
 			ensure(CityOpen());
 			break;
 		case 2:
-			ensure(!BeginMapPress(FVector2D(Left,Top)+FVector2D(1200,785)*Scale));
-			Click(1150,712);
-			ensure(CityOpen() && M.Leader().Id==1);
+		{
+			auto Has=[&](EOrder Action){return Hits.ContainsByPredicate([Action](const FHit& H){return H.Action==Action;});};
+			ensure(bPanorama && !M.Deputy() && M.Leader().Id==0);
+			ensure(!Has(EOrder::Manage) && Has(EOrder::Grow) && Has(EOrder::Wall) && Has(EOrder::Watch) &&
+				Has(EOrder::School) && Has(EOrder::Transfer) && Has(EOrder::Recipient));
+			Shot(TEXT("City"));
+			ensure(BeginMapPress(Guard));
+			TrackMapPress(Center,true);
+			ensure(!Troops && M.Towns()[0].Guard==15 && M.Leader().Retinue==4 && bPanorama);
 			break;
+		}
 		case 3:
-			Click(1180,839);
-			ensure(Draft.Count==7 && M.Towns()[0].Guard==15);
+			ensure(BeginMapPress(Guard));
+			for (int I=0; I<8; ++I) Command(EKeys::MouseScrollDown);
+			TrackMapPress(Captain,false);
+			ensure(Troops && Troops->Count==7 && M.Towns()[0].Guard==15);
 			break;
 		case 4:
 			Shot(TEXT("Assign"));
-			Click(1400,839);
-			ensure(M.Leader().Retinue==11 && M.Deputy().Retinue==4 && M.Towns()[0].Guard==8);
+			TrackMapPress(Captain,true);
+			ensure(M.Leader().Retinue==11 && M.Towns()[0].Guard==8 && bPanorama);
 			break;
 		case 5:
-			Click(1470,715);
+			ensure(BeginMapPress(Captain));
+			for (int I=0; I<10; ++I) Command(EKeys::MouseScrollDown);
+			TrackMapPress(Guard,true);
+			ensure(M.Leader().Retinue==10 && M.Towns()[0].Guard==9);
 			break;
 		case 6:
-			Click(1400,839);
-			ensure(M.Leader().Retinue==10 && M.Towns()[0].Guard==9);
+			ensure(BeginMapPress(Guard));
+			Command(EKeys::RightMouseButton);
+			TrackMapPress(Captain,true);
+			ensure(M.Towns()[0].Guard==9 && !Troops);
 			Click(60,139);
-			ensure(SideOpen() && Subject==ESubject::Hero && M.Leader().Id==0);
+			ensure(SelectionOpen() && Subject==ESubject::Hero && M.Leader().Id==0);
 			break;
 		case 7:
 			Shot(TEXT("Hero"));
 			ExecuteOrder(EOrder::Pick,0,{});
 			break;
 		case 8:
-			Click(1110,659);
+			ensure(bPanorama);
 			GetGameInstance()->GetSubsystem<UEWRunStateSubsystem>()->AddResource(EEWResourceType::Gold,500);
 			break;
 		case 9: case 10: case 11: case 12: case 13:
 		{
 			const int Stage=Step-8;
-			ensure(bManage && bPanorama && M.Towns()[0].Population==Stage && M.Towns()[0].Name==TEXT("브랜포드"));
+			ensure(!bRoadManagement && bPanorama && M.Towns()[0].Population==Stage && M.Towns()[0].Name==TEXT("브랜포드"));
 			ensure(BranfordArt.Num()==5 && BranfordArt[Stage-1] && BranfordArt[Stage-1]->GetName()==TEXT("T_Branford_0")+Num(Stage));
 			Shot(Num(Stage));
-			if (Stage<5) Click(1030,735);
+			if (Stage<5) Click(765,690);
 			break;
 		}
 		case 14:
@@ -143,7 +160,7 @@ void AEWFrontierHUD::RunInputChecks()
 		if (!Step && GetWorld()->GetTimeSeconds()>1.f)
 		{
 			Command(EKeys::Two);
-			ensure(M.Leader().Id==1);
+			ensure(!M.Deputy() && M.Leader().Id==0);
 			Command(EKeys::One);
 			ExecuteOrder(EOrder::Pick,0,FVector2D::ZeroVector);
 			++Step;
@@ -151,13 +168,13 @@ void AEWFrontierHUD::RunInputChecks()
 		else if (Step==1)
 		{
 			FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("LegionCity.png"),false,false);
-			Click(1260,839);
-			ensure(Draft.Count==15 && M.Towns()[0].Guard==15);
+			ensure(BeginMapPress(FVector2D(Left,Top)+FVector2D(946,718)*Scale));
+			ensure(Troops && Troops->Count==15 && M.Towns()[0].Guard==15);
 			Step=11;
 		}
 		else if (Step==11)
 		{
-			Click(1380,839);
+			TrackMapPress(FVector2D(Left,Top)+FVector2D(1301,758)*Scale,true);
 			Step=1;
 			ensure(M.Leader().Retinue>=19);
 			ExecuteOrder(EOrder::Regroup,0,{});
@@ -217,7 +234,35 @@ void AEWFrontierHUD::RunInputChecks()
 			FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("LegionResult.png"),false,false);
 			Click(1310,826);
 			ensure(M.Time()==Now && !A.Active() && M.Towns()[1].Friendly);
-			UE_LOG(LogTemp,Display,TEXT("Legion orders, formation, live targeting and settlement verified"));
+			ensure(M.Deputy() && M.Deputy()->Id==1 && M.Deputy()->Retinue==0);
+			ExecuteOrder(EOrder::Pick,0,{});
+			++Step;
+		}
+		else if (Step==7)
+		{
+			// The first siege may finish before the 4.5 s recruitment cycle does.
+			if (!M.Towns()[0].Guard)
+			{
+				ensure(BeginMapPress(FVector2D(Left,Top)+FVector2D(946,718)*Scale));
+				ensure(!Troops);
+				return;
+			}
+			FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("LegionPair.png"),false,false);
+			const auto Origin=FVector2D(Left,Top);
+			const auto Garrison=Origin+FVector2D(547,851)*Scale;
+			const auto Serin=Origin+FVector2D(1340,801)*Scale;
+			const auto Leon=Origin+FVector2D(1280,711)*Scale;
+			const int Before=M.Towns()[0].Guard;
+			ensure(BeginMapPress(Garrison));
+			TrackMapPress(Leon,true);
+			ensure(M.Towns()[0].Guard==Before && M.Leader().Id==0);
+			ensure(BeginMapPress(Garrison));
+			TrackMapPress(Serin,true);
+			ensure(M.Leader().Id==1 && M.Leader().Retinue==FMath::Min(Before,M.Leader().Capacity()));
+			ensure(BeginMapPress(Serin));
+			TrackMapPress(Garrison,true);
+			ensure(M.Towns()[0].Guard==Before && M.Leader().Retinue==0);
+			UE_LOG(LogTemp,Display,TEXT("Legion orders, formation, live targeting, settlement and second hero verified"));
 			++Step;
 		}
 		return;
@@ -257,7 +302,7 @@ void AEWFrontierHUD::RunInputChecks()
 			FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("FogColumn.png"),false,false);
 			Command(EKeys::E);
 			ensure(SelectedColumn() && SelectedColumn()->Halted);
-			Command(EKeys::LeftMouseButton,FVector2D(1564,110));
+			Command(EKeys::LeftMouseButton,FVector2D(1550,651));
 			++Step;
 		}
 		else if (Step==5 && M.UntilWave()<=9.f)
@@ -311,7 +356,7 @@ void AEWFrontierHUD::RunInputChecks()
 			ensure(Center.X>Before.X && Center.Y>Before.Y);
 			Key(EKeys::S,IE_Released);
 			Key(EKeys::D,IE_Released);
-			Command(EKeys::LeftMouseButton,FVector2D(470,425));
+			Command(EKeys::LeftMouseButton,FVector2D(320,425));
 			ensure(!bPanel);
 			Command(EKeys::RightMouseButton,MiniCenter);
 			Command(EKeys::LeftMouseButton,MiniCenter+FVector2D(60,-30));
@@ -425,7 +470,7 @@ void AEWFrontierHUD::RunInputChecks()
 					FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("HeroPanel.png"),false,false);
 				Command(EKeys::LeftMouseButton,FVector2D(60,139));
 				ensure(Subject==ESubject::Hero);
-				Command(EKeys::LeftMouseButton,FVector2D(1564,110));
+				Command(EKeys::LeftMouseButton,FVector2D(1550,651));
 				ensure(!bPanel);
 				return;
 			}
@@ -440,18 +485,18 @@ void AEWFrontierHUD::RunInputChecks()
 			ensure(Screen(M.Towns()[0].At).Equals(FVector2D(800,450),1));
 			Command(EKeys::RightMouseButton,FVector2D(450,754));
 			ensure(M.Phase()==EPhase::Ready);
-			if (!bManage)
+			if (!bRoadManagement)
 			{
 				Command(EKeys::LeftMouseButton,FVector2D(816,673));
-				ensure(bManage);
+				ensure(bRoadManagement);
 				return;
 			}
 			Command(EKeys::LeftMouseButton,FVector2D(1046,737));
 			Command(EKeys::LeftMouseButton,FVector2D(450,754));
-			ensure(CityOpen() && bManage && Draft.Source==0 && Draft.Destination==1 && M.Marches().IsEmpty());
+			ensure(CityOpen() && bRoadManagement && Draft.Source==0 && Draft.Destination==1 && M.Marches().IsEmpty());
 			Command(EKeys::RightMouseButton,Screen(M.Towns()[1].At)-FVector2D(155,0));
 		}
-		if (M.Time()>4.f && M.Time()<5.2f && M.Map().Known(M.Towns()[1].At) && (!bPanel || bManage))
+		if (M.Time()>4.f && M.Time()<5.2f && M.Map().Known(M.Towns()[1].At) && (!bPanel || bRoadManagement))
 		{
 			if (!bPanel) Command(EKeys::LeftMouseButton,Screen(M.Towns()[0].At));
 			else
@@ -459,7 +504,7 @@ void AEWFrontierHUD::RunInputChecks()
 				FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("MusterManage.png"),false,false);
 				Command(EKeys::LeftMouseButton,FVector2D(666,673));
 			}
-			ensure(!bManage && Subject==ESubject::City);
+			ensure(!bRoadManagement && Subject==ESubject::City);
 			return;
 		}
 		static bool bStaged = false;

@@ -136,7 +136,7 @@ void AEWFrontierHUD::Map(const FWorldMap& M,const FWaveForecast& Wave)
 	{
 		const int I=C.Id;
 		const auto P = Screen(C.At);
-		const bool RouteTarget = !bManage && Draft.Destination==I;
+		const bool RouteTarget = !bRoadManagement && Draft.Destination==I;
 		// The top of the fifth-stage keep extends above the original city marker.
 		FVector2D Roof;
 		float RoofY=P.Y-79;

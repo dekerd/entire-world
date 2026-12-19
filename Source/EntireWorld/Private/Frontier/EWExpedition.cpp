@@ -3,17 +3,23 @@
 
 namespace EW::Frontier
 {
-void FHeroState::Prepare(FVector2D At)
+void FHeroState::Prepare()
 {
-	ReserveHero.Id=1;
-	ReserveHero.At=ReserveHero.Goal=At;
-	for (FHero* H : {&Hero,&ReserveHero})
-		H->Formation.Groups[0]={0,H->Retinue,FFormation::DefaultPosition(0)};
+	Hero.Formation.Groups[0]={0,Hero.Retinue,FFormation::DefaultPosition(0)};
+}
+
+void FHeroState::WelcomeDeputy(FVector2D At)
+{
+	if (ReserveHero) return;
+	auto& NewHero=ReserveHero.Emplace();
+	NewHero.Id=1;
+	NewHero.Retinue=0;
+	NewHero.At=NewHero.Goal=At;
 }
 
 bool FHeroState::Select(int32 Id)
 {
-	if (ReserveHero.Id==Id) Swap(Hero,ReserveHero);
+	if (ReserveHero && ReserveHero->Id==Id) Swap(Hero,*ReserveHero);
 	return Hero.Id==Id;
 }
 
@@ -69,8 +75,9 @@ bool FHeroState::Regroup(int32 Slot)
 
 void FHeroState::StepParty(FMatch& Game,float Seconds)
 {
-	for (FHero* H : {&Hero,&ReserveHero})
+	for (FHero* H : {&Hero,ReserveHero ? &*ReserveHero : nullptr})
 	{
+		if (!H) continue;
 		if (H->Recovery>0) { H->Recovery=FMath::Max(0.f,H->Recovery-Seconds); continue; }
 		const double Remaining=FGlobe::Distance(H->At,H->Goal);
 		H->At=Remaining<=Seconds*740. ? H->Goal : FGlobe::Along(H->At,H->Goal,Seconds*740./Remaining);

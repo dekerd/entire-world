@@ -32,17 +32,14 @@ void AEWFrontierHUD::DrawSelection(const FSession& Session,const FHeroPanel& Her
 	using namespace EW::Frontier::HUD;
 	if (!bPanel) return;
 	const auto& M = Session.View();
-	if (SideOpen())
-	{
-		const float X=PanelX+19, W=1600-PanelX-38;
-		Chrome.Emplace(FVector2D(PanelX,78),FVector2D(1600,900));
-		Fade(PanelX-54,78,54,822,Mist,Ink(0x030914,.6f),true);
-		Sheet(PanelX,78,1604-PanelX,825,Subject==ESubject::Hero ? Ally : Enemy);
-		Button(1546,94,36,36,TEXT("×"),EOrder::Close,-1,TEXT("닫기"));
-		if (Subject==ESubject::Hero) HeroPanel(X,W,Hero);
-		else if (const auto* G = SelectedColumn()) ColumnPanel(X,W,ReadArmy(M,*G));
-		return;
-	}
+	const bool Friendly=Subject==ESubject::City && !M.Towns()[M.Chosen()].Besieged;
+	const auto* Group=SelectedColumn();
+	const auto Tint=Friendly ? Gold : Subject==ESubject::Hero || (Group && Group->Friendly) ? Ally : Enemy;
+	Chrome.Emplace(FVector2D(CityLeft,CityTop),FVector2D(1584,886));
+	Sheet(CityLeft,CityTop,1584-CityLeft,886-CityTop,Tint);
+	Button(1532,634,36,36,TEXT("×"),EOrder::Close,-1,TEXT("닫기"));
+	if (Subject==ESubject::Hero) { HeroPanel(334,1230,Hero); return; }
+	if (Group) { ColumnPanel(334,1230,ReadArmy(M,*Group)); return; }
 
 	const float X=596, W=968;
 	if (Subject==ESubject::EnemyCity)
@@ -53,8 +50,8 @@ void AEWFrontierHUD::DrawSelection(const FSession& Session,const FHeroPanel& Her
 		return;
 	}
 	CityPanel(X,W,ReadCity(Session));
-	if (bManage) ManagePanel(X,W,ReadManagement(M));
-	else OrdersPanel(X,W,ReadDeployment(M));
+	if (M.Legions() || bRoadManagement) ManagePanel(X,W,ReadManagement(M));
+	if (M.Legions() || !bRoadManagement) OrdersPanel(X,W,ReadDeployment(M));
 }
 
 // EW: DP-FRONTIERHUD
@@ -95,6 +92,9 @@ void AEWFrontierHUD::DrawHUD()
 		return;
 	}
 	if (M.Legions() && !M.Towns()[M.Chosen()].Friendly) Deselect();
+#if !UE_BUILD_SHIPPING
+	if (Troops && FParse::Param(FCommandLine::Get(),TEXT("EWBranfordOrders"))) Mouse={1460,742};
+#endif
 	const FWorldMap World(M,Subject==ESubject::Column ? SubjectId : INDEX_NONE);
 	const auto Wave=ReadForecast(Session);
 	const auto Resources=ReadResources(Session);
@@ -107,7 +107,7 @@ void AEWFrontierHUD::DrawHUD()
 	if (Top > 0) { Rect(0,-Top/Scale,1600,Top/Scale,Dark); Rect(0,900,1600,Top/Scale,Dark); }
 	Map(World,Wave);
 	MapHitCount = Hits.Num();
-	if ((SideOpen() && Mouse.X>=PanelX && Mouse.Y>=78) || (CityOpen() && Mouse.X>=CityLeft && Mouse.Y>=CityTop && Mouse.X<=1584 && Mouse.Y<=886)) Hint.Reset();
+	if (SelectionOpen() && Mouse.X>=CityLeft && Mouse.Y>=CityTop && Mouse.X<=1584 && Mouse.Y<=886) Hint.Reset();
 	Banner(Resources);
 	Forecast(Wave);
 	Minimap({World,Session.HomeLongitude(),Resources.Phase});

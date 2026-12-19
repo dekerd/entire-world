@@ -10,66 +10,84 @@ void AEWFrontierHUD::OrdersPanel(float X,float W,const FDeployment& View)
 {
 	using namespace EW::Frontier::HUD;
 	const int Sel=View.Source;
-	if (View.Commander)
+	if (!View.Recipients.IsEmpty())
 	{
-		const auto& H=*View.Commander;
-		const int Limit=bReturning ? View.Available : View.Limit;
-		if (Draft.Source!=Sel) Draft={Sel,-1,1};
-		Draft.Count=FMath::Clamp(Draft.Count,1,FMath::Max(1,Limit));
-		const int N=Draft.Count;
-		for (int I=0; I<2; ++I)
+		const bool Back=Troops && Troops->FromHero>=0;
+		const bool OverCount=Hit(479,801,138,76,EOrder::Transfer,-1,{});
+		const bool OverTown=Hit(904,677,266,163,EOrder::Transfer,-1,{}) || OverCount;
+		Label(1121,715,Num(View.Guard)+TEXT("명"),View.Guard>999 ? 18 : 24,Gold,1);
+		if (OverCount) Box(479,801,138,76,Ink(0xffcb72,.07f),Gold);
+		if (OverTown || Back) Box(904,677,266,163,Ink(0xffcb72,.07f),Gold);
+		const bool AllHere=!View.Recipients.ContainsByPredicate([](const FDeployment::FRecipient& R){return !R.Nearby;});
+		Label(1241,652,AllHere ? TEXT("주둔 영웅") : TEXT("영웅"),18,Ally);
+		const bool Pair=View.Recipients.Num()>1;
+		FString Help=TEXT("주둔군을 영웅에게 드래그   ·   반대로 끌면 복귀");
+		if (!View.Guard) Help=TEXT("주둔군 모집 중");
+		if (Troops) Help=TEXT("휠로 인원 조절    ·    우클릭 취소");
+		for (const auto& R : View.Recipients)
 		{
-			const bool Chosen=H.Id==I;
-			const auto& Hero=Chosen ? H : *View.Other;
-			const bool Here=Chosen ? View.Nearby : View.OtherNearby;
-			const float L=945+I*148;
-			const bool Hover=Hit(L,688,143,54,EOrder::Recipient,I,{});
-			if (Chosen || Hover) Fade(L,688,143,54,Ink(0x29535d),Mist,true);
-			Portrait(I,L+26,715,22,Chosen ? Ally : Hover ? Paper : Border);
-			Label(L+53,714,Hero.Name(),18,Chosen ? Ally : Paper);
-			Label(L+117,715,Hero.Busy() ? TEXT("회복") : Here ? Num(Hero.Retinue)+TEXT("명") : TEXT("원정"),15,Muted,1);
-		}
-		Tab(1271,694,138,TEXT("영웅에게"),EOrder::AllocationMode,0,!bReturning);
-		Tab(1412,694,147,TEXT("도시로"),EOrder::AllocationMode,1,bReturning);
-		if (!View.Nearby)
-		{
-			Button(952,777,600,62,H.Busy() ? H.Name()+TEXT(" 회복 중") : H.Name()+TEXT("  ·  이 도시로 호출"),
-				EOrder::Target,Sel,{},true,!H.Busy());
-			return;
-		}
-		if (Limit<=0)
-		{
-			const TCHAR* Reason=bReturning ? TEXT("이 도시 출신 병사가 없습니다") :
-				!View.Guard ? TEXT("주둔군이 없습니다") : !View.Space ? TEXT("군단의 8칸이 모두 찼습니다") : TEXT("남은 지도력이 부족합니다");
-			Label(1252,796,Reason,20,Paper,1);
-			Label(1252,836,TEXT("주둔군 ")+Num(View.Guard)+TEXT("명     ·     ")+H.Name()+TEXT(" ")+Num(H.Retinue)+TEXT("명"),17,Muted,1);
-			return;
-		}
-		const int Change=bReturning ? -N : N;
-		int Load=H.Formation.Total(true);
-		if (bReturning)
-		{
-			int Remaining=N;
-			for (const auto& G : H.Formation.Groups)
-				if (G.Origin==Sel)
+			const auto& H=*R.Hero;
+			const float Y=677+(Pair ? H.Id*85 : 0), Height=Pair ? 78 : 163;
+			const float Mid=Y+Height/2;
+			const bool Hover=Hit(1241,Y,322,Height,EOrder::Recipient,H.Id,{});
+			const int Delta=DropCount(View,H.Id);
+			const bool Preview=Delta && (Back ? OverTown : Hover);
+			const auto Tint=Preview ? Gold : R.Nearby ? Ally : Muted;
+			Box(1241,Y,322,Height,Preview ? Teal : Well,Hover || Delta ? Tint : Border);
+			Portrait(H.Id,1241+(Pair ? 42 : 60),Mid,Pair ? 30 : 45,Tint);
+			const float L=Pair ? 1323 : 1357;
+			const int Load=H.Formation.Total(true);
+			Label(L,Mid-(Pair ? 14 : 36),H.Name(),Pair ? 18 : 23,Paper);
+			Label(1510,Mid-(Pair ? 14 : 36),Num(H.Retinue)+TEXT("명"),21,Tint,1);
+			if (R.Nearby)
+			{
+				int After=Load;
+				if (Preview)
 				{
-					const int Removed=FMath::Min(G.Count,Remaining);
-					Load-=Removed*G.Weight();
-					Remaining-=Removed;
+					After+=FMath::Max(0,Delta)*View.Weight;
+					int Remaining=-Delta;
+					for (const auto& G : H.Formation.Groups)
+						if (Remaining>0 && G.Origin==Sel)
+						{
+							const int Returned=FMath::Min(G.Count,Remaining);
+							After-=Returned*G.Weight();
+							Remaining-=Returned;
+						}
+					Help=TEXT("주둔군 ")+Num(View.Guard)+TEXT(" → ")+Num(View.Guard-Delta)+TEXT("     ·     ")+H.Name()+TEXT(" ")+Num(H.Retinue)+TEXT(" → ")+Num(H.Retinue+Delta)+TEXT("     ·     휠로 인원 조절");
 				}
+				const float Row=Mid+(Pair ? 11 : 0);
+				Label(L,Row,TEXT("지도력   ")+Num(After)+TEXT(" / ")+Num(H.Capacity()),16,Muted);
+				Meter(L,Row+16,1542-L,5,float(After)/H.Capacity(),Tint);
+				const FString Info=!R.Space ? TEXT("편성 8칸 가득 참") : R.Limit || !View.Guard ?
+					TEXT("최대 ")+Num(R.Limit)+TEXT("명 배정 가능") : TEXT("지도력 부족");
+				if (!Pair) Label(L,Mid+43,Preview ? Num(FMath::Abs(Delta))+(Back ? TEXT("명 복귀") : TEXT("명 배정")) : Info,16,Tint);
+				if (Hover && !Preview && !R.Limit && !Back) Help=Info;
+			}
+			else
+			{
+				if (!Pair) Help=TEXT("도시 근처에 있는 영웅에게 병력을 배정할 수 있습니다");
+				if (H.Busy()) Label(L,Mid+14,TEXT("회복 중"),17,Muted);
+				else Button(L,Mid+(Pair ? -1 : 1),1542-L,Pair ? 36 : 45,TEXT("도시로 호출"),EOrder::Target,H.Id,{});
+			}
 		}
-		else Load+=N*View.Weight;
-		Label(947,778,TEXT("주둔군   ")+Num(View.Guard)+TEXT(" → ")+Num(View.Guard-Change),18,Paper);
-		Label(1144,778,H.Name()+TEXT("   ")+Num(H.Retinue)+TEXT(" → ")+Num(H.Retinue+Change),18,Ally);
-		Label(1360,774,TEXT("지도력    ")+Num(Load)+TEXT(" / ")+Num(H.Capacity()),16,Muted);
-		Meter(1360,791,200,4,float(Load)/H.Capacity(),Ally);
-		Button(947,815,45,49,TEXT("−"),EOrder::Adjust,-1,{},false,N>1);
-		Label(1040,839,Num(N)+TEXT("명"),23,Paper,1);
-		Button(1087,815,45,49,TEXT("+"),EOrder::Adjust,1,{},false,N<Limit);
-		Button(1146,815,68,49,TEXT("절반"),EOrder::SetCount,FMath::Max(1,Limit/2),{});
-		Button(1221,815,91,49,TEXT("최대 ")+Num(Limit),EOrder::SetCount,Limit,{});
-		const FString Confirm=bReturning ? TEXT("도시로 ")+Num(N)+TEXT("명 복귀") : H.Name()+TEXT("에게 ")+Num(N)+TEXT("명 배정");
-		Button(1326,815,234,49,Confirm,EOrder::Transfer,Change,{},true);
+		const float A=Back ? 1223 : 1186, B=Back ? 1186 : 1223;
+		const auto Arrow=Troops ? Gold : Ally;
+		Line(A,757,B,757,Arrow,2);
+		Line(B,757,(A+B*2)/3,747,Arrow,2);
+		Line(B,757,(A+B*2)/3,767,Arrow,2);
+		Label(1233,862,Help,16,Muted,1);
+		if (Troops)
+		{
+			const int Slot=TroopSlot(Mouse);
+			const int RecipientId=Back ? Troops->FromHero : Slot;
+			const int Moved=FMath::Abs(DropCount(View,RecipientId));
+			const float Px=FMath::Clamp(float(Mouse.X)-62,4.f,1472.f);
+			const float Py=FMath::Clamp(float(Mouse.Y)-66,4.f,CityTop-61);
+			if (Mouse.Y>CityTop) Line(Px+62,Py+54,Mouse.X,Mouse.Y,Gold,1.5f);
+			Plate(Px,Py,124,54,Dark,Gold);
+			Portrait(CityArt+Sel,Px+29,Py+27,21,Gold);
+			Label(Px+86,Py+27,Num(Moved ? Moved : Troops->Count)+TEXT("명"),19,Paper,1);
+		}
 		return;
 	}
 	const auto& Routes=View.Routes;

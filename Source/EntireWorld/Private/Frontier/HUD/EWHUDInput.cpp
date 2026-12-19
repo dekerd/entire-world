@@ -6,11 +6,54 @@
 
 using namespace EW::Frontier;
 
+// -1 is the city's stack. Other negative values are outside the transfer surface.
+int32 AEWFrontierHUD::TroopSlot(FVector2D P) const
+{
+	const int I=Hits.FindLastByPredicate([&](const FHit& H){return H.Box.IsInsideOrOn(P);});
+	if (I<MapHitCount) return -2;
+	if (Hits[I].Action==EOrder::Transfer) return -1;
+	return Hits[I].Action==EOrder::Recipient ? Hits[I].Index : -2;
+}
+
+int32 AEWFrontierHUD::DropCount(const HUD::FDeployment& View,int32 HeroId) const
+{
+	if (!Troops || Troops->City!=View.Source) return 0;
+	const auto* R=View.Recipient(HeroId);
+	if (!R || !R->Nearby) return 0;
+	if (Troops->FromHero<0) return FMath::Clamp(R->Limit,0,Troops->Count);
+	return HeroId==Troops->FromHero ? -FMath::Min(Troops->Count,R->Available) : 0;
+}
+
+void AEWFrontierHUD::DropTroops(FVector2D P)
+{
+	const int To=TroopSlot(P);
+	const int From=Troops->FromHero;
+	if (!CityOpen() || Subject!=ESubject::City || To<-1 || (To<0)==(From<0)) return;
+	const int Id=To<0 ? From : To;
+	auto& Session=Board->Session;
+	const int Delta=DropCount(HUD::ReadDeployment(Session.View()),Id);
+	if (Delta && (Session.View().Leader().Id==Id || Session.Submit(EOrder::Recipient,Id)))
+		Session.Submit(EOrder::Transfer,Delta);
+}
+
 bool AEWFrontierHUD::BeginMapPress(FVector2D Pixel)
 {
 	using namespace EW::Frontier::HUD;
 	if (!Board.IsValid() || bHelp || Board->Session.View().Encounter().Active() || Ended(Board->Session.View().Phase())) return false;
 	const FVector2D P=(Pixel-FVector2D(Left,Top))/Scale;
+	if (bPanel && Subject==ESubject::City && Board->Session.View().Legions())
+	{
+		const int From=TroopSlot(P);
+		if (From>=-1)
+		{
+			const auto View=ReadDeployment(Board->Session.View());
+			const auto* R=View.Recipient(From);
+			const int Stack=From<0 ? View.Guard : R && R->Nearby ? R->Available : 0;
+			const bool Half=PlayerOwner->IsInputKeyDown(EKeys::LeftShift) || PlayerOwner->IsInputKeyDown(EKeys::RightShift);
+			if (Stack>0) Troops=FTroopDrag{View.Source,From,Stack,Half ? FMath::Max(1,Stack/2) : Stack};
+			return true;
+		}
+	}
 	if (P.X<0 || P.X>1600 || P.Y<0 || P.Y>900 || MiniBounds.IsInsideOrOn(P) ||
 		Chrome.ContainsByPredicate([&](const FBox2D& Bounds){return Bounds.IsInsideOrOn(P);})) return false;
 	PressPixel=PanLast=Pixel;
@@ -20,6 +63,7 @@ bool AEWFrontierHUD::BeginMapPress(FVector2D Pixel)
 
 void AEWFrontierHUD::CancelMapPress()
 {
+	Troops.Reset();
 	PressPixel.Reset();
 	bPanning=false;
 	PanPixels=FVector2D::ZeroVector;
@@ -28,10 +72,19 @@ void AEWFrontierHUD::CancelMapPress()
 void AEWFrontierHUD::TrackMapPress(FVector2D Pixel,bool Released)
 {
 	using namespace EW::Frontier::HUD;
-	if (!PressPixel.IsSet()) return;
+	if (!PressPixel && !Troops) return;
 	if (!Board.IsValid() || bHelp || Board->Session.View().Encounter().Active() || Ended(Board->Session.View().Phase()))
 	{
 		CancelMapPress();
+		return;
+	}
+	if (Troops)
+	{
+		if (Released)
+		{
+			DropTroops((Pixel-FVector2D(Left,Top))/Scale);
+			Troops.Reset();
+		}
 		return;
 	}
 	const auto Start=*PressPixel;
@@ -50,7 +103,8 @@ void AEWFrontierHUD::TrackMapPress(FVector2D Pixel,bool Released)
 void AEWFrontierHUD::Deselect()
 {
 	bPanel = false;
-	bPanorama=bReturning=bManage=false;
+	Troops.Reset();
+	bPanorama=bRoadManagement=false;
 	Draft = {};
 	Subject = ESubject::City;
 	SubjectId = INDEX_NONE;
@@ -58,7 +112,9 @@ void AEWFrontierHUD::Deselect()
 
 void AEWFrontierHUD::Inspect(ESubject Next, int32 Id)
 {
-	bPanorama=bReturning=bManage=false;
+	Troops.Reset();
+	bRoadManagement=false;
+	bPanorama=Next==ESubject::City && Board->Session.View().Legions() && Board->Session.View().Chosen()==0;
 	Subject = Next;
 	SubjectId = Id;
 	Draft = {};
@@ -133,6 +189,17 @@ void AEWFrontierHUD::Command(FKey Key, TOptional<FVector2D> Pointer)
 	if (!Board.IsValid() || Board->Session.View().Towns().IsEmpty()) return;
 	auto& M = Board->Session.View();
 	if (M.Encounter().Active()) { BattleCommand(Key,Pointer); return; }
+	if (Troops)
+	{
+		if (Key==EKeys::RightMouseButton) Troops.Reset();
+		else if (Key==EKeys::MouseScrollUp || Key==EKeys::MouseScrollDown)
+		{
+			const int Limit=DropCount(ReadDeployment(M),TroopSlot(Mouse));
+			if (Limit>0) Troops->Count=Limit;
+			Troops->Count=FMath::Clamp(Troops->Count+(Key==EKeys::MouseScrollUp ? 1 : -1),1,Troops->Stack);
+		}
+		return;
+	}
 	EOrder Action = EOrder::Close;
 	int32 Index = -1;
 	FVector2D Point = FVector2D::ZeroVector;
@@ -223,7 +290,7 @@ void AEWFrontierHUD::Command(FKey Key, TOptional<FVector2D> Pointer)
 		const TArray<FKey> Keys{EKeys::One,EKeys::Two,EKeys::Three,EKeys::Four};
 		Index = Keys.IndexOfByKey(Key);
 		if (Index == -1) return;
-		Action = M.Legions() && Index<2 && !(CityOpen() && bManage) ? EOrder::Lead : EOrder::School;
+		Action = M.Legions() && Index<2 && !CityOpen() ? EOrder::Lead : EOrder::School;
 	}
 	ExecuteOrder(Action,Index,Point);
 }
@@ -263,44 +330,24 @@ void AEWFrontierHUD::ExecuteOrder(EOrder Action,int32 Index,FVector2D Point)
 		if (CityOpen()) bPanorama=!bPanorama;
 		return;
 	}
-	if (Action==EOrder::Recipient || Action==EOrder::AllocationMode || Action==EOrder::SetCount ||
-		(M.Legions() && (Action==EOrder::Transfer || Action==EOrder::Adjust)))
-	{
-		if (!M.Legions() || !bPanel || Subject!=ESubject::City || bManage) return;
-		if (Action==EOrder::Recipient)
-		{
-			if (Board->Session.Submit(Action,Index)) Draft={};
-			return;
-		}
-		if (Action==EOrder::AllocationMode)
-		{
-			bReturning=Index!=0;
-			Draft={};
-			return;
-		}
-		const auto View=ReadDeployment(M);
-		const int Limit=bReturning ? View.Available : View.Limit;
-		if (!View.Nearby || Limit<1 || Draft.Source!=M.Chosen()) return;
-		if (Action==EOrder::Transfer)
-		{
-			if (Index==(bReturning ? -Draft.Count : Draft.Count) && Board->Session.Submit(Action,Index)) Draft={};
-			return;
-		}
-		Draft.Count=FMath::Clamp(Action==EOrder::SetCount ? Index : Draft.Count+Index,1,Limit);
-		return;
-	}
+	if (Action==EOrder::Recipient || Action==EOrder::Transfer) return;
 	if (Action==EOrder::Target && M.Legions())
 	{
+		if (bPanel && Subject==ESubject::City)
+		{
+			if (!Board->Session.Submit(EOrder::Recipient,Index)) return;
+			Index=M.Chosen();
+		}
 		if (M.Towns().IsValidIndex(Index) && M.Map().Known(M.Towns()[Index].At)
 			&& Board->Session.Submit(EOrder::Travel,-1,M.Towns()[Index].At) && !M.Towns()[Index].Friendly) Deselect();
 		return;
 	}
 	if (Action==EOrder::Manage)
 	{
-		if (bPanel && Subject==ESubject::City)
+		if (!M.Legions() && bPanel && Subject==ESubject::City)
 		{
-			bManage=Index!=0;
-			bPanorama=bManage && M.Chosen()==0;
+			bRoadManagement=Index!=0;
+			bPanorama=bRoadManagement && M.Chosen()==0;
 		}
 		return;
 	}
@@ -358,7 +405,7 @@ void AEWFrontierHUD::ExecuteOrder(EOrder Action,int32 Index,FVector2D Point)
 	}
 	if (Action==EOrder::Dispatch || Action==EOrder::Repeat)
 	{
-		if (Draft.Source!=M.Chosen() || !bPanel || Subject!=ESubject::City || bManage) return;
+		if (Draft.Source!=M.Chosen() || !bPanel || Subject!=ESubject::City || bRoadManagement) return;
 		const bool Ok = Action==EOrder::Dispatch ? Board->Session.Dispatch(Draft.Destination,Draft.Count)
 			: Board->Session.SetRepeat(Draft.Destination,Draft.Count);
 		if (!Ok) return;

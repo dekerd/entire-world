@@ -10,10 +10,6 @@ void AEWFrontierHUD::CityFrame(int Sel,const FCity& C)
 {
 	using namespace EW::Frontier::HUD;
 	const auto Tint=C.Friendly && !C.Besieged ? Gold : Enemy;
-	Chrome.Emplace(FVector2D(CityLeft,CityTop),FVector2D(1584,886));
-	Sheet(CityLeft,CityTop,1584-CityLeft,886-CityTop,Tint);
-	Button(1532,634,36,36,TEXT("×"),EOrder::Close,-1,TEXT("닫기"));
-
 	const int Stage=C.Population-1;
 	const bool Home=Sel==0 && BranfordArt.IsValidIndex(Stage) && BranfordArt[Stage];
 	FString StageName=Num(C.Population)+TEXT("단계");
@@ -75,17 +71,24 @@ void AEWFrontierHUD::CityPanel(float X,float W,const FCityPanel& View)
 	CityFrame(View.Id,View.Town);
 	if (View.Legion)
 	{
-		RecruitPanel(View.Id,View.Town);
-		Line(946,677,1517,677,Rule);
-		Tab(946,636,113,TEXT("병력 배정"),EOrder::Manage,0,!bManage);
-		Tab(1062,636,113,TEXT("도시 성장"),EOrder::Manage,1,bManage);
-		Label(1203,650,FString::Printf(TEXT("모집   1명 / %.1f초"),View.Period),16,Muted);
-		Label(1462,650,FString::Printf(TEXT("다음 %.1f초"),View.Remaining),16,Ally,1);
-		Meter(1203,670,312,4,1.f-View.Remaining/View.Period,Ally);
+		const auto& C=View.Town;
+		const auto Unit=C.Recruits();
+		Label(904,652,TEXT("도시 주둔군"),18,Gold);
+		for (int I=0; I<FMatch::MaxPop; ++I) Gem(1080+I*18,652,5,I<C.Population ? Gold : Rule);
+		Box(904,677,266,163,Well,Border);
+		Portrait(CityArt+View.Id,946,718,32,Gold);
+		Label(987,703,C.Unit,21,Paper);
+		Label(988,731,C.Role,16,Ally);
+		Label(1122,740,FString::Printf(TEXT("%.2f초/타"),Unit.Interval),14,Muted,1);
+		Line(918,752,1155,752,Rule);
+		Label(919,772,TEXT("공격 ")+Num(Unit.Attack)+TEXT("    체력 ")+Num(Unit.Health)+TEXT("    사거리 ")+Num(Unit.Range),16,Paper);
+		Label(918,804,FString::Printf(TEXT("모집  1명 / %.1f초"),View.Period),15,Muted);
+		Label(1115,804,FString::Printf(TEXT("다음 %.1f초"),View.Remaining),15,Ally,1);
+		Meter(918,821,237,5,1.f-View.Remaining/View.Period,Ally);
 		return;
 	}
-	Button(X,653,140,40,TEXT("병력 출정"),EOrder::Manage,0,{},!bManage);
-	Button(X+150,653,140,40,TEXT("도시 관리"),EOrder::Manage,1,{},bManage);
+	Button(X,653,140,40,TEXT("병력 출정"),EOrder::Manage,0,{},!bRoadManagement);
+	Button(X+150,653,140,40,TEXT("도시 관리"),EOrder::Manage,1,{},bRoadManagement);
 	Label(1012,667,FString::Printf(TEXT("모집  +%.1f명 / 초"),1.f/View.Period),17,Paper,1);
 	Rect(916,685,192,6,Ink(0xd2c1a2));
 	Rect(916,685,192*View.Town.Production,6,Ally);

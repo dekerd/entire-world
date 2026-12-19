@@ -39,8 +39,8 @@ void AEWFrontierHUD::Overlay(const FOverlay& M)
 		};
 		if (M.Legion)
 		{
-			Tips[1]=TEXT("1 · 2로 영웅을 고르고 우클릭으로 이동하세요. 다른 영웅의 이동은 계속됩니다.");
-			Tips[2]=TEXT("아군 도시 근처에서 병력을 인수하거나 돌려보냅니다. 영웅 창에서 부대를 나눌 수 있습니다.");
+			Tips[1]=TEXT("레온을 우클릭으로 이동하세요. 첫 도시를 점령하면 세린이 합류합니다.");
+			Tips[2]=TEXT("도시 주둔군을 영웅에게 드래그하세요. 반대로 끌면 복귀하고 휠로 수량을 바꿉니다.");
 			Tips[3]=TEXT("적과 마주치면 두 군단만 전투에 들어갑니다. 성에 도달한 적은 주둔군과 싸웁니다.");
 			Tips[4]=TEXT("아군을 선택해 진형을 바꾸고 Enter로 시작합니다. 전투가 끝날 때까지 월드는 멈춥니다.");
 			Tips[5]=TEXT("Q 화염구  /  W 가속  /  E 보호막  /  R 운석     전장 클릭으로 시전, 우클릭으로 취소");
@@ -63,9 +63,9 @@ void AEWFrontierHUD::Overlay(const FOverlay& M)
 	}
 	if (GetWorld()->GetTimeSeconds()<NoticeUntil && LastEvent>0)
 	{
-		const float Center = SideOpen() ? PanelX*.5f : 800.f;
+		const float Center = 800.f;
 		const float Width = FMath::Clamp(15.f*M.Notice.Len()+24,200.f,650.f);
-		const float Y = CityOpen() ? CityTop-49 : 836;
+		const float Y = SelectionOpen() ? CityTop-49 : 836;
 		Chrome.Emplace(FVector2D(Center-Width/2,Y),FVector2D(Center+Width/2,Y+37));
 		Fade(Center-Width/2,Y,Width,37,Base,Well);
 		Rect(Center-Width/2,Y,3,37,M.Error ? Enemy : Gold);

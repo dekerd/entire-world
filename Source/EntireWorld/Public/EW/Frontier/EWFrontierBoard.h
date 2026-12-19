@@ -101,11 +101,10 @@ class ENTIREWORLD_API AEWFrontierHUD : public AHUD
 	GENERATED_BODY()
 public:
 	AEWFrontierHUD();
-	static constexpr float PanelX = 1224.f;
 	static constexpr float CityTop = 622.f;
 	static constexpr float CityLeft = 310.f;
 	bool CityOpen() const { return bPanel && (Subject==ESubject::City || Subject==ESubject::EnemyCity); }
-	bool SideOpen() const { return bPanel && !CityOpen(); }
+	bool SelectionOpen() const { return bPanel; }
 	bool ShowingHelp() const { return bHelp; }
 	virtual void DrawHUD() override;
 	bool BeginMapPress(FVector2D Pixel);
@@ -122,11 +121,19 @@ private:
 	};
 	UPROPERTY() TObjectPtr<UTexture2D> CitiesAtlas;
 	UPROPERTY() TArray<TObjectPtr<UTexture2D>> BranfordArt;
-	bool bPanorama=false, bReturning=false, bPanning=false;
+	bool bPanorama=false, bPanning=false;
+	struct FTroopDrag
+	{
+		int32 City, FromHero, Stack, Count;
+	};
+	TOptional<FTroopDrag> Troops;
+	int32 TroopSlot(FVector2D P) const;
+	int32 DropCount(const EW::Frontier::HUD::FDeployment& View,int32 HeroId) const;
+	void DropTroops(FVector2D P);
 	TOptional<FVector2D> PressPixel;
 	FVector2D PanPixels=FVector2D::ZeroVector, PanLast=FVector2D::ZeroVector;
 	UPROPERTY() TObjectPtr<UTexture2D> IconsAtlas;
-	bool bPanel = false, bManage = false;
+	bool bPanel = false, bRoadManagement = false;
 	UPROPERTY() TObjectPtr<UTexture2D> MiniTerrain;
 	bool bMiniDrag = false;
 	void Minimap(const EW::Frontier::HUD::FMinimap& Mini);

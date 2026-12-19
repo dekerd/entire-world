@@ -504,14 +504,13 @@ bool FEWLegionTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Split and merge"),S.Submit(EOrder::Regroup,0) && M.Leader().Formation.Groups[1].Count==8 &&
 		S.Submit(EOrder::Regroup,1) && M.Leader().Formation.Groups[0].Count==16);
 	TestTrue(TEXT("Return soldiers"),S.Submit(EOrder::Transfer,-2));
-	TestTrue(TEXT("Separate commander"),S.Submit(EOrder::Lead,1) && M.Leader().Retinue==4);
-	S.Submit(EOrder::Travel,-1,{-2100,500});
-	S.Submit(EOrder::Lead,0);
+	TestTrue(TEXT("One starting hero"),!M.Deputy() && !S.Submit(EOrder::Lead,1) &&
+		!S.Submit(EOrder::Recipient,1) && M.Leader().Id==0);
 	S.Submit(EOrder::Travel,-1,Sites[0]);
 	S.Advance(5);
 	if (!TestTrue(TEXT("Camp"),A.Kind==EClash::Camp && A.Stage==EStage::Formation)) return false;
 	const auto Now=M.Time(), Wave=M.UntilWave();
-	const auto Pos=M.Deputy().At;
+	const auto Pos=M.Leader().At;
 	const int Gold=M.Stock(), Guard=M.Towns()[0].Guard;
 	S.Advance(4);
 	TestTrue(TEXT("Formation clock"),A.Elapsed==0 && M.Time()==Now && A.Initial==14);
@@ -533,7 +532,7 @@ bool FEWLegionTest::RunTest(const FString& Parameters)
 	S.Advance(130);
 	TestTrue(TEXT("Won"),A.Stage==EStage::Result && A.Won);
 	S.Advance(10);
-	TestTrue(TEXT("Freeze"),M.Time()==Now && M.UntilWave()==Wave && M.Deputy().At==Pos &&
+	TestTrue(TEXT("Freeze"),M.Time()==Now && M.UntilWave()==Wave && M.Leader().At==Pos &&
 		M.Stock()==Gold && M.Towns()[0].Guard==Guard && !M.Camps()[0].Taken);
 	const int Alive=A.Survivors(true);
 	TestTrue(TEXT("Unique settlement"),S.Tactical(EOrder::ContinueWorld) && !S.Tactical(EOrder::ContinueWorld));
@@ -551,14 +550,14 @@ bool FEWLegionTest::RunTest(const FString& Parameters)
 	S.Advance(130);
 	TestTrue(TEXT("Conquest and leadership"),A.Won && S.Tactical(EOrder::ContinueWorld) &&
 		M.Towns()[1].Friendly && M.Owned()==2 && M.Leader().Level()==2 && M.Leader().Capacity()>24);
+	TestTrue(TEXT("First conquest unlocks a second hero at home"),M.Deputy() && S.Submit(EOrder::Recipient,1) &&
+		M.Leader().Id==1 && M.Leader().Retinue==0 && S.Submit(EOrder::Pick,0) &&
+		S.Submit(EOrder::Transfer,1) && S.Submit(EOrder::Lead,0) && M.Deputy()->Retinue==1);
 	for (bool Intercept : {false,true})
 	{
 		S.Restart(42);
-		for (int I=0; I<2; ++I)
-		{
-			S.Submit(EOrder::Lead,I);
-			S.Submit(EOrder::Travel,-1,Intercept ? FVector2D(0,-1550) : Towns[0]);
-		}
+		TestTrue(TEXT("Restart restores one hero"),!M.Deputy());
+		S.Submit(EOrder::Travel,-1,Intercept ? FVector2D(0,-1550) : Towns[0]);
 		S.Advance(M.UntilWave()+.1f);
 		TestTrue(TEXT("One wave commander"),M.Marches().Num()==1 && M.Marches()[0].Troops==12);
 		S.Advance(15);

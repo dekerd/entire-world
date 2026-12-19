@@ -133,7 +133,7 @@ void FInvasionState::ScoutWave(FMatch& Game)
 	auto Near=[&](const FHero& H,int32 From){return H.Recovery<=0 && FGlobe::Distance(H.At,Cities[From].At)<=1280.;};
 	for (const auto& Raid : Raids)
 		if (!Scouted.Contains(Raid.From) && Game.Map().Known(Cities[Raid.From].At) &&
-			(Near(Hero,Raid.From) || (Game.Legions() && Near(Game.Deputy(),Raid.From))))
+			(Near(Hero,Raid.From) || (Game.Deputy() && Near(*Game.Deputy(),Raid.From))))
 			Scouted.Add(Raid.From);
 }
 

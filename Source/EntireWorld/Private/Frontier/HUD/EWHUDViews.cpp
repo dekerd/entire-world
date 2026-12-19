@@ -43,7 +43,7 @@ FWaveForecast ReadForecast(const FSession& Session)
 }
 
 FWorldMap::FWorldMap(const FMatch& M,int ColumnId)
-	: Fog(M.Map()), Hero(M.Leader()), Deputy(M.Legions() ? &M.Deputy() : nullptr), Impacts(M.Hits()), Selected(M.Chosen())
+	: Fog(M.Map()), Hero(M.Leader()), Deputy(M.Deputy()), Impacts(M.Hits()), Selected(M.Chosen())
 {
 	const auto& Cities = M.Towns();
 	for (int I=0; I<Cities.Num(); ++I)
@@ -101,7 +101,7 @@ FHeroPanel ReadHero(const FMatch& M)
 	FHeroPanel View{H,M.Chosen(),0,0,M.MaxRetinue,Count,Cost,Count>0 && !H.Busy() && M.Stock()>=Cost,M.Towns()[M.Chosen()].Name};
 	if (M.Legions())
 	{
-		View.Other=&M.Deputy();
+		View.Other=M.Deputy();
 		for (const auto& G : H.Formation.Groups)
 			View.Units.Add(G.Count ? M.Towns()[G.Origin].Unit : FString());
 	}
@@ -146,18 +146,20 @@ FDeployment ReadDeployment(const FMatch& M)
 	FDeployment View{{},Home.Repeat,From,Home.Guard};
 	if (M.Legions())
 	{
-		View.Commander=&M.Leader();
-		View.Other=&M.Deputy();
-		View.OtherNearby=!M.Deputy().Busy() && FGlobe::Distance(M.Deputy().At,Home.At)<=960;
-		View.Nearby=!M.Leader().Busy() && FGlobe::Distance(M.Leader().At,Home.At)<=960;
 		View.Weight=FCompany{From,1,{},Home.Population}.Weight();
-		for (const auto& G : M.Leader().Formation.Groups)
+		for (const FHero* H : {&M.Leader(),M.Deputy()})
+		{
+			if (!H) continue;
+			FDeployment::FRecipient R{H,!H->Busy() && FGlobe::Distance(H->At,Home.At)<=960};
+			for (const auto& G : H->Formation.Groups)
 			{
-				if (G.Origin==From) View.Available+=G.Count;
-				View.Space|=!G.Count || (G.Origin==From && G.Tier==Home.Population && G.School==Home.School);
+				if (G.Origin==From) R.Available+=G.Count;
+				R.Space|=!G.Count || (G.Origin==From && G.Tier==Home.Population && G.School==Home.School);
 			}
-		if (View.Space && View.Nearby)
-			View.Limit=FMath::Min(Home.Guard,(M.Leader().Capacity()-M.Leader().Formation.Total(true))/View.Weight);
+			if (R.Space && R.Nearby)
+				R.Limit=FMath::Min(Home.Guard,(H->Capacity()-H->Formation.Total(true))/View.Weight);
+			View.Recipients.Add(R);
+		}
 		return View;
 	}
 	for (int I=0; I<M.Towns().Num(); ++I)

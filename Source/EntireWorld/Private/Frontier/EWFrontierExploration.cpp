@@ -74,7 +74,7 @@ bool FExploration::Known(FVector2D Point) const
 void FExplorationState::Explore(const FMatch& Game)
 {
 	for (const auto& C : Game.Towns()) if (C.Friendly) Territory.Reveal(C.At,1320);
-	if (Game.Legions()) Territory.Reveal(Game.Deputy().At,1280);
+	if (const auto* Other=Game.Deputy()) Territory.Reveal(Other->At,1280);
 	Territory.Reveal(Game.Leader().At,1280);
 	for (const auto& G : Game.Marches()) if (G.Friendly) Territory.Reveal(Game.Location(G),800);
 }

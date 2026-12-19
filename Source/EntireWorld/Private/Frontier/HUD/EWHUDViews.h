@@ -89,12 +89,18 @@ struct FDeployment
 	TArray<FDirection,TInlineAllocator<6>> Routes;
 	TOptional<FRepeatOrder> Repeat;
 	int Source, Guard;
-	const FHero* Commander=nullptr;
-	const FHero* Other=nullptr;
-	bool OtherNearby=false, Space=false;
-	int Limit=0;
-	int32 Weight=1, Available=0;
-	bool Nearby=false;
+	struct FRecipient
+	{
+		const FHero* Hero;
+		bool Nearby, Space=false;
+		int Limit=0, Available=0;
+	};
+	TArray<FRecipient,TInlineAllocator<2>> Recipients{};
+	int Weight=1;
+	const FRecipient* Recipient(int Id) const
+	{
+		return Recipients.FindByPredicate([Id](const FRecipient& R){return R.Hero->Id==Id;});
+	}
 	const FDirection* Find(int City) const;
 };
 

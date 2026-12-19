@@ -245,10 +245,9 @@ void AEWFrontierBoard::Tick(float DeltaSeconds)
 	const auto& H = Match.Leader();
 	Piece(0,H.At,FGlobe::Heading(H.At,H.Goal),H.Goal.Equals(H.At,1) ? 0 : 1);
 	TSet<int32> Active{0}, Stopped;
-	if (Match.Legions())
+	if (const auto* Other=Match.Deputy())
 	{
-		const auto& Other=Match.Deputy();
-		Piece(-1,Other.At,FGlobe::Heading(Other.At,Other.Goal),Other.Goal.Equals(Other.At,1) ? 0 : 1);
+		Piece(-1,Other->At,FGlobe::Heading(Other->At,Other->Goal),Other->Goal.Equals(Other->At,1) ? 0 : 1);
 		Active.Add(-1);
 	}
 	for (const auto& G : Match.Marches())
@@ -316,7 +315,7 @@ void AEWFrontierController::SetupInputComponent()
 {
 	Super::SetupInputComponent();
 	for (auto K : {EKeys::LeftMouseButton,EKeys::RightMouseButton,EKeys::SpaceBar,EKeys::Q,EKeys::W,EKeys::B,EKeys::E,EKeys::R,
-		EKeys::One,EKeys::Two,EKeys::Three,EKeys::Four,EKeys::H,EKeys::Enter,EKeys::Tab})
+		EKeys::MouseScrollUp,EKeys::MouseScrollDown,EKeys::One,EKeys::Two,EKeys::Three,EKeys::Four,EKeys::H,EKeys::Enter,EKeys::Tab})
 		InputComponent->BindKey(K,IE_Pressed,this,&AEWFrontierController::Command);
 	InputComponent->BindKey(EKeys::LeftMouseButton,IE_Released,this,&AEWFrontierController::ReleasePrimary);
 }
@@ -348,8 +347,7 @@ void AEWFrontierController::PlayerTick(float DeltaSeconds)
 	FIntPoint Size;
 	GetViewportSize(Size.X,Size.Y);
 	auto* Hud = Cast<AEWFrontierHUD>(GetHUD());
-	const bool bSide = Hud && Hud->SideOpen();
-	const bool bCity = Hud && Hud->CityOpen();
+	const bool bSelection = Hud && Hud->SelectionOpen();
 	auto* Camera = Cast<ACameraActor>(GetViewTarget());
 	if (Size.Y<=0 || !PlayerCameraManager || !Camera || !Board.IsValid()) return;
 	const auto& M = Board->Session.View();
@@ -417,7 +415,7 @@ void AEWFrontierController::PlayerTick(float DeltaSeconds)
 	if (bFollow)
 	{
 		const FVector2D Gap = FGlobe::Near(Hero.At,Center.X)-Center;
-		const FVector2D Rest(FMath::Clamp(Gap.X,-2600.,bSide ? 1050. : 2600.),FMath::Clamp(Gap.Y,-1600.,bCity ? 1000. : 1750.));
+		const FVector2D Rest(FMath::Clamp(Gap.X,-2600.,2600.),FMath::Clamp(Gap.Y,-1600.,bSelection ? 1000. : 1750.));
 		Center += (Gap-Rest)*FMath::Min(1.f,DeltaSeconds*8.f);
 	}
 	Center = FGlobe::Canonical(Center);

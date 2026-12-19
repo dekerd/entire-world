@@ -1,6 +1,6 @@
 # Frontier HUD 설계도
 
-[화면과 명령](blueprint/frontier.rs)은 General Architecture v1.3.0으로 선언한다. [화면 계층과 설계 결정](systems/Frontier.json)의 `screen`은 화면 이름, 표시 데이터 타입과 상위 화면을 지정한다. `Deployment`와 `Management`는 General Architecture에서는 별도 화면이고, 게임에서는 `CityPanel`의 두 탭이다.
+[화면과 명령](blueprint/frontier.rs)은 General Architecture v1.3.0으로 선언한다. [화면 계층과 설계 결정](systems/Frontier.json)의 `screen`은 화면 이름, 표시 데이터 타입과 상위 화면을 지정한다. `Deployment`와 `Management`는 General Architecture에서는 별도 화면이고, 군단 모드에서는 `CityPanel` 아래 나란히 표시한다. 도로 실험 모드만 출정과 관리를 전환한다.
 
 ```text
 Frontier HUD
@@ -24,7 +24,7 @@ Frontier HUD
 | 화면 배치와 개별 버튼 | [HUD 폴더](../Source/EntireWorld/Private/Frontier/HUD)의 `EW<화면 이름>.cpp` |
 | 화면에 넘길 값과 시야 필터 | [표시 데이터](../Source/EntireWorld/Private/Frontier/HUD/EWHUDViews.h)와 [조회 코드](../Source/EntireWorld/Private/Frontier/HUD/EWHUDViews.cpp) |
 | 화면 전환과 그리기 순서 | [EWFrontierHUD.cpp](../Source/EntireWorld/Private/Frontier/EWFrontierHUD.cpp) |
-| 클릭, 단축키와 편성 중인 인원 | [EWHUDInput.cpp](../Source/EntireWorld/Private/Frontier/HUD/EWHUDInput.cpp)와 출정 탭 |
+| 클릭, 단축키와 편성 중인 인원 | [EWHUDInput.cpp](../Source/EntireWorld/Private/Frontier/HUD/EWHUDInput.cpp)와 병력 배정 영역 |
 | 게임 상태를 읽거나 변경하는 명령 | [Rust 설계도](blueprint/frontier.rs)와 [언리얼 연결부](../Source/EntireWorld/Private/Frontier/EWCampaignBinding.cpp) |
 | 실제 입력을 재현하는 개발용 검사 | [EWHUDChecks.cpp](../Source/EntireWorld/Private/Frontier/HUD/EWHUDChecks.cpp) |
 
@@ -36,7 +36,7 @@ General Architecture는 사용자 명령과 자원 요약, 침공 예고, 미니
 
 ## 지도 화면
 
-상단 자원, 중앙 침공 예고, 오른쪽 시간 조작은 무엇을 선택하든 같은 자리에 남는다. 왼쪽 초상은 영웅 전환, 왼쪽 아래는 미니맵이다. 선택한 도시는 하단에, 영웅과 이동 부대는 오른쪽에 표시한다. `Chrome`은 각 영역의 입력을 지도와 분리한다. `Hits`는 매 프레임 다시 만들고 겹칠 때 마지막에 그린 버튼부터 판정한다.
+상단 자원, 중앙 침공 예고, 오른쪽 시간 조작은 무엇을 선택하든 같은 자리에 남는다. 왼쪽 초상은 영웅 전환, 왼쪽 아래는 미니맵이다. 도시·영웅·이동 부대는 같은 하단 프레임과 닫기 버튼을 공유한다. `Chrome`은 각 영역의 입력을 지도와 분리한다. `Hits`는 매 프레임 다시 만들고 겹칠 때 마지막에 그린 버튼부터 판정한다.
 
 ### 그림과 화면 데이터
 
@@ -46,7 +46,7 @@ General Architecture는 사용자 명령과 자원 요약, 침공 예고, 미니
 
 월드맵은 왼쪽 버튼을 놓을 때 클릭을 확정한다. 누른 위치에서 6 화면 단위보다 멀리 움직이면 카메라만 이동한다. 미니맵과 패널에서 시작한 입력은 지도 이동에 쓰지 않는다.
 
-도시 화면의 `Deployment.Recipient`와 영웅 패널의 `HeroPanel.Captain`은 `Lead`를 공유한다. 전자는 도시의 배정 화면을 유지하고 후자는 오른쪽 영웅 패널을 연다. 인원 조절은 주둔군과 영웅의 인원 변화 및 배정 후 지도력을 미리 보여준다. 확정하면 `Transfer`를 호출한다. 브랜포드 전경의 번호는 인구 단계다. 텍스처는 비공개 자산 이력의 `Content/Levels/FrontierArt/Branford`에 보관한다.
+도시 화면의 `Deployment.Recipient`와 영웅 패널의 `HeroPanel.Captain`은 `Lead`를 공유한다. 전자는 도시의 배정 화면을 유지하고 후자는 하단 영웅 패널을 연다. 주둔군과 영웅 카드 사이에서 끌기 시작한 위치가 방향을 결정한다. 드래그하는 동안 인원과 지도력을 미리 표시한다. 놓을 때 `ReadDeployment`로 도시, 영웅, 거리, 출신 병력과 한도를 다시 확인한다. 유효한 경우에만 해당 영웅에게 `Transfer`를 한 번 호출한다. 브랜포드 전경의 번호는 인구 단계다. 텍스처는 비공개 자산 이력의 `Content/Levels/FrontierArt/Branford`에 보관한다.
 
 ### 수도의 월드 모델
 
@@ -64,11 +64,11 @@ Kingdom 모델을 갱신할 때는 프로젝트 루트에서 Blender 5.2를 `--b
 2. 출정 방향과 인원 조정은 HUD의 편성 값만 바꾼다. 미발견 방향은 방위로 표시한다.
 3. 즉시 출정은 `Deployment.Route → Dispatch`를 거친다. `City.Reserve`가 병력을 확보하고 `Army.SetRoute`가 이동 가능 여부를 판정한다. 경로가 거절되면 `City.Restore`가 부상 수치까지 복구한다.
 4. 자동 출정은 `Deployment.AutoRoute → Repeat → City.SetRepeat`로 등록한다. 이미 모인 병력이 충분하면 `Army.Form`이 한 부대를 즉시 편성한다. 이후 생산 시 판정은 [도시 모델](Frontier.md)이 맡는다.
-5. 다음 프레임에 `CityPanel.Garrison`이 주둔과 이동 상태를 다시 읽는다. 닫기, 탭 전환과 미니맵 카메라 이동은 게임 상태를 변경하지 않는다.
+5. 다음 프레임에 `CityPanel.Garrison`이 주둔과 이동 상태를 다시 읽는다. 닫기, 드래그 취소와 미니맵 카메라 이동은 게임 상태를 변경하지 않는다.
 
 ## 추적과 검증
 
-저장소 루트에서 다음 명령을 실행한다. 생성된 `Saved/Architecture.html`에서 **HUD 설계도**를 누르면 화면별 계약, 구현 함수, 상위 화면과 두 탭을 탐색할 수 있다.
+저장소 루트에서 다음 명령을 실행한다. 생성된 `Saved/Architecture.html`에서 **HUD 설계도**를 누르면 화면별 계약, 구현 함수, 상위 화면과 하위 영역을 탐색할 수 있다.
 
 ```powershell
 python -X utf8 Tools/architecture.py --contracts --html Saved/Architecture.html
