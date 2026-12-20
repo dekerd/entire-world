@@ -80,49 +80,58 @@ bool FEWFrontierTest::RunTest(const FString& Parameters)
 	Session.Submit(EOrder::Pace,1);
 	Session.Advance(5);
 	const auto& Front=M.Front();
-	TestTrue(TEXT("Both ranks exchange actual blows"),Front.Units.Num()>=6 && Front.Units[0].HP<Front.Units[0].Stats.Health &&
-		Front.Units[1].HP<Front.Units[1].Stats.Health);
-	Session.Submit(EOrder::Pace,0);
-	const double Held=Front.Position;
-	const auto HeldHealth=Front.Units.IsEmpty() ? 0 : Front.Units[0].HP;
+	TestTrue(TEXT("Only management runs during the opening"),Front.Units.IsEmpty() && M.Managing() && M.Towns()[0].Guard>15);
+	Session.Advance(56);
+	const float ManagedTime=M.Time();
+	const int FullGuard=M.Towns()[0].Guard;
+	const int SavedGold=M.Stock();
+	TestTrue(TEXT("Deadline locks the roster"),Front.Stage==ERoundStage::Draft && Front.Levy[0]==FullGuard && Front.EnemyTotal==10);
+	TestFalse(TEXT("No hostile draft"),Session.Submit(EOrder::LevyLess,1));
+	TestFalse(TEXT("Cannot exceed the garrison"),Session.Submit(EOrder::LevyMore,0));
+	TestTrue(TEXT("Leave a defender"),Session.Submit(EOrder::LevyLess,0));
 	Session.Advance(8);
-	TestTrue(TEXT("Pause stops both maps and attacks"),Front.Position==Held && !Front.Units.IsEmpty() && Front.Units[0].HP==HeldHealth && FMath::IsNearlyEqual(M.Time(),5.f,.001f));
+	TestTrue(TEXT("Draft freezes time and only previews withdrawals"),M.Time()==ManagedTime && M.Towns()[0].Guard==FullGuard);
+	TestTrue(TEXT("Deploy once"),Session.Submit(EOrder::RoundNext) && M.Towns()[0].Guard==1 && Front.Units.Num()==6);
+	TestFalse(TEXT("No duplicate deployment"),Session.Submit(EOrder::RoundNext));
+	TestFalse(TEXT("No economy during combat"),Session.Submit(EOrder::Grow));
+	auto Split=Front;
+	for (int I=0;I<50;++I) Split.Step(.1f,M.Towns());
+	Session.Advance(5);
+	TestTrue(TEXT("Identical combat at different frame rates"),Front.Position==Split.Position &&
+		Front.Units.Num()==Split.Units.Num() && Front.EnemyLosses==Split.EnemyLosses);
+	TestTrue(TEXT("Both ranks exchange actual blows"),Front.Units.Num()>=6 &&
+		Front.Units.ContainsByPredicate([](const auto& U){return U.Friendly() && U.HP<U.Stats.Health;}) &&
+		Front.Units.ContainsByPredicate([](const auto& U){return !U.Friendly() && U.HP<U.Stats.Health;}) &&
+		Front.AlliedLosses>0 && Front.EnemyLosses>0);
+	Session.Submit(EOrder::Pace,0);
+	const float HeldTime=Front.FightSeconds;
+	Session.Advance(8);
+	TestTrue(TEXT("Pause freezes both clocks"),Front.FightSeconds==HeldTime && M.Time()==ManagedTime);
 	Session.Submit(EOrder::Pace,1);
-	Session.Advance(M.UntilWave()+.1f);
-	TestTrue(TEXT("Assault enters front instead of spawning map columns"),M.Wave()==2 && Front.AssaultLeft>9 &&
-		Front.AlliedLosses>0 && Front.EnemyLosses>0 && M.Marches().IsEmpty());
-	Session.Advance(3.5f);
-	TestTrue(TEXT("Wave deploys breakers"),Front.Units.ContainsByPredicate([](const auto& U){ return U.Kind==ERaidKind::Breakers; }));
-	Session.Advance(7);
-	TestTrue(TEXT("Opening survives the full assault"),M.Phase()==EPhase::Playing && Front.AssaultLeft==0);
-	Session.Advance(180);
-	TestTrue(TEXT("Front collapses without expansion"),Front.Position==0 && M.Phase()==EPhase::Lost);
-	TestTrue(TEXT("Restart resets the front"),Session.Restart(42) && Front.Position==50 && M.Phase()==EPhase::Ready &&
-		Front.Units.Num()==6 && Front.AlliedLosses==0 && Front.Strikes.IsEmpty());
-	FBattlefront Hold=Front;
-	Hold.Step(28,M.Towns());
-	TestTrue(TEXT("Equal reinforcements hold the opening"),FMath::Abs(Hold.Position-50.)<1 && Hold.AlliedLosses==Hold.EnemyLosses);
-	auto Liberated=M.Towns();
-	for (auto& C : Liberated) C.Friendly=true;
-	FBattlefront Push;
-	Push.Initialize(Liberated[0]);
-	auto Split=Push;
-	Push.Step(10,Liberated);
-	for (int I=0;I<100;++I) Split.Step(.1f,Liberated);
-	TestTrue(TEXT("Identical combat at different frame rates"),Push.Position==Split.Position &&
-		Push.Units.Num()==Split.Units.Num() && Push.EnemyLosses==Split.EnemyLosses);
-	TestTrue(TEXT("Captured cities reinforce with their units"),Push.Units.ContainsByPredicate(
-		[](const auto& U){ return U.Origin==1 && U.Stats.Range>=315; }));
-	TestTrue(TEXT("Liberated cities can break the line"),Push.Step(120,Liberated)==EPhase::Won && Push.Position==100);
+	Session.Advance(100);
+	TestTrue(TEXT("Victory returns survivors including reserves"),Front.Stage==ERoundStage::Report && Front.AlliedLosses>0 &&
+		M.Towns()[0].Guard==FullGuard-Front.AlliedLosses && M.Stock()==SavedGold && M.Time()==ManagedTime);
+	TestTrue(TEXT("New management round"),Session.Submit(EOrder::RoundNext) && M.Managing() && M.Wave()==2 &&
+		M.Incoming()==15 && M.UntilWave()>59);
+	TestTrue(TEXT("Finish management early"),Session.Submit(EOrder::RoundNext));
+	while (Front.Levy[0]>0 && Session.Submit(EOrder::LevyLess,0)) {}
+	TestFalse(TEXT("Do not accidentally deploy an empty selection"),Session.Submit(EOrder::RoundNext));
+	Session.Submit(EOrder::LevyMore,0);
+	Session.Submit(EOrder::RoundNext);
+	TestTrue(TEXT("Second wave deploys breakers"),Front.Units.ContainsByPredicate([](const auto& U){ return U.Kind==ERaidKind::Breakers; }));
+	Session.Advance(90);
+	TestTrue(TEXT("Failed defense ends campaign"),M.Phase()==EPhase::Lost && Front.Position==0);
+	TestTrue(TEXT("Restart resets the round"),Session.Restart(42) && Front.Position==50 && M.Phase()==EPhase::Ready &&
+		Front.Units.IsEmpty() && Front.AlliedLosses==0 && Front.Strikes.IsEmpty() && M.Wave()==1 && M.Managing());
 	FBattlefront Duel;
-	Duel.Initialize(Liberated[0]);
-	Duel.Units.SetNum(2);
-	Duel.Units[0].HP=Duel.Units[1].HP=1;
-	Duel.Step(1,Liberated);
+	Duel.Units.Add({0,1,0,ERaidKind::Unknown,M.Towns()[0].Recruits(),500,1});
+	Duel.Units.Add({INDEX_NONE,1,0,ERaidKind::Infantry,{22,3,82,1.f},580,1});
+	Duel.Step(1,M.Towns());
 	TestTrue(TEXT("Simultaneous lethal strikes clear both combatants"),Duel.AlliedLosses==1 && Duel.EnemyLosses==1 && Duel.Units.IsEmpty());
-	Duel.Units.Add({1,1,0,ERaidKind::Unknown,Liberated[1].Recruits(),500,22});
+	Duel=FBattlefront{};
+	Duel.Units.Add({1,1,0,ERaidKind::Unknown,M.Towns()[1].Recruits(),500,22});
 	Duel.Units.Add({INDEX_NONE,1,0,ERaidKind::Infantry,{22,3,82,1.f},780,22});
-	Duel.Step(.1f,Liberated);
+	Duel.Step(.1f,M.Towns());
 	TestTrue(TEXT("Ranged unit hits before melee closes"),Duel.Units[0].HP==22 && Duel.Units[1].HP==18 && Duel.Units[1].X<780);
 	// Procedural maps pass through the same session and restart actions as play.
 	if (!TestTrue(TEXT("Seeded campaign"),Session.Start(Run,Board->Places,Board->Sites,310,{},ERules::Legions,ELevelSource::Generated))) return false;

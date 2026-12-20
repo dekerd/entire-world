@@ -142,6 +142,13 @@ void AEWFrontierHUD::DrawHUD()
 #endif
 		return;
 	}
+	if (!M.Managing() && !bBattlefront)
+	{
+		CancelMapPress();
+		bMiniDrag=false;
+		Deselect();
+		bBattlefront=true;
+	}
 	if (M.Legions() && !M.Towns()[M.Chosen()].Friendly) Deselect();
 #if !UE_BUILD_SHIPPING
 	if (FParse::Param(FCommandLine::Get(),TEXT("EWBranfordOrders")))

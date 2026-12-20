@@ -30,15 +30,19 @@ void AEWFrontierHUD::Banner(const FResourceBar& M)
 	Label(1210,34,Num(M.Occupied)+TEXT(" / ")+Num(M.Total),19,Paper);
 	Line(1277,18,1277,50,Rule);
 	Label(1338,34,Clock(M.Time),22,Paper,1);
-	const bool Running=M.Phase==EPhase::Playing;
-	const bool Hover=Hit(1390,9,72,50,EOrder::Pace,Running ? 0 : M.Speed,TEXT("시간 정지 / 재개    Space"));
-	if (Running)
+	if (M.Waiting) Label(1454,34,TEXT("결정 대기"),18,Gold,1);
+	else
 	{
-		for (int I : {-1,1}) Rect(1423+I*5,25,6,18,Hover ? Paper : Gold);
+		const bool Running=M.Phase==EPhase::Playing;
+		const bool Hover=Hit(1390,9,72,50,EOrder::Pace,Running ? 0 : M.Speed,TEXT("시간 정지 / 재개    Space"));
+		if (Running)
+		{
+			for (int I : {-1,1}) Rect(1423+I*5,25,6,18,Hover ? Paper : Gold);
+		}
+		else Label(1426,34,M.Phase==EPhase::Ready ? TEXT("시작") : TEXT("재개"),19,Hover ? Paper : Gold,1);
+		const bool Fast=Hit(1464,9,56,50,EOrder::Pace,M.Speed==1 ? 2 : 1,TEXT("배속 전환    Tab"));
+		Label(1492,34,Num(M.Speed)+TEXT("×"),21,Fast || M.Speed==2 ? Gold : Paper,1);
 	}
-	else Label(1426,34,M.Phase==EPhase::Ready ? TEXT("시작") : TEXT("재개"),19,Hover ? Paper : Gold,1);
-	const bool Fast=Hit(1464,9,56,50,EOrder::Pace,M.Speed==1 ? 2 : 1,TEXT("배속 전환    Tab"));
-	Label(1492,34,Num(M.Speed)+TEXT("×"),21,Fast || M.Speed==2 ? Gold : Paper,1);
 	Line(1530,18,1530,50,Rule);
 	const bool HelpHover=Hit(1536,9,60,50,EOrder::Help,-1,TEXT("조작법    H"));
 	Label(1566,34,TEXT("?"),23,HelpHover ? Gold : Muted,1);

@@ -7,13 +7,14 @@ namespace EW::Frontier::HUD
 // One game-thread draw. Borrow immutable entities and fog only until DrawHUD returns.
 struct FFrontView
 {
-	struct FSource { FString City, Unit; int Family, Count; float Credit, Seconds; };
+	struct FSource { FString City, Unit; int Family, Tier, Index, Guard, Count, Levy, Reserve, Fallen, Attack; };
 	TConstArrayView<FFrontUnit> Units;
 	TConstArrayView<FFrontStrike> Strikes;
-	float Position, Time, Surge, Next;
-	int Wave, HostileCities, AlliedLosses, EnemyLosses;
+	ERoundStage Stage;
+	float Position, Time, Next;
+	int Wave, HostileCities, AlliedLosses, EnemyLosses, Threat, EnemyReserve;
 	bool Watch;
-	int Allies=0, Enemies=0;
+	int Allies=0, Enemies=0, Available=0, Selected=0;
 	TArray<FSource,TInlineAllocator<FCity::Families>> Sources;
 };
 FFrontView ReadFront(const FMatch& Game);
@@ -25,6 +26,7 @@ struct FResourceBar
 	EPhase Phase;
 	int Tokens[4];
 	FString Names[4];
+	bool Waiting=false;
 };
 
 struct FWaveForecast
@@ -155,7 +157,7 @@ struct FEnemyCityPanel
 {
 	struct FOrigin { int Id; FString Name; int Guard; };
 	int Counter, Assembly, CaptureGold;
-	float SupportPeriod;
+	bool Front;
 	bool Legion;
 	TArray<FOrigin,TInlineAllocator<6>> Origins;
 };

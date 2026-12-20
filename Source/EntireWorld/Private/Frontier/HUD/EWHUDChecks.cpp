@@ -30,27 +30,47 @@ void AEWFrontierHUD::RunInputChecks()
 		{
 			Command(EKeys::LeftMouseButton,FVector2D(770,31));
 			ensure(FrontOpen() && M.Phase()==EPhase::Ready);
+			Command(EKeys::V);
+			ensure(!FrontOpen());
 			Command(EKeys::SpaceBar);
-			Board->Session.Advance(M.UntilWave()+4.f);
+			Board->Session.Advance(M.UntilWave()+.2f);
 			++Stage;
 		}
 		else if (Stage==2)
 		{
-			ensure(FrontOpen() && M.Front().AssaultLeft>0 && M.Front().EnemyLosses>0 && M.Front().AlliedLosses>0);
-			FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("FrontAssault.png"),false,false);
+			ensure(FrontOpen() && M.Front().Stage==ERoundStage::Draft);
+			FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("RoundDraft.png"),false,false);
+			Command(EKeys::LeftMouseButton,FVector2D(956,450));
+			ensure(M.Front().Levy[0]==M.Towns()[0].Guard-1);
 			++Stage;
 		}
 		else if (Stage==3)
 		{
+			Command(EKeys::LeftMouseButton,FVector2D(1150,555));
+			ensure(M.Front().Stage==ERoundStage::Fight && M.Towns()[0].Guard==1);
 			const auto Goal=M.Leader().Goal;
 			Command(EKeys::RightMouseButton,FVector2D(800,500));
 			Command(EKeys::V);
-			ensure(!FrontOpen() && M.Leader().Goal==Goal);
-			Command(EKeys::V);
+			ensure(FrontOpen() && M.Leader().Goal==Goal);
+			Board->Session.Advance(5);
+			++Stage;
+		}
+		else if (Stage==4)
+		{
+			FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("RoundFight.png"),false,false);
+			Board->Session.Advance(90);
+			++Stage;
+		}
+		else if (Stage==5)
+		{
+			ensure(M.Front().Stage==ERoundStage::Report && M.Front().AlliedLosses>0 && M.Front().EnemyLosses>0);
+			FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("RoundReport.png"),false,false);
+			Command(EKeys::LeftMouseButton,FVector2D(1150,555));
+			ensure(!FrontOpen() && M.Managing() && M.Wave()==2);
 			Command(EKeys::H);
 			ExecuteOrder(EOrder::Restart,-1,{});
 			ensure(!FrontOpen() && M.Front().Position==50 && M.Time()==0);
-			UE_LOG(LogTemp,Display,TEXT("Battlefront switches, assault, map isolation and restart verified"));
+			UE_LOG(LogTemp,Display,TEXT("Management, draft, combat, survivor report, next round and restart verified"));
 			++Stage;
 		}
 		return;
@@ -649,8 +669,8 @@ void AEWFrontierHUD::RunInputChecks()
 			if (M.FrontEnabled())
 			{
 				Command(EKeys::V);
-				Board->Session.Advance(7.f);
-				ensure(FrontOpen() && M.Front().Units.ContainsByPredicate([](const auto& U){return U.Origin==1;}));
+				Board->Session.Advance(M.UntilWave()+1);
+				ensure(FrontOpen() && M.Front().Stage==ERoundStage::Draft && M.Front().Levy[1]>0);
 				Step=23;
 			}
 		}
@@ -658,7 +678,9 @@ void AEWFrontierHUD::RunInputChecks()
 		{
 			ensure(FrontOpen() && ReadFront(M).Sources.Num()==2);
 			FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("FrontAfterSiege.png"),false,false);
-			UE_LOG(LogTemp,Display,TEXT("Live reinforcements from two cities verified"));
+			ExecuteOrder(EOrder::RoundNext,-1,{});
+			ensure(M.Front().Units.ContainsByPredicate([](const auto& U){return U.Origin==1;}));
+			UE_LOG(LogTemp,Display,TEXT("Two-city levy after siege verified"));
 			Step=-1;
 		}
 		return;

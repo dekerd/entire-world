@@ -14,7 +14,7 @@ namespace EW::Frontier
 {
 enum class ELevelSource : uint8 { Authored, Generated };
 enum class EPhase : uint8 { Ready, Playing, Paused, Won, Lost };
-enum class EOrder : uint8 { Pick, Target, Adjust, Dispatch, Hold, Resume, Grow, Wall, Train, School, Travel, Pace, Restart, Help, Close, InspectHero, InspectColumn, InspectEnemy, PrepareFrom, Repeat, StopRepeat, Manage, Watch, Lead, CityStack, Regroup, Arrange, Engage, Magic, Tempo, ContinueWorld, Aim, HeroStack, Panorama, Interact, Visit, Assign, TownAudio, UpgradeUnit, SwitchMap };
+enum class EOrder : uint8 { Pick, Target, Adjust, Dispatch, Hold, Resume, Grow, Wall, Train, School, Travel, Pace, Restart, Help, Close, InspectHero, InspectColumn, InspectEnemy, PrepareFrom, Repeat, StopRepeat, Manage, Watch, Lead, CityStack, Regroup, Arrange, Engage, Magic, Tempo, ContinueWorld, Aim, HeroStack, Panorama, Interact, Visit, Assign, TownAudio, UpgradeUnit, SwitchMap, LevyLess, LevyMore, RoundNext };
 
 inline constexpr int SoldierHP = 10;
 inline constexpr float StrikePeriod = 1.f;
@@ -307,21 +307,29 @@ struct FFrontStrike
 	float Age=0;
 };
 
+enum class ERoundStage : uint8 { Manage, Draft, Fight, Report };
+
 struct FBattlefront
 {
 	static constexpr float Length=1384.f;
 	static constexpr int Rows=3;
 	double Position=50.;
-	float AssaultLeft=0;
+	static constexpr float ManagementSeconds=60.f;
+	ERoundStage Stage=ERoundStage::Manage;
 	TArray<FFrontUnit> Units;
 	TArray<FFrontStrike> Strikes;
 	int AlliedLosses=0, EnemyLosses=0;
-	float Credit[FCity::Families]{};
-	void Initialize(const FCity& Home);
+	int Levy[FCity::Families]{}, Reserve[FCity::Families]{}, Fallen[FCity::Families]{};
+	int EnemyTotal=0, EnemyReserve=0, Breakers=0;
+	float FightSeconds=0;
+	static int Threat(int Round) { return 10+5*(Round-1); }
+	void Prepare(TConstArrayView<FCity> Cities,int Round);
+	bool Adjust(TConstArrayView<FCity> Cities,int City,int Change);
+	bool Deploy(FCityState& City);
 	EPhase Step(float Seconds,TConstArrayView<FCity> Cities);
 private:
 	double Pending=0;
-	float EnemyCredit=0, AssaultCredit=0;
+	float SpawnDelay=0;
 	int NextRow[2]{}, NextCity=0;
 	int RowFor(bool Allied) const;
 	void Reinforce(TConstArrayView<FCity> Cities);
@@ -342,6 +350,8 @@ class ENTIREWORLD_API FMatch
 	bool Start(UEWRunStateSubsystem* Owner, const TArray<FVector2D>& Places,
 		const TArray<FVector2D>& Sites, int32 Seed, ERules Rules, ELevelSource Source);
 	void Step(float Seconds);
+	bool NextRoundStage();
+	void FightRound(float Seconds);
 	bool SpendGold(int32 Amount,int32 School=-1);
 	bool Spend(EOrder Action,int32 School=-1);
 public:
@@ -368,6 +378,7 @@ public:
 	bool Legions() const { return Mode!=ERules::Roads; }
 	bool FrontEnabled() const { return Mode==ERules::Battlefront; }
 	const FBattlefront& Front() const { return Battlefront; }
+	bool Managing() const { return !FrontEnabled() || Front().Stage==ERoundStage::Manage; }
 	EPhase Phase() const { return State; }
 	int32 Chosen() const { return Selected; }
 	int32 Speed() const { return Rate; }

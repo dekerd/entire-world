@@ -15,10 +15,10 @@ void AEWFrontierHUD::Overlay(const FOverlay& M)
 		Rect(0,0,1600,900,Ink(0x061017,.67f));
 		Sheet(498,274,604,302,M.Phase==EPhase::Won ? Gold : Enemy);
 		Gem(800,318,17,Gold);
-		const FString End=M.Front ? (M.Phase==EPhase::Won ? TEXT("전선 돌파") : TEXT("전선 붕괴")) :
+		const FString End=M.Front ? (M.Phase==EPhase::Won ? TEXT("세계 통일") : TEXT("전선 붕괴")) :
 			(M.Phase==EPhase::Won ? TEXT("대륙 통일") : TEXT("브랜포드 함락"));
 		Label(800,375,End,38,Paper,1);
-		Label(800,436,Clock(M.Time)+TEXT("    /    점령 ")+Num(M.Owned)+TEXT("개    /    침공 ")+Num(M.Wave-1)+TEXT("회"),19,Gold,1);
+		Label(800,436,Clock(M.Time)+TEXT("    /    점령 ")+Num(M.Owned)+TEXT("개    /    침공 ")+Num(M.Front ? M.Wave : M.Wave-1)+TEXT("회"),19,Gold,1);
 		Button(653,486,294,52,TEXT("새 판 시작     [Enter]"),EOrder::Restart,-1,TEXT(""),true);
 		return;
 	}
@@ -52,9 +52,9 @@ void AEWFrontierHUD::Overlay(const FOverlay& M)
 		}
 		if (M.Front)
 		{
-			Tips[0]=TEXT("V로 탐험맵과 전장을 오갑니다. 전선을 100%까지 밀면 승리하고 0%가 되면 패배합니다.");
-			Tips[3]=TEXT("도시를 점령하면 전장에 지원군이 합류합니다. 주둔군은 줄지 않습니다.");
-			Tips[6]=TEXT("지원군은 자동으로 교전하며 성벽은 적 증원을 줄입니다. 영웅 전투 중 전선은 멈춥니다.");
+			Tips[0]=TEXT("경영 60초 동안 도시를 키우고 점령하세요. V로 차출할 병력을 미리 봅니다.");
+			Tips[3]=TEXT("도시별 차출 인원을 정하고 방어전을 시작하세요. 영웅의 병력은 남습니다.");
+			Tips[6]=TEXT("생존자는 출신 도시로 복귀합니다. 모든 도시를 점령한 뒤 방어에 성공하면 승리합니다.");
 			Tips[7]=TEXT("우클릭 이동    /    WASD 시점 이동    /    Space 일시정지    /    Tab 배속");
 		}
 		for (int I=0; I<8; ++I) Label(437,275+I*43,Tips[I],17,I==0 ? Ally : Paper);

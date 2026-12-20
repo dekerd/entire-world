@@ -85,8 +85,23 @@ public:
 	OrderResult Advance(const Frame& Input) override
 	{
 		if (!Active() || Match.Phase()!=EPhase::Playing) return Result(false);
+		if (!Match.Managing())
+		{
+			Match.FightRound(float(Input.delta.value()));
+			return Result(false);
+		}
 		Match.Step(float(Input.delta.value()));
 		return Result(Match.Phase()==EPhase::Playing);
+	}
+
+	OrderResult AdjustLevy(const LevyChoice& Input) override
+	{
+		return Result(Active() && Match.FrontEnabled() && Match.Battlefront.Adjust(Match.Towns(),int(Input.city.value()),Input.change));
+	}
+
+	OrderResult AdvanceRound() override
+	{
+		return Result(Active() && Match.NextRoundStage());
 	}
 
 	OrderResult ChangeSpeed(const SpeedChoice& Input) override
@@ -358,6 +373,7 @@ struct FRepeat final : Handler_Repeat
 struct FSession::FBindings
 {
 	Actions Api;
+	Screen_Battlefront Battlefront = screen_Battlefront(Api);
 	Screen_ResourceBar ResourceBar = screen_ResourceBar(Api);
 	Screen_WaveForecast WaveForecast = screen_WaveForecast(Api);
 	Screen_WorldMap WorldMap = screen_WorldMap(Api);
@@ -411,6 +427,7 @@ void FSession::Advance(float Delta)
 	double Left = Delta * double(Match.Speed());
 	while (Left>0 && !Match.Encounter().Active() && Match.Phase()==EPhase::Playing)
 	{
+		if (!Match.Managing() && Match.Front().Stage!=ERoundStage::Fight) break;
 		const double Slice=FMath::Min(Left,0.05);
 		Bindings->Api.Simulate(Frame(Frame::Arg_delta{Seconds::parse(Slice)}));
 		Left -= Slice;
@@ -498,14 +515,14 @@ static HeroCityTarget PairTarget(FHeroCityPair Pair)
 
 bool FSession::Exchange(FHeroCityPair Pair,int32 Count)
 {
-	if (!Bindings || !Pair.Friendly || !Pair.Matches(Match)) return false;
+	if (!Bindings || !Match.Managing() || !Pair.Friendly || !Pair.Matches(Match)) return false;
 	return Bindings->HeroCity.Enlistment(ExchangeOrder(ExchangeOrder::Arg_target{PairTarget(Pair)},
 		ExchangeOrder::Arg_count{Count})).accepted;
 }
 
 bool FSession::Visit(FHeroCityPair Pair)
 {
-	if (!Bindings || !Pair.Matches(Match)) return false;
+	if (!Bindings || !Match.Managing() || !Pair.Matches(Match)) return false;
 	const auto Target=PairTarget(Pair);
 	return Pair.Friendly ? Bindings->HeroCity.Visit(Target).accepted : Bindings->SiegePanel.Attack(Target).accepted;
 }
@@ -514,6 +531,14 @@ bool FSession::Submit(EOrder Action, int32 Index, FVector2D Point)
 {
 	if (!Bindings || Match.Encounter().Active()) return false;
 	const auto& Screens = *Bindings;
+	if (Action==EOrder::RoundNext) return Screens.Battlefront.Confirm().accepted;
+	if (Action==EOrder::LevyMore || Action==EOrder::LevyLess)
+	{
+		if (!Match.Towns().IsValidIndex(Index)) return false;
+		return Screens.Battlefront.Allocation(LevyChoice(LevyChoice::Arg_city{CityIndex::parse(Index)},
+			LevyChoice::Arg_change{Action==EOrder::LevyMore ? 1 : -1})).accepted;
+	}
+	if (!Match.Managing() && (Action!=EOrder::Pace || Match.Front().Stage!=ERoundStage::Fight)) return false;
 	if (Match.Legions())
 	{
 		const Selection Input(Selection::Arg_index{Index});

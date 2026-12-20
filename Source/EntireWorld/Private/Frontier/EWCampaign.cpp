@@ -40,7 +40,6 @@ bool FMatch::Start(UEWRunStateSubsystem* Owner, const TArray<FVector2D>& Places,
 	Owner->InitializeGold(150);
 	Random.Initialize(Seed);
 	City.Found(Layout->Cities);
-	if (FrontEnabled()) Battlefront.Initialize(Towns()[0]);
 	Land.Initialize(Layout->Cities.Num());
 	Exploration.SeedSites(Layout->Camps,Random,Procedural ? TOptional<FVector2D>(Layout->Cities[0]) : TOptional<FVector2D>());
 	Champion.Spawn(FGlobe::Canonical(Layout->Cities[0]+FVector2D(HeroOffset*FieldScale(),0)));
@@ -64,7 +63,7 @@ int32 FMatch::Wave() const { return Run->GetCurrentWaveIndex(); }
 
 float FMatch::UntilWave() const { return Run->GetWaveTimeRemaining(); }
 
-int32 FMatch::Incoming() const { return 8 + 4 * Wave() - Disrupted(); }
+int32 FMatch::Incoming() const { return FrontEnabled() ? FBattlefront::Threat(Wave()) : 8 + 4 * Wave() - Disrupted(); }
 
 int32 FMatch::Income() const { return 6 + Owned() * 2 + (Region(0) ? 4 : 0); }
 
@@ -150,7 +149,6 @@ bool FMatch::SpendGold(int32 Amount,int32 School)
 void FMatch::Step(float Seconds)
 {
 	Elapsed += Seconds;
-	if (FrontEnabled()) State=Battlefront.Step(Seconds,Towns());
 	if (Production::Advance(IncomeTime,Seconds,5)>0) Run->AddResource(EEWResourceType::Gold,Income());
 }
 }

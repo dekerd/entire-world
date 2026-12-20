@@ -422,7 +422,16 @@ void AEWFrontierHUD::ExecuteOrder(EOrder Action,int32 Index,FVector2D Point)
 		return;
 	}
 	if (bHelp || Ended(M.Phase())) return;
-	if (Action==EOrder::SwitchMap && M.FrontEnabled() && !InDialog() && !UnitOpen())
+	if (Action==EOrder::RoundNext || Action==EOrder::LevyLess || Action==EOrder::LevyMore)
+	{
+		if (bBattlefront && Board->Session.Submit(Action,Index) && Action==EOrder::RoundNext)
+		{
+			bBattlefront=!M.Managing();
+			Hits.Reset();
+		}
+		return;
+	}
+	if (Action==EOrder::SwitchMap && M.Managing() && M.FrontEnabled() && !InDialog() && !UnitOpen())
 	{
 		CancelMapPress();
 		bMiniDrag=false;

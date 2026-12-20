@@ -9,7 +9,7 @@ void FInvasionState::PlanWave(FMatch& Game)
 	WaveLoss=0;
 	Scouted.Reset();
 	Raids.Reset();
-	Game.Run->SetWaveTimeRemaining(Game.Random.FRandRange(28.f,40.f));
+	Game.Run->SetWaveTimeRemaining(Game.FrontEnabled() ? FBattlefront::ManagementSeconds : Game.Random.FRandRange(28.f,40.f));
 	if (Game.FrontEnabled()) return;
 	RebuildWave(Game);
 }
@@ -111,9 +111,7 @@ void FInvasionState::Reinforce(FMatch& Game,float Seconds)
 	{
 		if (Game.FrontEnabled())
 		{
-			Game.Battlefront.AssaultLeft=10;
-			Game.Run->AdvanceWaveIndex();
-			PlanWave(Game);
+			if (!Game.Encounter().Active()) Game.NextRoundStage();
 		}
 		else Invade(Game);
 	}

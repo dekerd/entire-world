@@ -1,4 +1,5 @@
 #include "EW/Frontier/EWCampaign.h"
+#include "EW/Run/EWRunStateSubsystem.h"
 
 namespace EW::Frontier
 {
@@ -21,15 +22,93 @@ FFrontUnit Invader(int Row,float X,bool Assault)
 }
 }
 
-void FBattlefront::Initialize(const FCity& Home)
+void FBattlefront::Prepare(TConstArrayView<FCity> Cities,int Round)
 {
 	*this=FBattlefront{};
-	for (int Row=0;Row<Rows;++Row)
+	Stage=ERoundStage::Draft;
+	EnemyTotal=EnemyReserve=Threat(Round);
+	int Walls=0;
+	for (int I=0;I<Cities.Num();++I)
 	{
-		const float Gap=Reach+16+Row*33;
-		Units.Add(Recruit(Home,Row,Length/2-Gap));
-		Units.Add(Invader(Row,Length/2+Gap,false));
+		if (!Cities[I].Friendly) continue;
+		Levy[I]=Cities[I].Guard;
+		Walls+=Cities[I].Fort;
 	}
+	Breakers=FMath::Max(0,Round-1-Walls);
+}
+
+bool FBattlefront::Adjust(TConstArrayView<FCity> Cities,int Index,int Change)
+{
+	if (Stage!=ERoundStage::Draft || !Cities.IsValidIndex(Index) || !Cities[Index].Friendly ||
+		(Change!=1 && Change!=-1)) return false;
+	const int Count=Levy[Index]+Change;
+	if (Count<0 || Count>Cities[Index].Guard) return false;
+	Levy[Index]=Count;
+	return true;
+}
+
+bool FBattlefront::Deploy(FCityState& City)
+{
+	if (Stage!=ERoundStage::Draft) return false;
+	const auto& Cities=City.Towns();
+	int Total=0,Available=0;
+	for (int I=0;I<Cities.Num();++I)
+	{
+		const int Guard=Cities[I].Friendly ? Cities[I].Guard : 0;
+		if (Levy[I]<0 || Levy[I]>Guard) return false;
+		Available+=Guard;
+		Total+=Levy[I];
+	}
+	if (!Total && Available) return false;
+	for (int I=0;I<Cities.Num();++I)
+		if (Levy[I]) Reserve[I]=City.Reserve(I,I,Levy[I]).Count;
+	Stage=ERoundStage::Fight;
+	Reinforce(Cities);
+	return true;
+}
+
+bool FMatch::NextRoundStage()
+{
+	if (!FrontEnabled() || Encounter().Active() || State==EPhase::Lost || State==EPhase::Won) return false;
+	switch (Battlefront.Stage)
+	{
+	case ERoundStage::Manage:
+		Battlefront.Prepare(Towns(),Wave());
+		State=EPhase::Playing;
+		return true;
+	case ERoundStage::Draft:
+		if (!Battlefront.Deploy(City)) return false;
+		State=Battlefront.Units.ContainsByPredicate([](const auto& U){return U.Friendly();}) ? EPhase::Playing : EPhase::Lost;
+		return true;
+	case ERoundStage::Report:
+		if (Owned()==Towns().Num()) State=EPhase::Won;
+		else
+		{
+			Run->AdvanceWaveIndex();
+			Invasion.PlanWave(*this);
+			Battlefront=FBattlefront{};
+			State=EPhase::Playing;
+		}
+		return true;
+	default: return false;
+	}
+}
+
+void FMatch::FightRound(float Seconds)
+{
+	if (Battlefront.Stage!=ERoundStage::Fight) return;
+	const auto Outcome=Battlefront.Step(Seconds,Towns());
+	if (Outcome==EPhase::Playing) return;
+	// The unfielded reserves are part of the original levy and return too.
+	for (int I=0;I<Towns().Num();++I)
+	{
+		const int Returned=Battlefront.Levy[I]-Battlefront.Fallen[I];
+		if (Returned>0) City.Restore({I,I,Returned,0});
+	}
+	Battlefront.Stage=ERoundStage::Report;
+	Battlefront.Units.Reset();
+	Battlefront.Strikes.Reset();
+	if (Outcome==EPhase::Lost) State=EPhase::Lost;
 }
 
 int FBattlefront::RowFor(bool Allied) const
@@ -45,49 +124,42 @@ int FBattlefront::RowFor(bool Allied) const
 
 void FBattlefront::Reinforce(TConstArrayView<FCity> Cities)
 {
-	int Hostile=0,Walls=0;
-	for (const auto& C : Cities)
+	// Both armies draw from finite reserves. Rotate origins so a large city
+	// cannot occupy every place in the first ranks.
+	const bool Opening=FightSeconds==0;
+	for (int K=0;K<Rows;++K)
 	{
-		// Unclaimed cities have one contingent ready when liberated.
-		float& Ready=Credit[C.Family];
-		if (!C.Friendly) { ++Hostile; Ready=1; continue; }
-		Walls+=C.Fort;
-		Ready=FMath::Min(1.f,Ready+TickTime*C.RecruitRate(true));
-	}
-	// Round robin prevents a fast recruiting capital from monopolising a crowded gate.
-	const int First=NextCity;
-	for (int I=0;I<Cities.Num();++I)
-	{
-		const int Index=(First+I)%Cities.Num();
-		const auto& C=Cities[Index];
-		if (!C.Friendly || Credit[C.Family]<1) continue;
 		const int Row=RowFor(true);
 		if (Row==INDEX_NONE) break;
-		Units.Add(Recruit(C,Row,0));
-		Credit[C.Family]=0;
+		int Tried=0;
+		while (Tried<Cities.Num() && !Reserve[NextCity])
+		{
+			NextCity=(NextCity+1)%Cities.Num();
+			++Tried;
+		}
+		if (Tried==Cities.Num()) break;
+		Units.Add(Recruit(Cities[NextCity],Row,Opening ? Length/2-90-Row*36 : 0));
+		--Reserve[NextCity];
+		NextCity=(NextCity+1)%Cities.Num();
 		NextRow[1]=(Row+1)%Rows;
-		NextCity=(Index+1)%Cities.Num();
 	}
-	// Both camps start on the militia cadence. Capturing a hostile city slows
-	// future invaders while the first surge breaks an otherwise even opening.
-	const float EnemyPeriod=4.5f+.5f*(FCity::Families-1-Hostile);
-	EnemyCredit=FMath::Min(1.f,EnemyCredit+TickTime*(1.f/EnemyPeriod));
-	if (AssaultLeft>0)
-		AssaultCredit=FMath::Min(1.f,AssaultCredit+TickTime*.32f*FMath::Max(0,8-Walls)/8);
-	else AssaultCredit=0;
-	if (EnemyCredit<1 && AssaultCredit<1) return;
-	const int Row=RowFor(false);
-	if (Row==INDEX_NONE) return;
-	const bool Assault=AssaultCredit>=1;
-	Units.Add(Invader(Row,Length,Assault));
-	NextRow[0]=(Row+1)%Rows;
-	(Assault ? AssaultCredit : EnemyCredit)=0;
+	for (int K=0;K<Rows && EnemyReserve>0;++K)
+	{
+		const int Row=RowFor(false);
+		if (Row==INDEX_NONE) break;
+		Units.Add(Invader(Row,Opening ? Length/2+90+Row*36 : Length,Breakers>0));
+		if (Breakers>0) --Breakers;
+		--EnemyReserve;
+		NextRow[0]=(Row+1)%Rows;
+	}
+	SpawnDelay=1.4f;
 }
 
 EPhase FBattlefront::Tick(TConstArrayView<FCity> Cities)
 {
-	Reinforce(Cities);
-	AssaultLeft=FMath::Max(0.f,AssaultLeft-TickTime);
+	FightSeconds+=TickTime;
+	SpawnDelay-=TickTime;
+	if (SpawnDelay<=0) Reinforce(Cities);
 	for (auto& Hit : Strikes) Hit.Age+=TickTime;
 	Strikes.RemoveAll([](const auto& Hit){ return Hit.Age>.45f; });
 
@@ -135,7 +207,12 @@ EPhase FBattlefront::Tick(TConstArrayView<FCity> Cities)
 	{
 		auto& U=Units[I];
 		U.HP-=Orders[I].Damage;
-		if (U.HP<=0) { ++(U.Friendly() ? AlliedLosses : EnemyLosses); continue; }
+		if (U.HP<=0)
+		{
+			if (U.Friendly()) { ++AlliedLosses; ++Fallen[U.Origin]; }
+			else ++EnemyLosses;
+			continue;
+		}
 		if (Orders[I].Damage>0) U.Flash=.16f;
 		U.X=FMath::Clamp(U.X+Orders[I].Move,0.f,Length);
 		if (U.Friendly()) { HaveAllies=true; Left=FMath::Max(Left,U.X); }
@@ -143,6 +220,10 @@ EPhase FBattlefront::Tick(TConstArrayView<FCity> Cities)
 	}
 	Units.RemoveAll([](const auto& U){ return U.HP<=0; });
 	// Hold conquered ground across gaps. Only an advancing survivor can move the line.
+	bool Waiting=false;
+	for (int Count : Reserve) Waiting|=Count>0;
+	if (!HaveEnemies && !EnemyReserve) { Position=100; return EPhase::Won; }
+	if (!HaveAllies && !Waiting) { Position=0; return EPhase::Lost; }
 	if (HaveAllies && Left>=Length-Reach) { Position=100; return EPhase::Won; }
 	if (HaveEnemies && Right<=Reach) { Position=0; return EPhase::Lost; }
 	const double A=HaveAllies ? Left+Reach : 0;
@@ -158,7 +239,7 @@ EPhase FBattlefront::Step(float Seconds,TConstArrayView<FCity> Cities)
 	{
 		Pending-=.05;
 		const auto Result=Tick(Cities);
-		if (Result!=EPhase::Playing) return Result;
+		if (Result!=EPhase::Playing) { Pending=0; return Result; }
 	}
 	return EPhase::Playing;
 }

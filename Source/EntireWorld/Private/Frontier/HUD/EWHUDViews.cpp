@@ -19,19 +19,23 @@ FString RouteLabel(const FMatch& M,int32 From,int32 To)
 FFrontView ReadFront(const FMatch& Game)
 {
 	const auto& Front=Game.Front();
-	FFrontView V{Front.Units,Front.Strikes,float(Front.Position),Game.Time(),Front.AssaultLeft,
-		Game.UntilWave(),Game.Wave(),Game.Towns().Num()-Game.Owned(),Front.AlliedLosses,Front.EnemyLosses,Game.HasWatch(),0,0,{}};
+	FFrontView V{Front.Units,Front.Strikes,Front.Stage,float(Front.Position),Front.FightSeconds,Game.UntilWave(),
+		Game.Wave(),Game.Towns().Num()-Game.Owned(),Front.AlliedLosses,Front.EnemyLosses,Game.Incoming(),Front.EnemyReserve,
+		Game.HasWatch(),0,0,0,0,{}};
 	int Counts[FCity::Families]{};
 	for (const auto& U : Front.Units)
 	{
 		if (U.Friendly()) { ++Counts[U.Origin]; ++V.Allies; }
 		else ++V.Enemies;
 	}
-	for (const auto& C : Game.Towns())
+	for (int I=0;I<Game.Towns().Num();++I)
 	{
+		const auto& C=Game.Towns()[I];
 		if (!C.Friendly) continue;
-		const float Credit=Front.Credit[C.Family];
-		V.Sources.Add({C.Name,C.RecruitName(),C.Family,Counts[C.Family],Credit,(1-Credit)/C.RecruitRate(true)});
+		V.Available+=C.Guard;
+		V.Selected+=Front.Levy[I];
+		V.Sources.Add({C.Name,C.RecruitName(),C.Family,C.Population,I,C.Guard,Counts[C.Family],Front.Levy[I],
+			Front.Reserve[I],Front.Fallen[I],C.Recruits().Attack});
 	}
 	return V;
 }
@@ -41,6 +45,7 @@ FResourceBar ReadResources(const FSession& Session)
 	const auto Status = Session.Status();
 	const auto& M = Session.View();
 	FResourceBar View{M.Stock(),Status.income,Status.occupied,M.Towns().Num(),M.Speed(),M.Time(),M.Phase(),{},{}};
+	View.Waiting=!M.Managing() && M.Front().Stage!=ERoundStage::Fight;
 	for (int I=0; I<4; ++I)
 	{
 		View.Tokens[I]=M.Stock(I);
@@ -315,7 +320,7 @@ FManagement ReadManagement(const FMatch& M)
 
 FEnemyCityPanel ReadEnemy(const FMatch& M,int City)
 {
-	FEnemyCityPanel View{M.CounterDamage(City),M.Assembly(City),M.CaptureGold,M.FrontEnabled() ? 1.f/M.Towns()[City].RecruitRate(true) : 0.f,M.Legions(),{}};
+	FEnemyCityPanel View{M.CounterDamage(City),M.Assembly(City),M.CaptureGold,M.FrontEnabled(),M.Legions(),{}};
 	for (int I=0; I<M.Towns().Num(); ++I)
 	{
 		const auto& Home=M.Towns()[I];
