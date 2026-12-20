@@ -4,7 +4,7 @@
 
 namespace EW::Frontier
 {
-enum class ERules : uint8 { Legions, Roads };
+enum class ERules : uint8 { Legions, Roads, Battlefront };
 enum class EStage : uint8 { World, Formation, Live, Result };
 enum class EClash : uint8 { Field, Siege, Defense, Camp };
 

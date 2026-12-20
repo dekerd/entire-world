@@ -125,6 +125,7 @@ void AEWFrontierHUD::DrawHUD()
 	const auto& M=Session.View();
 	if (M.Encounter().Active())
 	{
+		bBattlefront=false;
 		if (InTown()) Deselect();
 		bMiniDrag=false;
 		CloseInteraction();
@@ -155,7 +156,14 @@ void AEWFrontierHUD::DrawHUD()
 	if (InDialog() && !ValidInteraction()) CloseInteraction();
 	const auto Wave=ReadForecast(Session);
 	const auto Resources=ReadResources(Session);
-	if (InTown())
+	if (bBattlefront)
+	{
+		MapHitCount=0;
+		Hint.Reset();
+		FrontPanel(ReadFront(M));
+		Banner(Resources);
+	}
+	else if (InTown())
 	{
 		MapHitCount=0;
 		Hint.Reset();
@@ -199,14 +207,15 @@ void AEWFrontierHUD::DrawHUD()
 			HeroCard(M.Leader(),true,M.Deputy()!=nullptr);
 			if (M.Deputy()) HeroCard(*M.Deputy(),false,true);
 			DrawSelection(Session);
-			if (M.Legions() && CityOpen())
+			if (M.Legions() && CityOpen() && !M.FrontEnabled())
 				Button(680,12,240,43,TEXT("상호작용    [G]"),
 					EOrder::Interact,SubjectId,TEXT("공성 준비"),true);
 		}
 	}
+	if (M.FrontEnabled() && !InDialog() && !UnitOpen()) FrontButton(ReadFront(M));
 	DrawUnitWindow(Session);
 	if (!Ended(Resources.Phase) && !bHelp) Forecast(Wave);
-	Overlay({Resources.Phase,Resources.Time,Resources.Occupied,Wave.Number,M.Revision(),M.Notice(),M.Error(),M.Legions(),M.SeedValue(),M.Generated()});
+	Overlay({Resources.Phase,Resources.Time,Resources.Occupied,Wave.Number,M.Revision(),M.Notice(),M.Error(),M.Legions(),M.SeedValue(),M.Generated(),M.FrontEnabled()});
 	DrawPointer(PointerAt(Mouse,M));
 #if !UE_BUILD_SHIPPING
 	RunInputChecks();

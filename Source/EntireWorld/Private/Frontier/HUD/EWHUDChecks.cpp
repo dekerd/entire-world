@@ -16,6 +16,45 @@ using namespace EW::Frontier;
 void AEWFrontierHUD::RunInputChecks()
 {
 	using namespace EW::Frontier::HUD;
+	if (FParse::Param(FCommandLine::Get(),TEXT("EWFrontOrders")))
+	{
+		const auto& M=Board->Session.View();
+		static int Stage=0;
+		if (Stage==0 && GetWorld()->GetTimeSeconds()>1)
+		{
+			ensure(M.FrontEnabled() && !FrontOpen() && M.Front().Position==50);
+			FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("FrontExplore.png"),false,false);
+			++Stage;
+		}
+		else if (Stage==1)
+		{
+			Command(EKeys::LeftMouseButton,FVector2D(770,31));
+			ensure(FrontOpen() && M.Phase()==EPhase::Ready);
+			Command(EKeys::SpaceBar);
+			Board->Session.Advance(M.UntilWave()+.2f);
+			++Stage;
+		}
+		else if (Stage==2)
+		{
+			ensure(FrontOpen() && M.Front().AssaultLeft>0 && M.Front().Position<50);
+			FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("FrontAssault.png"),false,false);
+			++Stage;
+		}
+		else if (Stage==3)
+		{
+			const auto Goal=M.Leader().Goal;
+			Command(EKeys::RightMouseButton,FVector2D(800,500));
+			Command(EKeys::V);
+			ensure(!FrontOpen() && M.Leader().Goal==Goal);
+			Command(EKeys::V);
+			Command(EKeys::H);
+			ExecuteOrder(EOrder::Restart,-1,{});
+			ensure(!FrontOpen() && M.Front().Position==50 && M.Time()==0);
+			UE_LOG(LogTemp,Display,TEXT("Battlefront switches, assault, map isolation and restart verified"));
+			++Stage;
+		}
+		return;
+	}
 	if (FParse::Param(FCommandLine::Get(),TEXT("EWLevelOrders")))
 	{
 		const auto& M=Board->Session.View();
@@ -528,6 +567,11 @@ void AEWFrontierHUD::RunInputChecks()
 		else if (Step==21)
 		{
 			ensure(InTown() && Interaction->City==1 && M.Chosen()==1 && PlayingTown==1);
+			if (M.FrontEnabled())
+			{
+				ensure(M.Front().Power(M.Towns()).Delta()>0 && M.Owned()==2);
+				UE_LOG(LogTemp,Display,TEXT("Captured city reverses frontline pressure verified"));
+			}
 			ensure(UnitHits.Num()==1 && UnitHits[0].Target.Index==1);
 			ensure(Hits.ContainsByPredicate([](const FHit& Hit){return Hit.Action==EOrder::HeroStack && Hit.Index==0;}));
 			FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("LegionMoonwell.png"),false,false);
@@ -601,6 +645,21 @@ void AEWFrontierHUD::RunInputChecks()
 		{
 			ensure(!InDialog() && !Troops && M.Leader().Id==0);
 			UE_LOG(LogTemp,Display,TEXT("Siege roster, live battle, independent hero-city pairs and stale order cancellation verified"));
+			Step=-1;
+			if (M.FrontEnabled())
+			{
+				Command(EKeys::V);
+				const double Before=M.Front().Position;
+				Board->Session.Advance(1.f);
+				ensure(FrontOpen() && M.Front().Position>Before);
+				Step=23;
+			}
+		}
+		else if (Step==23)
+		{
+			ensure(FrontOpen() && ReadFront(M).Sources.Num()==2);
+			FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("FrontAfterSiege.png"),false,false);
+			UE_LOG(LogTemp,Display,TEXT("Front advances with two supporting cities verified"));
 			Step=-1;
 		}
 		return;

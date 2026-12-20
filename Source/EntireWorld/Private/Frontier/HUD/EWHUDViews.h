@@ -5,6 +5,17 @@
 namespace EW::Frontier::HUD
 {
 // One game-thread draw. Borrow immutable entities and fog only until DrawHUD returns.
+struct FFrontView
+{
+	struct FSource { int Family, Tier, Power; FString City, Unit; };
+	FFrontPower Power;
+	float Position, Time, Surge, Next;
+	int Wave, HostileCities;
+	bool Watch;
+	TArray<FSource,TInlineAllocator<FCity::Families>> Sources;
+};
+FFrontView ReadFront(const FMatch& Game);
+
 struct FResourceBar
 {
 	int Gold, Income, Occupied, Total, Speed;
@@ -133,7 +144,7 @@ struct FManagement
 {
 	const FCity& Town;
 	int Counter, Gold, PopulationLimit, WallLimit, GrowCost, WallCost, WatchCost, SchoolCost;
-	bool HasWatch, Legion;
+	bool HasWatch, Legion, Front;
 	struct FDoctrine { FString Name, Resource; bool Enabled; };
 	FDoctrine Schools[4];
 };
@@ -141,7 +152,7 @@ struct FManagement
 struct FEnemyCityPanel
 {
 	struct FOrigin { int Id; FString Name; int Guard; };
-	int Counter, Assembly, CaptureGold;
+	int Counter, Assembly, CaptureGold, FrontSupport;
 	bool Legion;
 	TArray<FOrigin,TInlineAllocator<6>> Origins;
 };
@@ -154,7 +165,7 @@ struct FOverlay
 	FString Notice;
 	bool Error, Legion;
 	int32 Seed;
-	bool Generated;
+	bool Generated, Front;
 };
 
 FString RouteLabel(const FMatch& M,int32 From,int32 To);

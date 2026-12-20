@@ -7,6 +7,7 @@ pub fn campaign() -> Blueprint {
             TroopCount: Int(1,2147483647);
             Doctrine: Int(0,3);
             Pace: Int(0,2);
+            FrontPosition: Real(0.0,100.0);
             Coordinate: Real(-1.0e15,1.0e15);
             Seconds: Real(0.0,3.403e38);
         }
@@ -48,7 +49,8 @@ pub fn campaign() -> Blueprint {
             Raid { route:Edge, troops:I32, kind:I32 }
             Line { route:Edge, delay:Seconds, interval:Seconds, remaining:I32, wave:I32, kind:I32 }
             InvasionState { lines:List(Line,42), raids:List(Raid,21), scouted:List(CityIndex,7), disrupted:I32, watch:Bool, dirty:Bool }
-            SessionState { phase:I32, selected:CityIndex, speed:Pace, time:Seconds, incomeTime:Seconds, seed:I32 }
+            FrontLine { position:FrontPosition, assaultLeft:Seconds }
+            SessionState { front:FrontLine, phase:I32, selected:CityIndex, speed:Pace, time:Seconds, incomeTime:Seconds, seed:I32 }
             RepeatResult { accepted:Bool, release:Batch }
             CampaignState { occupied:I32, selected:CityIndex, attack:I32, income:I32, time:Seconds, garrison:I32, batch:I32, watch:Bool }
         }
@@ -157,6 +159,9 @@ pub fn campaign() -> Blueprint {
                 Status => Observe;
                 SpeedToggle => SetPace;
                 Restart => RestartMatch;
+            }
+            Battlefront {
+                Pressure => Observe;
             }
             WaveForecast {
                 Forecast => ReadWave;

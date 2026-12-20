@@ -10,6 +10,7 @@
 namespace EW::Frontier::HUD
 {
 	struct FResourceBar;
+	struct FFrontView;
 	struct FWaveForecast;
 	struct FWorldMap;
 	struct FMinimap;
@@ -127,6 +128,7 @@ public:
 	static constexpr float CityLeft = 310.f;
 	bool CityOpen() const { return bPanel && (Subject==ESubject::City || Subject==ESubject::EnemyCity); }
 	bool SelectionOpen() const { return bPanel && !InDialog() && !UnitOpen(); }
+	bool FrontOpen() const { return bBattlefront; }
 	bool InDialog() const { return InTown() || Interaction.IsSet(); }
 	bool InTown() const { return TownId!=INDEX_NONE; }
 	bool UnitOpen() const { return Inspecting.IsSet(); }
@@ -266,6 +268,9 @@ private:
 	bool Hit(float X,float Y,float W,float H,EW::Frontier::EOrder Action,int32 Index,FString Tooltip);
 	void Button(float X,float Y,float W,float H,FString Text,EW::Frontier::EOrder Action,int32 Index,FString Tooltip,bool Active=false,bool Enabled=true);
 	void Map(const EW::Frontier::HUD::FWorldMap& World);
+	bool bBattlefront=false;
+	void FrontPanel(const EW::Frontier::HUD::FFrontView& View);
+	void FrontButton(const EW::Frontier::HUD::FFrontView& View);
 	void Banner(const EW::Frontier::HUD::FResourceBar& View);
 	void DrawSelection(const EW::Frontier::FSession& Session);
 	void Overlay(const EW::Frontier::HUD::FOverlay& View);

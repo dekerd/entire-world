@@ -145,6 +145,7 @@ bool FMatch::SpendGold(int32 Amount,int32 School)
 void FMatch::Step(float Seconds)
 {
 	Elapsed += Seconds;
+	if (FrontEnabled()) State=Battlefront.Step(Seconds,Battlefront.Power(Towns()));
 	if (Production::Advance(IncomeTime,Seconds,5)>0) Run->AddResource(EEWResourceType::Gold,Income());
 }
 }

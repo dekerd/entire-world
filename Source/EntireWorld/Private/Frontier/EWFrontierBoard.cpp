@@ -179,7 +179,8 @@ void AEWFrontierBoard::BeginPlay()
 {
 	Super::BeginPlay();
 	using namespace EW::Frontier;
-	const auto Mode=FParse::Param(FCommandLine::Get(),TEXT("EWRoads")) ? ERules::Roads : ERules::Legions;
+	const auto Mode=FParse::Param(FCommandLine::Get(),TEXT("EWRoads")) ? ERules::Roads :
+		FParse::Param(FCommandLine::Get(),TEXT("EWLegions")) ? ERules::Legions : ERules::Battlefront;
 	const auto Layout=FParse::Param(FCommandLine::Get(),TEXT("EWFixedMap")) ? ELevelSource::Authored : ELevelSource::Generated;
 	if (!ensure(Session.Start(GetGameInstance()->GetSubsystem<UEWRunStateSubsystem>(),Places,Sites,NextSeed(),{},Mode,Layout)))
 	{
@@ -340,7 +341,7 @@ void AEWFrontierController::BeginPlay()
 void AEWFrontierController::SetupInputComponent()
 {
 	Super::SetupInputComponent();
-	for (auto K : {EKeys::LeftMouseButton,EKeys::RightMouseButton,EKeys::SpaceBar,EKeys::Escape,EKeys::G,EKeys::Q,EKeys::W,EKeys::B,EKeys::E,EKeys::R,
+	for (auto K : {EKeys::LeftMouseButton,EKeys::RightMouseButton,EKeys::SpaceBar,EKeys::Escape,EKeys::V,EKeys::G,EKeys::Q,EKeys::W,EKeys::B,EKeys::E,EKeys::R,
 		EKeys::MouseScrollUp,EKeys::MouseScrollDown,EKeys::One,EKeys::Two,EKeys::Three,EKeys::Four,EKeys::H,EKeys::Enter,EKeys::Tab})
 		InputComponent->BindKey(K,IE_Pressed,this,&AEWFrontierController::Command);
 	InputComponent->BindKey(EKeys::LeftMouseButton,IE_Released,this,&AEWFrontierController::ReleasePrimary);
@@ -377,7 +378,7 @@ void AEWFrontierController::PlayerTick(float DeltaSeconds)
 	auto* Camera = Cast<ACameraActor>(GetViewTarget());
 	if (Size.Y<=0 || !PlayerCameraManager || !Camera || !Board.IsValid()) return;
 	const auto& M = Board->Session.View();
-	if (M.Encounter().Active())
+	if (M.Encounter().Active() || (Hud && Hud->FrontOpen()))
 	{
 		bDragging=false;
 		if (Hud) Hud->CancelMapPress();

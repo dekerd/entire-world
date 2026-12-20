@@ -86,7 +86,7 @@ public:
 	{
 		if (!Active() || Match.Phase()!=EPhase::Playing) return Result(false);
 		Match.Step(float(Input.delta.value()));
-		return Result(true);
+		return Result(Match.Phase()==EPhase::Playing);
 	}
 
 	OrderResult ChangeSpeed(const SpeedChoice& Input) override

@@ -16,7 +16,8 @@ void AEWFrontierHUD::EnemyPanel(float X,float W,int City,const FCity& C,const FE
 		const float L=950;
 		Section(L,265,729,TEXT("도시 방어"));
 		Stat(L,265,768,11,TEXT("성벽 등급"),Num(C.Fort));
-		Stat(L,265,810,12,TEXT("적군 집결"),Gathered<0 ? TEXT("미확인") : Num(Gathered)+TEXT("명"));
+		if (View.FrontSupport) Stat(L,265,810,12,TEXT("점령 시 전장 지원"),TEXT("+")+Num(View.FrontSupport));
+		else Stat(L,265,810,12,TEXT("적군 집결"),Gathered<0 ? TEXT("미확인") : Num(Gathered)+TEXT("명"));
 		Stat(L,265,852,14,TEXT("수비대 총 체력"),Num(C.Recruits().Health*C.Guard));
 		const float R=1244;
 		Section(R,268,729,TEXT("점령 보상"));

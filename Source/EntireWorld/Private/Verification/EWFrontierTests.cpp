@@ -73,6 +73,31 @@ bool FEWFrontierTest::RunTest(const FString& Parameters)
 			*FString::Join(Writes,TEXT(",")), *Results, *Before,*After);
 		return Applied;
 	};
+	if (!TestTrue(TEXT("Battlefront starts"),Session.Start(Run,Board->Places,Board->Sites,42,{},ERules::Battlefront))) return false;
+	TestTrue(TEXT("Both maps share one ready clock"),M.FrontEnabled() && M.Front().Position==50 && M.Legions());
+	Session.Advance(10);
+	TestTrue(TEXT("No drift before orders"),M.Front().Position==50);
+	Session.Submit(EOrder::Pace,1);
+	Session.Advance(5);
+	TestTrue(TEXT("Isolated capital falls back"),M.Front().Position<49 && M.Front().Position>48);
+	Session.Submit(EOrder::Pace,0);
+	const double Held=M.Front().Position;
+	Session.Advance(8);
+	TestTrue(TEXT("Pause stops both maps"),M.Front().Position==Held && FMath::IsNearlyEqual(M.Time(),5.f,.001f));
+	Session.Submit(EOrder::Pace,1);
+	Session.Advance(M.UntilWave()+.1f);
+	TestTrue(TEXT("Assault enters front instead of spawning map columns"),M.Wave()==2 && M.Front().AssaultLeft>9 &&
+		M.Front().Power(M.Towns()).Assault==8 && M.Marches().IsEmpty());
+	Session.Advance(11);
+	TestTrue(TEXT("Assault subsides"),M.Front().AssaultLeft==0 && M.Front().Power(M.Towns()).Assault==0);
+	Session.Advance(180);
+	TestTrue(TEXT("Front collapses without expansion"),M.Front().Position==0 && M.Phase()==EPhase::Lost);
+	TestTrue(TEXT("Restart resets the front"),Session.Restart(42) && M.Front().Position==50 && M.Phase()==EPhase::Ready);
+	auto Liberated=M.Towns();
+	for (auto& C : Liberated) C.Friendly=true;
+	FBattlefront Push;
+	const auto Power=Push.Power(Liberated);
+	TestTrue(TEXT("Liberated cities can break the line"),Power.Delta()>0 && Push.Step(60,Power)==EPhase::Won && Push.Position==100);
 	// Procedural maps pass through the same session and restart actions as play.
 	if (!TestTrue(TEXT("Seeded campaign"),Session.Start(Run,Board->Places,Board->Sites,310,{},ERules::Legions,ELevelSource::Generated))) return false;
 	auto Snapshot=[&] {

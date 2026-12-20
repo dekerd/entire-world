@@ -14,7 +14,7 @@ namespace EW::Frontier
 {
 enum class ELevelSource : uint8 { Authored, Generated };
 enum class EPhase : uint8 { Ready, Playing, Paused, Won, Lost };
-enum class EOrder : uint8 { Pick, Target, Adjust, Dispatch, Hold, Resume, Grow, Wall, Train, School, Travel, Pace, Restart, Help, Close, InspectHero, InspectColumn, InspectEnemy, PrepareFrom, Repeat, StopRepeat, Manage, Watch, Lead, CityStack, Regroup, Arrange, Engage, Magic, Tempo, ContinueWorld, Aim, HeroStack, Panorama, Interact, Visit, Assign, TownAudio, UpgradeUnit };
+enum class EOrder : uint8 { Pick, Target, Adjust, Dispatch, Hold, Resume, Grow, Wall, Train, School, Travel, Pace, Restart, Help, Close, InspectHero, InspectColumn, InspectEnemy, PrepareFrom, Repeat, StopRepeat, Manage, Watch, Lead, CityStack, Regroup, Arrange, Engage, Magic, Tempo, ContinueWorld, Aim, HeroStack, Panorama, Interact, Visit, Assign, TownAudio, UpgradeUnit, SwitchMap };
 
 inline constexpr int SoldierHP = 10;
 inline constexpr float StrikePeriod = 1.f;
@@ -286,6 +286,21 @@ public:
 	int32 Assembly(int32 City) const;
 };
 
+struct FFrontPower
+{
+	int Allies=6, Enemies=8, Assault=0;
+	int Delta() const { return Allies-Enemies; }
+};
+
+struct FBattlefront
+{
+	double Position=50.;
+	float AssaultLeft=0;
+	static int Support(const FCity& City);
+	FFrontPower Power(TConstArrayView<FCity> Cities) const;
+	EPhase Step(float Seconds,const FFrontPower& Forces);
+};
+
 class ENTIREWORLD_API FMatch
 {
 	friend class FCampaignEngine;
@@ -323,7 +338,9 @@ public:
 	const FEncounter& Encounter() const { return Battle.Encounter(); }
 	int32 SeedValue() const { return LevelSeed; }
 	bool Generated() const { return Procedural; }
-	bool Legions() const { return Mode==ERules::Legions; }
+	bool Legions() const { return Mode!=ERules::Roads; }
+	bool FrontEnabled() const { return Mode==ERules::Battlefront; }
+	const FBattlefront& Front() const { return Battlefront; }
 	EPhase Phase() const { return State; }
 	int32 Chosen() const { return Selected; }
 	int32 Speed() const { return Rate; }
@@ -365,6 +382,7 @@ private:
 	FBattleState Battle;
 	FHeroState Champion;
 	ERules Mode=ERules::Legions;
+	FBattlefront Battlefront;
 	int32 LevelSeed=0;
 	bool Procedural=false;
 	FTerritoryState Land;

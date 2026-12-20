@@ -38,7 +38,7 @@ void AEWFrontierHUD::ManagePanel(float X,float W,const FManagement& View)
 		Icon(10+I,L+21,Y+(View.Legion ? 25 : 22),24);
 	}
 	Button(L,View.Legion ? 816 : 823,Span,View.Legion ? 50 : 44,View.HasWatch ? TEXT("정찰망 가동 중") : TEXT("정찰망  ")+Num(View.WatchCost)+TEXT(" G"),
-		EOrder::Watch,-1,TEXT("미니맵에 침공군 인원과 진군 경로 표시"),false,!View.HasWatch && View.Gold>=View.WatchCost);
+		EOrder::Watch,-1,View.Front ? TEXT("전장에서 다음 적 공세까지 남은 시간 표시") : TEXT("미니맵에 침공군 인원과 진군 경로 표시"),false,!View.HasWatch && View.Gold>=View.WatchCost);
 
 	X=View.Legion ? 1295 : X+615;
 	W=View.Legion ? 265 : W-615;

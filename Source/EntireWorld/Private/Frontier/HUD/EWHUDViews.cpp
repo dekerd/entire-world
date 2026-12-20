@@ -16,6 +16,17 @@ FString RouteLabel(const FMatch& M,int32 From,int32 To)
 	return Directions[(Sector+8)%8];
 }
 
+FFrontView ReadFront(const FMatch& Game)
+{
+	const auto& Front=Game.Front();
+	FFrontView V{Front.Power(Game.Towns()),float(Front.Position),Game.Time(),Front.AssaultLeft,
+		Game.UntilWave(),Game.Wave(),Game.Towns().Num()-Game.Owned(),Game.HasWatch(),{}};
+	for (const auto& City : Game.Towns())
+		if (City.Friendly)
+			V.Sources.Add({City.Family,City.Population,FBattlefront::Support(City),City.Name,City.RecruitName()});
+	return V;
+}
+
 FResourceBar ReadResources(const FSession& Session)
 {
 	const auto Status = Session.Status();
@@ -287,7 +298,7 @@ FManagement ReadManagement(const FMatch& M)
 	const int Id=M.Chosen();
 	const auto& C=M.Towns()[Id];
 	FManagement View{C,M.CounterDamage(Id),M.Stock(),M.MaxPop,M.MaxWall,M.Price(EOrder::Grow),M.Price(EOrder::Wall),
-		M.Price(EOrder::Watch),M.Price(EOrder::School),M.HasWatch(),M.Legions(),{}};
+		M.Price(EOrder::Watch),M.Price(EOrder::School),M.HasWatch(),M.Legions(),M.FrontEnabled(),{}};
 	for (int I=0; I<4; ++I)
 		View.Schools[I]={M.SchoolName(I),M.ResourceName(I),C.School<0 && M.Stock(I)>0 && View.Gold>=View.SchoolCost};
 	return View;
@@ -295,7 +306,7 @@ FManagement ReadManagement(const FMatch& M)
 
 FEnemyCityPanel ReadEnemy(const FMatch& M,int City)
 {
-	FEnemyCityPanel View{M.CounterDamage(City),M.Assembly(City),M.CaptureGold,M.Legions(),{}};
+	FEnemyCityPanel View{M.CounterDamage(City),M.Assembly(City),M.CaptureGold,M.FrontEnabled() ? FBattlefront::Support(M.Towns()[City]) : 0,M.Legions(),{}};
 	for (int I=0; I<M.Towns().Num(); ++I)
 	{
 		const auto& Home=M.Towns()[I];

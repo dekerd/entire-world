@@ -10,6 +10,7 @@ void FInvasionState::PlanWave(FMatch& Game)
 	Scouted.Reset();
 	Raids.Reset();
 	Game.Run->SetWaveTimeRemaining(Game.Random.FRandRange(28.f,40.f));
+	if (Game.FrontEnabled()) return;
 	RebuildWave(Game);
 }
 
@@ -106,7 +107,16 @@ void FInvasionState::Invade(FMatch& Game)
 // EW: DP-MARCH
 void FInvasionState::Reinforce(FMatch& Game,float Seconds)
 {
-	if (Game.Run->ConsumeWaveTime(Seconds)) Invade(Game);
+	if (Game.Run->ConsumeWaveTime(Seconds))
+	{
+		if (Game.FrontEnabled())
+		{
+			Game.Battlefront.AssaultLeft=10;
+			Game.Run->AdvanceWaveIndex();
+			PlanWave(Game);
+		}
+		else Invade(Game);
+	}
 	if (Game.Legions()) return;
 	for (auto& Line : EnemyLines)
 	{
@@ -125,7 +135,7 @@ void FInvasionState::Reinforce(FMatch& Game,float Seconds)
 // EW: DP-FRONTIERINTEL
 void FInvasionState::ScoutWave(FMatch& Game)
 {
-	if (Game.Phase()!=EPhase::Playing) return;
+	if (Game.FrontEnabled() || Game.Phase()!=EPhase::Playing) return;
 	if (bFrontsChanged) RebuildWave(Game);
 	const auto& Hero=Game.Leader();
 	const auto& Cities=Game.Towns();

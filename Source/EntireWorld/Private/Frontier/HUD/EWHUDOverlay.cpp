@@ -15,7 +15,9 @@ void AEWFrontierHUD::Overlay(const FOverlay& M)
 		Rect(0,0,1600,900,Ink(0x061017,.67f));
 		Sheet(498,274,604,302,M.Phase==EPhase::Won ? Gold : Enemy);
 		Gem(800,318,17,Gold);
-		Label(800,375,M.Phase==EPhase::Won ? TEXT("대륙 통일") : TEXT("브랜포드 함락"),38,Paper,1);
+		const FString End=M.Front ? (M.Phase==EPhase::Won ? TEXT("전선 돌파") : TEXT("전선 붕괴")) :
+			(M.Phase==EPhase::Won ? TEXT("대륙 통일") : TEXT("브랜포드 함락"));
+		Label(800,375,End,38,Paper,1);
 		Label(800,436,Clock(M.Time)+TEXT("    /    점령 ")+Num(M.Owned)+TEXT("개    /    침공 ")+Num(M.Wave-1)+TEXT("회"),19,Gold,1);
 		Button(653,486,294,52,TEXT("새 판 시작     [Enter]"),EOrder::Restart,-1,TEXT(""),true);
 		return;
@@ -47,6 +49,13 @@ void AEWFrontierHUD::Overlay(const FOverlay& M)
 			Tips[4]=TEXT("아군을 선택해 진형을 바꾸고 Enter로 시작합니다. 전투가 끝날 때까지 월드는 멈춥니다.");
 			Tips[5]=TEXT("Q 화염구  /  W 가속  /  E 보호막  /  R 운석     전장 클릭으로 시전, 우클릭으로 취소");
 			Tips[6]=TEXT("조준 중에도 전투가 진행됩니다. 영웅이 쓰러지면 살아남은 병사들만 계속 싸웁니다.");
+		}
+		if (M.Front)
+		{
+			Tips[0]=TEXT("V로 탐험맵과 전장을 오갑니다. 전선을 100%까지 밀면 승리하고 0%가 되면 패배합니다.");
+			Tips[3]=TEXT("도시를 점령하면 전장에 지원군이 합류합니다. 주둔군은 줄지 않습니다.");
+			Tips[6]=TEXT("인구와 유닛 강화는 지원을 늘리고 성벽은 적 공세를 줄입니다. 전투 중 전선은 멈춥니다.");
+			Tips[7]=TEXT("우클릭 이동    /    WASD 시점 이동    /    Space 일시정지    /    Tab 배속");
 		}
 		for (int I=0; I<8; ++I) Label(437,275+I*43,Tips[I],17,I==0 ? Ally : Paper);
 		Button(499,635,266,47,M.Generated ? TEXT("새 지도 시작") : TEXT("처음부터 다시 시작"),EOrder::Restart,-1,TEXT(""));

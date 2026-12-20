@@ -11,7 +11,7 @@ bool AEWFrontierHUD::BeginMapPress(FVector2D Pixel)
 	using namespace EW::Frontier::HUD;
 	if (!Board.IsValid() || bHelp || Board->Session.View().Encounter().Active() || Ended(Board->Session.View().Phase())) return false;
 	const FVector2D P=(Pixel-FVector2D(Left,Top))/Scale;
-	if (UnitOpen()) return false;
+	if (UnitOpen() || bBattlefront) return false;
 	if (InDialog()) return ValidInteraction() && Interaction && Interaction->Friendly && BeginTroopPress(P);
 	if (P.X<0 || P.X>1600 || P.Y<0 || P.Y>900 || MiniBounds.IsInsideOrOn(P) ||
 		Chrome.ContainsByPredicate([&](const FBox2D& Bounds){return Bounds.IsInsideOrOn(P);})) return false;
@@ -120,7 +120,7 @@ AEWFrontierHUD::EPointer AEWFrontierHUD::PointerAt(FVector2D P,const FMatch& M) 
 		if (I>=0 && Hits[I].Action==EOrder::Engage) return EPointer::Attack;
 		return I>=0 ? EPointer::Button : EPointer::Default;
 	}
-	if (bHelp || Ended(M.Phase())) return I>=0 ? EPointer::Button : EPointer::Default;
+	if (bHelp || bBattlefront || Ended(M.Phase())) return I>=0 ? EPointer::Button : EPointer::Default;
 	if (InDialog())
 	{
 		if (!ValidInteraction()) return EPointer::Default;
@@ -276,6 +276,15 @@ void AEWFrontierHUD::Command(FKey Key, TOptional<FVector2D> Pointer)
 		return;
 	}
 	if (InDialog()) { InteractionCommand(Key,Pointer); return; }
+	if (!bHelp && !Ended(M.Phase()) && M.FrontEnabled())
+	{
+		if (Key==EKeys::V || (bBattlefront && Key==EKeys::Escape))
+		{
+			ExecuteOrder(EOrder::SwitchMap,-1,{});
+			return;
+		}
+		if (bBattlefront && Key!=EKeys::LeftMouseButton && Key!=EKeys::H && Key!=EKeys::SpaceBar && Key!=EKeys::Tab) return;
+	}
 	WorldCommand(Key,Pointer);
 }
 
@@ -301,7 +310,7 @@ void AEWFrontierHUD::WorldCommand(FKey Key,TOptional<FVector2D> Pointer)
 		}
 		else if (!PlayerOwner->GetMousePosition(X,Y)) return;
 		FVector2D P((X-Left)/Scale,(Y-Top)/Scale);
-		if (!bHelp && !Ended(M.Phase()) && MiniBounds.IsInsideOrOn(P))
+		if (!bBattlefront && !bHelp && !Ended(M.Phase()) && MiniBounds.IsInsideOrOn(P))
 		{
 			if (Key==EKeys::LeftMouseButton)
 			{
@@ -405,6 +414,7 @@ void AEWFrontierHUD::ExecuteOrder(EOrder Action,int32 Index,FVector2D Point)
 	if (Action == EOrder::Restart && (Ended(M.Phase()) || bHelp))
 	{
 		bHelp = false;
+		bBattlefront=false;
 		Board->Restart();
 		FogRevision = 0;
 		Deselect();
@@ -412,6 +422,17 @@ void AEWFrontierHUD::ExecuteOrder(EOrder Action,int32 Index,FVector2D Point)
 		return;
 	}
 	if (bHelp || Ended(M.Phase())) return;
+	if (Action==EOrder::SwitchMap && M.FrontEnabled() && !InDialog() && !UnitOpen())
+	{
+		CancelMapPress();
+		bMiniDrag=false;
+		Deselect();
+		bBattlefront=!bBattlefront;
+		Hits.Reset();
+		UnitHits.Reset();
+		MapHitCount=0;
+		return;
+	}
 	if (Action==EOrder::Pick && M.Legions())
 	{
 		OpenTown(Index);

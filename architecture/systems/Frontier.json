@@ -18,6 +18,50 @@
   ],
   "decisions": [
     {
+      "fr": "FR-BATTLEFRONT",
+      "parent": "FR-RUN",
+      "requirement": "탐험맵에서 점령한 도시로 주 전장을 지원하며 전선을 끝까지 민다",
+      "dp": "DP-BATTLEFRONT",
+      "choice": "캠페인이 월드 시간에 따라 전선 위치를 갱신한다. 도시 소유권과 성장에 따른 지원, 외부신의 공세와 성벽의 방어를 합산한다. 탐험과 전장 화면은 같은 전력과 위치를 읽고 화면 전환은 월드 상태를 변경하지 않는다.",
+      "related": [
+        "DP-FRONTIER",
+        "DP-HUD-RESOURCES",
+        "DP-MARCH"
+      ],
+      "contract": {
+        "when": "탐험맵에서 도시를 점령하고 전장으로 전환한다",
+        "failure": "전투나 일시정지 중에는 전선 이동이 멈춘다. 전선이 0%에 도달하면 패배하고 100%가 되면 승리한다.",
+        "automated": true
+      },
+      "tests": [
+        "EntireWorld.Map.Frontier"
+      ],
+      "implementation": [
+        "EntireWorld/Private/Frontier/EWBattlefront.cpp"
+      ]
+    },
+    {
+      "fr": "FR-HUD-BATTLEFRONT",
+      "parent": "FR-COMMAND",
+      "requirement": "탐험 중에도 전선 위치를 확인하고 전장에서 각 도시의 기여도를 비교한다",
+      "dp": "DP-HUD-BATTLEFRONT",
+      "choice": "전선 바와 전장 화면은 같은 전선 위치, 전력과 도시 지원 내역을 표시한다. 화면 전환은 HUD만 처리한다.",
+      "related": ["DP-BATTLEFRONT", "DP-HUD-RESOURCES"],
+      "contract": {
+        "when": "전선 바를 누르거나 V로 화면을 전환한다",
+        "failure": "전장에서 지도 이동 명령을 내릴 수 없다"
+      },
+      "screen": {
+        "name": "Battlefront",
+        "model": "FFrontView"
+      },
+      "actions": ["Frontier.Observe"],
+      "implementation": [
+        "EntireWorld/Private/Frontier/HUD/EWBattlefrontPanel.cpp#AEWFrontierHUD::FrontPanel",
+        "EntireWorld/Private/Frontier/HUD/EWBattlefrontPanel.cpp#AEWFrontierHUD::FrontButton"
+      ]
+    },
+    {
       "fr": "FR-RANDOMMAP",
       "parent": "FR-EXPLORE",
       "requirement": "매 판 다른 지도에서 핵심 자원을 탐험한다",
