@@ -8,11 +8,12 @@ Frontier HUD
 ├─ WaveForecast      출발한 침공군의 일회성 경보
 ├─ WorldMap          시야, 도시, 영웅, 이동 병력과 전투
 ├─ Minimap           발견한 지형, 전선과 카메라 위치
-├─ CityPanel         아군 도시 전경, 주둔군, 고유 병종과 모집 진행률
+├─ CityPanel         아군 도시 전경, 주둔군, 고유 유닛과 모집 진행률
 │  ├─ Deployment     도로 실험 모드의 수동·반복 출정
 │  └─ Management     인구, 성벽, 정찰망과 사상
-├─ EnemyCityPanel    적 방어, 점령 보상과 해금 병종
+├─ EnemyCityPanel    적 방어, 점령 보상과 해금 유닛
 ├─ HeroCity          병력 교환, 영웅 호출과 공성 출발
+├─ UnitDetails       유닛 등급 비교와 골드 강화
 ├─ HeroPanel         영웅 선택과 스택 분할·합병
 ├─ BattlePanel       진형, 실시간 전투, 주문과 결과 확인
 └─ ArmyPanel         부대 상세 정보와 진군 정지·재개
@@ -41,7 +42,7 @@ General Architecture는 사용자 명령과 자원 요약, 침공 정보, 미니
 
 독립 창 `UnitDetails`는 주둔군, 편성 슬롯, 진군 중인 침공군과 전장 유닛을 구분한다. `ReadUnit`은 현재 대상의 식별자에서 표시 값을 읽는다. 창이 열려 있는 동안 배경으로 명령을 전달하지 않는다. 전투가 시작되거나 대상이 사라지면 창을 닫는다.
 
-`UpgradeUnit`은 출신 도시 식별자를 인수로 받는다. 선택된 도시와 영웅은 유지한다. `FCityState::ImproveUnit`이 소유권과 한도, 골드 지불을 확인한 뒤 병종 강화 단계를 올린다. 편성 때 기록한 병력 등급과 사상, 지도력 비용은 유지한다. 적 수비대에는 플레이어의 강화가 적용되지 않는다.
+`UpgradeUnit`은 출신 도시 식별자를 인수로 받는다. 선택된 도시와 영웅은 유지한다. `FCityState::ImproveUnit`이 소유권과 한도, 골드 지불을 확인한 뒤 유닛 강화 단계를 올린다. 편성 때 기록한 병력 등급과 사상, 지도력 비용은 유지한다. 적 수비대에는 플레이어의 강화가 적용되지 않는다.
 
 ## 지도 화면
 
@@ -49,13 +50,15 @@ General Architecture는 사용자 명령과 자원 요약, 침공 정보, 미니
 
 ### 그림과 화면 데이터
 
-비공개 자산 이력의 `Content/Levels/FrontierArt/HUDArt/T_FrontierAtlas`는 4×4 배열이다. 왼쪽 위부터 영웅 두 명과 침공자, 파수꾼이 0~3번, 도시 번호 순서의 일곱 병종이 4~10번, 성문이 11번, Q·W·E·R 주문이 12~15번이다. `ReadBattle`이 전투 참가자 순서대로 그림 번호를 정한다. 영웅의 부대는 편성 칸의 출신 도시를, 수비대는 전투 중인 도시를 기준으로 삼는다.
+[게임 용어집](../glossary.md)의 유닛 등급과 강화는 별개다. 도시의 인구 단계가 주둔군의 등급을 정한다. 영웅에게 배정한 부대는 편성 당시의 등급을 유지한다. [FCity::Unit](../Source/EntireWorld/Private/Frontier/EWFrontierCity.cpp)이 출신 도시와 등급별 이름과 기본 능력치를 소유한다. FCity::Profile은 사상과 강화를 반영한다. 전투에 들어갈 때 이 값과 출신 도시, 등급, 강화 단계를 참가자에게 기록한다.
+
+비공개 자산의 HUDArt 폴더에는 그림을 모아 둔 텍스처가 두 개 있다. T_FrontierAtlas는 영웅, 침공군, 파수꾼, 성문, 주문에 쓰는 기존 4×4 배열이다. T_UnitTiers는 7행 5열이며 위에서 아래로 도시 순서, 왼쪽에서 오른쪽으로 T1~T5 순서다. UnitArt가 도시와 등급을 그림 번호로 변환한다. 원본과 생성 프롬프트는 같은 폴더의 Source에 있다. 변경 후 [ImportUnitTiers.py](../Tools/ImportUnitTiers.py)를 언리얼 Python 명령으로 실행하고 자산 버전을 갱신한다.
 
 ## 도시와 영웅 선택
 
 월드맵은 왼쪽 버튼을 놓을 때 클릭을 확정한다. 누른 위치에서 6 화면 단위보다 멀리 움직이면 카메라만 이동한다. 미니맵과 패널에서 시작한 입력은 지도 이동에 쓰지 않는다.
 
-좌클릭으로 여는 도시 상세에는 전경, 병종과 성장 또는 방어만 있다. 영웅 상세는 능력과 편성을 다루며 선택 도시를 입력으로 받지 않는다. 도시에 우클릭하거나 도시 선택 후 G를 누르면 독립 창 [HeroCity](../Source/EntireWorld/Private/Frontier/HUD/EWHeroCity.cpp)가 열린다. 이때 기존 화면의 입력 영역을 비우고 별도 창의 입력만 등록한다. 전투에 들어가거나 소유권이 바뀌면 창과 드래그를 해제한다.
+좌클릭으로 여는 도시 상세에는 전경, 유닛과 성장 또는 방어만 있다. 영웅 상세는 능력과 편성을 다루며 선택 도시를 입력으로 받지 않는다. 도시에 우클릭하거나 도시 선택 후 G를 누르면 독립 창 [HeroCity](../Source/EntireWorld/Private/Frontier/HUD/EWHeroCity.cpp)가 열린다. 이때 기존 화면의 입력 영역을 비우고 별도 창의 입력만 등록한다. 전투에 들어가거나 소유권이 바뀌면 창과 드래그를 해제한다.
 
 `ReadInteraction`이 도시와 영웅의 거리, 교환 가능한 병력과 배정 한도를 결합한다. 마우스를 놓을 때 한도를 다시 읽는다. 유효한 교환은 `HeroCity.Recipient`와 `HeroCity.Enlistment`로, 호출과 출전은 `HeroCity.Recipient`와 `HeroCity.Visit`으로 전달한다. 월드의 영웅 선택과 자유 이동은 각자의 경로를 유지한다.
 

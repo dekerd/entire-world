@@ -24,10 +24,10 @@ void AEWFrontierHUD::InteractionPanel(const FHeroCity& View)
 	UnitArea(398,378,338,192,EUnitSource::Garrison,View.Source);
 	const bool OverTown=Exchange && Hit(398,378,338,192,EOrder::Transfer,-1,{});
 	Box(398,378,338,192,OverTown ? Base : Well,OverTown || Back ? Tint : Border);
-	Portrait(CityArt+View.Source,462,451,48,Tint);
-	Label(534,429,C.Unit,23,Paper);
+	Portrait(UnitArt(View.Source,C.Population),462,451,48,Tint);
+	Label(534,429,C.RecruitName(),C.RecruitName().Len()>5 ? 17 : 20,Paper);
 	Label(534,469,C.Role,17,Muted);
-	Label(671,450,Num(C.Guard)+TEXT("명"),C.Guard>999 ? 19 : 26,Tint,1);
+	Label(687,450,Num(C.Guard)+TEXT("명"),C.Guard>99 ? 18 : 22,Tint,1);
 	Line(417,514,716,514,Rule);
 	Label(425,541,TEXT("성벽    ")+Num(C.Health)+TEXT(" / ")+Num(C.MaxHealth()),17,Muted);
 	Label(654,541,TEXT("등급  ")+Num(C.Population),17,Tint,1);
@@ -94,7 +94,7 @@ void AEWFrontierHUD::InteractionPanel(const FHeroCity& View)
 		const float Py=FMath::Clamp(float(Mouse.Y)-66,4.f,315.f);
 		if (Mouse.Y>378) Line(Px+62,Py+54,Mouse.X,Mouse.Y,Gold,1.5f);
 		Plate(Px,Py,124,54,Dark,Gold);
-		Portrait(CityArt+View.Source,Px+29,Py+27,21,Gold);
+		Portrait(UnitArt(View.Source,C.Population),Px+29,Py+27,21,Gold);
 		Label(Px+86,Py+27,Num(Moved ? Moved : Troops->Count)+TEXT("명"),19,Paper,1);
 	}
 }

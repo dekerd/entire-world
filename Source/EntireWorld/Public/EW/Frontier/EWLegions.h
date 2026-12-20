@@ -36,6 +36,7 @@ struct FFighter
 	int32 HP, Vitality, Attack, Range;
 	float Interval, Delay = .25f, Ward = 0, Haste = 0, Flash = 0;
 	int32 MaxHP=HP;
+	int32 Origin=INDEX_NONE, Tier=0, Rank=0;
 	FVector2D Velocity=FVector2D::ZeroVector;
 	int32 Count() const { return FMath::DivideAndRoundUp(HP,Vitality); }
 };

@@ -22,6 +22,8 @@ AEWFrontierHUD::AEWFrontierHUD()
 	}
 	static ConstructorHelpers::FObjectFinder<UTexture2D> Portraits(TEXT("/Game/Levels/FrontierArt/HUDArt/T_FrontierAtlas.T_FrontierAtlas"));
 	ArtAtlas = Portraits.Object;
+	static ConstructorHelpers::FObjectFinder<UTexture2D> Units(TEXT("/Game/Levels/FrontierArt/HUDArt/T_UnitTiers.T_UnitTiers"));
+	UnitAtlas=Units.Object;
 	MiniTerrain = Terrain.Object;
 	CitiesAtlas = Cities.Object;
 	IconsAtlas = Icons.Object;

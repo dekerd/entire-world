@@ -480,6 +480,36 @@ bool FEWLegionTest::RunTest(const FString& Parameters)
 	const auto& M=S.View();
 	const auto& A=M.Encounter();
 	if (!TestTrue(TEXT("Default legions"),S.Start(Run,Towns,Sites,42) && M.Legions())) return false;
+	TSet<FString> UnitNames;
+	for (const auto& City : M.Towns())
+	{
+		FUnitProfile Previous{};
+		for (int T=1;T<=FCity::Tiers;++T)
+		{
+			const auto& Name=City.Unit(T).Name;
+			const auto P=City.Profile(T,-1,1);
+			TestTrue(TEXT("Distinct unit identity"),!Name.IsEmpty() && !UnitNames.Contains(Name));
+			UnitNames.Add(Name);
+			TestTrue(TEXT("Increasing attack and HP, valid reach and interval"),
+				P.Health>Previous.Health && P.Attack>Previous.Attack && P.Range>0 && P.Interval>0);
+			Previous=P;
+		}
+	}
+	TestEqual(TEXT("Seven cities with five tiers"),UnitNames.Num(),35);
+	TestTrue(TEXT("Growth and recruitment"),S.Submit(EOrder::Grow) && S.Submit(EOrder::Transfer,2));
+	TestTrue(TEXT("Existing and new tiers stay separate"),M.Leader().Formation.Groups[0].Tier==1 &&
+		M.Leader().Formation.Groups[1].Tier==2 && M.Leader().Formation.Total(true)==8 &&
+		M.Towns()[0].RecruitName()==TEXT("경비병"));
+	S.Submit(EOrder::Travel,-1,Sites[0]);
+	S.Advance(5);
+	TestTrue(TEXT("Both tiers fight with their own stats"),A.Units.ContainsByPredicate([](const FFighter& U){
+		return U.Origin==0 && U.Tier==1 && U.Name==TEXT("민병대") && U.Attack==3 && U.Vitality==22;
+	}) && A.Units.ContainsByPredicate([](const FFighter& U){
+		return U.Origin==0 && U.Tier==2 && U.Name==TEXT("경비병") && U.Attack==5 && U.Vitality==40;
+	}));
+	S.Tactical(EOrder::Engage);
+	S.Advance(130);
+	if (!TestTrue(TEXT("Finish mixed tier encounter"),S.Tactical(EOrder::ContinueWorld) && S.Restart(42))) return false;
 	const int InitialGold=M.Stock();
 	TestFalse(TEXT("Hostile or missing unit"),S.Submit(EOrder::UpgradeUnit,1) || S.Submit(EOrder::UpgradeUnit,-1));
 	TestTrue(TEXT("Upgrade type without consuming troops or leadership"),S.Submit(EOrder::UpgradeUnit,0) &&
@@ -562,7 +592,7 @@ bool FEWLegionTest::RunTest(const FString& Parameters)
 	if (!TestTrue(TEXT("Siege"),A.Kind==EClash::Siege && S.Tactical(EOrder::Engage))) return false;
 	const auto Recruits=M.Towns()[1].Recruits();
 	TestTrue(TEXT("City preview matches actual garrison"),A.Units.ContainsByPredicate([&](const FFighter& U){
-		return !U.Ally && !U.Tower && U.Name==M.Towns()[1].Unit && U.Attack==Recruits.Attack &&
+		return !U.Ally && !U.Tower && U.Name==M.Towns()[1].RecruitName() && U.Attack==Recruits.Attack &&
 			U.Vitality==Recruits.Health && U.Range==Recruits.Range && U.Interval==Recruits.Interval;
 	}));
 	S.Tactical(EOrder::Magic,3,{460,60});

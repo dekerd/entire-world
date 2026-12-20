@@ -34,7 +34,7 @@ pub fn campaign() -> Blueprint {
             ArmyState { columns:List(Column,2147483647), nextId:I32 }
             Impact { origin:Destination, at:Destination, damage:I32, friendly:Bool, age:Seconds }
             StackInfo { city:I32, count:I32, atBattle:Destination, tier:I32, school:I32 }
-            FighterInfo { stack:StackInfo, hp:I32, friendly:Bool, delay:Seconds, ward:Seconds, haste:Seconds }
+            FighterInfo { stack:StackInfo, unitRank:I32, hp:I32, friendly:Bool, delay:Seconds, ward:Seconds, haste:Seconds }
             BattleState { impacts:List(Impact,2147483647), phase:I32, mode:I32, fighters:List(FighterInfo,18), mana:I32, clock:Seconds, cooldowns:List(Seconds,4), town:I32, enemy:I32, site:I32 }
             BattleInfo { phase:I32, mana:I32, alive:I32, hostile:I32 }
             HeroState { selected:I32, heroes:List(Commander,2) }

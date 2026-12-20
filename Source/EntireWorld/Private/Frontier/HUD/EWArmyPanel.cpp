@@ -18,7 +18,7 @@ void AEWFrontierHUD::ColumnPanel(float X, float W,const FArmyPanel& View)
 	const FString State = Siege ? TEXT("공성 중") : G.Attacking() ? TEXT("교전 중") : G.Halted ? TEXT("정지") : Scouting ? TEXT("탐색 중") : TEXT("진군 중");
 	if (View.Legion) UnitArea(X,716,286,106,EUnitSource::Raid,G.Id);
 	Label(X,728,G.Friendly ? TEXT("아군 부대") : TEXT("적군 정찰"),19,Tint);
-	Portrait(G.Friendly ? CityArt+View.Picture : 2,X+40,784,33,Tint);
+	Portrait(View.Picture,X+40,784,33,Tint);
 	Label(X+90,767,View.Unit,21,Paper);
 	Label(X+90,801,State+TEXT("    ")+Num(G.Troops)+TEXT("명"),19,Tint);
 	Button(X,830,274,38,View.ReturnName+TEXT("  도시 정보"),EOrder::Pick,View.ReturnCity,{});

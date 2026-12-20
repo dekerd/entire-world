@@ -55,10 +55,10 @@ void AEWFrontierHUD::RecruitPanel(int Id,const FCity& C)
 	const auto Unit=C.Recruits();
 	UnitArea(633,711,282,163,EUnitSource::Garrison,Id);
 	UnitArea(480,822,139,57,EUnitSource::Garrison,Id);
-	Label(646,728,C.Friendly ? TEXT("생산 병종") : TEXT("점령 시 해금"),16,Gold);
+	Label(646,728,C.Friendly ? TEXT("생산 유닛") : TEXT("점령 시 해금"),16,Gold);
 	Label(856,728,TEXT("우클릭 상세"),14,Muted,1);
-	Portrait(CityArt+Id,677,785,32,Border);
-	Label(725,768,C.Unit,21,Paper);
+	Portrait(UnitArt(Id,C.Population),677,785,32,Border);
+	Label(725,768,C.RecruitName(),C.RecruitName().Len()>5 ? 17 : 20,Paper);
 	Label(725,799,C.Role,16,Ally);
 	Label(882,769,TEXT("T")+Num(C.Population),16,Gold,1);
 	if (C.Friendly) Label(882,799,TEXT("+")+Num(C.UnitRank-1),16,Gold,1);

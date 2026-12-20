@@ -187,9 +187,9 @@
     {
       "fr": "FR-HUD-CITY",
       "parent": "FR-COMMAND",
-      "requirement": "아군 도시를 선택하면 생산하는 병종과 역할, 병사 한 명의 능력치, 주둔 인원과 다음 모집 시간을 볼 수 있다",
+      "requirement": "아군 도시를 선택하면 생산하는 유닛과 역할, 병사 한 명의 능력치, 주둔 인원과 다음 모집 시간을 볼 수 있다",
       "dp": "DP-HUD-CITY",
-      "choice": "병종과 모집 진행률, 주둔군, 단계별 전경과 성장을 표시한다. 도시의 데이터에 영웅이나 교환 명령을 포함하지 않는다.",
+      "choice": "유닛과 모집 진행률, 주둔군, 단계별 전경과 성장을 표시한다. 도시의 데이터에 영웅이나 교환 명령을 포함하지 않는다.",
       "related": [
         "DP-FRONTIERHUD"
       ],
@@ -242,16 +242,16 @@
     {
       "fr": "FR-HUD-UNIT",
       "parent": "FR-COMMAND",
-      "requirement": "유닛을 우클릭해 실제 능력치와 다음 강화 효과를 확인하고 병종별로 골드를 투자한다",
+      "requirement": "유닛을 우클릭해 실제 능력치와 다음 강화 효과를 확인하고 출신 도시별로 강화에 골드를 투자한다",
       "dp": "DP-HUD-UNIT",
-      "choice": "UnitDetails는 선택 패널과 독립된 창으로 편성, 주둔군, 전장의 대상을 매 프레임 다시 읽는다. 출신 도시가 병종 강화 단계를 소유하고 전투와 미리보기에 같은 계산을 적용한다.",
+      "choice": "UnitDetails는 선택 패널과 독립된 창으로 편성, 주둔군, 전장의 대상을 매 프레임 다시 읽는다. 출신 도시가 유닛 강화 단계를 소유하고 전투와 미리보기에 같은 계산을 적용한다.",
       "related": [
         "DP-FRONTIERHUD",
         "DP-LEGIONBATTLE"
       ],
       "contract": {
-        "when": "생산 병종, 주둔군, 영웅 편성 슬롯이나 교전 중인 부대를 우클릭한다",
-        "failure": "적 병종과 교전 중인 부대는 조회만 한다. 골드 부족과 최대 강화에서는 자원과 병력이 변하지 않는다"
+        "when": "생산 유닛, 주둔군, 영웅 편성 슬롯이나 교전 중인 부대를 우클릭한다",
+        "failure": "적 유닛과 교전 중인 부대는 조회만 한다. 골드 부족과 최대 강화에서는 자원과 병력이 변하지 않는다"
       },
       "screen": {
         "name": "UnitDetails",
@@ -323,9 +323,9 @@
     {
       "fr": "FR-HUD-ENEMY",
       "parent": "FR-COMMAND",
-      "requirement": "발견한 적 도시의 고유 병종, 방어 전력과 점령 보상을 비교한다",
+      "requirement": "발견한 적 도시의 고유 유닛, 방어 전력과 점령 보상을 비교한다",
       "dp": "DP-HUD-ENEMY",
-      "choice": "아군과 같은 위치에 점령 후 생산할 병종과 실제 수비대의 기본 능력치를 표시한다. 전투 보너스는 제외한다.",
+      "choice": "아군과 같은 위치에 점령 후 생산할 유닛과 실제 수비대의 기본 능력치를 표시한다. 전투 보너스는 제외한다.",
       "related": [
         "DP-FRONTIERHUD"
       ],
@@ -718,6 +718,28 @@
         "Frontier.Lead",
         "Frontier.Transfer",
         "Frontier.SplitMerge"
+      ]
+    },
+    {
+      "fr": "FR-UNIT-TIER",
+      "parent": "FR-ARMY",
+      "requirement": "도시별로 다섯 등급의 유닛을 고유한 이름, 초상화와 전투 능력치로 구분한다",
+      "dp": "DP-UNIT-TIER",
+      "choice": "출신 도시와 등급으로 유닛을 찾는다. 주둔군은 도시 인구 단계를, 영웅이 인솔하는 부대는 편성 당시의 등급을 따른다. 유닛 강화는 별도로 적용한다.",
+      "related": [
+        "DP-HUD-UNIT",
+        "DP-LEGIONBATTLE"
+      ],
+      "contract": {
+        "when": "모집, 부대 편성, 상세 조회와 전투 참가 시 같은 정의를 사용한다",
+        "failure": "도시가 성장해도 이미 편성한 부대의 유닛 등급과 지도력 비용은 바뀌지 않는다",
+        "automated": true
+      },
+      "tests": [
+        "EntireWorld.Map.FrontierLegions"
+      ],
+      "implementation": [
+        "EntireWorld/Private/Frontier/EWFrontierCity.cpp#FCity::Unit"
       ]
     },
     {

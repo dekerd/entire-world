@@ -64,7 +64,7 @@
       "choice": "독립 스포너 타이머로 국지 공세를 생성한다",
       "contract": {
         "when": "활성 생성 지점의 주기가 만료된다",
-        "failure": "무효한 병종은 생성하지 않는다"
+        "failure": "무효한 유닛은 생성하지 않는다"
       },
       "implementation": [
         "EntireWorld/Private/Threat/EWEnemyWaveSpawner.cpp#AEWEnemyWaveSpawner::SpawnWave",

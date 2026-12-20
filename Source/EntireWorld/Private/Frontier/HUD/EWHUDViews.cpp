@@ -49,7 +49,7 @@ FWorldMap::FWorldMap(const FMatch& M,int ColumnId)
 	for (int I=0; I<Cities.Num(); ++I)
 	{
 		const auto& C=Cities[I];
-		if (Fog.Known(C.At)) Towns.Add(FTown{I,C.At,C.Friendly,C.Besieged,C.Health,C.MaxHealth(),M.Legions() ? C.Unit : FString()});
+		if (Fog.Known(C.At)) Towns.Add(FTown{I,C.At,C.Friendly,C.Besieged,C.Health,C.MaxHealth(),M.Legions() ? C.RecruitName() : FString()});
 	}
 	for (int I=0; I<M.Camps().Num(); ++I)
 	{
@@ -84,8 +84,7 @@ FBattlePanel ReadBattle(const FSession& Session)
 		int Picture=2;
 		if (U.Tower) Picture=11;
 		else if (U.Hero) Picture=U.Ally ? M.Leader().Id : 2;
-		else if (U.Ally && A.Kind!=EClash::Defense) Picture=CityArt+M.Leader().Formation.Groups[U.Slot].Origin;
-		else if (U.Ally || A.Kind==EClash::Siege) Picture=CityArt+A.Town;
+		else if (U.Origin!=INDEX_NONE) Picture=UnitArt(U.Origin,U.Tier);
 		else if (A.Kind==EClash::Camp) Picture=3;
 		else Picture=U.Range>200 ? 8 : 10;
 		View.Portraits.Add(Picture);
@@ -105,6 +104,8 @@ TOptional<FUnitDetails> ReadUnit(const FSession& Session,const FUnitTarget& Targ
 		if (!A.Units.IsValidIndex(I)) return {};
 		const auto& U=A.Units[I];
 		V.Name=U.Name;
+		V.Tier=U.Tier;
+		V.Rank=U.Rank;
 		V.Ally=U.Ally;
 		V.Role=U.Hero ? TEXT("영웅") : U.Tower ? TEXT("성벽") : TEXT("전투 부대");
 		V.Source=V.Ally ? TEXT("아군") : TEXT("적군");
@@ -141,17 +142,19 @@ TOptional<FUnitDetails> ReadUnit(const FSession& Session,const FUnitTarget& Targ
 	const auto& C=M.Towns()[Id];
 	if (!G && !M.Map().Known(C.At)) return {};
 	V.Ally=G || C.Friendly;
-	V.Portrait=CityArt+Id;
-	V.Name=C.Unit;
 	V.Count=G ? G->Count : C.Guard;
 	V.Tier=G ? G->Tier : C.Population;
+	V.Portrait=UnitArt(Id,V.Tier);
+	V.Name=C.Unit(V.Tier).Name;
 	const int School=G ? G->School : C.School;
 	V.Rank=V.Ally ? C.UnitRank : 1;
 	V.Role=C.Role;
 	V.Source=C.Name+TEXT("   ·   ")+(School<0 ? FString(TEXT("기본")) : M.SchoolName(School));
-	V.Stats=C.Profile(V.Tier,School,V.Rank);
+	for (int T=1;T<=FCity::Tiers;++T)
+		V.Grades.Add({C.Unit(T).Name,C.Profile(T,School,V.Rank),UnitArt(Id,T),FCompany{Id,1,{},T,School}.Weight()});
+	V.Stats=V.Grades[V.Tier-1].Stats;
 	V.Health=V.Count*V.Stats.Health;
-	V.Leadership=FCompany{Id,1,{},V.Tier,School}.Weight();
+	V.Leadership=V.Grades[V.Tier-1].Weight;
 	if (!C.Friendly) V.Status=V.Ally ? TEXT("출신 도시 탈환 필요") : TEXT("도시 점령 후 강화 가능");
 	else
 	{
@@ -181,7 +184,7 @@ FHeroPanel ReadHero(const FMatch& M)
 		View.Other=M.Deputy();
 		for (const auto& G : H.Formation.Groups)
 		{
-			View.Units.Add(G.Count ? M.Towns()[G.Origin].Unit : FString());
+			View.Units.Add(G.Count ? M.Towns()[G.Origin].Unit(G.Tier).Name : FString());
 			View.Ranks.Add(G.Count ? M.Towns()[G.Origin].UnitRank : 0);
 		}
 	}
@@ -199,8 +202,8 @@ FArmyPanel ReadArmy(const FMatch& M,const FColumn& G)
 	const auto& Dest=M.Towns()[G.To];
 	const bool Known=M.Map().Known(Source.At);
 	const int ReturnCity=Source.Friendly && G.Friendly ? G.From : M.Chosen();
-	return {G,M.StrikeDamage(G),Known ? G.From : G.To,ReturnCity,Known,
-		G.Friendly ? Source.Unit : TEXT("외부신 ")+FMatch::UnitName(G.Kind),
+	return {G,M.StrikeDamage(G),G.Friendly ? UnitArt(G.From,Source.Population) : 2,ReturnCity,Known,
+		G.Friendly ? Source.RecruitName() : TEXT("외부신 ")+FMatch::UnitName(G.Kind),
 		G.Friendly ? M.SchoolName(G.School) : FString(TEXT("외부신")),
 		Known ? Source.Name : FString(TEXT("미확인")),RouteLabel(M,G.From,G.To),M.Towns()[ReturnCity].Name,
 		M.Map().Known(Dest.At) ? &Dest : nullptr,M.Legions()};

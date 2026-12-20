@@ -249,7 +249,7 @@ bool AEWFrontierHUD::UnitCommand(FKey Key,TOptional<FVector2D> Pointer)
 			if (Current && Current->CanBuy && Current->Origin==Hits[I].Index)
 				Board->Session.Submit(EOrder::UpgradeUnit,Current->Origin);
 		}
-		else if ((I>=0 && Hits[I].Action==EOrder::Close) || !FBox2D({450,236},{1150,664}).IsInsideOrOn(P))
+		else if ((I>=0 && Hits[I].Action==EOrder::Close) || !HUD::UnitBounds(Inspecting->Source==HUD::EUnitSource::Garrison || Inspecting->Source==HUD::EUnitSource::Company).IsInsideOrOn(P))
 			Inspecting.Reset();
 	}
 	else return true;

@@ -16,9 +16,9 @@
     {
       "fr": "FR-LOOT",
       "parent": "FR-ARMY",
-      "requirement": "적 병력을 처치하면 해당 병종의 보상과 전리품을 얻는다",
+      "requirement": "적 병력을 처치하면 해당 유닛의 보상과 전리품을 얻는다",
       "dp": "DP-LOOT",
-      "choice": "처치 보상과 아이템 드롭을 병종 데이터로 결정한다",
+      "choice": "처치 보상과 아이템 드롭을 유닛 데이터로 결정한다",
       "related": [
         "DP-UNITS",
         "DP-WALLET"

@@ -13,6 +13,7 @@
 /architecture/target/
 !/.github/
 !/README.md
+!/glossary.md
 !/CHANGELOG.md
 .claude/
 __pycache__/

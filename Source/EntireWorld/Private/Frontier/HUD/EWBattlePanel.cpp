@@ -42,7 +42,7 @@ void AEWFrontierHUD::BattlePanel(const FBattlePanel& View)
 			Fade(X+20,Y-28,270,56,Selected ? Teal : Base,Ink(0x0d1422,.63f),true);
 			Portrait(View.Portraits[I],X+29,Y,25,Selected ? Gold : Tint);
 			if (!U.HP) Disc(X+29,Y,25,Ink(0x080e16,.74f));
-			Label(X+66,Y-12,U.Hero || U.Tower ? U.Name : U.Name+TEXT(" ×")+Num(U.Count()),18,U.HP ? Paper : Muted);
+			Label(X+66,Y-12,U.Hero || U.Tower ? U.Name : U.Name+TEXT(" ×")+Num(U.Count()),U.Name.Len()>5 ? 15 : 17,U.HP ? Paper : Muted);
 			Label(X+245,Y-12,U.HP ? Num(U.HP)+TEXT(" HP") : TEXT("전멸"),16,Tint,1);
 			Meter(X+66,Y+2,217,3,float(U.HP)/U.MaxHP,Tint);
 			const int Attack=U.Attack*U.Count();

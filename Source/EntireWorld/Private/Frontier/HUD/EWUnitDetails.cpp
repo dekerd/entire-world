@@ -12,15 +12,31 @@ void AEWFrontierHUD::UnitPanel(const FUnitDetails& View)
 	const auto& V=View;
 	const auto Tint=V.Ally ? Gold : Enemy;
 	Rect(0,0,1600,900,Ink(0x040a15,.72f));
-	Sheet(450,236,700,428,Tint);
-	Label(481,272,TEXT("유닛 상세"),21,Tint);
+	const auto Bounds=UnitBounds(!V.Grades.IsEmpty());
+	const float Y=Bounds.Min.Y;
+	Sheet(Bounds.Min.X,Y,Bounds.GetSize().X,Bounds.GetSize().Y,Tint);
+	Label(481,Y+36,TEXT("유닛 상세"),21,Tint);
 	if (V.Origin>=0)
 	{
-		Icon(8,970,272,28);
-		Label(996,272,Num(V.Gold)+TEXT(" G"),18,Paper);
+		Icon(8,970,Y+36,28);
+		Label(996,Y+36,Num(V.Gold)+TEXT(" G"),18,Paper);
 	}
-	Button(1096,252,34,34,TEXT("×"),EOrder::Close,-1,{});
-	Line(480,304,1120,304,Rule);
+	Button(1096,Y+16,34,34,TEXT("×"),EOrder::Close,-1,{});
+	for (int I=0; I<V.Grades.Num(); ++I)
+	{
+		const auto& Grade=V.Grades[I];
+		const bool Current=V.Tier==I+1;
+		const float L=480+I*129;
+		const bool Hover=FBox2D({L,188},{L+123,295}).IsInsideOrOn(Mouse);
+		Box(L,188,123,107,Current ? Ink(0x313749) : Well,Current ? Tint : Hover ? Muted : Rule);
+		Portrait(Grade.Portrait,L+62,220,26,Current ? Tint : Rule);
+		Label(L+17,205,TEXT("T")+Num(I+1),14,Current ? Tint : Muted,1);
+		Label(L+62,258,Grade.Name,15,Current ? Tint : Paper,1);
+		Label(L+62,280,TEXT("공 ")+Num(Grade.Stats.Attack)+TEXT("   체 ")+Num(Grade.Stats.Health),14,Muted,1);
+		if (Hover)
+			Hint=FString::Printf(TEXT("사거리 %d   ·   %.2f초 / 타   ·   지도력 %d"),Grade.Stats.Range,Grade.Stats.Interval,Grade.Weight);
+	}
+	Line(480,309,1120,309,Rule);
 	Portrait(V.Portrait,594,399,69,Tint);
 	Label(594,504,V.Name,25,Paper,1);
 	Label(594,539,V.Role,17,V.Ally ? Ally : Enemy,1);
@@ -48,9 +64,9 @@ void AEWFrontierHUD::UnitPanel(const FUnitDetails& View)
 	Label(1071,510,Num(V.Health)+TEXT(" HP"),16,Paper,1);
 	Line(480,570,1120,570,Rule);
 	if (V.Origin<0) { Label(800,613,V.Status,18,Muted,1); return; }
-	Label(481,602,TEXT("병종 강화"),18,Gold);
+	Label(481,602,TEXT("유닛 강화"),18,Gold);
 	for (int I=0; I<FCity::MaxRank; ++I) Gem(596+I*21,602,6,I<V.Rank ? Gold : Rule);
-	Label(481,631,TEXT("주둔군과 편성된 병력, 새 병력에 적용"),15,Muted);
+	Label(481,631,TEXT("출신 도시가 같은 모든 등급에 적용"),15,Muted);
 	const FString Price=V.Cost ? TEXT("   ·   ")+Num(V.Cost)+TEXT(" G") : FString();
 	Button(842,589,278,54,(V.CanBuy ? FString(TEXT("업그레이드")) : V.Status)+Price,EOrder::UpgradeUnit,V.Origin,{},true,V.CanBuy);
 }

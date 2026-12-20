@@ -46,7 +46,7 @@
       "parent": "FR-ARMY",
       "requirement": "생산된 병력을 명부로 수령한다",
       "dp": "DP-RECRUIT",
-      "choice": "병종별 모집 데이터로 묶음을 만들고 등록 성공 후 대기 수량을 비운다",
+      "choice": "유닛별 모집 데이터로 묶음을 만들고 등록 성공 후 대기 수량을 비운다",
       "related": [
         "DP-ROSTER",
         "DP-POPULATION"

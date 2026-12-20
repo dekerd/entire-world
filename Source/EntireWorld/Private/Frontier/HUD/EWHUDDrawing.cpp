@@ -117,10 +117,16 @@ void AEWFrontierHUD::Portrait(int Id,float X,float Y,float Radius,FLinearColor E
 	Disc(X,Y,Radius+2,Dark);
 	Disc(X,Y,Radius,Edge);
 	Disc(X,Y,Radius-1.5f,Dark);
-	if (!ArtAtlas || Id<0 || Id>=16) return;
+	const bool Unit=Id>=UnitArtStart;
+	auto* Atlas=Unit ? UnitAtlas.Get() : ArtAtlas.Get();
+	const int Columns=Unit ? FCity::Tiers : 4;
+	const int Rows=Unit ? FCity::Families : 4;
+	const int Tile=Unit ? Id-UnitArtStart : Id;
+	if (!Atlas || Tile<0 || Tile>=Columns*Rows) return;
 	const float R=Radius-3;
 	const FVector2D Center(Left+X*Scale,Top+Y*Scale);
-	const FVector2D UV((Id%4+.5)*.25,(Id/4+.5)*.25);
+	const FVector2D UV((Tile%Columns+.5)/Columns,(Tile/Columns+.5)/Rows);
+	const FVector2D Span(.48/Columns,.48/Rows);
 	TArray<FCanvasUVTri> Fan;
 	Fan.Reserve(48);
 	for (int I=0; I<48; ++I)
@@ -132,11 +138,11 @@ void AEWFrontierHUD::Portrait(int Id,float X,float Y,float Radius,FLinearColor E
 		T.V1_Pos = Center+A*R*Scale;
 		T.V2_Pos = Center+B*R*Scale;
 		T.V0_UV = UV;
-		T.V1_UV = UV+A*.120;
-		T.V2_UV = UV+B*.120;
+		T.V1_UV = UV+A*Span;
+		T.V2_UV = UV+B*Span;
 		T.V0_Color = T.V1_Color = T.V2_Color = FLinearColor::White;
 	}
-	Canvas->K2_DrawTriangle(ArtAtlas,MoveTemp(Fan));
+	Canvas->K2_DrawTriangle(Atlas,MoveTemp(Fan));
 }
 
 void AEWFrontierHUD::Plate(float X,float Y,float W,float H,FLinearColor Fill,FLinearColor Edge,float Cut)

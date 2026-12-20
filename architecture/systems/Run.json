@@ -75,14 +75,14 @@
     {
       "fr": "FR-ROSTER",
       "parent": "FR-ARMY",
-      "requirement": "같은 병종과 등급의 병력을 묶고 증감한다",
+      "requirement": "같은 유닛과 등급의 병력을 묶고 증감한다",
       "dp": "DP-ROSTER",
-      "choice": "병종, 데이터, 등급, 속성이 같은 묶음을 명부에서 관리한다",
+      "choice": "유닛, 데이터, 등급, 속성이 같은 묶음을 명부에서 관리한다",
       "tests": [
         "EntireWorld.Run.Reinforcements"
       ],
       "contract": {
-        "when": "유효한 병종 식별자와 양수 수량이 주어진다",
+        "when": "유효한 유닛 식별자와 양수 수량이 주어진다",
         "failure": "수량 초과 또는 부족이면 기존 명부를 유지한다"
       },
       "implementation": [

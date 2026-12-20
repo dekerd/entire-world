@@ -6,7 +6,10 @@ namespace EW::Frontier
 static void AddSoldiers(FEncounter& A,const FCity& C,const FCompany& G,int Slot,bool Ally)
 {
 	const auto Unit=C.Profile(G.Tier,G.School,Ally ? C.UnitRank : 1);
-	A.Units.Add({C.Unit,Ally,false,false,Slot,G.At,Unit.Health*G.Count,Unit.Health,Unit.Attack,Unit.Range,Unit.Interval});
+	auto& Fighter=A.Units.Add_GetRef({C.Unit(G.Tier).Name,Ally,false,false,Slot,G.At,Unit.Health*G.Count,Unit.Health,Unit.Attack,Unit.Range,Unit.Interval});
+	Fighter.Origin=G.Origin;
+	Fighter.Tier=G.Tier;
+	Fighter.Rank=Ally ? C.UnitRank : 1;
 }
 
 static void AddGarrison(FEncounter& A,const FCity& C,int Town,bool Ally)

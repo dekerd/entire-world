@@ -54,6 +54,8 @@ struct FUnitDetails
 {
 	FString Name, Role, Source, Status;
 	FUnitProfile Stats{}, Next{};
+	struct FGrade { FString Name; FUnitProfile Stats; int Portrait, Weight; };
+	TArray<FGrade,TInlineAllocator<FCity::Tiers>> Grades;
 	int32 Portrait=0, Count=0, Health=0, Tier=0, Rank=0, Leadership=0;
 	int32 Gold=0, Cost=0, Origin=INDEX_NONE;
 	bool Ally=false, CanBuy=false;

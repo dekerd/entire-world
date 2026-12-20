@@ -27,7 +27,7 @@ FString FMatch::ResourceName(int32 I)
 bool FMatch::Start(UEWRunStateSubsystem* Owner, const TArray<FVector2D>& Places,
 	const TArray<FVector2D>& Sites, int32 Seed, ERules Rules)
 {
-	if (!Owner || Places.Num() != 7 || Sites.Num() < 4) return false;
+	if (!Owner || Places.Num() != FCity::Families || Sites.Num() < 4) return false;
 	for (const auto& Points : {&Places,&Sites})
 		for (auto Point : *Points)
 			if (Point.ContainsNaN() || !Point.Equals(FGlobe::Canonical(Point),1.e-6)) return false;

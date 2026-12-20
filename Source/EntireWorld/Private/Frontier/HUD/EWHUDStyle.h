@@ -21,7 +21,15 @@ inline const auto Base=Ink(0x101827,.98f), Border=Ink(0x897451), Gold=Ink(0xfad1
 inline const auto Paper=Ink(0xfff6e4), Dark=Ink(0x080e19), Muted=Ink(0xa4b6cb);
 inline const auto Ally=Ink(0x6aecd5), Enemy=Ink(0xff927c), Teal=Ink(0x14615f), Red=Ink(0x8c3036);
 inline const auto Rule=Ink(0x384659), Well=Ink(0x0a111e), Mist=Ink(0x192537,0);
-inline constexpr int CityArt=4, SpellArt=12;
+inline constexpr int SpellArt=12, UnitArtStart=16;
+inline constexpr int UnitArt(int Origin,int Tier)
+{
+	return UnitArtStart+Origin*FCity::Tiers+Tier-1;
+}
+inline FBox2D UnitBounds(bool HasTiers)
+{
+	return FBox2D({450,HasTiers ? 122. : 236.},{1150,664});
+}
 inline const FLinearColor Schools[] = {Ink(0x8bcaff),Ink(0xffdb91),Ink(0xc8a0fe),Ink(0x96df99)};
 inline FString Num(int32 N) { return FString::FromInt(N); }
 inline FString Clock(float T) { return FString::Printf(TEXT("%02d:%02d"),int32(T)/60,int32(T)%60); }

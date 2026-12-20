@@ -14,7 +14,7 @@ void AEWFrontierHUD::ManagePanel(float X,float W,const FManagement& View)
 	{
 		Stat(X,290,737,12,TEXT("수비대 체력"),Num(C.Guard*SoldierHP-C.Wounds)+TEXT(" / ")+Num(C.Guard*SoldierHP));
 		Stat(X,290,786,14,TEXT("초당 반격 피해"),Num(View.Counter));
-		Stat(X,290,835,15,C.Unit,C.Trait);
+		Stat(X,290,835,15,C.RecruitName(),C.Trait);
 	}
 
 	const float L = View.Legion ? 947 : X+318;
@@ -33,7 +33,7 @@ void AEWFrontierHUD::ManagePanel(float X,float W,const FManagement& View)
 		const float Y=View.Legion ? 748+I*42 : 715+I*56;
 		const FString Name = I ? TEXT("성벽  ")+Num(C.Fort) : TEXT("인구  ")+Num(C.Population);
 		Button(L,Y,Span,View.Legion ? 36 : 46,TEXT("    ")+Name+TEXT("     ·     ")+Cost,A,-1,
-			I ? TEXT("방어 +3   ·   성 체력 +25") : View.Legion ? TEXT("병력 등급과 지도력 비용 증가") : TEXT("모집 속도 증가"),false,!Max && View.Gold>=Price);
+			I ? TEXT("방어 +3   ·   성 체력 +25") : View.Legion ? TEXT("유닛 등급과 지도력 비용 증가") : TEXT("모집 속도 증가"),false,!Max && View.Gold>=Price);
 		Icon(10+I,L+21,Y+(View.Legion ? 18 : 22),24);
 	}
 	Button(L,View.Legion ? 832 : 823,Span,View.Legion ? 36 : 44,View.HasWatch ? TEXT("정찰망 가동 중") : TEXT("정찰망  ")+Num(View.WatchCost)+TEXT(" G"),

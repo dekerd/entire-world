@@ -18,7 +18,7 @@ void AEWFrontierHUD::RunInputChecks()
 	{
 		const auto& M=Board->Session.View();
 		static int Step=0;
-		if (GetWorld()->GetTimeSeconds()<1.f || Step>=14) return;
+		if (GetWorld()->GetTimeSeconds()<1.f || Step>=18) return;
 		auto LeftClick=[&](double X,double Y){ Command(EKeys::LeftMouseButton,FVector2D(X,Y)); };
 		auto RightClick=[&](double X,double Y){ Command(EKeys::RightMouseButton,FVector2D(X,Y)); };
 		auto Shot=[&](const TCHAR* Name){ FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/Name,false,false); };
@@ -74,7 +74,31 @@ void AEWFrontierHUD::RunInputChecks()
 		case 13:
 			ensure(!bPanorama && M.Leader().Retinue==4 && M.Towns()[0].Guard==15);
 			Shot(TEXT("UnitCity.png"));
-			UE_LOG(LogTemp,Display,TEXT("Unit inspection, upgrade, compact dock, split and interaction return verified"));
+			LeftClick(1060,765);
+			ensure(M.Towns()[0].Population==2 && Board->Session.Submit(EOrder::Transfer,2));
+			break;
+		case 14:
+			LeftClick(60,139);
+			break;
+		case 15:
+			ensure(UnitAtlas && UnitAtlas->GetResource() && UnitAtlas->GetSizeX()*FCity::Families==UnitAtlas->GetSizeY()*FCity::Tiers);
+			Shot(TEXT("UnitMixed.png"));
+			RightClick(950,777);
+			break;
+		case 16:
+		{
+			ensure(UnitOpen());
+			if (!Inspecting) return;
+			const auto Unit=ReadUnit(Board->Session,*Inspecting);
+			ensure(Unit && Unit->Tier==2 && Unit->Grades.Num()==5 && Unit->Portrait==UnitArt(0,2) &&
+				Unit->Name==TEXT("경비병") && Unit->Stats.Attack==7 && Unit->Stats.Health==46);
+			Shot(TEXT("UnitGrades.png"));
+			Command(EKeys::Escape);
+			break;
+		}
+		case 17:
+			ensure(SelectionOpen() && Subject==ESubject::Hero);
+			UE_LOG(LogTemp,Display,TEXT("Unit inspection, upgrade, split, interaction return and mixed tier portraits verified"));
 			break;
 		}
 		return;
@@ -165,7 +189,7 @@ void AEWFrontierHUD::RunInputChecks()
 		{
 		case 0:
 			Shot(TEXT("World"));
-			ensure(ArtAtlas && ArtAtlas->GetResource());
+			ensure(ArtAtlas && ArtAtlas->GetResource() && UnitAtlas && UnitAtlas->GetResource());
 			ensure(PointerAt(Screen(M.Towns()[0].At),M)==EPointer::City);
 			ensure(PointerAt({60,139},M)==EPointer::Hero && PlayerOwner->CurrentMouseCursor==EMouseCursor::Custom);
 			StartX=Board->Meridian;

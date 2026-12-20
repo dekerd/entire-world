@@ -1,5 +1,6 @@
 """Fault injection against the actual project design records (in memory only)."""
 import copy
+import re
 import unittest
 import architecture as a
 
@@ -47,6 +48,16 @@ class Design(unittest.TestCase):
         self.reject("screen input mismatch")
         child["screen"].update(model="FDeployment", parent="Deployment")
         self.reject("invalid parent screen")
+
+    def test_glossary_unit_tiers(self):
+        glossary = (a.ROOT / "glossary.md").read_text(encoding="utf-8")
+        rows = [line.strip("|").split("|") for line in glossary.split("## 도시별 유닛")[1].split("## ")[0].splitlines()
+                if line.startswith("| ")][1:]
+        definitions = self.source["EntireWorld/Private/Frontier/EWFrontierCity.cpp"]
+        cities = re.findall(r'TEXT\("([^"]+)"\)', definitions.split("Titles[]")[1].split(";")[0])
+        units = re.findall(r'\{\s*TEXT\("([^"]+)"\)\s*,\s*\{', definitions.split("Units[][Tiers]")[1].split(";")[0])
+        self.assertEqual([row[0].strip() for row in rows], cities)
+        self.assertEqual([col.strip() for row in rows for col in row[1:]], units)
 
     def test_unit_details_boundary(self):
         rows = self.systems["Frontier"]["decisions"]

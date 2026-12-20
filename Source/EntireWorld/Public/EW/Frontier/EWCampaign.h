@@ -40,11 +40,19 @@ struct FUnitProfile
 	int32 Health, Attack, Range;
 	float Interval;
 };
+struct FUnitDefinition
+{
+	FString Name;
+	FUnitProfile Base;
+};
 struct FCity
 {
 	FVector2D At;
-	FString Name, Unit, Trait, Role;
-	int32 Range=82;
+	FString Name, Trait, Role;
+	static constexpr int32 Families=7, Tiers=5;
+	int32 Family=INDEX_NONE;
+	const FUnitDefinition& Unit(int32 Tier) const;
+	const FString& RecruitName() const { return Unit(Population).Name; }
 	static constexpr int32 MaxRank=5;
 	int32 UnitRank=1;
 	int32 UpgradeCost() const { return UnitRank<MaxRank ? 60*UnitRank : 0; }
@@ -332,7 +340,7 @@ public:
 	static FString ResourceName(int32 I);
 	static EEWResourceType Currency(int32 I);
 	static constexpr int32 CaptureGold = 35;
-	static constexpr int32 MaxPop = 5;
+	static constexpr int32 MaxPop = FCity::Tiers;
 	static constexpr int32 MaxWall = 3;
 	static constexpr int32 MaxRetinue = 12;
 private:

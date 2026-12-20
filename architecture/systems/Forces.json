@@ -23,11 +23,11 @@
     {
       "fr": "FR-UNITS",
       "parent": "FR-ARMY",
-      "requirement": "병종에 맞는 능력치를 갖는다",
+      "requirement": "유닛에 맞는 능력치를 갖는다",
       "dp": "DP-UNITS",
-      "choice": "병종 데이터를 캐릭터에 적용하고 사망 시 보상을 전달한다",
+      "choice": "유닛 데이터를 캐릭터에 적용하고 사망 시 보상을 전달한다",
       "contract": {
-        "when": "병종 데이터가 준비된다",
+        "when": "유닛 데이터가 준비된다",
         "failure": "비어 있는 데이터에서 능력치를 가져오지 않는다"
       },
       "implementation": [
