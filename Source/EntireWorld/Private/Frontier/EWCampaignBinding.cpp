@@ -59,15 +59,16 @@ class FCampaignEngine final : public Engine_Campaign, public FCommand
 	const TArray<FVector2D> Places;
 	const TArray<FVector2D> Sites;
 	ERules Rules;
+	ELevelSource Source;
 
 public:
 	FCampaignEngine(FMatch& InMatch, UEWRunStateSubsystem* Run, const TArray<FVector2D>& Towns,
-		const TArray<FVector2D>& Camps,ERules Mode)
-		: FCommand(InMatch), Owner(Run), Places(Towns), Sites(Camps), Rules(Mode) {}
+		const TArray<FVector2D>& Camps,ERules Mode,ELevelSource InSource)
+		: FCommand(InMatch), Owner(Run), Places(Towns), Sites(Camps), Rules(Mode), Source(InSource) {}
 
 	OrderResult Initialize(const Seed& Input) override
 	{
-		return Result(Match.Start(Owner.Get(),Places,Sites,Input.value,Rules));
+		return Result(Match.Start(Owner.Get(),Places,Sites,Input.value,Rules,Source));
 	}
 
 	CampaignState Inspect() const override
@@ -385,9 +386,9 @@ struct FSession::FBindings
 
 bool FSession::Start(UEWRunStateSubsystem* Run, const TArray<FVector2D>& Places,
 	const TArray<FVector2D>& Sites, int32 RandomSeed,
-	std::function<void(const char*)> ObserveWrite,ERules Rules)
+	std::function<void(const char*)> ObserveWrite,ERules Rules,ELevelSource Source)
 {
-	auto Candidate = MakeShared<FBindings>(Match,std::make_shared<FCampaignEngine>(Match,Run,Places,Sites,Rules),std::move(ObserveWrite));
+	auto Candidate = MakeShared<FBindings>(Match,std::make_shared<FCampaignEngine>(Match,Run,Places,Sites,Rules,Source),std::move(ObserveWrite));
 	if (!Candidate->Api.BeginMatch(Seed(Seed::Arg_value{RandomSeed})).accepted) return false;
 	Bindings = MoveTemp(Candidate);
 	return true;

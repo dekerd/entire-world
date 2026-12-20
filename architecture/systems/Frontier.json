@@ -18,6 +18,31 @@
   ],
   "decisions": [
     {
+      "fr": "FR-RANDOMMAP",
+      "parent": "FR-EXPLORE",
+      "requirement": "매 판 다른 지도에서 핵심 자원을 탐험한다",
+      "dp": "DP-RANDOMMAP",
+      "choice": "도시 배치를 시드로 변형하고 구면 거리, 초반 두 갈래와 전 도시 연결을 유지한다. 탐험 거점을 경로 옆에 놓고 지형과 미니맵은 같은 판의 지도를 읽는다.",
+      "related": [
+        "DP-GLOBE",
+        "DP-FRONTIER",
+        "DP-FRONTIERLINK"
+      ],
+      "contract": {
+        "when": "새 판의 시드와 도시 원형을 받는다",
+        "failure": "유효한 시작 배치를 만들 수 없으면 현재 판을 보존한다",
+        "automated": true
+      },
+      "tests": [
+        "EntireWorld.Map.Frontier"
+      ],
+      "implementation": [
+        "EntireWorld/Private/Frontier/EWLevelLayout.h",
+        "EntireWorld/Private/Frontier/EWLevelLayout.cpp",
+        "EntireWorld/Private/Frontier/EWLevelScenery.cpp"
+      ]
+    },
+    {
       "fr": "FR-FRONTIER",
       "parent": "FR-RUN",
       "requirement": "별도 전장에서 첫 출정부터 통일 또는 수도 함락까지 한 판을 진행한다",

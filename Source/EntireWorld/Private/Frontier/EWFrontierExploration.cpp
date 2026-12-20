@@ -15,14 +15,16 @@ FIntPoint CellAt(FVector2D Point)
 }
 }
 
-void FExplorationState::SeedSites(const TArray<FVector2D>& Sites,FRandomStream& Random)
+void FExplorationState::SeedSites(const TArray<FVector2D>& Sites,FRandomStream& Random,TOptional<FVector2D> Origin)
 {
 	TArray<int32> Kinds;
 	for (int32 I = 0; I < Sites.Num(); ++I) Kinds.Add(I % 4);
 	for (int32 I = Kinds.Num()-1; I > 0; --I) Kinds.Swap(I, Random.RandRange(0, I));
 	for (int32 I = 0; I < Sites.Num(); ++I)
 	{
-		const int32 Danger = Sites[I].X < -1000 ? 2 : Sites[I].X < 1000 ? 6 : 10;
+		const double Depth=Origin ? FGlobe::Distance(*Origin,Sites[I]) : 0.;
+		const int32 Danger = Origin ? (Depth<6100 ? 2 : Depth<12300 ? 6 : 10) :
+			(Sites[I].X < -1000 ? 2 : Sites[I].X < 1000 ? 6 : 10);
 		Spots.Add(FSite{Sites[I], Kinds[I], Danger});
 	}
 }

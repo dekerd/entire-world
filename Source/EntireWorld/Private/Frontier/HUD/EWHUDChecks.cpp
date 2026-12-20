@@ -16,6 +16,46 @@ using namespace EW::Frontier;
 void AEWFrontierHUD::RunInputChecks()
 {
 	using namespace EW::Frontier::HUD;
+	if (FParse::Param(FCommandLine::Get(),TEXT("EWLevelOrders")))
+	{
+		const auto& M=Board->Session.View();
+		static int Step=0;
+		static int32 FirstSeed=0;
+		static FVector2D First;
+		if (Step==0 && GetWorld()->GetTimeSeconds()>1.f)
+		{
+			ensure(M.Generated() && Board->TerrainAtlas() && M.Owned()==1);
+			FirstSeed=M.SeedValue();
+			First=M.Towns()[1].At;
+			ExecuteOrder(EOrder::Travel,-1,First);
+			++Step;
+		}
+		else if (Step==1 && M.Map().Known(First))
+		{
+			ensure(M.Adjacent(0,1) && M.Map().Known(M.Camps()[0].At));
+			FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("SeededRoad.png"),false,false);
+			++Step;
+		}
+		else if (Step==2)
+		{
+			Command(EKeys::H);
+			ExecuteOrder(EOrder::Restart,-1,{});
+			++Step;
+		}
+		else if (Step==3 && Board->Generation>0)
+		{
+			int32 Requested=0;
+			const bool Pinned=FParse::Value(FCommandLine::Get(),TEXT("EWSeed="),Requested);
+			ensure(!Pinned || Requested==FirstSeed);
+			ensure((FirstSeed==M.SeedValue())==Pinned && (First==M.Towns()[1].At)==Pinned);
+			ensure(M.Links().IsEmpty() && !M.Map().Known(M.Towns()[1].At) && M.Time()==0 && Board->TerrainAtlas());
+			ensure(Screen(M.Towns()[0].At).Equals(FVector2D(800,450),2.));
+			FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("SeededHome.png"),false,false);
+			UE_LOG(LogTemp,Display,TEXT("Seeded scouting, campaign restart and capital centering verified"));
+			++Step;
+		}
+		return;
+	}
 	if (FParse::Param(FCommandLine::Get(),TEXT("EWUnitOrders")))
 	{
 		const auto& M=Board->Session.View();

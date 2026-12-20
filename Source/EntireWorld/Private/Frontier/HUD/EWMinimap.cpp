@@ -44,7 +44,7 @@ void AEWFrontierHUD::Minimap(const FMinimap& Mini)
 		if (StartU>0)
 			DrawTexture(Texture,Left+(X+W*Cut)*Scale,Top+Y*Scale,W*StartU*Scale,H*Scale,0,.5f-V,StartU,2*V,FLinearColor::White);
 	};
-	Surface(MiniTerrain,FGlobe::TerrainHeight);
+	Surface(Board->TerrainAtlas() ? Board->TerrainAtlas() : MiniTerrain.Get(),FGlobe::TerrainHeight);
 	Surface(Fog,FExploration::Height*FExploration::Cell);
 	for (int I=1; I<8; ++I) Rect(X+I*W/8,Y,1,H,Ink(0xccddce,.1f));
 	for (int I=1; I<4; ++I) Rect(X,Y+I*H/4,W,1,Ink(0xccddce,.1f));

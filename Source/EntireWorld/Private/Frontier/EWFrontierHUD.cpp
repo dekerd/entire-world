@@ -206,7 +206,7 @@ void AEWFrontierHUD::DrawHUD()
 	}
 	DrawUnitWindow(Session);
 	if (!Ended(Resources.Phase) && !bHelp) Forecast(Wave);
-	Overlay({Resources.Phase,Resources.Time,Resources.Occupied,Wave.Number,M.Revision(),M.Notice(),M.Error(),M.Legions()});
+	Overlay({Resources.Phase,Resources.Time,Resources.Occupied,Wave.Number,M.Revision(),M.Notice(),M.Error(),M.Legions(),M.SeedValue(),M.Generated()});
 	DrawPointer(PointerAt(Mouse,M));
 #if !UE_BUILD_SHIPPING
 	RunInputChecks();

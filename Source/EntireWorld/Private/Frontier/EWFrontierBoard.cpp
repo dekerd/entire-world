@@ -45,6 +45,8 @@ AEWFrontierBoard::AEWFrontierBoard()
 	AttackAnimation = Punch.Object;
 	TrackMesh = Plane.Object;
 	TrackMaterial = Gravel.Object;
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> Landscape(TEXT("/Game/Levels/FrontierArt/M_FrontierAtlas.M_FrontierAtlas"));
+	AtlasMaterial = Landscape.Object;
 }
 
 void AEWFrontierBoard::TileLevel()
@@ -74,8 +76,11 @@ void AEWFrontierBoard::TileLevel()
 			Source->SetVisibility(false);
 			continue;
 		}
+		const bool Generated=Session.View().Generated();
+		if (Generated) Source->SetMobility(EComponentMobility::Movable);
 		if (GroundPlane)
 		{
+			TerrainTiles.Add(Source);
 			auto Size = Transform.GetScale3D();
 			Size.X = FGlobe::Circumference/100.;
 			Transform.SetScale3D(Size);
@@ -89,7 +94,7 @@ void AEWFrontierBoard::TileLevel()
 		}
 		for (int Side : {-1,1})
 		{
-			if (!GroundPlane && East*Side>0) continue;
+			if (!GroundPlane && (East*Side>0 || (Generated && East==0 && Side>0))) continue;
 			auto* Image = NewObject<UStaticMeshComponent>(this);
 			Image->SetStaticMesh(Source->GetStaticMesh());
 			for (int I=0; I<Source->GetNumMaterials(); ++I) Image->SetMaterial(I,Source->GetMaterial(I));
@@ -100,6 +105,15 @@ void AEWFrontierBoard::TileLevel()
 			Image->SetWorldTransform(Copy);
 			Image->RegisterComponent();
 			if (Capital) CapitalTiles.Add(Image);
+			if (GroundPlane) TerrainTiles.Add(Image);
+			else if (Generated)
+			{
+				const auto Loc=Transform.GetLocation();
+				const FVector2D P(Loc.Y,-Loc.X);
+				const int32 City=Places.IndexOfByPredicate([&](FVector2D C){return P.Equals(C,1.);});
+				const int32 Camp=Sites.IndexOfByPredicate([&](FVector2D C){return FVector2D::Distance(P,C)<225.;});
+				Scenery.Add(FScenery{Source,Image,Loc,City,Camp});
+			}
 		}
 	}
 }
@@ -153,30 +167,42 @@ void AEWFrontierBoard::UpdateCapital()
 	}
 }
 
+int32 AEWFrontierBoard::NextSeed() const
+{
+	int32 Seed=0;
+	if (FParse::Value(FCommandLine::Get(),TEXT("EWSeed="),Seed)) return Seed;
+	const int32 Fresh=FGuid::NewGuid().A & MAX_int32;
+	return Fresh==Session.View().SeedValue() ? Fresh^1 : Fresh;
+}
+
 void AEWFrontierBoard::BeginPlay()
 {
 	Super::BeginPlay();
-	if (!ensure(Session.Start(GetGameInstance()->GetSubsystem<UEWRunStateSubsystem>(),Places,Sites,FMath::Rand(),{},
-		FParse::Param(FCommandLine::Get(),TEXT("EWRoads")) ? EW::Frontier::ERules::Roads : EW::Frontier::ERules::Legions)))
-		SetActorTickEnabled(false);
-	else
+	using namespace EW::Frontier;
+	const auto Mode=FParse::Param(FCommandLine::Get(),TEXT("EWRoads")) ? ERules::Roads : ERules::Legions;
+	const auto Layout=FParse::Param(FCommandLine::Get(),TEXT("EWFixedMap")) ? ELevelSource::Authored : ELevelSource::Generated;
+	if (!ensure(Session.Start(GetGameInstance()->GetSubsystem<UEWRunStateSubsystem>(),Places,Sites,NextSeed(),{},Mode,Layout)))
 	{
-		Meridian = Places[0].X;
-		TileLevel();
-		UpdateCapital();
+		SetActorTickEnabled(false);
+		return;
 	}
+	Meridian=Session.HomeLongitude();
+	TileLevel();
+	ApplyLayout();
+	UpdateCapital();
 }
 
 void AEWFrontierBoard::Restart()
 {
-	if (!Session.Restart(FMath::Rand())) return;
+	if (!Session.Restart(NextSeed())) return;
+	ApplyLayout();
 	for (auto& Pair : Pieces) Pair.Value->DestroyComponent();
 	Pieces.Reset();
 	for (const auto& Track : Tracks) Track->DestroyComponent();
 	Tracks.Reset();
 	RoadCount = 0;
 	CenterY = 0;
-	Meridian = Places[0].X;
+	Meridian = Session.HomeLongitude();
 	UpdateCapital();
 	++Generation;
 }

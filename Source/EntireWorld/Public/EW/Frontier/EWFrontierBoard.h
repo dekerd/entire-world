@@ -50,6 +50,7 @@ public:
 	EW::Frontier::FSession Session;
 	void Restart();
 	double CapitalHeight() const;
+	UTexture2D* TerrainAtlas() const { return Atlas; }
 	double Meridian = 0, CenterY = 0;
 	uint32 Generation = 0;
 	FVector2D Display(FVector2D Point) const { return EW::Frontier::FGlobe::Near(Point,Meridian); }
@@ -62,6 +63,18 @@ private:
 	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> Tracks;
 	UPROPERTY() TArray<TObjectPtr<UStaticMesh>> CapitalStages;
 	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> CapitalTiles;
+	struct FScenery
+	{
+		TWeakObjectPtr<UStaticMeshComponent> Original, Twin;
+		FVector Location;
+		int32 City, Camp;
+	};
+	TArray<FScenery> Scenery;
+	UPROPERTY() TObjectPtr<UMaterialInterface> AtlasMaterial;
+	UPROPERTY(Transient) TObjectPtr<UTexture2D> Atlas;
+	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> TerrainTiles;
+	void ApplyLayout();
+	int32 NextSeed() const;
 	void TileLevel();
 	void UpdateCapital();
 #if !UE_BUILD_SHIPPING

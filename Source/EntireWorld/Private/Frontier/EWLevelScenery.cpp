@@ -1,0 +1,153 @@
+#include "EW/Frontier/EWFrontierBoard.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/Texture2D.h"
+#include "Materials/MaterialInstanceDynamic.h"
+
+using namespace EW::Frontier;
+
+namespace
+{
+struct FRiver
+{
+	double Longitude, Phase;
+
+	double East(double Y) const
+	{
+		return Longitude+490*FMath::Sin(Y/850.+Phase)+170*FMath::Sin(Y/313.);
+	}
+};
+
+FRiver FindRiver(const FMatch& Game)
+{
+	TArray<double> X;
+	for (const auto& C : Game.Towns()) X.Add(C.At.X);
+	for (const auto& S : Game.Camps()) X.Add(S.At.X);
+	X.Sort();
+	X.Add(X[0]+FGlobe::Circumference);
+	double Width=0, East=0;
+	for (int I=1; I<X.Num(); ++I)
+		if (X[I]-X[I-1]>Width)
+		{
+			Width=X[I]-X[I-1];
+			East=(X[I]+X[I-1])*.5;
+		}
+	return {FGlobe::Longitude(East), (Game.SeedValue() & 255)*.02454};
+}
+
+UTexture2D* PaintGround(const FMatch& Game, FRiver River)
+{
+	constexpr int W=2048, H=1152;
+	auto* Texture=UTexture2D::CreateTransient(W,H,PF_B8G8R8A8);
+	Texture->AddressX=TA_Wrap;
+	Texture->AddressY=TA_Clamp;
+	Texture->SRGB=true;
+	auto& Bulk=Texture->GetPlatformData()->Mips[0].BulkData;
+	auto* Pixels=static_cast<FColor*>(Bulk.Lock(LOCK_READ_WRITE));
+	FRandomStream Grain(Game.SeedValue() ^ 0x69356);
+	const double Phase=Grain.FRandRange(0.f,127.f);
+	TArray<FVector> Ring;
+	for (int X=0; X<W; ++X)
+	{
+		const double A=(X+.5)*(2.*UE_DOUBLE_PI)/W;
+		Ring.Emplace(5*FMath::Cos(A),5*FMath::Sin(A),0.);
+	}
+	for (int Y=0; Y<H; ++Y)
+	{
+		const double South=((Y+.5)/H-.5)*FGlobe::TerrainHeight;
+		const double Bank=River.East(South);
+		for (int X=0; X<W; ++X)
+		{
+			const double East=((X+.5)/W-.5)*FGlobe::Circumference;
+			auto P=Ring[X];
+			P.Z=South/1250.+Phase;
+			const float Broad=FMath::PerlinNoise3D(P);
+			const float Fine=FMath::PerlinNoise3D(P*5.7);
+			const float Noise=Grain.FRand()-.5f;
+			const float Grass=FMath::Clamp(.56f+Broad*.43f+Fine*.20f+Noise*.18f,0.f,1.f);
+			const float Cold=FMath::Clamp(float((FMath::Abs(South)-5300)/4500+Broad*.4),0.f,1.f);
+			auto Color=FMath::Lerp(FVector3f(55,101,69),FVector3f(172,178,80),Grass);
+			Color=FMath::Lerp(Color,FVector3f(53,84,79),Cold);
+			const float Water=FMath::Abs(FGlobe::Longitude(East-Bank))+Fine*50+Noise*16;
+			if (Water<220)
+			{
+				const auto Stream=FMath::Lerp(FVector3f(25,91,111),FVector3f(100,191,168),FMath::Min(Water/150,1.f));
+				const auto Shore=FMath::Lerp(Stream,FVector3f(185,158,104),FMath::Clamp((Water-133)/26,0.f,1.f));
+				Color=FMath::Lerp(Shore,Color,FMath::Clamp((Water-158)/62,0.f,1.f));
+			}
+			Pixels[Y*W+X]=FColor(uint8(Color.X),uint8(Color.Y),uint8(Color.Z));
+		}
+	}
+	auto Clear=[&](FVector2D P,int R)
+	{
+		const int CX=FMath::FloorToInt((P.X/FGlobe::Circumference+.5)*W);
+		const int CY=FMath::FloorToInt((P.Y/FGlobe::TerrainHeight+.5)*H);
+		for (int Y=-R; Y<=R; ++Y) for (int X=-R; X<=R; ++X)
+		{
+			if (CY+Y<0 || CY+Y>=H) continue;
+			auto& Pixel=Pixels[(CY+Y)*W+(CX+X+W)%W];
+			const float A=FMath::Clamp((R-FMath::Sqrt(float(X*X+Y*Y)))*.20f,0.f,1.f);
+			const int GrainValue=Grain.RandRange(0,17);
+			Pixel=FColor(uint8(FMath::Lerp(float(Pixel.R),188.f+GrainValue,A)),
+				uint8(FMath::Lerp(float(Pixel.G),146.f+GrainValue,A)),uint8(FMath::Lerp(float(Pixel.B),79.f+GrainValue,A)));
+		}
+	};
+	for (const auto& C : Game.Towns()) Clear(C.At,28);
+	for (const auto& S : Game.Camps()) Clear(S.At,12);
+	Bulk.Unlock();
+	Texture->UpdateResource();
+	return Texture;
+}
+}
+
+void AEWFrontierBoard::ApplyLayout()
+{
+	const auto& Game=Session.View();
+	if (!Game.Generated()) return;
+	const FRiver River=FindRiver(Game);
+	Atlas=PaintGround(Game,River);
+	auto* Material=UMaterialInstanceDynamic::Create(AtlasMaterial,this);
+	Material->SetTextureParameterValue(TEXT("Atlas"),Atlas);
+	for (UStaticMeshComponent* Tile : TerrainTiles) Tile->SetMaterial(0,Material);
+	int Cities=0, Stones=0;
+	for (const auto& Prop : Scenery)
+	{
+		auto* Original=Prop.Original.Get();
+		auto* Twin=Prop.Twin.Get();
+		if (!Original || !Twin) continue;
+		const FVector2D Rest(Prop.Location.Y,-Prop.Location.X);
+		FVector2D Point=Rest;
+		bool Visible=true;
+		if (Prop.City!=INDEX_NONE)
+		{
+			Point=Game.Towns()[Prop.City].At;
+			++Cities;
+		}
+		else if (Prop.Camp!=INDEX_NONE)
+		{
+			Point=FGlobe::Canonical(Game.Camps()[Prop.Camp].At+(Rest-Sites[Prop.Camp]));
+			++Stones;
+		}
+		else
+		{
+			// Stable local clusters are independent of actor iteration order.
+			const double U=FMath::FloorToDouble(Rest.X/1300.);
+			const double V=FMath::FloorToDouble(Rest.Y/1300.);
+			FRandomStream Cluster(Game.SeedValue() ^ (int32(U)*7001) ^ (int32(V)*103723));
+			Point.X=FGlobe::Longitude(Rest.X+Cluster.FRandRange(-780.f,780.f));
+			Point.Y+=Cluster.FRandRange(-680.f,680.f);
+			Visible=FMath::Abs(Point.Y)<FGlobe::Pole && FMath::Abs(FGlobe::Longitude(Point.X-River.East(Point.Y)))>360 &&
+				!Game.Towns().ContainsByPredicate([&](const FCity& C){return FGlobe::Distance(Point,C.At)<700;}) &&
+				!Game.Camps().ContainsByPredicate([&](const FSite& S){return FGlobe::Distance(Point,S.At)<460;}) &&
+				FGlobe::Distance(Point,Game.Leader().At)>380;
+		}
+		Original->SetVisibility(Visible);
+		Twin->SetVisibility(Visible);
+		if (Prop.City==0) continue;
+		Original->SetWorldLocation(Ground(Point,Prop.Location.Z));
+		Point.X+=Point.X<0 ? FGlobe::Circumference : -FGlobe::Circumference;
+		Twin->SetWorldLocation(Ground(Point,Prop.Location.Z));
+	}
+	ensure(Cities==Game.Towns().Num() && Stones==Game.Camps().Num()*5 && TerrainTiles.Num()==3);
+	UE_LOG(LogTemp,Display,TEXT("Frontier seed %d, %d cities and %d sites, first approach %s"),
+		Game.SeedValue(),Cities,Game.Camps().Num(),*Game.Towns()[1].At.ToString());
+}

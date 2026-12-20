@@ -153,6 +153,8 @@ struct FOverlay
 	int Owned, Wave, Revision;
 	FString Notice;
 	bool Error, Legion;
+	int32 Seed;
+	bool Generated;
 };
 
 FString RouteLabel(const FMatch& M,int32 From,int32 To);

@@ -73,6 +73,55 @@ bool FEWFrontierTest::RunTest(const FString& Parameters)
 			*FString::Join(Writes,TEXT(",")), *Results, *Before,*After);
 		return Applied;
 	};
+	// Procedural maps pass through the same session and restart actions as play.
+	if (!TestTrue(TEXT("Seeded campaign"),Session.Start(Run,Board->Places,Board->Sites,310,{},ERules::Legions,ELevelSource::Generated))) return false;
+	auto Snapshot=[&] {
+		TArray<FVector> Result;
+		for (const auto& C : M.Towns()) Result.Emplace(C.At,C.Family);
+		for (const auto& S : M.Camps()) Result.Emplace(S.At,S.Resource);
+		return Result;
+	};
+	const auto Original=Snapshot();
+	for (int Seed : {0,311,1948,MAX_int32,310})
+	{
+		if (!TestTrue(TEXT("Generate fresh layout"),Session.Restart(Seed))) return false;
+		TestTrue(TEXT("Seed replay or changed city and camp layout"),M.SeedValue()==Seed && M.Generated() &&
+			(Seed==310 ? Snapshot()==Original : Snapshot()[1]!=Original[1] && Snapshot().Last()!=Original.Last()));
+		TestTrue(TEXT("Branford alone, no pre-discovered roads"),M.Owned()==1 && M.Towns()[0].At==Board->Places[0] &&
+			M.Links().IsEmpty() && M.BuiltRoads().IsEmpty() && M.Time()==0);
+		TSet<int> Reachable{0}, Resources;
+		for (int I=0; I<M.Towns().Num(); ++I)
+		{
+			const auto P=M.Towns()[I].At;
+			TestTrue(TEXT("Only capital visible"),M.Map().Known(P)==(I==0));
+			for (int J=0; J<I; ++J)
+				TestTrue(TEXT("Spacing across seam"),FGlobe::Distance(P,M.Towns()[J].At)>=7400.);
+		}
+		for (int Pass=0; Pass<M.Towns().Num(); ++Pass)
+			for (int I=0; I<M.Towns().Num(); ++I) if (Reachable.Contains(I))
+				for (int J=0; J<M.Towns().Num(); ++J)
+					if (FGlobe::Distance(M.Towns()[I].At,M.Towns()[J].At)<=FMatch::Reach) Reachable.Add(J);
+		TestEqual(TEXT("All towns reachable"),Reachable.Num(),FCity::Families);
+		for (int I=0; I<M.Camps().Num(); ++I)
+		{
+			const auto& Site=M.Camps()[I];
+			Resources.Add(Site.Resource);
+			TestFalse(TEXT("Camp starts hidden"),M.Map().Known(Site.At));
+			for (const auto& C : M.Towns()) TestTrue(TEXT("Camp clear of gates"),FGlobe::Distance(C.At,Site.At)>=3000);
+			for (int J=0; J<I; ++J) TestTrue(TEXT("Camp separation"),FGlobe::Distance(Site.At,M.Camps()[J].At)>=1800);
+		}
+		TestEqual(TEXT("All schools have a resource"),Resources.Num(),4);
+		for (int I : {1,2})
+		{
+			TestTrue(TEXT("Two opening routes"),FGlobe::Distance(M.Towns()[0].At,M.Towns()[I].At)<=FMatch::Reach);
+			TestTrue(TEXT("Early encounter off route"),M.Camps()[I-1].Danger==2 &&
+				FGlobe::Distance(M.Camps()[I-1].At,FGlobe::Along(M.Towns()[0].At,M.Towns()[I].At,.5))<600);
+		}
+	}
+	auto Colliding=Board->Places;
+	Colliding[1]=Colliding[0]+FVector2D(500,0);
+	TestFalse(TEXT("Reject crowded prototype"),Session.Start(Run,Colliding,Board->Sites,1,{},ERules::Legions,ELevelSource::Generated));
+	TestTrue(TEXT("Rejected map leaves campaign intact"),Snapshot()==Original && M.SeedValue()==310);
 	// Play the opening routes on the shipped level, including the western crossing.
 	for (int Destination : {1,2,6})
 	{

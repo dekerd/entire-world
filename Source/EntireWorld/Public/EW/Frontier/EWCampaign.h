@@ -12,6 +12,7 @@ namespace ga_Frontier { struct CampaignState; struct WaveInfo; struct CitySummar
 
 namespace EW::Frontier
 {
+enum class ELevelSource : uint8 { Authored, Generated };
 enum class EPhase : uint8 { Ready, Playing, Paused, Won, Lost };
 enum class EOrder : uint8 { Pick, Target, Adjust, Dispatch, Hold, Resume, Grow, Wall, Train, School, Travel, Pace, Restart, Help, Close, InspectHero, InspectColumn, InspectEnemy, PrepareFrom, Repeat, StopRepeat, Manage, Watch, Lead, CityStack, Regroup, Arrange, Engage, Magic, Tempo, ContinueWorld, Aim, HeroStack, Panorama, Interact, Visit, Assign, TownAudio, UpgradeUnit };
 
@@ -245,7 +246,7 @@ class FExplorationState
 public:
 	const FExploration& Map() const { return Territory; }
 	const TArray<FSite>& Camps() const { return Spots; }
-	void SeedSites(const TArray<FVector2D>& Sites,FRandomStream& Random);
+	void SeedSites(const TArray<FVector2D>& Sites,FRandomStream& Random,TOptional<FVector2D> Origin);
 	void Explore(const FMatch& Game);
 	void RevealTown(FVector2D At) { Territory.Reveal(At,910); }
 	void RevealSites();
@@ -297,7 +298,7 @@ class ENTIREWORLD_API FMatch
 	friend class FInvasionState;
 	FMatch() = default;
 	bool Start(UEWRunStateSubsystem* Owner, const TArray<FVector2D>& Places,
-		const TArray<FVector2D>& Sites, int32 Seed, ERules Rules);
+		const TArray<FVector2D>& Sites, int32 Seed, ERules Rules, ELevelSource Source);
 	void Step(float Seconds);
 	bool SpendGold(int32 Amount,int32 School=-1);
 	bool Spend(EOrder Action,int32 School=-1);
@@ -320,6 +321,8 @@ public:
 	const FHero& Leader() const { return Champion.Leader(); }
 	const FHero* Deputy() const { return Champion.Deputy(); }
 	const FEncounter& Encounter() const { return Battle.Encounter(); }
+	int32 SeedValue() const { return LevelSeed; }
+	bool Generated() const { return Procedural; }
 	bool Legions() const { return Mode==ERules::Legions; }
 	EPhase Phase() const { return State; }
 	int32 Chosen() const { return Selected; }
@@ -362,6 +365,8 @@ private:
 	FBattleState Battle;
 	FHeroState Champion;
 	ERules Mode=ERules::Legions;
+	int32 LevelSeed=0;
+	bool Procedural=false;
 	FTerritoryState Land;
 	FExplorationState Exploration;
 	FInvasionState Invasion;
@@ -385,7 +390,7 @@ public:
 	FSession& operator=(const FSession&) = delete;
 	bool Start(UEWRunStateSubsystem* Owner, const TArray<FVector2D>& Places,
 		const TArray<FVector2D>& Sites, int32 Seed,
-		std::function<void(const char*)> ObserveWrite = {}, ERules Rules=ERules::Legions);
+		std::function<void(const char*)> ObserveWrite = {}, ERules Rules=ERules::Legions, ELevelSource Source=ELevelSource::Authored);
 	bool Restart(int32 Seed);
 	bool Tactical(EOrder Action,int32 Index=-1,FVector2D Target=FVector2D::ZeroVector);
 	ga_Frontier::BattleInfo BattleReport() const;

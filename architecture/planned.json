@@ -1,14 +1,1 @@
-[
-  {
-    "fr": "FR-RANDOMMAP",
-    "parent": "FR-EXPLORE",
-    "requirement": "매 판 다른 지도에서 핵심 자원을 탐험한다",
-    "dp": "DP-RANDOMMAP",
-    "choice": "시드와 도시 연결 조건을 검증하는 지도 생성기",
-    "related": [
-      "DP-FOG",
-      "DP-DISCOVER",
-      "DP-LANE"
-    ]
-  }
-]
+[]

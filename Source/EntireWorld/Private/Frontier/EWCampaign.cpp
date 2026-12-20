@@ -1,4 +1,5 @@
 #include "EW/Frontier/EWCampaign.h"
+#include "EWLevelLayout.h"
 #include "EW/Run/EWRunStateSubsystem.h"
 #include "EW/Production/EWProductionRules.h"
 
@@ -25,33 +26,23 @@ FString FMatch::ResourceName(int32 I)
 
 // EW: DP-FRONTIER
 bool FMatch::Start(UEWRunStateSubsystem* Owner, const TArray<FVector2D>& Places,
-	const TArray<FVector2D>& Sites, int32 Seed, ERules Rules)
+	const TArray<FVector2D>& Sites, int32 Seed, ERules Rules, ELevelSource Source)
 {
-	if (!Owner || Places.Num() != FCity::Families || Sites.Num() < 4) return false;
-	for (const auto& Points : {&Places,&Sites})
-		for (auto Point : *Points)
-			if (Point.ContainsNaN() || !Point.Equals(FGlobe::Canonical(Point),1.e-6)) return false;
-	TSet<int32> Connected{0};
-	for (int32 Pass=0; Pass<Places.Num(); ++Pass)
-		for (int A=0; A<Places.Num(); ++A)
-			for (int B=0; B<Places.Num(); ++B)
-			{
-				if (A==B) continue;
-				const double Distance = FGlobe::Distance(Places[A],Places[B]);
-				if (!FMath::IsFinite(Distance) || Distance<1) return false;
-				if (Connected.Contains(A) && Distance<=Reach) Connected.Add(B);
-			}
-	if (Connected.Num()!=Places.Num()) return false;
+	if (!Owner) return false;
+	const auto Layout=FLevelLayout::Build(Places,Sites,Seed,Source==ELevelSource::Generated);
+	if (!Layout) return false;
 	*this = FMatch();
+	LevelSeed=Seed;
+	Procedural=Source==ELevelSource::Generated;
 	Mode=Rules;
 	Run = Owner;
 	Owner->ResetRunState();
 	Owner->InitializeGold(150);
 	Random.Initialize(Seed);
-	City.Found(Places);
-	Land.Initialize(Places.Num());
-	Exploration.SeedSites(Sites,Random);
-	Champion.Spawn(FGlobe::Canonical(Places[0]+FVector2D(HeroOffset*FieldScale(),0)));
+	City.Found(Layout->Cities);
+	Land.Initialize(Layout->Cities.Num());
+	Exploration.SeedSites(Layout->Camps,Random,Procedural ? TOptional<FVector2D>(Layout->Cities[0]) : TOptional<FVector2D>());
+	Champion.Spawn(FGlobe::Canonical(Layout->Cities[0]+FVector2D(HeroOffset*FieldScale(),0)));
 	if (Legions()) Champion.Prepare();
 	Exploration.Explore(*this);
 	Land.Connect(*this);
