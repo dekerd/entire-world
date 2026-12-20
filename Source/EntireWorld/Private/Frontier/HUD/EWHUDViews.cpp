@@ -82,11 +82,15 @@ FBattlePanel ReadBattle(const FSession& Session)
 	{
 		// Defense and siege slots belong to a garrison, not the hero's formation.
 		int Picture=2;
-		if (U.Tower) Picture=11;
+		if (U.Tower) Picture=CastleArtStart+A.Town;
 		else if (U.Hero) Picture=U.Ally ? M.Leader().Id : 2;
 		else if (U.Origin!=INDEX_NONE) Picture=UnitArt(U.Origin,U.Tier);
-		else if (A.Kind==EClash::Camp) Picture=3;
-		else Picture=U.Range>200 ? 8 : 10;
+		else if (A.Kind==EClash::Camp) Picture=FieldArtStart;
+		else
+		{
+			const auto* Raid=M.Marches().FindByPredicate([&](const auto& G){return G.Id==A.Enemy;});
+			Picture=RaidArt(Raid ? Raid->Kind : ERaidKind::Unknown);
+		}
 		View.Portraits.Add(Picture);
 	}
 	return View;
@@ -123,7 +127,7 @@ TOptional<FUnitDetails> ReadUnit(const FSession& Session,const FUnitTarget& Targ
 			if (G.Id!=I || !M.Visible(G)) continue;
 			V.Name=FMatch::UnitName(G.Kind);
 			V.Role=TEXT("침공군");
-			V.Portrait=2;
+			V.Portrait=RaidArt(G.Kind);
 			V.Source=TEXT("제 ")+Num(G.WaveNumber)+TEXT("파");
 			V.Count=G.Troops;
 			V.Stats=G.Raider();
@@ -207,7 +211,7 @@ FArmyPanel ReadArmy(const FMatch& M,const FColumn& G)
 	const auto& Dest=M.Towns()[G.To];
 	const bool Known=M.Map().Known(Source.At);
 	const int ReturnCity=Source.Friendly && G.Friendly ? G.From : M.Chosen();
-	return {G,M.StrikeDamage(G),G.Friendly ? UnitArt(G.From,Source.Population) : 2,ReturnCity,Known,
+	return {G,M.StrikeDamage(G),G.Friendly ? UnitArt(G.From,Source.Population) : RaidArt(G.Kind),ReturnCity,Known,
 		G.Friendly ? Source.RecruitName() : TEXT("외부신 ")+FMatch::UnitName(G.Kind),
 		G.Friendly ? M.SchoolName(G.School) : FString(TEXT("외부신")),
 		Known ? Source.Name : FString(TEXT("미확인")),RouteLabel(M,G.From,G.To),M.Towns()[ReturnCity].Name,

@@ -33,8 +33,7 @@ void AEWFrontierHUD::CityFrame(int Sel,const FCity& C)
 			Hit(348,98,904,512,EOrder::Panorama,0,{});
 		}
 	}
-	else DrawTexture(CitiesAtlas,Left+316*Scale,Top+708*Scale,302*Scale,111*Scale,
-		(Sel%2)*.5f+.002f,(Sel/2)*.25f+.04f,.496f,.163f);
+	else CastleView(C.Family,316,708,302,111);
 	Fade(316,721,302,55,Mist,Ink(0x070d1b,.84f));
 	Rect(316,776,302,43,Ink(0x070d1b,.84f));
 	Label(333,770,C.Friendly ? StageName : TEXT("적 도시    ")+StageName,16,Tint);
@@ -57,7 +56,7 @@ void AEWFrontierHUD::RecruitPanel(int Id,const FCity& C)
 	UnitArea(480,822,139,57,EUnitSource::Garrison,Id);
 	Label(646,728,C.Friendly ? TEXT("생산 유닛") : TEXT("점령 시 해금"),16,Gold);
 	Label(856,728,TEXT("우클릭 상세"),14,Muted,1);
-	Portrait(UnitArt(Id,C.Population),677,785,32,Border);
+	UnitCard(UnitArt(Id,C.Population),677,784,76,Border);
 	Label(725,768,C.RecruitName(),C.RecruitName().Len()>5 ? 17 : 20,Paper);
 	Label(725,799,C.Role,16,Ally);
 	Label(882,769,TEXT("T")+Num(C.Population),16,Gold,1);

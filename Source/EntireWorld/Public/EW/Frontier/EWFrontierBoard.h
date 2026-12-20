@@ -222,7 +222,10 @@ private:
 	void Gem(float X,float Y,float Radius,FLinearColor Tint);
 	void Icon(int32 Index,float X,float Y,float W,float Opacity=1.f);
 	UPROPERTY() TObjectPtr<UTexture2D> ArtAtlas;
-	UPROPERTY() TObjectPtr<UTexture2D> UnitAtlas;
+	UPROPERTY() TArray<TObjectPtr<UTexture2D>> BodySheets;
+	void CastleView(int Family,float X,float Y,float W,float H);
+	void UnitCard(int Id,float X,float Y,float Height,FLinearColor Edge);
+	void EntityArt(int Id,float X,float Y,float Radius,FLinearColor Edge);
 	void Disc(float X,float Y,float R,FLinearColor Fill);
 	void Portrait(int Id,float X,float Y,float Radius,FLinearColor Edge);
 	void Fade(float X,float Y,float W,float H,FLinearColor Start,FLinearColor End,bool Horizontal=false);

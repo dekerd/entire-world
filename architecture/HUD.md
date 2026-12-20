@@ -53,7 +53,11 @@ General Architecture는 사용자 명령과 자원 요약, 침공 정보, 미니
 
 [게임 용어집](../glossary.md)의 유닛 등급과 강화는 별개다. 도시의 인구 단계가 주둔군의 등급을 정한다. 영웅에게 배정한 부대는 편성 당시의 등급을 유지한다. [FCity::Unit](../Source/EntireWorld/Private/Frontier/EWFrontierCity.cpp)이 출신 도시와 등급별 이름과 기본 능력치를 소유한다. FCity::Profile은 사상과 강화를 반영한다. 전투에 들어갈 때 이 값과 출신 도시, 등급, 강화 단계를 참가자에게 기록한다.
 
-비공개 자산의 HUDArt 폴더에는 그림을 모아 둔 텍스처가 두 개 있다. T_FrontierAtlas는 영웅, 침공군, 파수꾼, 성문, 주문에 쓰는 기존 4×4 배열이다. T_UnitTiers는 7행 5열이며 위에서 아래로 도시 순서, 왼쪽에서 오른쪽으로 T1~T5 순서다. UnitArt가 도시와 등급을 그림 번호로 변환한다. 원본과 생성 프롬프트는 같은 폴더의 Source에 있다. 변경 후 [ImportUnitTiers.py](../Tools/ImportUnitTiers.py)를 언리얼 Python 명령으로 실행하고 자산 버전을 갱신한다.
+영웅은 원형 초상화, 도시 대표 이미지는 가로 전경, 유닛은 세로 전신 카드로 그린다. 병력 교환 창에서는 두 주체의 신원과 상태를 위에 고정하고 아래 두 부대 영역 사이에서만 드래그한다. 왼쪽에는 선택한 도시로 복귀 가능한 병력을 등급별로 모아 보여 준다. 군단 총원에는 다른 도시 출신도 포함한다.
+
+비공개 자산 `HUDArt`에서 `T_FrontierAtlas`는 영웅과 주문에, `T_CastleViews`는 도시 7곳의 대표 그림에 쓴다. 브랜포드 도시 상세의 단계별 전경은 별도로 유지한다. 도시 7곳의 5개 등급은 `T_UnitBodiesA`와 `T_UnitBodiesB`에, 파수꾼과 침공군 3종은 `T_FieldBodies`에 있다. `UnitArt`로 출신 도시와 등급에 맞는 그림을 찾고 [BodyTiles](../Source/EntireWorld/Private/Frontier/HUD/EWHUDStyle.h)의 픽셀 범위로 무기와 탈것까지 비율을 유지해 표시한다. 전투와 상세 조회는 같은 그림을 쓴다.
+
+원본과 생성 프롬프트는 `HUDArt/Source`에 있다. 변경 후 [ImportUnitTiers.py](../Tools/ImportUnitTiers.py)를 언리얼 Python 명령으로 실행한다. 원화 크기와 각 그림의 경계가 맞는지 `-EWUnitOrders`로 확인하고 자산 버전을 갱신한다.
 
 ## 도시와 영웅 선택
 

@@ -57,7 +57,7 @@ void AEWFrontierHUD::HeroPanel(float X,float W,const FHeroPanel& View)
 			UnitArea(L,Y,214,58,EUnitSource::Company,I);
 			const bool Hover=!H.Busy() && Hit(L,Y,214,58,EOrder::Regroup,I,TEXT("좌클릭 분할·합치기    /    우클릭 상세·강화"));
 			Box(L,Y,214,58,Hover ? Teal : Ink(0x233248),Hover ? Gold : Rule);
-			Portrait(UnitArt(G.Origin,G.Tier),L+30,Y+29,22,Border);
+			UnitCard(UnitArt(G.Origin,G.Tier),L+30,Y+29,52,Border);
 			Label(L+61,Y+18,View.Units[I],View.Units[I].Len()>5 ? 15 : 17,Paper);
 			Label(L+61,Y+41,TEXT("T")+Num(G.Tier)+TEXT("    +")+Num(View.Ranks[I]-1),15,Gold);
 			Label(L+180,Y+39,Num(G.Count)+TEXT("명"),17,Ally,1);

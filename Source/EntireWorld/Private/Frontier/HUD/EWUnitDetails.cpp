@@ -29,7 +29,7 @@ void AEWFrontierHUD::UnitPanel(const FUnitDetails& View)
 		const float L=480+I*129;
 		const bool Hover=FBox2D({L,188},{L+123,295}).IsInsideOrOn(Mouse);
 		Box(L,188,123,107,Current ? Ink(0x313749) : Well,Current ? Tint : Hover ? Muted : Rule);
-		Portrait(Grade.Portrait,L+62,220,26,Current ? Tint : Rule);
+		UnitCard(Grade.Portrait,L+62,219,54,Current ? Tint : Rule);
 		Label(L+17,205,TEXT("T")+Num(I+1),14,Current ? Tint : Muted,1);
 		Label(L+62,258,Grade.Name,15,Current ? Tint : Paper,1);
 		Label(L+62,280,TEXT("공 ")+Num(Grade.Stats.Attack)+TEXT("   체 ")+Num(Grade.Stats.Health),14,Muted,1);
@@ -37,7 +37,7 @@ void AEWFrontierHUD::UnitPanel(const FUnitDetails& View)
 			Hint=FString::Printf(TEXT("사거리 %d   ·   %.2f초 / 타   ·   지도력 %d"),Grade.Stats.Range,Grade.Stats.Interval,Grade.Weight);
 	}
 	Line(480,309,1120,309,Rule);
-	Portrait(V.Portrait,594,399,69,Tint);
+	EntityArt(V.Portrait,594,400,79,Tint);
 	Label(594,504,V.Name,25,Paper,1);
 	Label(594,539,V.Role,17,V.Ally ? Ally : Enemy,1);
 	Line(715,329,715,560,Rule);

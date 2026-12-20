@@ -40,8 +40,7 @@ void AEWFrontierHUD::SiegePanel(const FSiegePanel& View)
 
 	Plate(R,287,W,108,Ink(0x392331),Ink(0x89404b));
 	const int Id=C.Family;
-	DrawTexture(CitiesAtlas,Left+(R+7)*Scale,Top+294*Scale,135*Scale,94*Scale,
-		(Id%2)*.5f+.04f,(Id/2)*.25f+.025f,.42f,.20f);
+	CastleView(C.Family,R+7,294,135,94);
 	Fade(R+101,294,44,94,Mist,Ink(0x392331),true);
 	Label(R+159,321,C.Name,25,Paper);
 	Label(R+159,358,TEXT("성벽  ")+Num(C.Health)+TEXT(" / ")+Num(C.MaxHealth()),16,Paper);
@@ -73,7 +72,7 @@ void AEWFrontierHUD::SiegePanel(const FSiegePanel& View)
 			Box(A,Y,Width,Height,Hover ? Ink(0x23374a) : Well,Hover ? Color : Rule);
 			UnitArea(A,Y,Width,Height,Friendly ? EUnitSource::Company : EUnitSource::Garrison,
 				Friendly ? G.Index : Id,Friendly ? INDEX_NONE : G.Index);
-			Portrait(G.Portrait,A+(Compact ? 26 : 37),Y+Height/2,Compact ? 20 : 27,Color);
+			UnitCard(G.Portrait,A+(Compact ? 26 : 37),Y+Height/2,Compact ? 44 : 60,Color);
 			const float TextX=A+(Compact ? 52 : 78);
 			Label(TextX,Y+(Compact ? 15 : 21),G.Name,Compact ? 14 : 18,Paper);
 			Label(TextX,Y+(Compact ? 35 : 46),TEXT("T")+Num(G.Tier)+(Compact ? FString() : TEXT("    ")+G.Role),15,Muted);

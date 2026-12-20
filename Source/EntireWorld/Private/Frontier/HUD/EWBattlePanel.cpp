@@ -40,7 +40,7 @@ void AEWFrontierHUD::BattlePanel(const FBattlePanel& View)
 			UnitArea(X,Y-29,292,58,EUnitSource::Battle,I);
 			const bool Selected=Prep && SelectedFighter==I;
 			Fade(X+20,Y-28,270,56,Selected ? Teal : Base,Ink(0x0d1422,.63f),true);
-			Portrait(View.Portraits[I],X+29,Y,25,Selected ? Gold : Tint);
+			EntityArt(View.Portraits[I],X+29,Y,25,Selected ? Gold : Tint);
 			if (!U.HP) Disc(X+29,Y,25,Ink(0x080e16,.74f));
 			Label(X+66,Y-12,U.Hero || U.Tower ? U.Name : U.Name+TEXT(" ×")+Num(U.Count()),U.Name.Len()>5 ? 15 : 17,U.HP ? Paper : Muted);
 			Label(X+245,Y-12,U.HP ? Num(U.HP)+TEXT(" HP") : TEXT("전멸"),16,Tint,1);
@@ -125,7 +125,7 @@ void AEWFrontierHUD::BattlePanel(const FBattlePanel& View)
 			Line(Tail.X,Tail.Y,P.X,P.Y,Ink(0xcdb583),2);
 		}
 		const auto Tint=U.Ally ? Ally : Enemy;
-		Portrait(View.Portraits[I],P.X,P.Y,32,U.Ward>0 ? Schools[0] : U.Haste>0 ? Gold : Tint);
+		EntityArt(View.Portraits[I],P.X,P.Y,32,U.Ward>0 ? Schools[0] : U.Haste>0 ? Gold : Tint);
 		if (U.Flash>0 && Live) Disc(P.X,P.Y,29,Ink(0xffedd0,.54f));
 		Rect(P.X-29,P.Y-37,58,6,Dark);
 		Meter(P.X-28,P.Y-36,56,4,float(U.HP)/U.MaxHP,Tint);

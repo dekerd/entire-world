@@ -26,8 +26,32 @@ inline constexpr int UnitArt(int Origin,int Tier)
 {
 	return UnitArtStart+Origin*FCity::Tiers+Tier-1;
 }
+inline constexpr int FieldArtStart=UnitArtStart+FCity::Families*FCity::Tiers;
+inline constexpr int CastleArtStart=FieldArtStart+4;
+inline constexpr int RaidArt(ERaidKind Kind)
+{
+	return FieldArtStart+(Kind==ERaidKind::Unknown ? 1 : int(Kind));
+}
+// Pixel boundaries in the original sheets, including weapons and mount silhouettes.
+struct FBodyTile { int Left, Top, Right, Bottom; };
+inline const FIntPoint BodySheetSizes[]={{1122,1402},{1254,1254},{2021,778}};
+inline constexpr int BodySheet(int Id)
+{
+	return Id>=FieldArtStart ? 2 : Id>=UnitArt(4,1) ? 1 : 0;
+}
+inline constexpr FBodyTile BodyTiles[]={
+	{34,43,213,327},{239,2,417,327},{460,31,647,327},{652,3,864,327},{880,1,1108,327},
+	{37,382,201,651},{228,379,423,651},{434,355,632,651},{640,349,860,651},{861,331,1119,651},
+	{3,691,201,987},{210,694,410,987},{439,685,628,987},{648,665,851,987},{855,653,1119,987},
+	{1,1044,204,1372},{205,998,412,1372},{413,998,629,1372},{630,998,847,1372},{848,994,1120,1375},
+	{17,53,246,385},{260,41,476,385},{495,41,710,385},{716,1,971,385},{972,2,1252,385},
+	{17,439,208,773},{261,431,479,773},{487,409,723,773},{727,426,965,773},{973,388,1247,773},
+	{2,828,216,1210},{231,832,471,1210},{475,818,684,1210},{691,806,933,1210},{936,788,1246,1210},
+	{2,10,514,730},{556,27,984,730},{988,56,1466,730},{1474,14,2019,730}
+};
+static_assert(UE_ARRAY_COUNT(BodyTiles)==CastleArtStart-UnitArtStart);
 inline const FBox2D SiegeBounds({256,164},{1344,736});
-inline const FBox2D ExchangeBounds({360,238},{1240,662});
+inline const FBox2D ExchangeBounds({340,204},{1260,696});
 inline FBox2D UnitBounds(bool HasTiers)
 {
 	return FBox2D({450,HasTiers ? 122. : 236.},{1150,664});

@@ -111,18 +111,55 @@ void AEWFrontierHUD::Disc(float X,float Y,float R,FLinearColor Fill)
 	Canvas->K2_DrawPolygon(nullptr,FVector2D(Left+X*Scale,Top+Y*Scale),FVector2D(R*Scale,R*Scale),48,Fill);
 }
 
+void AEWFrontierHUD::CastleView(int Family,float X,float Y,float W,float H)
+{
+	if (!CitiesAtlas || Family<0 || Family>=FCity::Families) return;
+	// Keep the skyline when fitting to wide city banners. Avoid neighboring tiles.
+	const float Ratio=W/H;
+	const float U=.49f*FMath::Min(1.f,Ratio/1.5f);
+	const float V=.24f*FMath::Min(1.f,1.5f/Ratio);
+	DrawTexture(CitiesAtlas,Left+X*Scale,Top+Y*Scale,W*Scale,H*Scale,
+		(Family%2)*.5f+(.5f-U)*.5f,(Family/2)*.25f+(.25f-V)*.31f,U,V);
+}
+
+void AEWFrontierHUD::UnitCard(int Id,float X,float Y,float Height,FLinearColor Edge)
+{
+	using namespace EW::Frontier::HUD;
+	if (!ensure(Id>=UnitArtStart && Id<CastleArtStart)) return;
+	const int Page=BodySheet(Id);
+	if (!BodySheets.IsValidIndex(Page) || !BodySheets[Page]) return;
+	const auto& Tile=BodyTiles[Id-UnitArtStart];
+	const auto Size=BodySheetSizes[Page];
+	const float W=Tile.Right-Tile.Left,H=Tile.Bottom-Tile.Top;
+	const float Width=Height*.76f;
+	const float Fit=FMath::Min((Height-3)/H,(Width-3)/W);
+	Box(X-Width/2,Y-Height/2,Width,Height,Ink(0x021036),Edge);
+	DrawTexture(BodySheets[Page],Left+(X-W*Fit/2)*Scale,Top+(Y-H*Fit/2)*Scale,
+		W*Fit*Scale,H*Fit*Scale,float(Tile.Left)/Size.X,float(Tile.Top)/Size.Y,W/Size.X,H/Size.Y);
+}
+
+void AEWFrontierHUD::EntityArt(int Id,float X,float Y,float Radius,FLinearColor Edge)
+{
+	using namespace EW::Frontier::HUD;
+	if (Id>=CastleArtStart)
+	{
+		Box(X-Radius,Y-Radius*.7f,Radius*2,Radius*1.4f,Well,Edge);
+		CastleView(Id-CastleArtStart,X-Radius+2,Y-Radius*.7f+2,Radius*2-4,Radius*1.4f-4);
+	}
+	else if (Id>=UnitArtStart) UnitCard(Id,X,Y,Radius*2,Edge);
+	else Portrait(Id,X,Y,Radius,Edge);
+}
+
 void AEWFrontierHUD::Portrait(int Id,float X,float Y,float Radius,FLinearColor Edge)
 {
 	using namespace EW::Frontier::HUD;
+	if (!ensure(Id>=0 && Id<UnitArtStart) || !ArtAtlas) return;
 	Disc(X,Y,Radius+2,Dark);
 	Disc(X,Y,Radius,Edge);
 	Disc(X,Y,Radius-1.5f,Dark);
-	const bool Unit=Id>=UnitArtStart;
-	auto* Atlas=Unit ? UnitAtlas.Get() : ArtAtlas.Get();
-	const int Columns=Unit ? FCity::Tiers : 4;
-	const int Rows=Unit ? FCity::Families : 4;
-	const int Tile=Unit ? Id-UnitArtStart : Id;
-	if (!Atlas || Tile<0 || Tile>=Columns*Rows) return;
+	auto* Atlas=ArtAtlas.Get();
+	constexpr int Columns=4, Rows=4;
+	const int Tile=Id;
 	const float R=Radius-3;
 	const FVector2D Center(Left+X*Scale,Top+Y*Scale);
 	const FVector2D UV((Tile%Columns+.5)/Columns,(Tile/Columns+.5)/Rows);

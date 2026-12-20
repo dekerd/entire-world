@@ -11,7 +11,7 @@ using EW::Frontier::HUD::FHeroPanel;
 
 AEWFrontierHUD::AEWFrontierHUD()
 {
-	static ConstructorHelpers::FObjectFinder<UTexture2D> Cities(TEXT("/Game/Levels/FrontierArt/T_AtlasCities.T_AtlasCities"));
+	static ConstructorHelpers::FObjectFinder<UTexture2D> Cities(TEXT("/Game/Levels/FrontierArt/HUDArt/T_CastleViews.T_CastleViews"));
 	static ConstructorHelpers::FObjectFinder<UTexture2D> Icons(TEXT("/Game/Levels/FrontierArt/T_AtlasIcons.T_AtlasIcons"));
 	static ConstructorHelpers::FObjectFinder<UTexture2D> Terrain(TEXT("/Game/Levels/FrontierArt/T_Frontier.T_Frontier"));
 	for (int Stage=1; Stage<=FMatch::MaxPop; ++Stage)
@@ -22,8 +22,12 @@ AEWFrontierHUD::AEWFrontierHUD()
 	}
 	static ConstructorHelpers::FObjectFinder<UTexture2D> Portraits(TEXT("/Game/Levels/FrontierArt/HUDArt/T_FrontierAtlas.T_FrontierAtlas"));
 	ArtAtlas = Portraits.Object;
-	static ConstructorHelpers::FObjectFinder<UTexture2D> Units(TEXT("/Game/Levels/FrontierArt/HUDArt/T_UnitTiers.T_UnitTiers"));
-	UnitAtlas=Units.Object;
+	for (const TCHAR* Sheet : {TEXT("T_UnitBodiesA"),TEXT("T_UnitBodiesB"),TEXT("T_FieldBodies")})
+	{
+		const auto Path=FString::Printf(TEXT("/Game/Levels/FrontierArt/HUDArt/%s.%s"),Sheet,Sheet);
+		ConstructorHelpers::FObjectFinder<UTexture2D> Picture(*Path);
+		BodySheets.Add(Picture.Object);
+	}
 	MiniTerrain = Terrain.Object;
 	CitiesAtlas = Cities.Object;
 	IconsAtlas = Icons.Object;
@@ -113,7 +117,7 @@ void AEWFrontierHUD::DrawHUD()
 #if !UE_BUILD_SHIPPING
 	if (FParse::Param(FCommandLine::Get(),TEXT("EWBranfordOrders")))
 	{
-		if (Troops) Mouse={595,464};
+		if (Troops) Mouse={588,529};
 		else if (!bPanel) Mouse=Screen(M.Towns()[0].At);
 		else if (Subject==ESubject::Hero) Mouse=Screen(M.Leader().At);
 	}

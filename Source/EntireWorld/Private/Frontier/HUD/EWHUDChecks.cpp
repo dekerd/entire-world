@@ -67,7 +67,7 @@ void AEWFrontierHUD::RunInputChecks()
 			ensure(!UnitOpen() && CityOpen());
 			break;
 		case 8: Command(EKeys::G); break;
-		case 9: RightClick(921,451); ensure(UnitOpen() && InDialog()); break;
+		case 9: RightClick(909,517); ensure(UnitOpen() && InDialog()); break;
 		case 10: Command(EKeys::Escape); ensure(!UnitOpen() && InDialog()); break;
 		case 11: Command(EKeys::Escape); ensure(CityOpen()); break;
 		case 12: LeftClick(442,771); break;
@@ -81,7 +81,18 @@ void AEWFrontierHUD::RunInputChecks()
 			LeftClick(60,139);
 			break;
 		case 15:
-			ensure(UnitAtlas && UnitAtlas->GetResource() && UnitAtlas->GetSizeX()*FCity::Families==UnitAtlas->GetSizeY()*FCity::Tiers);
+			ensure(CitiesAtlas && CitiesAtlas->GetResource() && CitiesAtlas->GetSizeX()==1086 && CitiesAtlas->GetSizeY()==1448);
+			ensure(BodySheets.Num()==UE_ARRAY_COUNT(BodySheetSizes));
+			for (int Art=UnitArtStart; Art<CastleArtStart; ++Art)
+			{
+				const int Page=BodySheet(Art);
+				const auto& Tile=BodyTiles[Art-UnitArtStart];
+				const auto Size=BodySheetSizes[Page];
+				ensure(BodySheets.IsValidIndex(Page) && BodySheets[Page] && BodySheets[Page]->GetResource() &&
+					BodySheets[Page]->GetSizeX()==Size.X && BodySheets[Page]->GetSizeY()==Size.Y);
+				ensure(Tile.Left>=0 && Tile.Top>=0 && Tile.Right<=Size.X && Tile.Bottom<=Size.Y &&
+					Tile.Right>Tile.Left && Tile.Bottom>Tile.Top);
+			}
 			Shot(TEXT("UnitMixed.png"));
 			RightClick(950,777);
 			break;
@@ -182,14 +193,14 @@ void AEWFrontierHUD::RunInputChecks()
 		auto Click=[&](float X,float Y){ Command(EKeys::LeftMouseButton,FVector2D(X,Y)); };
 		auto Shot=[&](FString Name){ FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/(TEXT("Branford")+Name+TEXT(".png")),false,false); };
 		const auto Center=FVector2D(Left,Top)+Screen(M.Towns()[0].At)*Scale;
-		const auto Guard=FVector2D(Left,Top)+FVector2D(921,451)*Scale;
-		const auto Captain=FVector2D(Left,Top)+FVector2D(465,474)*Scale;
+		const auto Guard=FVector2D(Left,Top)+FVector2D(909,517)*Scale;
+		const auto Captain=FVector2D(Left,Top)+FVector2D(435,517)*Scale;
 		if (GetWorld()->GetTimeSeconds()<1.f || Step>=20) return;
 		switch (Step)
 		{
 		case 0:
 			Shot(TEXT("World"));
-			ensure(ArtAtlas && ArtAtlas->GetResource() && UnitAtlas && UnitAtlas->GetResource());
+			ensure(ArtAtlas && ArtAtlas->GetResource() && CitiesAtlas && CitiesAtlas->GetResource() && BodySheets.Num()==3);
 			ensure(PointerAt(Screen(M.Towns()[0].At),M)==EPointer::City);
 			ensure(PointerAt({60,139},M)==EPointer::Hero && PlayerOwner->CurrentMouseCursor==EMouseCursor::Custom);
 			StartX=Board->Meridian;
@@ -217,7 +228,9 @@ void AEWFrontierHUD::RunInputChecks()
 		}
 		case 3:
 		{
-			ensure(PointerAt({921,451},M)==EPointer::Grab);
+			ensure(PointerAt({909,517},M)==EPointer::Grab);
+			ensure(TroopSlot({920,346})==-2 && TroopSlot({437,346})==-2);
+			ensure(UnitHits.Num()==1 && !UnitHits[0].Bounds.IsInsideOrOn({920,346}) && UnitHits[0].Bounds.IsInsideOrOn({909,517}));
 			ensure(!Hits.ContainsByPredicate([](const FHit& H){return H.Action==EOrder::Grow || H.Action==EOrder::Pick;}));
 			Shot(TEXT("Exchange"));
 			Command(EKeys::Q);
@@ -232,7 +245,7 @@ void AEWFrontierHUD::RunInputChecks()
 			for (int I=0; I<8; ++I) Command(EKeys::MouseScrollDown);
 			TrackMapPress(Captain,false);
 			ensure(Troops && Troops->Count==7 && M.Towns()[0].Guard==15);
-			ensure(PointerAt({465,474},M)==EPointer::Drop && PointerAt({100,100},M)==EPointer::Blocked);
+			ensure(PointerAt({435,517},M)==EPointer::Drop && PointerAt({100,100},M)==EPointer::Blocked);
 			break;
 		case 5:
 			Shot(TEXT("Assign"));
@@ -328,13 +341,13 @@ void AEWFrontierHUD::RunInputChecks()
 		}
 		else if (Step==12)
 		{
-			ensure(BeginMapPress(FVector2D(Left,Top)+FVector2D(921,451)*Scale));
+			ensure(BeginMapPress(FVector2D(Left,Top)+FVector2D(909,517)*Scale));
 			ensure(Troops && Troops->Count==15 && M.Towns()[0].Guard==15);
 			Step=11;
 		}
 		else if (Step==11)
 		{
-			TrackMapPress(FVector2D(Left,Top)+FVector2D(465,474)*Scale,true);
+			TrackMapPress(FVector2D(Left,Top)+FVector2D(435,517)*Scale,true);
 			Step=1;
 			Command(EKeys::Escape);
 			ensure(M.Leader().Retinue>=19);
@@ -464,7 +477,7 @@ void AEWFrontierHUD::RunInputChecks()
 			FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("LegionLeonOnly.png"),false,false);
 			Command(EKeys::Two);
 			ensure(M.Leader().Id==0 && InDialog());
-			const auto Home=FVector2D(Left,Top)+FVector2D(921,451)*Scale;
+			const auto Home=FVector2D(Left,Top)+FVector2D(909,517)*Scale;
 			ensure(!BeginMapPress(Home) && !Troops);
 			Command(EKeys::Escape);
 			++Step;
@@ -479,8 +492,8 @@ void AEWFrontierHUD::RunInputChecks()
 		else if (Step==9)
 		{
 			const auto Origin=FVector2D(Left,Top);
-			const auto Garrison=Origin+FVector2D(921,451)*Scale;
-			const auto Serin=Origin+FVector2D(465,474)*Scale;
+			const auto Garrison=Origin+FVector2D(909,517)*Scale;
+			const auto Serin=Origin+FVector2D(435,517)*Scale;
 			ensure(Interaction && Interaction->Hero==1 && Interaction->City==0);
 			ensure(!Hits.ContainsByPredicate([](const FHit& Hit){return Hit.Action==EOrder::Lead ||
 				(Hit.Action==EOrder::HeroStack && Hit.Index!=1) || Hit.Action==EOrder::Visit;}));
