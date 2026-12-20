@@ -11,6 +11,8 @@ namespace EW::Frontier::HUD
 {
 	struct FResourceBar;
 	struct FFrontView;
+	struct FFrontBar;
+	struct FFieldView;
 	struct FWaveForecast;
 	struct FWorldMap;
 	struct FMinimap;
@@ -255,7 +257,7 @@ private:
 	UPROPERTY() TObjectPtr<UTexture2D> ArtAtlas;
 	UPROPERTY() TArray<TObjectPtr<UTexture2D>> BodySheets;
 	UPROPERTY(Transient) TArray<TObjectPtr<UTexture2D>> FieldSheets;
-	void DrawField(const EW::Frontier::HUD::FFrontView& View);
+	void DrawField(const EW::Frontier::HUD::FFieldView& View);
 	void DrawSoldier(int Id,float X,float Y,float Height,bool Reverse,float Flash);
 	void CastleView(int Family,float X,float Y,float W,float H);
 	void UnitCard(int Id,float X,float Y,float Height,FLinearColor Edge);
@@ -276,7 +278,7 @@ private:
 	void Map(const EW::Frontier::HUD::FWorldMap& World);
 	bool bBattlefront=false;
 	void FrontPanel(const EW::Frontier::HUD::FFrontView& View);
-	void FrontButton(const EW::Frontier::HUD::FFrontView& View);
+	void FrontButton(const EW::Frontier::HUD::FFrontBar& View);
 	void Banner(const EW::Frontier::HUD::FResourceBar& View);
 	void DrawSelection(const EW::Frontier::FSession& Session);
 	void Overlay(const EW::Frontier::HUD::FOverlay& View);

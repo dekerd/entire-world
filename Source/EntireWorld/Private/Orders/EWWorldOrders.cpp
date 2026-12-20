@@ -5,7 +5,7 @@
 
 namespace EW::Orders
 {
-using namespace ga_World;
+using namespace core_architecture_World;
 
 class FPlayerOrders final : public Engine_PlayerOrders
 {
@@ -69,9 +69,9 @@ static void Bind(UEnhancedInputComponent& Input, const UInputAction* Action, ETr
 
 struct AEWPlayerController::FWorldBindings
 {
-	ga_World::Screen_WorldMap Map;
+	core_architecture_World::Screen_WorldMap Map;
 	explicit FWorldBindings(AEWPlayerController& Player)
-		: Map(ga_World::screen_WorldMap(ga_World::bind({std::make_shared<EW::Orders::FPlayerOrders>(Player)}))) {}
+		: Map(core_architecture_World::screen_WorldMap(core_architecture_World::bind({std::make_shared<EW::Orders::FPlayerOrders>(Player)}))) {}
 };
 
 void AEWPlayerController::InitializeControls()
@@ -104,8 +104,8 @@ void AEWPlayerController::SetupInputComponent()
 			{
 				const FVector2D V = Value.Get<FVector2D>();
 				if (V.ContainsNaN()) return;
-				Pan(ga_World::PanAxis(ga_World::PanAxis::Arg_x{ga_World::Axis::parse(V.X)},
-					ga_World::PanAxis::Arg_y{ga_World::Axis::parse(V.Y)}));
+				Pan(core_architecture_World::PanAxis(core_architecture_World::PanAxis::Arg_x{core_architecture_World::Axis::parse(V.X)},
+					core_architecture_World::PanAxis::Arg_y{core_architecture_World::Axis::parse(V.Y)}));
 			});
 	}
 	if (CameraZoomAction)
@@ -115,7 +115,7 @@ void AEWPlayerController::SetupInputComponent()
 			{
 				const float Delta = Value.Get<float>();
 				if (FMath::IsFinite(Delta))
-					Zoom(ga_World::WheelAxis(ga_World::WheelAxis::Arg_delta{ga_World::Axis::parse(Delta)}));
+					Zoom(core_architecture_World::WheelAxis(core_architecture_World::WheelAxis::Arg_delta{core_architecture_World::Axis::parse(Delta)}));
 			});
 	}
 	EW::Orders::Bind(*Input,CameraCenterAction,ETriggerEvent::Started,Map.CenterButton);

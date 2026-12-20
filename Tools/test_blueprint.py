@@ -38,6 +38,9 @@ class Blueprint(unittest.TestCase):
         self.reject("frontier.rs", "Forecast()->WaveInfo [Read]",
                     "Forecast()->WaveInfo [Write]", "EFFECT")
 
+    def test_resource_bar_requires_income(self):
+        self.reject("frontier.rs", "attack:I32, income:I32", "attack:I32, revenue:I32", "income")
+
     def test_lifecycle_not_clickable(self):
         self.reject("frontier.rs", "Restart => RestartMatch", "Restart => BeginMatch", "SCREEN")
 

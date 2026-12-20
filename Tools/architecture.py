@@ -89,7 +89,7 @@ def impact_index(rows, imports):
 
 
 def validate_screens(rows, files):
-    """Screen hierarchy and display inputs belong to the game. GA owns action links."""
+    """Screen hierarchy and display inputs belong to the game. CA owns action links."""
     screens = {}
     for row in rows:
         if "screen" not in row:
@@ -297,7 +297,7 @@ def cpp_endpoints(files):
     roles = {}
     methods = defaultdict(list)
     declaration = re.compile(
-        r"\b(?:class|struct)\s+(\w+)\s+final\s*:\s*public\s+(?:ga_\w+::)?(Engine|Adapter)_(\w+)"
+        r"\b(?:class|struct)\s+(\w+)\s+final\s*:\s*public\s+(?:core_architecture_\w+::)?(Engine|Adapter)_(\w+)"
         r"(?:\s*,\s*public\s+[\w:<>]+)*\s*\{")
     method = re.compile(
         r"(?m)^[ \t]*(?:[\w:<>,*&]+[ \t]+)+(?:(\w+)::)?(\w+)"
@@ -416,12 +416,12 @@ def main():
     parser.add_argument("--impact", help="show decisions affected by a requirement, symbol or source")
     parser.add_argument("--html", type=Path, help="write an offline explorer")
     parser.add_argument("--tag", help="check a release tag against ProjectVersion")
-    parser.add_argument("--contracts", action="store_true", help="generate and join General Architecture runtime contracts")
+    parser.add_argument("--contracts", action="store_true", help="generate and join Core Architecture runtime contracts")
     args = parser.parse_args()
     view = load()
     if args.contracts:
         generate_contracts(view)
-        print(f'{view["actionCount"]} General Architecture actions linked')
+        print(f'{view["actionCount"]} Core Architecture actions linked')
     version = view["version"]
     if args.tag:
         require(args.tag == "v" + version, f"tag must be v{version}")

@@ -4,7 +4,7 @@
 
 namespace EW::Frontier
 {
-using namespace ga_Frontier;
+using namespace core_architecture_Frontier;
 
 static OrderResult Result(bool Ok) { return OrderResult(OrderResult::Arg_accepted{Ok}); }
 
@@ -80,6 +80,16 @@ public:
 			CampaignState::Arg_garrison{Match.Towns()[Match.Selected].Guard},
 			CampaignState::Arg_batch{Match.Towns()[Match.Selected].Repeat.IsSet() ? Match.Towns()[Match.Selected].Repeat->Count : 0},
 			CampaignState::Arg_watch{Match.HasWatch()});
+	}
+
+	FrontSummary InspectFront() const override
+	{
+		const auto& Front=Match.Front();
+		return FrontSummary(FrontSummary::Arg_stage{int32(Front.Stage)},FrontSummary::Arg_round{Match.Wave()},
+			FrontSummary::Arg_remaining{Seconds::parse(Match.UntilWave())},
+			FrontSummary::Arg_position{FrontPosition::parse(Front.Position)},
+			FrontSummary::Arg_elapsed{Seconds::parse(Front.FightSeconds)},
+			FrontSummary::Arg_paused{Match.Phase()==EPhase::Paused},FrontSummary::Arg_speed{Pace::parse(Match.Speed())});
 	}
 
 	OrderResult Advance(const Frame& Input) override
@@ -335,9 +345,10 @@ public:
 
 struct FSimulate final : Handler_Simulate
 {
-	CampaignState run(const Frame& Input,const Deps_Simulate& Ops) override
+	OrderResult run(const Frame& Input,const Deps_Simulate& Ops) override
 	{
-		if (Ops.Advance(Input).accepted)
+		const auto Step=Ops.Advance(Input);
+		if (Step.accepted)
 		{
 			Ops.StepHero(Input);
 			Ops.Muster(Input);
@@ -348,7 +359,7 @@ struct FSimulate final : Handler_Simulate
 			Ops.Connect();
 			Ops.Scout();
 		}
-		return Ops.Inspect();
+		return Step;
 	}
 };
 
@@ -394,7 +405,7 @@ struct FSession::FBindings
 	Screen_HeroPanel HeroPanel = screen_HeroPanel(Api);
 	Screen_ArmyPanel ArmyPanel = screen_ArmyPanel(Api);
 	FBindings(FMatch& Game,std::shared_ptr<FCampaignEngine> Engine, std::function<void(const char*)> Observe)
-		: Api(ga_Frontier::bind({std::move(Engine),
+		: Api(core_architecture_Frontier::bind({std::move(Engine),
 			std::make_shared<FCityEngine>(Game,Game.City),
 			std::make_shared<FArmyEngine>(Game,Game.Army),
 			std::make_shared<FCombatEngine>(Game,Game.Battle),
@@ -443,6 +454,12 @@ CampaignState FSession::Status() const
 {
 	check(Bindings);
 	return Bindings->ResourceBar.Status();
+}
+
+FrontSummary FSession::FrontStatus() const
+{
+	check(Bindings);
+	return Bindings->Battlefront.Pressure();
 }
 
 WaveInfo FSession::Forecast() const

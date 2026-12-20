@@ -5,23 +5,35 @@
 namespace EW::Frontier::HUD
 {
 // One game-thread draw. Borrow immutable entities and fog only until DrawHUD returns.
-struct FFrontView
+struct FFrontBar
 {
-	struct FSource { FString City, Unit; int Family, Tier, Index, Guard, Count, Levy, Ranks, Fallen, Attack; };
-	TConstArrayView<FFrontUnit> Units;
-	TConstArrayView<FFrontStrike> Strikes;
 	ERoundStage Stage;
 	float Position, Time, Next;
-	int Wave, HostileCities, AlliedLosses, EnemyLosses, Threat, Slots;
+	int Wave, Speed;
+	bool Paused;
+};
+FFrontBar ReadFrontBar(const FSession& Session);
+
+struct FFrontView
+{
+	struct FSource { FString City, Unit; int Family, Tier, Index, Guard, Levy, Ranks, Fallen, Attack; };
+	ERoundStage Stage;
+	int HostileCities, AlliedLosses, Threat, Slots;
 	bool Watch;
-	int Allies=0, Enemies=0, Available=0, Selected=0;
-	TArray<FSource,TInlineAllocator<FCity::Families>> Sources;
-	struct FSlot { int Art=0, Initial=0, Current=0; };
-	FSlot Roster[FBattlefront::Slots]{};
-	bool Paused=false;
-	int Speed=1;
+	int Available=0, Selected=0;
+	TArray<FSource,TInlineAllocator<FCity::Families>> Sources{};
 };
 FFrontView ReadFront(const FMatch& Game);
+
+struct FFieldView
+{
+	struct FSlot { int Art=0, Initial=0, Current=0; };
+	TConstArrayView<FFrontUnit> Units;
+	TConstArrayView<FFrontStrike> Strikes;
+	int Allies=0, Enemies=0;
+	FSlot Roster[FBattlefront::Slots]{};
+};
+FFieldView ReadField(const FMatch& Game);
 
 struct FResourceBar
 {

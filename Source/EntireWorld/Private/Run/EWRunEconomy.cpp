@@ -3,7 +3,7 @@
 
 namespace EW::Run
 {
-using namespace ga_Run;
+using namespace core_architecture_Run;
 
 static ResourceId Id(EEWResourceType Type)
 {
@@ -109,13 +109,13 @@ Receipt FTreasury::Reward(const Portfolio& Input)
 }
 
 UEWRunStateSubsystem::FBindings::FBindings(UEWRunStateSubsystem& Owner)
-	: Api(ga_Run::bind({
+	: Api(core_architecture_Run::bind({
 		std::make_shared<EW::Run::FGoldAdapter>(Owner.GoldChanged),
 		std::make_shared<EW::Run::FTreasury>(Owner.ResourceInventory),
 		std::make_shared<EW::Run::FNotifications>(),
 		std::make_shared<EW::Run::FWaveClock>(Owner.CurrentWaveIndex,Owner.WaveTimeRemaining)},
-		[this](ga_Run::Published Event) {
-			Api.RefreshGold(std::get<ga_Run::Event_GoldChanged>(Event).payload);
+		[this](core_architecture_Run::Published Event) {
+			Api.RefreshGold(std::get<core_architecture_Run::Event_GoldChanged>(Event).payload);
 		})) {}
 
 UEWRunStateSubsystem::UEWRunStateSubsystem()
@@ -135,7 +135,7 @@ void UEWRunStateSubsystem::InitializeGold(int32 InitialAmount)
 
 void UEWRunStateSubsystem::PublishGold(int32 Previous)
 {
-	Contracts().Api.SettleGold(ga_Run::Balance(ga_Run::Balance::Arg_amount{Previous}));
+	Contracts().Api.SettleGold(core_architecture_Run::Balance(core_architecture_Run::Balance::Arg_amount{Previous}));
 }
 
 void UEWRunStateSubsystem::SetResourceInventory(const FEWResourceInventory& NewResourceInventory)
@@ -156,7 +156,7 @@ void UEWRunStateSubsystem::GrantRewards(const FEWResourceInventory& Rewards)
 
 int32 UEWRunStateSubsystem::GetResourceAmount(EEWResourceType ResourceType) const
 {
-	return Contracts().Api.Stock(ga_Run::Currency(ga_Run::Currency::Arg_kind{EW::Run::Id(ResourceType)})).amount;
+	return Contracts().Api.Stock(core_architecture_Run::Currency(core_architecture_Run::Currency::Arg_kind{EW::Run::Id(ResourceType)})).amount;
 }
 
 void UEWRunStateSubsystem::SetResourceAmount(EEWResourceType ResourceType, int32 Amount)

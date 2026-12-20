@@ -3,7 +3,7 @@
 
 namespace EW::Run
 {
-using namespace ga_Run;
+using namespace core_architecture_Run;
 
 WaveState FWaveClock::Now() const
 {
@@ -53,7 +53,7 @@ float UEWRunStateSubsystem::GetWaveTimeRemaining() const
 
 void UEWRunStateSubsystem::SetCurrentWaveIndex(int32 NewWaveIndex)
 {
-	Contracts().Api.LoadWave(ga_Run::WaveNumber(ga_Run::WaveNumber::Arg_index{NewWaveIndex}));
+	Contracts().Api.LoadWave(core_architecture_Run::WaveNumber(core_architecture_Run::WaveNumber::Arg_index{NewWaveIndex}));
 }
 
 int32 UEWRunStateSubsystem::AdvanceWaveIndex()

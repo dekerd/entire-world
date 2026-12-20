@@ -1,4 +1,4 @@
-use general_architecture::{blueprint, Blueprint};
+use core_architecture::{blueprint, Blueprint};
 
 pub fn orders() -> Blueprint {
     blueprint! {

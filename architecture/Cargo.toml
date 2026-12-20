@@ -5,4 +5,4 @@ edition = "2021"
 publish = false
 
 [build-dependencies]
-general-architecture = { git = "https://github.com/dekerd/general-architecture.git", tag = "v1.3.0" }
+core-architecture = { git = "https://github.com/dekerd/core-architecture.git", tag = "v2.2.0" }

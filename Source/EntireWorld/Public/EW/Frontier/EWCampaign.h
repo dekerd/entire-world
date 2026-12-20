@@ -8,7 +8,7 @@
 #include "EW/Run/EWRunDataTypes.h"
 
 class UEWRunStateSubsystem;
-namespace ga_Frontier { struct CampaignState; struct WaveInfo; struct CitySummary; struct BattleInfo; }
+namespace core_architecture_Frontier { struct CampaignState; struct FrontSummary; struct WaveInfo; struct CitySummary; struct BattleInfo; }
 
 namespace EW::Frontier
 {
@@ -336,10 +336,10 @@ struct FBattlefront
 	void Prepare(TConstArrayView<FCity> Cities,int Round);
 	bool Adjust(TConstArrayView<FCity> Cities,int City,int Change);
 	bool Deploy(FCityState& City);
-	EPhase Step(float Seconds,TConstArrayView<FCity> Cities);
+	EPhase Step(float Seconds);
 private:
 	double Pending=0;
-	EPhase Tick(TConstArrayView<FCity> Cities);
+	EPhase Tick();
 };
 
 class ENTIREWORLD_API FMatch
@@ -455,7 +455,7 @@ public:
 		std::function<void(const char*)> ObserveWrite = {}, ERules Rules=ERules::Legions, ELevelSource Source=ELevelSource::Authored);
 	bool Restart(int32 Seed);
 	bool Tactical(EOrder Action,int32 Index=-1,FVector2D Target=FVector2D::ZeroVector);
-	ga_Frontier::BattleInfo BattleReport() const;
+	core_architecture_Frontier::BattleInfo BattleReport() const;
 	bool Exchange(FHeroCityPair Pair,int32 Count);
 	bool Visit(FHeroCityPair Pair);
 	bool Dispatch(int32 Target,int32 Troops);
@@ -463,9 +463,10 @@ public:
 	bool Submit(EOrder Action, int32 Index = -1, FVector2D Point = FVector2D::ZeroVector);
 	void Advance(float Delta);
 	const FMatch& View() const { return Match; }
-	ga_Frontier::CampaignState Status() const;
-	ga_Frontier::WaveInfo Forecast() const;
-	ga_Frontier::CitySummary Garrison() const;
+	core_architecture_Frontier::CampaignState Status() const;
+	core_architecture_Frontier::FrontSummary FrontStatus() const;
+	core_architecture_Frontier::WaveInfo Forecast() const;
+	core_architecture_Frontier::CitySummary Garrison() const;
 	double HomeLongitude() const;
 };
 }

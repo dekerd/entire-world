@@ -161,17 +161,18 @@ void AEWFrontierHUD::DrawHUD()
 #endif
 	CityTop=M.Legions() || Subject==ESubject::Hero || Subject==ESubject::Column ? DockTop : 622.f;
 	if (InDialog() && !ValidInteraction()) CloseInteraction();
-	const auto Wave=ReadForecast(Session);
-	const auto Resources=ReadResources(Session);
 	const bool ShowFront=M.FrontEnabled() && !InDialog() && !UnitOpen();
-	TOptional<FFrontView> Front;
-	if (ShowFront) Front.Emplace(ReadFront(M));
-	if (bBattlefront && Front)
+	const auto Wave=M.FrontEnabled() ? FWaveForecast{} : ReadForecast(Session);
+	if (bBattlefront && ShowFront)
 	{
 		MapHitCount=0;
 		Hint.Reset();
-		FrontPanel(*Front);
-		if (Front->Stage!=ERoundStage::Fight) Banner(Resources);
+		if (M.Front().Stage==ERoundStage::Fight) DrawField(ReadField(M));
+		else
+		{
+			FrontPanel(ReadFront(M));
+			Banner(ReadResources(Session));
+		}
 	}
 	else if (InTown())
 	{
@@ -180,7 +181,7 @@ void AEWFrontierHUD::DrawHUD()
 		const auto City=ReadCity(Session);
 		SetTownMusic(City.Town.Family);
 		CityPanel(0,1600,City);
-		Banner(Resources);
+		Banner(ReadResources(Session));
 		ManagePanel(0,1600,ReadManagement(M));
 		if (!bVisitRequested)
 		{
@@ -202,8 +203,8 @@ void AEWFrontierHUD::DrawHUD()
 		Map(World);
 		MapHitCount = Hits.Num();
 		if (SelectionOpen() && Mouse.X>=CityLeft && Mouse.Y>=CityTop && Mouse.X<=1584 && Mouse.Y<=DockBottom) Hint.Reset();
-		Banner(Resources);
-		Minimap({World,Wave,Session.HomeLongitude(),Resources.Phase});
+		Banner(ReadResources(Session));
+		Minimap({World,Wave,Session.HomeLongitude(),M.Phase()});
 		if (InDialog())
 		{
 			Hits.Reset();
@@ -222,10 +223,12 @@ void AEWFrontierHUD::DrawHUD()
 					EOrder::Interact,SubjectId,TEXT("공성 준비"),true);
 		}
 	}
-	if (Front) FrontButton(*Front);
+	if (ShowFront) FrontButton(ReadFrontBar(Session));
 	DrawUnitWindow(Session);
-	if (!Ended(Resources.Phase) && !bHelp) Forecast(Wave);
-	Overlay({Resources.Phase,Resources.Time,Resources.Occupied,Wave.Number,M.Revision(),M.Notice(),M.Error(),M.Legions(),M.SeedValue(),M.Generated(),M.FrontEnabled()});
+	const bool Finished=Ended(M.Phase());
+	if (!M.FrontEnabled() && !Finished && !bHelp) Forecast(Wave);
+	Overlay({M.Phase(),M.Time(),Finished ? M.Owned() : 0,Finished ? M.Wave() : 0,
+		M.Revision(),M.Notice(),M.Error(),M.Legions(),M.SeedValue(),M.Generated(),M.FrontEnabled()});
 	DrawPointer(PointerAt(Mouse,M));
 #if !UE_BUILD_SHIPPING
 	RunInputChecks();

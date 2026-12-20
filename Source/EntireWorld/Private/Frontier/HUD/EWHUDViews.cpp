@@ -16,38 +16,48 @@ FString RouteLabel(const FMatch& M,int32 From,int32 To)
 	return Directions[(Sector+8)%8];
 }
 
+FFrontBar ReadFrontBar(const FSession& Session)
+{
+	const auto Data=Session.FrontStatus();
+	return {ERoundStage(Data.stage),float(Data.position.value()),float(Data.elapsed.value()),
+		float(Data.remaining.value()),Data.round,int(Data.speed.value()),Data.paused};
+}
+
 FFrontView ReadFront(const FMatch& Game)
 {
 	const auto& Front=Game.Front();
-	FFrontView V{Front.Units,Front.Strikes,Front.Stage,float(Front.Position),Front.FightSeconds,Game.UntilWave(),
-		Game.Wave(),Game.Towns().Num()-Game.Owned(),Front.AlliedLosses,Front.EnemyLosses,Game.Incoming(),Front.Used(),
-		Game.HasWatch(),0,0,0,0,{}};
-	V.Speed=Game.Speed();
-	V.Paused=Game.Phase()==EPhase::Paused;
-	int Counts[FCity::Families]{};
-	for (int I=0;I<V.Slots;++I)
+	FFrontView V{Front.Stage,0,Front.AlliedLosses,Game.Incoming(),Front.Used(),Game.HasWatch()};
+	for (int I=0;I<Game.Towns().Num();++I)
+	{
+		const auto& C=Game.Towns()[I];
+		if (!C.Friendly) { ++V.HostileCities; continue; }
+		V.Available+=C.Guard;
+		V.Selected+=Front.Levy[I];
+		V.Sources.Add({C.Name,C.RecruitName(),C.Family,C.Population,I,C.Guard,Front.Levy[I],
+			Front.Ranks[I],Front.Fallen[I],C.Recruits().Attack});
+	}
+	return V;
+}
+
+FFieldView ReadField(const FMatch& Game)
+{
+	const auto& Front=Game.Front();
+	FFieldView V{Front.Units,Front.Strikes};
+	const int Slots=Front.Used();
+	for (int I=0;I<Slots;++I)
 	{
 		const auto& C=Game.Towns()[Front.SlotOrigin[I]];
 		V.Roster[I]={UnitArt(C.Family,C.Population),Front.SlotSize[I],0};
 	}
 	for (const auto& U : Front.Units)
 	{
+		const int Count=U.Count();
 		if (U.Friendly())
 		{
-			Counts[U.Origin]+=U.Count();
-			V.Allies+=U.Count();
-			V.Roster[U.Slot].Current=U.Count();
+			V.Allies+=Count;
+			V.Roster[U.Slot].Current=Count;
 		}
-		else V.Enemies+=U.Count();
-	}
-	for (int I=0;I<Game.Towns().Num();++I)
-	{
-		const auto& C=Game.Towns()[I];
-		if (!C.Friendly) continue;
-		V.Available+=C.Guard;
-		V.Selected+=Front.Levy[I];
-		V.Sources.Add({C.Name,C.RecruitName(),C.Family,C.Population,I,C.Guard,Counts[C.Family],Front.Levy[I],
-			Front.Ranks[I],Front.Fallen[I],C.Recruits().Attack});
+		else V.Enemies+=Count;
 	}
 	return V;
 }

@@ -56,7 +56,7 @@
         "name": "Battlefront",
         "model": "FFrontView"
       },
-      "actions": ["Frontier.Observe", "Frontier.SetLevy", "Frontier.SetRanks", "Frontier.NextRound"],
+      "actions": ["Frontier.ReadFrontStatus", "Frontier.SetLevy", "Frontier.SetRanks", "Frontier.NextRound"],
       "implementation": [
         "EntireWorld/Private/Frontier/HUD/EWBattlefrontPanel.cpp#AEWFrontierHUD::FrontPanel",
         "EntireWorld/Private/Frontier/HUD/EWBattlefrontPanel.cpp#AEWFrontierHUD::FrontButton",

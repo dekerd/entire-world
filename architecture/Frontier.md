@@ -39,11 +39,11 @@ flowchart LR
 ## 한 판의 진행
 
 1. `BeginMatch`와 `RestartMatch`는 지도 검증에 성공한 뒤 각 상태와 Run을 초기화한다. 첫 도시와 영웅의 시야를 밝히고 전선을 연결한 다음 침공 계획을 만든다.
-2. `FSession::Advance`는 진행 중에만 배속을 적용하고 시간을 최대 0.05초 단위로 나눈다. `Simulate`가 각 단위에서 아래 순서로 처리한다.
+2. `FSession::Advance`는 진행 중에만 배속을 적용하고 시간을 최대 0.05초 단위로 나눈다. 경영 단계에서 `Simulate`는 각 단위를 아래 순서로 처리한다. 방어전에서는 `Advance`가 `FightRound`를 실행하고 경영 처리를 건너뛴다. 차출과 결과 화면에서는 양쪽 시계가 멈춘다. `Inspect`는 자원 표시줄이나 명시적인 상태 조회에만 호출한다.
 
 ```text
 Advance → StepHero → Muster → Reinforce → Move
-        → Resolve → Explore → Connect → Scout → Inspect
+        → Resolve → Explore → Connect → Scout
 ```
 
 3. 전투에서는 반격까지 계산한 뒤 각 소유자에게 피해 적용을 요청한다. 점령하면 도시는 주둔군과 반복 명령을 정리하고, 침공 계획을 갱신 대상으로 표시한다. 아군이 점령한 경우 도로와 공유 골드 보상을 추가한다.

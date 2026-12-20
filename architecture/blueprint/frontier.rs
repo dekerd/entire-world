@@ -1,4 +1,4 @@
-use general_architecture::{blueprint, Blueprint, Scenario};
+use core_architecture::{blueprint, Blueprint, Scenario};
 
 pub fn campaign() -> Blueprint {
     blueprint! {
@@ -55,6 +55,7 @@ pub fn campaign() -> Blueprint {
             FrontLine { stage:I32, position:FrontPosition, fightSeconds:Seconds, units:List(FrontUnit,16), strikes:List(FrontStrike,128), alliedLosses:I32, enemyLosses:I32, levy:List(I32,7), ranks:List(I32,7), slotOrigins:List(I32,8), slotSizes:List(I32,8), fallen:List(I32,7), enemyTotal:I32, breakers:I32, pending:Coordinate }
             SessionState { front:FrontLine, phase:I32, selected:CityIndex, speed:Pace, time:Seconds, incomeTime:Seconds, seed:I32 }
             RepeatResult { accepted:Bool, release:Batch }
+            FrontSummary { stage:I32, round:I32, remaining:Seconds, position:FrontPosition, elapsed:Seconds, paused:Bool, speed:Pace }
             CampaignState { occupied:I32, selected:CityIndex, attack:I32, income:I32, time:Seconds, garrison:I32, batch:I32, watch:Bool }
         }
         engines {
@@ -62,6 +63,7 @@ pub fn campaign() -> Blueprint {
                 Initialize(Seed)->OrderResult [Write];
                 Advance(Frame)->OrderResult [Write];
                 Inspect()->CampaignState [Read];
+                InspectFront()->FrontSummary [Read];
                 SelectCity(CityTarget)->OrderResult [Write];
                 ChangeSpeed(SpeedChoice)->OrderResult [Write];
                 AdjustLevy(LevyChoice)->OrderResult [Write];
@@ -133,8 +135,9 @@ pub fn campaign() -> Blueprint {
             ReturnWorld [User MayWrite] via Settle;
             BeginMatch [Lifecycle MayWrite] via Initialize;
             RestartMatch [User MayWrite] via Initialize;
-            Simulate [Tick MayWrite] using (Frame,CampaignState,[Advance,StepHero,Muster,Reinforce,Move,Resolve,Explore,Connect,Scout,Inspect]);
+            Simulate [Tick MayWrite] using (Frame,OrderResult,[Advance,StepHero,Muster,Reinforce,Move,Resolve,Explore,Connect,Scout]);
             Observe [User ReadOnly] via Inspect;
+            ReadFrontStatus [User ReadOnly] via InspectFront;
             ReadWave [User ReadOnly] via Forecast;
             LocateHome [User ReadOnly] via Home;
             ReadGarrison [User ReadOnly] via Garrison;
@@ -156,7 +159,7 @@ pub fn campaign() -> Blueprint {
             NextRound [User MayWrite] via AdvanceRound;
         }
         groups {
-            Session [BeginMatch, RestartMatch, Simulate, Observe, SetPace, SetLevy, SetRanks, NextRound];
+            Session [BeginMatch, RestartMatch, Simulate, Observe, ReadFrontStatus, SetPace, SetLevy, SetRanks, NextRound];
             Display [ReadWave, LocateHome, ReadGarrison];
             Front [Pick, Dispatch, Hold, Repeat, StopRepeat, Recon];
             Growth [Grow, Wall, ChooseSchool, UpgradeUnit];
@@ -170,7 +173,7 @@ pub fn campaign() -> Blueprint {
                 Restart => RestartMatch;
             }
             Battlefront {
-                Pressure => Observe;
+                Pressure => ReadFrontStatus;
                 Allocation => SetLevy;
                 Stacks => SetRanks;
                 Confirm => NextRound;

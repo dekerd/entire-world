@@ -6,7 +6,7 @@ namespace EW::Frontier
 namespace
 {
 constexpr float TickTime=.05f;
-constexpr double Spacing=79.;
+constexpr double CombatSpacing=79.;
 constexpr double RockClearance=88.;
 
 FVector2D Formation(int Slot,int Total,bool Friendly,bool Ranged)
@@ -139,7 +139,7 @@ bool FMatch::NextRoundStage()
 void FMatch::FightRound(float Seconds)
 {
 	if (Battlefront.Stage!=ERoundStage::Fight) return;
-	const auto Outcome=Battlefront.Step(Seconds,Towns());
+	const auto Outcome=Battlefront.Step(Seconds);
 	if (Outcome==EPhase::Playing) return;
 	// Settle once per city, even if several stacks came from that city.
 	for (int I=0;I<Towns().Num();++I)
@@ -153,7 +153,7 @@ void FMatch::FightRound(float Seconds)
 	if (Outcome==EPhase::Lost) State=EPhase::Lost;
 }
 
-EPhase FBattlefront::Tick(TConstArrayView<FCity>)
+EPhase FBattlefront::Tick()
 {
 	FightSeconds+=TickTime;
 	for (auto& Hit : Strikes) Hit.Age+=TickTime;
@@ -169,19 +169,19 @@ EPhase FBattlefront::Tick(TConstArrayView<FCity>)
 		U.Flash=FMath::Max(0.f,U.Flash-TickTime);
 		U.Swing=FMath::Max(0.f,U.Swing-TickTime);
 		U.Cooldown=FMath::Max(0.f,U.Cooldown-TickTime);
-		double Nearest=TNumericLimits<double>::Max();
+		double NearestSquared=TNumericLimits<double>::Max();
 		int Target=INDEX_NONE;
 		for (int J=0;J<Units.Num();++J)
 		{
 			const auto& Other=Units[J];
 			if (Other.Friendly()==U.Friendly()) continue;
-			const double Gap=FVector2D::Distance(U.At(),Other.At());
-			if (Gap<Nearest) { Target=J; Nearest=Gap; }
+			const double GapSquared=(U.At()-Other.At()).SizeSquared();
+			if (GapSquared<NearestSquared) { Target=J; NearestSquared=GapSquared; }
 		}
 		Orders[I].At=U.At();
 		if (Target==INDEX_NONE) continue;
 		const auto& Victim=Units[Target];
-		if (Nearest<=U.Stats.Range+.01)
+		if (NearestSquared<=FMath::Square(U.Stats.Range+.01))
 		{
 			if (U.Cooldown>1.e-5f) continue;
 			U.Cooldown=U.Stats.Interval;
@@ -204,8 +204,8 @@ EPhase FBattlefront::Tick(TConstArrayView<FCity>)
 		};
 		for (int Side : {-1,1}) Avoid(Boulder(Side),RockClearance);
 		for (int J=0;J<Units.Num();++J)
-			if (J!=I && Units[J].Friendly()==U.Friendly()) Avoid(Units[J].At(),Spacing*.92);
-		Orders[I].At+=Dir*FMath::Min(double((U.Origin==3 ? 132.f : 95.f)*TickTime),Nearest-U.Stats.Range+.2);
+			if (J!=I && Units[J].Friendly()==U.Friendly()) Avoid(Units[J].At(),CombatSpacing*.92);
+		Orders[I].At+=Dir*FMath::Min(double((U.Origin==3 ? 132.f : 95.f)*TickTime),FMath::Sqrt(NearestSquared)-U.Stats.Range+.2);
 	}
 	for (int Pass=0;Pass<3;++Pass)
 	{
@@ -216,7 +216,7 @@ EPhase FBattlefront::Tick(TConstArrayView<FCity>)
 			{
 				const auto D=P-Orders[J].At;
 				// Friendly formations keep room for the rank behind them.
-				const double Separation=Units[I].Friendly()==Units[J].Friendly() ? 108. : Spacing;
+				const double Separation=Units[I].Friendly()==Units[J].Friendly() ? 108. : CombatSpacing;
 				if (D.SizeSquared()>=Separation*Separation) continue;
 				const auto Shift=D.GetSafeNormal()*(Separation-D.Size())*.5;
 				P+=Shift;
@@ -225,7 +225,7 @@ EPhase FBattlefront::Tick(TConstArrayView<FCity>)
 			for (int Side : {-1,1})
 			{
 				const auto D=P-Boulder(Side);
-				if (D.Size()<RockClearance) P=Boulder(Side)+D.GetSafeNormal()*RockClearance;
+				if (D.SizeSquared()<RockClearance*RockClearance) P=Boulder(Side)+D.GetSafeNormal()*RockClearance;
 			}
 			P.X=FMath::Clamp(P.X,75.,Length-75.);
 			P.Y=FMath::Clamp(P.Y,-double(HalfDepth),double(HalfDepth));
@@ -259,13 +259,13 @@ EPhase FBattlefront::Tick(TConstArrayView<FCity>)
 	return EPhase::Playing;
 }
 
-EPhase FBattlefront::Step(float Seconds,TConstArrayView<FCity> Cities)
+EPhase FBattlefront::Step(float Seconds)
 {
 	Pending+=Seconds;
 	while (Pending+1e-8>=.05)
 	{
 		Pending-=.05;
-		const auto Result=Tick(Cities);
+		const auto Result=Tick();
 		if (Result!=EPhase::Playing) { Pending=0; return Result; }
 	}
 	return EPhase::Playing;

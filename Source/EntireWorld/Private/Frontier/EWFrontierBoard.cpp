@@ -267,8 +267,9 @@ void AEWFrontierBoard::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	Session.Advance(DeltaSeconds);
-	UpdateCapital();
 	const auto& Match = Session.View();
+	if (!Match.Managing()) return;
+	UpdateCapital();
 	while (RoadCount<Match.BuiltRoads().Num()) BuildTrack(Match.BuiltRoads()[RoadCount]);
 	const auto& H = Match.Leader();
 	Piece(0,H.At,FGlobe::Heading(H.At,H.Goal),H.Goal.Equals(H.At,1) ? 0 : 1);

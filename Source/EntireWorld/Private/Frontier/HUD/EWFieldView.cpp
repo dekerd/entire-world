@@ -69,7 +69,7 @@ void AEWFrontierHUD::DrawSoldier(int Id,float X,float Y,float Height,bool Revers
 		DU,H/Size.Y,FLinearColor(1,.58f,.23f,Flash*5.f),BLEND_Additive);
 }
 
-void AEWFrontierHUD::DrawField(const HUD::FFrontView& V)
+void AEWFrontierHUD::DrawField(const HUD::FFieldView& V)
 {
 	using namespace EW::Frontier::HUD;
 	if (FieldSheets.IsEmpty())
@@ -94,12 +94,17 @@ void AEWFrontierHUD::DrawField(const HUD::FFrontView& V)
 	Fade(0,0,1600,166,Ink(0x0b111b,.82f),Mist);
 	Fade(0,686,1600,214,Mist,Ink(0x090f18,.96f));
 	TArray<int,TInlineAllocator<16>> Order;
-	for (int I=0;I<V.Units.Num();++I) Order.Add(I);
+	TArray<FVector2D,TInlineAllocator<16>> Positions;
+	for (int I=0;I<V.Units.Num();++I)
+	{
+		Order.Add(I);
+		Positions.Add(ScreenAt(V.Units[I].At()));
+	}
 	Order.Sort([&](int A,int B){return V.Units[A].Y<V.Units[B].Y;});
 	for (int I : Order)
 	{
 		const auto& U=V.Units[I];
-		const auto P=ScreenAt(U.At());
+		const auto P=Positions[I];
 		const float Perspective=1+U.Y*.00024f;
 		const auto Team=U.Friendly() ? Ally : Enemy;
 		const float R=32*Perspective;
@@ -110,7 +115,7 @@ void AEWFrontierHUD::DrawField(const HUD::FFrontView& V)
 	for (int I : Order)
 	{
 		const auto& U=V.Units[I];
-		const auto P=ScreenAt(U.At());
+		const auto P=Positions[I];
 		const float Step=U.Moving ? FMath::Abs(FMath::Sin(U.Distance*.103f)) : 0;
 		const float Hit=FMath::Sin(U.Swing*UE_PI/.25f);
 		const float Side=U.Friendly() ? 1.f : -1.f;
@@ -130,7 +135,7 @@ void AEWFrontierHUD::DrawField(const HUD::FFrontView& V)
 	for (int I : Order)
 	{
 		const auto& U=V.Units[I];
-		const auto P=ScreenAt(U.At());
+		const auto P=Positions[I];
 		const auto Team=U.Friendly() ? Ally : Enemy;
 		const float X=P.X,Y=P.Y+9;
 		Plate(X-18,Y-10,36,21,U.Friendly() ? Ink(0x103d43) : Ink(0x541b21),Team,6);
@@ -139,7 +144,7 @@ void AEWFrontierHUD::DrawField(const HUD::FFrontView& V)
 		Rect(X-19,Y+12,38.f*U.HP/(U.Initial*U.Stats.Health),4,Team);
 	}
 	TArray<FVector2D,TInlineAllocator<48>> Labels;
-	for (const auto& U : V.Units) Labels.Add(ScreenAt(U.At())+FVector2D(0,11));
+	for (const auto& P : Positions) Labels.Add(P+FVector2D(0,11));
 	for (const auto& Hit : V.Strikes)
 	{
 		const auto A=ScreenAt(Hit.From)-FVector2D(0,59);

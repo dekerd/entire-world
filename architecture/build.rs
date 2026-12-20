@@ -1,5 +1,5 @@
 mod blueprint;
-use general_architecture::{Blueprint, Change, Direction};
+use core_architecture::{Blueprint, Change, Direction};
 use std::{env, fs, path::PathBuf};
 
 fn main() {
@@ -15,6 +15,7 @@ fn main() {
     let flow = graph
         .pipeline(&[("Frontier.Campaign", "CampaignState")])
         .unwrap_or_else(|error| panic!("{error}"));
+    fs::write(out.join("frontier.coverage.txt"), blueprint::coverage::audit(&flow)).unwrap();
     fs::write(out.join("pipeline.txt"), flow.text()).unwrap();
     fs::write(out.join("pipeline.mmd"), flow.mermaid()).unwrap();
     fs::write(

@@ -7,7 +7,7 @@ using namespace EW::Frontier;
 using EW::Frontier::HUD::FFrontView;
 
 // EW: DP-HUD-BATTLEFRONT
-void AEWFrontierHUD::FrontButton(const FFrontView& V)
+void AEWFrontierHUD::FrontButton(const HUD::FFrontBar& V)
 {
 	using namespace EW::Frontier::HUD;
 	const bool Manage=V.Stage==ERoundStage::Manage;
@@ -36,7 +36,6 @@ void AEWFrontierHUD::FrontButton(const FFrontView& V)
 void AEWFrontierHUD::FrontPanel(const FFrontView& V)
 {
 	using namespace EW::Frontier::HUD;
-	if (V.Stage==ERoundStage::Fight) { DrawField(V); return; }
 	Rect(-Left/Scale,-Top/Scale,1600+2*Left/Scale,900+2*Top/Scale,Dark);
 	constexpr float Height=832;
 	if (BranfordArt.IsValidIndex(3) && BranfordArt[3])

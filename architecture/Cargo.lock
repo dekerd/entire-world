@@ -3,13 +3,13 @@
 version = 4
 
 [[package]]
+name = "core-architecture"
+version = "2.2.0"
+source = "git+https://github.com/dekerd/core-architecture.git?tag=v2.2.0#3fadb5b81c12873154cd1b7a0009d772af731e94"
+
+[[package]]
 name = "entire-world-blueprint"
 version = "0.1.0"
 dependencies = [
- "general-architecture",
+ "core-architecture",
 ]
-
-[[package]]
-name = "general-architecture"
-version = "1.3.0"
-source = "git+https://github.com/dekerd/general-architecture.git?tag=v1.3.0#56bdc711d92e4b51a251f8b7cb5683fc3eba7f44"

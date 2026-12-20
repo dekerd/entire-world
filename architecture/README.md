@@ -19,7 +19,7 @@
 
 ## 실행 계약
 
-[general-architecture v1.3.0](https://github.com/dekerd/general-architecture/tree/v1.3.0)의 Rust 설계도를 사용한다. [build.rs](build.rs)가 세 프로그램을 함께 검증한다. 각각의 C++ 계약과 조립 함수가 다른 이름 공간에 생성되고, 실제 상태는 언리얼에서 해당 수명이 시작될 때 생성한다.
+[core-architecture v2.2.0](https://github.com/dekerd/core-architecture/tree/v2.2.0)의 Rust 설계도를 사용한다. [build.rs](build.rs)가 세 프로그램을 함께 검증한다. 각각의 C++ 계약과 조립 함수가 다른 이름 공간에 생성되고, 실제 상태는 언리얼에서 해당 수명이 시작될 때 생성한다.
 
 | 설계 원본 | 상태 수명 | 실제 호출 |
 |---|---|---|
@@ -80,4 +80,8 @@
 
 GitHub Actions는 공개 소스 구조, 검사기 결함 주입, 실제 C++ 결제·정산 규칙과 자산 이력 도구를 검사한다. 월드와 에셋이 필요한 UE 테스트는 로컬에서 `./Tools/Build.ps1 StartMap`으로 실행한다.
 
-General Architecture 1.3.0의 세 가지 추적 결과를 `Intermediate/Blueprint/battle.traces.txt`에서 확인할 수 있다. `Cast` 규칙 변경의 구조적 영향, `Invoke.in`의 데이터 영향, `BattlePanel.Report`가 표시하는 값의 출처를 각각 조회한다. 생성 시 시작점만 남은 추적은 실패한다. 선언된 경로와 실제 실행 결과는 별도로 확인한다.
+[화면 검사](blueprint/coverage.rs)는 자원, 라운드, 침공, 미니맵, 주둔군, 조우 전투의 조회 연산에서 요구사항을 거쳐 화면까지 이어지는 여섯 경로를 검증한다. HUD는 그릴 때마다 필요한 값을 한 번 가져오므로 `Mode::Once`로 선언한다. 자원 표시줄에는 점령 도시 수와 수입만 전달되며, 공격 규모만 바뀌면 해당 경로의 수신 대상에서 제외되는지도 확인한다.
+
+`Intermediate/Blueprint/frontier.coverage.txt` 첫 부분에 필수 경로와 필드가 나온다. 뒤의 `unknown`은 세 프로그램에서 필드 단위로 확인하지 못한 입력, 상태 접근, 반환값 등을 나열한다. 이 항목들은 영향 분석 후보로 남는다. 그래프는 C++의 실제 호출 횟수나 서로 다른 프로그램 사이의 직접 호출을 자동으로 추론하지 않는다.
+
+Core Architecture 2.2.0의 세 가지 추적 결과를 `Intermediate/Blueprint/battle.traces.txt`에서 확인할 수 있다. `Cast` 규칙 변경의 구조적 영향, `Invoke.in`의 데이터 영향, `BattlePanel.Report`가 표시하는 값의 출처를 각각 조회한다. 생성 시 시작점만 남은 추적은 실패한다. 선언된 경로와 실제 실행 결과는 별도로 확인한다.
