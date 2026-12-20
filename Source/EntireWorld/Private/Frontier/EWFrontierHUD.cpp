@@ -149,7 +149,7 @@ void AEWFrontierHUD::DrawHUD()
 		else if (!bPanel) Mouse=Screen(M.Towns()[0].At);
 		else if (Subject==ESubject::Hero) Mouse=Screen(M.Leader().At);
 	}
-	if (InDialog() && !Interaction->Friendly && FParse::Param(FCommandLine::Get(),TEXT("EWLegionOrders"))) Mouse={1260,682};
+	if (Interaction && !Interaction->Friendly && FParse::Param(FCommandLine::Get(),TEXT("EWLegionOrders"))) Mouse={1260,682};
 #endif
 	CityTop=M.Legions() || Subject==ESubject::Hero || Subject==ESubject::Column ? DockTop : 622.f;
 	if (InDialog() && !ValidInteraction()) CloseInteraction();
@@ -164,7 +164,13 @@ void AEWFrontierHUD::DrawHUD()
 		CityPanel(0,1600,City);
 		Banner(Resources);
 		ManagePanel(0,1600,ReadManagement(M));
-		InteractionPanel(ReadInteraction(M,*Interaction));
+		if (!bVisitRequested)
+		{
+			if (M.Leader().Visiting(City.Town)) Interaction=FHeroCityPair{M.Leader().Id,City.Id,true};
+			else { Interaction.Reset(); Troops.Reset(); }
+		}
+		if (Interaction) InteractionPanel(ReadInteraction(M,*Interaction));
+		else GarrisonPanel(City);
 	}
 	else
 	{

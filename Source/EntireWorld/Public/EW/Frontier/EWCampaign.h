@@ -110,6 +110,7 @@ struct FHero
 	int32 Duel = INDEX_NONE, Wounds = 0;
 	float Swing = 0;
 	bool Busy() const { return Fighting>=0 || Duel>=0 || Recovery>0; }
+	bool Visiting(const FCity& City) const { return City.Friendly && !Busy() && FGlobe::Distance(At,City.At)<=960; }
 	int32 Level() const { return 1 + XP / 3; }
 	int32 Power() const { return Level() + Gear * 2 + Retinue; }
 };

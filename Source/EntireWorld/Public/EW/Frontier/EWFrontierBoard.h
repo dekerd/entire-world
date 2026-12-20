@@ -114,8 +114,8 @@ public:
 	static constexpr float CityLeft = 310.f;
 	bool CityOpen() const { return bPanel && (Subject==ESubject::City || Subject==ESubject::EnemyCity); }
 	bool SelectionOpen() const { return bPanel && !InDialog() && !UnitOpen(); }
-	bool InDialog() const { return Interaction.IsSet(); }
-	bool InTown() const { return InDialog() && Interaction->Friendly; }
+	bool InDialog() const { return InTown() || Interaction.IsSet(); }
+	bool InTown() const { return TownId!=INDEX_NONE; }
 	bool UnitOpen() const { return Inspecting.IsSet(); }
 	bool ShowingHelp() const { return bHelp; }
 	virtual void DrawHUD() override;
@@ -140,6 +140,7 @@ private:
 	int32 PlayingTown=INDEX_NONE;
 	bool bTownMuted=false;
 	void SetTownMusic(int32 Family);
+	void GarrisonPanel(const EW::Frontier::HUD::FCityPanel& City);
 	void TownScene(const EW::Frontier::HUD::FCityPanel& City);
 	bool bPanorama=false, bPanning=false;
 	struct FTroopDrag
@@ -155,6 +156,9 @@ private:
 	bool ValidInteraction() const;
 	void SiegePanel(const EW::Frontier::HUD::FSiegePanel& View);
 	bool BeginTroopPress(FVector2D P);
+	int32 TownId=INDEX_NONE;
+	bool bVisitRequested=false;
+	void OpenTown(int32 City);
 	void OpenInteraction(int32 City);
 	void CloseInteraction();
 	void InteractionPanel(const EW::Frontier::HUD::FHeroCity& View);

@@ -27,7 +27,7 @@ bool FHeroState::Select(int32 Id)
 bool FHeroState::Enlist(FMatch& Game,int32 I,int32 Count)
 {
 	const auto& C=Game.Towns()[I];
-	if (Hero.Busy() || !C.Friendly || FGlobe::Distance(C.At,Hero.At)>960)
+	if (!Hero.Visiting(C))
 		return Game.Tell(TEXT("영웅이 도시 근처에 있어야 합니다"),true);
 	if (!Count || Count==MIN_int32) return false;
 	auto& Army=Hero.Formation;

@@ -13,6 +13,25 @@ static FString TownStage(const FCity& C)
 	return FString::FromInt(C.Population)+TEXT("단계")+(C.Family==0 ? FString(TEXT("  ·  "))+Names[C.Population-1] : FString());
 }
 
+void AEWFrontierHUD::GarrisonPanel(const FCityPanel& City)
+{
+	using namespace EW::Frontier::HUD;
+	const auto& C=City.Town;
+	const auto Stats=C.Recruits();
+	Sheet(344,TownDockTop,912,289,Gold);
+	Line(374,623,676,623,Border);
+	Line(924,623,1226,623,Border);
+	Label(800,623,TEXT("도시 주둔군"),24,Gold,1);
+	UnitArea(380,653,840,193,EUnitSource::Garrison,City.Id);
+	UnitCard(UnitArt(City.Id,C.Population),480,752,168,Gold);
+	Label(604,700,C.RecruitName(),27,Paper);
+	Label(604,745,TEXT("T")+Num(C.Population)+TEXT("    ")+C.Role+TEXT("    +")+Num(C.UnitRank-1),18,Ally);
+	Label(604,794,TEXT("공격  ")+Num(Stats.Attack)+TEXT("     체력  ")+Num(Stats.Health)+TEXT("     사거리  ")+Num(Stats.Range),18,Paper);
+	Line(985,680,985,822,Rule);
+	Label(1104,725,Num(C.Guard)+TEXT("명"),32,Gold,1);
+	Label(1104,779,TEXT("우클릭 상세"),16,Muted,1);
+}
+
 void AEWFrontierHUD::TownScene(const FCityPanel& City)
 {
 	using namespace EW::Frontier::HUD;

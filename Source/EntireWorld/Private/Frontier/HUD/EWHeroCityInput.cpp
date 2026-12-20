@@ -25,7 +25,7 @@ void AEWFrontierHUD::DropTroops(FVector2D P)
 {
 	const int To=TroopSlot(P);
 	const int From=Troops->FromHero;
-	if (!ValidInteraction() || !Interaction->Friendly || To<-1 || (To<0)==(From<0)) return;
+	if (!ValidInteraction() || !Interaction || !Interaction->Friendly || To<-1 || (To<0)==(From<0)) return;
 	const int Id=To<0 ? From : To;
 	auto& Session=Board->Session;
 	const int Delta=DropCount(HUD::ReadInteraction(Session.View(),*Interaction),Id);
@@ -48,8 +48,28 @@ bool AEWFrontierHUD::BeginTroopPress(FVector2D P)
 
 bool AEWFrontierHUD::ValidInteraction() const
 {
-	return Interaction && Board.IsValid() && Board->Generation==InteractionGeneration && Interaction->Matches(Board->Session.View()) &&
-		(!Interaction->Friendly || Board->Session.View().Chosen()==Interaction->City);
+	if (!Board.IsValid() || Board->Generation!=InteractionGeneration) return false;
+	const auto& M=Board->Session.View();
+	if (InTown() && (!M.Towns().IsValidIndex(TownId) || M.Chosen()!=TownId ||
+		!M.Towns()[TownId].Friendly || M.Encounter().Active() || HUD::Ended(M.Phase()))) return false;
+	return Interaction ? Interaction->Matches(M) : InTown();
+}
+
+void AEWFrontierHUD::OpenTown(int32 City)
+{
+	const auto& M=Board->Session.View();
+	if (!M.Legions() || M.Encounter().Active() || HUD::Ended(M.Phase()) ||
+		!M.Towns().IsValidIndex(City) || !M.Towns()[City].Friendly || !Board->Session.Submit(EOrder::Pick,City)) return;
+	Inspect(ESubject::City,City);
+	TownId=City;
+	InteractionGeneration=Board->Generation;
+	if (M.Leader().Visiting(M.Towns()[City])) Interaction=FHeroCityPair{M.Leader().Id,City,true};
+	bMiniDrag=false;
+	CancelMapPress();
+	Inspecting.Reset();
+	UnitHits.Reset();
+	Hits.Reset();
+	MapHitCount=0;
 }
 
 void AEWFrontierHUD::OpenInteraction(int32 City)
@@ -60,8 +80,11 @@ void AEWFrontierHUD::OpenInteraction(int32 City)
 	if (!Pair.Matches(M)) return;
 	if (Pair.Friendly)
 	{
-		if (!Board->Session.Submit(EOrder::Pick,City)) return;
-		Inspect(ESubject::City,City);
+		OpenTown(City);
+		if (TownId!=City) return;
+		bVisitRequested=true;
+		Interaction=Pair;
+		return;
 	}
 	Interaction=Pair;
 	InteractionGeneration=Board->Generation;
@@ -77,8 +100,10 @@ void AEWFrontierHUD::CloseInteraction()
 {
 	Troops.Reset();
 	if (!InDialog()) return;
-	if (Interaction->Friendly)
+	if (InTown())
 	{
+		TownId=INDEX_NONE;
+		bVisitRequested=false;
 		bPanel=false;
 		SubjectId=INDEX_NONE;
 		SetTownMusic(INDEX_NONE);
@@ -129,10 +154,11 @@ void AEWFrontierHUD::InteractionCommand(FKey Key,TOptional<FVector2D> Pointer)
 		{
 		case EOrder::TownAudio:
 			bTownMuted=!bTownMuted;
-			SetTownMusic(Board->Session.View().Towns()[Interaction->City].Family);
+			SetTownMusic(Board->Session.View().Towns()[TownId].Family);
 			return;
 		case EOrder::Assign:
 		{
+			if (!Interaction) return;
 			const auto View=HUD::ReadInteraction(Board->Session.View(),*Interaction);
 			if (View.Nearby && View.Limit>0) Board->Session.Exchange(*Interaction,View.Limit);
 			return;
@@ -145,5 +171,5 @@ void AEWFrontierHUD::InteractionCommand(FKey Key,TOptional<FVector2D> Pointer)
 		}
 	}
 	if (Click.Action==EOrder::Close) { CloseInteraction(); return; }
-	if (Click.Action==EOrder::Visit && Click.Index==Interaction->Hero && Board->Session.Visit(*Interaction)) Deselect();
+	if (Interaction && Click.Action==EOrder::Visit && Click.Index==Interaction->Hero && Board->Session.Visit(*Interaction)) Deselect();
 }

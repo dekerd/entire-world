@@ -65,7 +65,7 @@ General Architecture는 사용자 명령과 자원 요약, 침공 정보, 미니
 
 아군 도시를 좌클릭하거나 우클릭하면 월드맵, 영웅 목록과 미니맵을 숨긴다. `TownScene`은 전경과 상태, `ManagePanel`은 양쪽 성장·사상 영역, `InteractionPanel`은 중앙 하단의 병력 배정을 담당한다. 적 도시 좌클릭은 기존 정찰 패널을 연다. 영웅 상세는 능력과 편성을 다루며 선택 도시를 입력으로 받지 않는다. 영웅 선택은 월드에서만 가능하다.
 
-아군 도시에 들어가거나 적 도시에 공성을 준비하면 `OpenInteraction`이 선택 영웅 ID, 대상 도시 인덱스, 개방 시점의 소유권을 `FHeroCityPair`에 고정한다. 배경의 선택 패널과 영웅 목록은 숨기고 창의 입력만 등록한다. 매 프레임과 명령 처리 시에 대상이 여전히 유효한지 검사한다. 영웅 교체, 도시 소유권 변경, 전투 진입, 판 종료 또는 재시작 시 창과 드래그를 해제한다.
+아군 도시를 좌클릭하면 `OpenTown`으로 도시만 연다. 멀리 있는 영웅의 명령은 바꾸지 않고 `GarrisonPanel`에서 주둔군과 유닛 정보를 보여준다. 선택한 영웅이 방문하면 병력 배정으로 전환한다. 아군 도시를 우클릭하거나 적 도시에 공성을 준비하면 `OpenInteraction`이 선택 영웅 ID, 대상 도시 인덱스, 개방 시점의 소유권을 `FHeroCityPair`에 고정한다. 배경의 선택 패널과 영웅 목록은 숨기고 창의 입력만 등록한다. 매 프레임과 명령 처리 시에 대상이 여전히 유효한지 검사한다. 영웅 교체, 도시 소유권 변경, 전투 진입, 판 종료 또는 재시작 시 창과 드래그를 해제한다.
 
 - [HeroCity](../Source/EntireWorld/Private/Frontier/HUD/EWHeroCity.cpp)는 아군 도시에 사용한다. `ReadInteraction`이 두 객체의 거리와 지도력, 배정 및 복귀 한도를 계산한다. 드롭 시 다시 계산해 `HeroCity.Enlistment → Transfer`로 전달한다. 멀리 있는 영웅은 `HeroCity.Visit → VisitCity`로 이동한다.
 - [SiegePanel](../Source/EntireWorld/Private/Frontier/HUD/EWSiegePanel.cpp)은 적 도시에 사용한다. `ReadSiege`는 왼쪽의 공격대 편성과 오른쪽의 성벽 및 수비대를 갱신한다. 수비대 구성은 전투와 같은 `FCity::GuardStacks()`를 사용한다. `SiegePanel.Attack → VisitCity`로 출발한 뒤 실제 교전 시점의 병력으로 싸운다.

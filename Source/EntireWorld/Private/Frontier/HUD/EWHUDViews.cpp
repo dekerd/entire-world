@@ -236,7 +236,7 @@ FHeroCity ReadInteraction(const FMatch& M,FHeroCityPair Pair)
 	check(Pair.Friendly && Pair.Matches(M));
 	const auto& Home=M.Towns()[Pair.City];
 	const auto& H=M.Leader();
-	FHeroCity V{Home,Pair.City,H,!H.Busy() && FGlobe::Distance(H.At,Home.At)<=960};
+	FHeroCity V{Home,Pair.City,H,H.Visiting(Home)};
 	V.Weight=FCompany{Pair.City,1,{},Home.Population}.Weight();
 	for (const auto& G : H.Formation.Groups)
 	{

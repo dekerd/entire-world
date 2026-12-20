@@ -12,7 +12,7 @@ bool AEWFrontierHUD::BeginMapPress(FVector2D Pixel)
 	if (!Board.IsValid() || bHelp || Board->Session.View().Encounter().Active() || Ended(Board->Session.View().Phase())) return false;
 	const FVector2D P=(Pixel-FVector2D(Left,Top))/Scale;
 	if (UnitOpen()) return false;
-	if (InDialog()) return ValidInteraction() && Interaction->Friendly && BeginTroopPress(P);
+	if (InDialog()) return ValidInteraction() && Interaction && Interaction->Friendly && BeginTroopPress(P);
 	if (P.X<0 || P.X>1600 || P.Y<0 || P.Y>900 || MiniBounds.IsInsideOrOn(P) ||
 		Chrome.ContainsByPredicate([&](const FBox2D& Bounds){return Bounds.IsInsideOrOn(P);})) return false;
 	PressPixel=PanLast=Pixel;
@@ -124,6 +124,7 @@ AEWFrontierHUD::EPointer AEWFrontierHUD::PointerAt(FVector2D P,const FMatch& M) 
 	if (InDialog())
 	{
 		if (!ValidInteraction()) return EPointer::Default;
+		if (!Interaction) return I<0 ? EPointer::Default : EPointer::Button;
 		if (!Interaction->Friendly)
 			return I<0 ? EPointer::Default : Hits[I].Action==EOrder::Visit ? EPointer::Attack : EPointer::Button;
 		const int Slot=TroopSlot(P);
@@ -413,7 +414,7 @@ void AEWFrontierHUD::ExecuteOrder(EOrder Action,int32 Index,FVector2D Point)
 	if (bHelp || Ended(M.Phase())) return;
 	if (Action==EOrder::Pick && M.Legions())
 	{
-		OpenInteraction(Index);
+		OpenTown(Index);
 		return;
 	}
 	if (Action==EOrder::Lead)

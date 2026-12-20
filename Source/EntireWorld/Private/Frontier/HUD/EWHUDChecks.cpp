@@ -493,6 +493,21 @@ void AEWFrontierHUD::RunInputChecks()
 			FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("LegionMoonwell.png"),false,false);
 			Command(EKeys::Escape);
 			ensure(!InTown() && PlayingTown==INDEX_NONE);
+			ExecuteOrder(EOrder::Pick,0,{});
+			Step=22;
+		}
+		else if (Step==22)
+		{
+			ensure(InTown() && !Interaction && PlayingTown==0 && M.Chosen()==0 && M.Leader().Id==0);
+			ensure(UnitHits.Num()==1 && UnitHits[0].Target.Index==0);
+			ensure(!Hits.ContainsByPredicate([](const FHit& H){return H.Action==EOrder::Visit || H.Action==EOrder::HeroStack ||
+				H.Action==EOrder::CityStack || H.Action==EOrder::Assign;}));
+			FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("RemoteTown.png"),false,false);
+			const int Wall=M.Towns()[0].Fort;
+			const auto Goal=M.Leader().Goal;
+			Command(EKeys::B);
+			ensure(M.Towns()[0].Fort==Wall+1 && M.Leader().Goal==Goal);
+			Command(EKeys::Escape);
 			OpenInteraction(0);
 			Step=7;
 		}
