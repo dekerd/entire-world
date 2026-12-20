@@ -49,6 +49,17 @@ struct FMinimap
 	EPhase Phase;
 };
 
+struct FUnitTarget;
+struct FUnitDetails
+{
+	FString Name, Role, Source, Status;
+	FUnitProfile Stats{}, Next{};
+	int32 Portrait=0, Count=0, Health=0, Tier=0, Rank=0, Leadership=0;
+	int32 Gold=0, Cost=0, Origin=INDEX_NONE;
+	bool Ally=false, CanBuy=false;
+};
+TOptional<FUnitDetails> ReadUnit(const FSession& Session,const FUnitTarget& Target);
+
 struct FHeroPanel
 {
 	const FHero& Hero;
@@ -56,6 +67,7 @@ struct FHeroPanel
 	bool CanTrain;
 	const FHero* Other=nullptr;
 	TArray<FString> Units{};
+	TArray<int32> Ranks{};
 };
 
 struct FBattlePanel

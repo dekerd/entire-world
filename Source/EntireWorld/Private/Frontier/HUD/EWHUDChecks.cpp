@@ -14,6 +14,71 @@ using namespace EW::Frontier;
 void AEWFrontierHUD::RunInputChecks()
 {
 	using namespace EW::Frontier::HUD;
+	if (FParse::Param(FCommandLine::Get(),TEXT("EWUnitOrders")))
+	{
+		const auto& M=Board->Session.View();
+		static int Step=0;
+		if (GetWorld()->GetTimeSeconds()<1.f || Step>=14) return;
+		auto LeftClick=[&](double X,double Y){ Command(EKeys::LeftMouseButton,FVector2D(X,Y)); };
+		auto RightClick=[&](double X,double Y){ Command(EKeys::RightMouseButton,FVector2D(X,Y)); };
+		auto Shot=[&](const TCHAR* Name){ FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/Name,false,false); };
+		auto Upgrade=[&]{return Hits.ContainsByPredicate([](const FHit& H){return H.Action==EOrder::UpgradeUnit;});};
+		switch (Step++)
+		{
+		case 0: LeftClick(60,139); break;
+		case 1:
+			ensure(SelectionOpen() && Subject==ESubject::Hero && CityTop==DockTop);
+			Shot(TEXT("UnitHero.png"));
+			RightClick(730,777);
+			ensure(UnitOpen());
+			break;
+		case 2:
+			Shot(TEXT("UnitDetails.png"));
+			ensure(Upgrade() && !SelectionOpen() && M.Leader().Retinue==4);
+			LeftClick(965,610);
+			ensure(M.Stock()==90 && M.Towns()[0].UnitRank==2);
+			break;
+		case 3:
+			Shot(TEXT("UnitUpgraded.png"));
+			ensure(!Upgrade() && M.Towns()[0].Recruits().Attack==5);
+			LeftClick(965,610);
+			ensure(M.Stock()==90 && UnitOpen());
+			Command(EKeys::Escape);
+			break;
+		case 4:
+			ensure(SelectionOpen() && Subject==ESubject::Hero);
+			LeftClick(730,777);
+			ensure(M.Leader().Formation.Groups[1].Count==2);
+			break;
+		case 5:
+			Shot(TEXT("UnitSplit.png"));
+			LeftClick(954,777);
+			ensure(M.Leader().Formation.Groups[0].Count==4);
+			ExecuteOrder(EOrder::Pick,0,{});
+			break;
+		case 6:
+			ensure(CityTop==DockTop);
+			RightClick(677,785);
+			ensure(UnitOpen());
+			break;
+		case 7:
+			ensure(!Upgrade() && Inspecting && Inspecting->Source==EUnitSource::Garrison);
+			RightClick(500,348);
+			ensure(!UnitOpen() && CityOpen());
+			break;
+		case 8: Command(EKeys::G); break;
+		case 9: RightClick(462,451); ensure(UnitOpen() && InDialog()); break;
+		case 10: Command(EKeys::Escape); ensure(!UnitOpen() && InDialog()); break;
+		case 11: Command(EKeys::Escape); ensure(CityOpen()); break;
+		case 12: LeftClick(442,771); break;
+		case 13:
+			ensure(!bPanorama && M.Leader().Retinue==4 && M.Towns()[0].Guard==15);
+			Shot(TEXT("UnitCity.png"));
+			UE_LOG(LogTemp,Display,TEXT("Unit inspection, upgrade, compact dock, split and interaction return verified"));
+			break;
+		}
+		return;
+	}
 	if (FParse::Param(FCommandLine::Get(),TEXT("EWAlertOrders")))
 	{
 		const auto& M=Board->Session.View();
@@ -189,7 +254,7 @@ void AEWFrontierHUD::RunInputChecks()
 			ensure(!bRoadManagement && bPanorama && M.Towns()[0].Population==Stage && M.Towns()[0].Name==TEXT("브랜포드"));
 			ensure(BranfordArt.Num()==5 && BranfordArt[Stage-1] && BranfordArt[Stage-1]->GetName()==TEXT("T_Branford_0")+Num(Stage));
 			Shot(Num(Stage));
-			if (Stage<5) Click(1060,704);
+			if (Stage<5) Click(1060,765);
 			break;
 		}
 		case 16:
@@ -263,10 +328,23 @@ void AEWFrontierHUD::RunInputChecks()
 			{
 				FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("LegionEnemy.png"),false,false);
 				ensure(!Hits.ContainsByPredicate([](const FHit& H){return H.Action==EOrder::Visit || H.Action==EOrder::Recipient;}));
-				Command(EKeys::RightMouseButton,Screen(M.Towns()[1].At));
-				ensure(InDialog() && InteractionCity==1);
-				Step=13;
+				Command(EKeys::RightMouseButton,FVector2D(677,785));
+				ensure(UnitOpen() && Inspecting->Source==EUnitSource::Garrison);
+				Step=14;
 			}
+		}
+		else if (Step==14 && !A.Active())
+		{
+			ensure(UnitOpen() && !Hits.ContainsByPredicate([](const FHit& H){return H.Action==EOrder::UpgradeUnit;}));
+			FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("LegionEnemyUnit.png"),false,false);
+			Command(EKeys::Escape);
+			Step=15;
+		}
+		else if (Step==15 && !A.Active())
+		{
+			Command(EKeys::RightMouseButton,Screen(M.Towns()[1].At));
+			ensure(InDialog() && InteractionCity==1);
+			Step=13;
 		}
 		else if (Step==13 && !A.Active())
 		{
@@ -276,7 +354,20 @@ void AEWFrontierHUD::RunInputChecks()
 			ensure(!InDialog() && M.Leader().Goal.Equals(M.Towns()[1].At,1));
 			Step=10;
 		}
-		else if ((Step==2 || Step==10) && A.Stage==EStage::Formation)
+		else if ((Step==2 || Step==10 || Step==14 || Step==15) && A.Stage==EStage::Formation)
+		{
+			Command(EKeys::RightMouseButton,FVector2D(800,302));
+			ensure(UnitOpen() && Inspecting->Source==EUnitSource::Battle);
+			Step=16;
+		}
+		else if (Step==16)
+		{
+			ensure(UnitOpen() && !Hits.ContainsByPredicate([](const FHit& H){return H.Action==EOrder::UpgradeUnit;}));
+			FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("LegionBattleUnit.png"),false,false);
+			Command(EKeys::Escape);
+			Step=17;
+		}
+		else if (Step==17 && A.Stage==EStage::Formation)
 		{
 			Step=2;
 			Now=M.Time();
@@ -389,7 +480,7 @@ void AEWFrontierHUD::RunInputChecks()
 			FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("FogColumn.png"),false,false);
 			Command(EKeys::E);
 			ensure(SelectedColumn() && SelectedColumn()->Halted);
-			Command(EKeys::LeftMouseButton,FVector2D(1550,651));
+			Command(EKeys::LeftMouseButton,FVector2D(1550,DockTop+25));
 			++Step;
 		}
 		else if (Step==5 && M.UntilWave()<=9.f)
@@ -488,7 +579,7 @@ void AEWFrontierHUD::RunInputChecks()
 			const int Sent = M.Marches().Num();
 			Command(EKeys::LeftMouseButton,FVector2D(1514,798));
 			ensure(!M.Towns()[0].Repeat.IsSet() && Sent==M.Marches().Num());
-			Command(EKeys::LeftMouseButton,FVector2D(1548,671));
+			Command(EKeys::LeftMouseButton,FVector2D(1550,CityTop+25));
 		}
 		static bool bField = false;
 		if (!bField && M.Marches().ContainsByPredicate([](const FColumn& G){
@@ -557,7 +648,7 @@ void AEWFrontierHUD::RunInputChecks()
 					FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("HeroPanel.png"),false,false);
 				Command(EKeys::LeftMouseButton,FVector2D(60,139));
 				ensure(Subject==ESubject::Hero);
-				Command(EKeys::LeftMouseButton,FVector2D(1550,651));
+				Command(EKeys::LeftMouseButton,FVector2D(1550,DockTop+25));
 				ensure(!bPanel);
 				return;
 			}

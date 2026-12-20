@@ -30,8 +30,8 @@ void AEWFrontierHUD::Minimap(const FMinimap& Mini)
 		if (bMiniDrag && MiniBounds.IsInsideOrOn(Mouse)) NavigateMinimap(Mouse,HomeX);
 	}
 	const int Degrees=FMath::RoundToInt(360.*Board->Meridian/FGlobe::Circumference);
-	Chrome.Emplace(FVector2D(16,Y-42),MiniBounds.Max);
-	Sheet(X-7,Y-42,W+14,H+49,Gold);
+	Chrome.Emplace(FVector2D(16,DockTop),MiniBounds.Max);
+	Sheet(X-7,DockTop,W+14,DockBottom-DockTop,Gold);
 	Label(X+10,Y-20,TEXT("세계 지도"),16,Paper);
 	Label(X+W-47,Y-20,FString::Printf(TEXT("%d° %s"),FMath::Abs(Degrees),Degrees<0 ? TEXT("W") : TEXT("E")),16,Gold,1);
 	auto Surface = [&](UTexture2D* Texture, double Height)

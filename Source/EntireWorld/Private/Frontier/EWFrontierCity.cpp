@@ -4,10 +4,10 @@
 
 namespace EW::Frontier
 {
-FUnitProfile FCity::Profile(int32 Tier,int32 Doctrine) const
+FUnitProfile FCity::Profile(int32 Tier,int32 Doctrine,int32 Rank) const
 {
-	return {18+Armor*3+Tier*4+(Doctrine==1 ? 8 : 0),
-		2+Tier+Assault+(Doctrine==0 ? 2 : 0),Range,
+	return {18+Armor*3+Tier*4+6*(Rank-1)+(Doctrine==1 ? 8 : 0),
+		2+Tier+Assault+2*(Rank-1)+(Doctrine==0 ? 2 : 0),Range,
 		(480.f/Speed)*(Doctrine==2 ? .75f : 1.f)};
 }
 
@@ -39,6 +39,16 @@ void FCityState::Found(const TArray<FVector2D>& Places)
 		}
 		Town.Friendly = I == 0;
 	}
+}
+
+// EW: DP-HUD-UNIT
+bool FCityState::ImproveUnit(FMatch& Game,int32 Origin)
+{
+	if (!Game.Legions() || !Cities.IsValidIndex(Origin) || !Cities[Origin].Friendly) return false;
+	auto& C=Cities[Origin];
+	if (!C.UpgradeCost() || !Game.SpendGold(C.UpgradeCost())) return false;
+	++C.UnitRank;
+	return true;
 }
 
 // EW: DP-IDEOLOGY

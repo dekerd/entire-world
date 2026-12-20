@@ -23,7 +23,7 @@ void AEWFrontierHUD::Forecast(const FWaveForecast& Wave)
 		AlertUntil=Now+3.;
 	}
 	if (Now>=AlertUntil) return;
-	const float Y=InDialog() ? 169 : 386;
+	const float Y=InDialog() || UnitOpen() ? 169 : 386;
 	const auto Crimson=Ink(0xe45949);
 	const auto Backdrop=Ink(0x310f1c,.95f);
 	Fade(515,Y-38,100,76,Mist,Backdrop,true);

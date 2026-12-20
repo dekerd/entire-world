@@ -361,7 +361,7 @@ void AEWFrontierController::PlayerTick(float DeltaSeconds)
 	const auto& Hero = M.Leader();
 	FVector2D Center(Board->Meridian,Board->CenterY);
 	constexpr float Span = 10600.f;
-	const bool Free = !Hud || (!Hud->ShowingHelp() && !Hud->InDialog());
+	const bool Free = !Hud || (!Hud->ShowingHelp() && !Hud->InDialog() && !Hud->UnitOpen());
 	if (Generation!=Board->Generation || (Free && WasInputKeyJustPressed(EKeys::Home)))
 	{
 		Generation = Board->Generation;

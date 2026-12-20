@@ -28,7 +28,7 @@ pub fn campaign() -> Blueprint {
             MapAnchor { longitude:Coordinate }
             CitySummary { city:CityIndex, guard:I32, moving:I32, halted:I32, recruitPeriod:Seconds, remaining:Seconds }
             Batch { source:CityIndex, target:CityIndex, troops:I32, wounds:I32 }
-            Town { at:Destination, friendly:Bool, guard:I32, wounds:I32, health:I32, population:I32, fort:I32, school:I32, production:Seconds, credit:Seconds, volley:Seconds, besieged:Bool, repeatTarget:I32, repeatCount:I32 }
+            Town { at:Destination, friendly:Bool, guard:I32, wounds:I32, health:I32, population:I32, unitRank:I32, fort:I32, school:I32, production:Seconds, credit:Seconds, volley:Seconds, besieged:Bool, repeatTarget:I32, repeatCount:I32 }
             CityState { towns:List(Town,7) }
             Column { id:I32, group:Batch, friendly:Bool, school:I32, progress:Seconds, travel:Seconds, halted:Bool, initial:I32, combat:I32, swing:Seconds, wave:I32, kind:I32 }
             ArmyState { columns:List(Column,2147483647), nextId:I32 }
@@ -64,6 +64,7 @@ pub fn campaign() -> Blueprint {
                 Reserve(MarchOrder)->Batch [Write];
                 Restore(Batch)->OrderResult [Write];
                 IncreasePopulation()->OrderResult [Write];
+                ImproveUnit(CityTarget)->OrderResult [Write];
                 Fortify()->OrderResult [Write];
                 SetRepeat(MarchOrder)->RepeatResult [Write];
                 ClearRepeat()->OrderResult [Write];
@@ -129,6 +130,7 @@ pub fn campaign() -> Blueprint {
             Dispatch [User MayWrite] using (MarchOrder,RouteDecision,[Reserve,SetRoute,Restore]);
             Hold [User MayWrite] via SetMarchHalt;
             Grow [User MayWrite] via IncreasePopulation;
+            UpgradeUnit [User MayWrite] via ImproveUnit;
             Wall [User MayWrite] via Fortify;
             Repeat [User MayWrite] using (MarchOrder,OrderResult,[SetRepeat,Form]);
             StopRepeat [User MayWrite] via ClearRepeat;
@@ -142,7 +144,7 @@ pub fn campaign() -> Blueprint {
             Session [BeginMatch, RestartMatch, Simulate, Observe, SetPace];
             Display [ReadWave, LocateHome, ReadGarrison];
             Front [Pick, Dispatch, Hold, Repeat, StopRepeat, Recon];
-            Growth [Grow, Wall, ChooseSchool];
+            Growth [Grow, Wall, ChooseSchool, UpgradeUnit];
             Leadership [Train, MoveHero, Lead, Transfer, SplitMerge];
             Encounter [ReadBattle, Arrange, Engage, Invoke, BattleSpeed, SimulateBattle, ReturnWorld];
         }
@@ -164,6 +166,9 @@ pub fn campaign() -> Blueprint {
             }
             CityPanel {
                 Garrison => ReadGarrison;
+            }
+            UnitDetails {
+                Upgrade => UpgradeUnit;
             }
             HeroCity {
                 Recipient => Lead;

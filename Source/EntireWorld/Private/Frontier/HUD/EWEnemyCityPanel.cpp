@@ -14,17 +14,17 @@ void AEWFrontierHUD::EnemyPanel(float X,float W,int City,const FCity& C,const FE
 	{
 		RecruitPanel(City,C);
 		const float L=950;
-		Section(L,265,674,TEXT("도시 방어"));
-		Stat(L,265,731,11,TEXT("성벽 등급"),Num(C.Fort));
-		Stat(L,265,781,12,TEXT("적군 집결"),Gathered<0 ? TEXT("미확인") : Num(Gathered)+TEXT("명"));
-		Stat(L,265,831,14,TEXT("수비대 총 체력"),Num(C.Recruits().Health*C.Guard));
+		Section(L,265,729,TEXT("도시 방어"));
+		Stat(L,265,768,11,TEXT("성벽 등급"),Num(C.Fort));
+		Stat(L,265,810,12,TEXT("적군 집결"),Gathered<0 ? TEXT("미확인") : Num(Gathered)+TEXT("명"));
+		Stat(L,265,852,14,TEXT("수비대 총 체력"),Num(C.Recruits().Health*C.Guard));
 		const float R=1244;
-		Section(R,268,674,TEXT("점령 보상"));
-		Plate(R,710,303,148,Well,Border);
-		Icon(8,R+42,751,42);
-		Label(R+83,751,TEXT("+")+Num(View.CaptureGold)+TEXT(" G"),24,Gold);
-		Line(R+20,785,R+283,785,Rule);
-		Label(R+25,819,C.Unit+TEXT("    ·    ")+C.Trait,17,Ally);
+		Section(R,268,729,TEXT("점령 보상"));
+		Plate(R,754,303,114,Well,Border);
+		Icon(8,R+42,785,36);
+		Label(R+83,785,TEXT("+")+Num(View.CaptureGold)+TEXT(" G"),24,Gold);
+		Line(R+20,813,R+283,813,Rule);
+		Label(R+25,840,C.Unit+TEXT("    ·    ")+C.Trait,17,Ally);
 		return;
 	}
 	Section(X,290,674,TEXT("방어 전력"));

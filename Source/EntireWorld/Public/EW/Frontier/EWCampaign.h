@@ -13,7 +13,7 @@ namespace ga_Frontier { struct CampaignState; struct WaveInfo; struct CitySummar
 namespace EW::Frontier
 {
 enum class EPhase : uint8 { Ready, Playing, Paused, Won, Lost };
-enum class EOrder : uint8 { Pick, Target, Adjust, Dispatch, Hold, Resume, Grow, Wall, Train, School, Travel, Pace, Restart, Help, Close, InspectHero, InspectColumn, InspectEnemy, PrepareFrom, Repeat, StopRepeat, Manage, Watch, Lead, Transfer, Regroup, Arrange, Engage, Magic, Tempo, ContinueWorld, Aim, Recipient, Panorama, Interact, Visit };
+enum class EOrder : uint8 { Pick, Target, Adjust, Dispatch, Hold, Resume, Grow, Wall, Train, School, Travel, Pace, Restart, Help, Close, InspectHero, InspectColumn, InspectEnemy, PrepareFrom, Repeat, StopRepeat, Manage, Watch, Lead, Transfer, Regroup, Arrange, Engage, Magic, Tempo, ContinueWorld, Aim, Recipient, Panorama, Interact, Visit, UpgradeUnit };
 
 inline constexpr int SoldierHP = 10;
 inline constexpr float StrikePeriod = 1.f;
@@ -45,8 +45,11 @@ struct FCity
 	FVector2D At;
 	FString Name, Unit, Trait, Role;
 	int32 Range=82;
-	FUnitProfile Profile(int32 Tier,int32 Doctrine) const;
-	FUnitProfile Recruits() const { return Profile(Population,School); }
+	static constexpr int32 MaxRank=5;
+	int32 UnitRank=1;
+	int32 UpgradeCost() const { return UnitRank<MaxRank ? 60*UnitRank : 0; }
+	FUnitProfile Profile(int32 Tier,int32 Doctrine,int32 Rank) const;
+	FUnitProfile Recruits() const { return Profile(Population,School,Friendly ? UnitRank : 1); }
 	int32 Assault = 0, Armor = 0;
 	float BasePeriod = 1.f, Speed = 480;
 	int32 Guard = 0, Population = 1, Fort = 0, School = -1;
@@ -75,6 +78,7 @@ struct FColumn
 	int32 InitialTroops = Troops;
 	int32 WaveNumber = 0;
 	ERaidKind Kind = ERaidKind::Unknown;
+	FUnitProfile Raider() const { return {18+WaveNumber,Kind==ERaidKind::Breakers ? 6 : 3,82,Kind==ERaidKind::Raiders ? .75f : 1.f}; }
 	int32 MaxHealth() const { return InitialTroops*SoldierHP; }
 	int32 Health() const { return Troops*SoldierHP-Wounds; }
 };
@@ -132,6 +136,7 @@ public:
 	void AfterSiege(int32 Index,int32 Count,int32 HP);
 	void Found(const TArray<FVector2D>& Places);
 	void Muster(FMatch& Game,float Seconds);
+	bool ImproveUnit(FMatch& Game,int32 Origin);
 	bool Upgrade(FMatch& Game,EOrder Action,int32 School);
 	FTransfer Reserve(int32 From,int32 To,int32 Count);
 	void Restore(FTransfer Group);
@@ -277,6 +282,7 @@ class ENTIREWORLD_API FMatch
 	bool Start(UEWRunStateSubsystem* Owner, const TArray<FVector2D>& Places,
 		const TArray<FVector2D>& Sites, int32 Seed, ERules Rules);
 	void Step(float Seconds);
+	bool SpendGold(int32 Amount,int32 School=-1);
 	bool Spend(EOrder Action,int32 School=-1);
 public:
 	const FExploration& Map() const { return Exploration.Map(); }

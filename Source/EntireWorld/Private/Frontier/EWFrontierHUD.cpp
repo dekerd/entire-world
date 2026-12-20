@@ -35,9 +35,9 @@ void AEWFrontierHUD::DrawSelection(const FSession& Session,const FHeroPanel& Her
 	const bool Friendly=Subject==ESubject::City && !M.Towns()[M.Chosen()].Besieged;
 	const auto* Group=SelectedColumn();
 	const auto Tint=Friendly ? Gold : Subject==ESubject::Hero || (Group && Group->Friendly) ? Ally : Enemy;
-	Chrome.Emplace(FVector2D(CityLeft,CityTop),FVector2D(1584,886));
-	Sheet(CityLeft,CityTop,1584-CityLeft,886-CityTop,Tint);
-	Button(1532,634,36,36,TEXT("×"),EOrder::Close,-1,TEXT("닫기"));
+	Chrome.Emplace(FVector2D(CityLeft,CityTop),FVector2D(1584,DockBottom));
+	Sheet(CityLeft,CityTop,1584-CityLeft,DockBottom-CityTop,Tint);
+	Button(1536,CityTop+9,32,32,TEXT("×"),EOrder::Close,-1,TEXT("닫기"));
 	if (Subject==ESubject::Hero) { HeroPanel(334,1230,Hero); return; }
 	if (Group) { ColumnPanel(334,1230,ReadArmy(M,*Group)); return; }
 
@@ -52,6 +52,18 @@ void AEWFrontierHUD::DrawSelection(const FSession& Session,const FHeroPanel& Her
 	CityPanel(X,W,ReadCity(Session));
 	if (M.Legions() || bRoadManagement) ManagePanel(X,W,ReadManagement(M));
 	if (!M.Legions() && !bRoadManagement) OrdersPanel(X,W,ReadDeployment(M));
+}
+
+void AEWFrontierHUD::DrawUnitWindow(const FSession& Session)
+{
+	if (!UnitOpen()) return;
+	const auto View=HUD::ReadUnit(Session,*Inspecting);
+	if (!View) { Inspecting.Reset(); return; }
+	Hits.Reset();
+	MapHitCount=0;
+	Hint.Reset();
+	UnitHits.Reset();
+	UnitPanel(*View);
 }
 
 // EW: DP-FRONTIERHUD
@@ -71,6 +83,7 @@ void AEWFrontierHUD::DrawHUD()
 	PlayerOwner->GetMousePosition(X,Y);
 	Mouse = FVector2D((X-Left)/Scale,(Y-Top)/Scale);
 	Hits.Reset();
+	UnitHits.Reset();
 	Chrome.Reset();
 	if (Subject==ESubject::Column && !SelectedColumn()) Deselect();
 	if (Subject==ESubject::EnemyCity && Board->Session.View().Towns()[SubjectId].Friendly) Deselect();
@@ -87,6 +100,7 @@ void AEWFrontierHUD::DrawHUD()
 		if (Aim==0 && FParse::Param(FCommandLine::Get(),TEXT("EWLegionOrders"))) Mouse={800,302};
 #endif
 		BattlePanel(ReadBattle(Session));
+		DrawUnitWindow(Session);
 		DrawPointer(PointerAt(Mouse,M));
 #if !UE_BUILD_SHIPPING
 		RunInputChecks();
@@ -103,6 +117,7 @@ void AEWFrontierHUD::DrawHUD()
 	}
 	if (InDialog() && !bExchange && FParse::Param(FCommandLine::Get(),TEXT("EWLegionOrders"))) Mouse={1110,510};
 #endif
+	CityTop=M.Legions() || Subject==ESubject::Hero || Subject==ESubject::Column ? DockTop : 622.f;
 	const FWorldMap World(M,Subject==ESubject::Column ? SubjectId : INDEX_NONE);
 	const auto Wave=ReadForecast(Session);
 	const auto Resources=ReadResources(Session);
@@ -115,7 +130,7 @@ void AEWFrontierHUD::DrawHUD()
 	if (Top > 0) { Rect(0,-Top/Scale,1600,Top/Scale,Dark); Rect(0,900,1600,Top/Scale,Dark); }
 	Map(World);
 	MapHitCount = Hits.Num();
-	if (SelectionOpen() && Mouse.X>=CityLeft && Mouse.Y>=CityTop && Mouse.X<=1584 && Mouse.Y<=886) Hint.Reset();
+	if (SelectionOpen() && Mouse.X>=CityLeft && Mouse.Y>=CityTop && Mouse.X<=1584 && Mouse.Y<=DockBottom) Hint.Reset();
 	Banner(Resources);
 	Minimap({World,Wave,Session.HomeLongitude(),Resources.Phase});
 	HeroCard(Hero.Hero,true,Hero.Other!=nullptr);
@@ -137,6 +152,7 @@ void AEWFrontierHUD::DrawHUD()
 			Button(680,12,240,43,TEXT("상호작용    [G]"),
 				EOrder::Interact,Subject==ESubject::City ? M.Chosen() : SubjectId,Subject==ESubject::City ? TEXT("병력 교환 및 영웅 호출") : TEXT("공성 준비"),true);
 	}
+	DrawUnitWindow(Session);
 	if (!Ended(Resources.Phase) && !bHelp) Forecast(Wave);
 	Overlay({Resources.Phase,Resources.Time,Resources.Occupied,Wave.Number,M.Revision(),M.Notice(),M.Error(),M.Legions()});
 	DrawPointer(PointerAt(Mouse,M));

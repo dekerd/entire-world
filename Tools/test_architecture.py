@@ -48,6 +48,15 @@ class Design(unittest.TestCase):
         child["screen"].update(model="FDeployment", parent="Deployment")
         self.reject("invalid parent screen")
 
+    def test_unit_details_boundary(self):
+        rows = self.systems["Frontier"]["decisions"]
+        screens = {r["screen"]["name"]: r for r in rows if "screen" in r}
+        self.assertNotIn("parent", screens["UnitDetails"]["screen"])
+        self.assertEqual({name for name, row in screens.items() if "Frontier.UpgradeUnit" in row["actions"]},
+                         {"UnitDetails"})
+        screens["UnitDetails"]["screen"]["model"] = screens["HeroCity"]["screen"]["model"]
+        self.reject("screen input mismatch")
+
     def test_hero_city_interaction_boundary(self):
         rows = self.systems["Frontier"]["decisions"]
         screens = {r["screen"]["name"]: r for r in rows if "screen" in r}

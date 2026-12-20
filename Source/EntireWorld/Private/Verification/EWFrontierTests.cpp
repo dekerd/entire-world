@@ -480,6 +480,25 @@ bool FEWLegionTest::RunTest(const FString& Parameters)
 	const auto& M=S.View();
 	const auto& A=M.Encounter();
 	if (!TestTrue(TEXT("Default legions"),S.Start(Run,Towns,Sites,42) && M.Legions())) return false;
+	const int InitialGold=M.Stock();
+	TestFalse(TEXT("Hostile or missing unit"),S.Submit(EOrder::UpgradeUnit,1) || S.Submit(EOrder::UpgradeUnit,-1));
+	TestTrue(TEXT("Upgrade type without consuming troops or leadership"),S.Submit(EOrder::UpgradeUnit,0) &&
+		M.Stock()==InitialGold-60 && M.Towns()[0].UnitRank==2 && M.Towns()[0].Recruits().Attack==5 &&
+		M.Towns()[0].Recruits().Health==28 && M.Towns()[0].Guard==15 && M.Leader().Formation.Total(true)==4);
+	TestTrue(TEXT("Insufficient gold preserves training"),!S.Submit(EOrder::UpgradeUnit,0) &&
+		M.Stock()==InitialGold-60 && M.Towns()[0].UnitRank==2);
+	Run->AddResource(EEWResourceType::Gold,600);
+	for (int Rank=3;Rank<=5;++Rank) TestTrue(TEXT("Training rank"),S.Submit(EOrder::UpgradeUnit,0));
+	TestTrue(TEXT("Cap is free of side effects"),!S.Submit(EOrder::UpgradeUnit,0) &&
+		M.Stock()==InitialGold && M.Towns()[0].UnitRank==5);
+	S.Submit(EOrder::Travel,-1,Sites[0]);
+	S.Advance(5);
+	TestTrue(TEXT("Existing company enters battle upgraded"),A.Active() && A.Units.ContainsByPredicate([](const FFighter& U){
+		return U.Ally && !U.Hero && U.Attack==11 && U.Vitality==46;
+	}) && !S.Submit(EOrder::UpgradeUnit,0));
+	S.Tactical(EOrder::Engage);
+	S.Advance(130);
+	TestTrue(TEXT("Training resets"),S.Tactical(EOrder::ContinueWorld) && S.Restart(42) && M.Towns()[0].UnitRank==1);
 	TestTrue(TEXT("Capital recruit period"),FMath::IsNearlyEqual(S.Garrison().recruitPeriod.value(),4.5,1.e-5));
 	S.Submit(EOrder::Pace,1);
 	S.Advance(4.4f);

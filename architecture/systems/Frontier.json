@@ -240,6 +240,32 @@
       ]
     },
     {
+      "fr": "FR-HUD-UNIT",
+      "parent": "FR-COMMAND",
+      "requirement": "유닛을 우클릭해 실제 능력치와 다음 강화 효과를 확인하고 병종별로 골드를 투자한다",
+      "dp": "DP-HUD-UNIT",
+      "choice": "UnitDetails는 선택 패널과 독립된 창으로 편성, 주둔군, 전장의 대상을 매 프레임 다시 읽는다. 출신 도시가 병종 강화 단계를 소유하고 전투와 미리보기에 같은 계산을 적용한다.",
+      "related": [
+        "DP-FRONTIERHUD",
+        "DP-LEGIONBATTLE"
+      ],
+      "contract": {
+        "when": "생산 병종, 주둔군, 영웅 편성 슬롯이나 교전 중인 부대를 우클릭한다",
+        "failure": "적 병종과 교전 중인 부대는 조회만 한다. 골드 부족과 최대 강화에서는 자원과 병력이 변하지 않는다"
+      },
+      "screen": {
+        "name": "UnitDetails",
+        "model": "FUnitDetails"
+      },
+      "actions": [
+        "Frontier.UpgradeUnit"
+      ],
+      "implementation": [
+        "EntireWorld/Private/Frontier/HUD/EWUnitDetails.cpp#AEWFrontierHUD::UnitPanel",
+        "EntireWorld/Private/Frontier/EWFrontierCity.cpp#FCityState::ImproveUnit"
+      ]
+    },
+    {
       "fr": "FR-HUD-INTERACTION",
       "parent": "FR-COMMAND",
       "requirement": "도시와 영웅 간 병력 교환, 호출과 공성 출발은 별도 창에서만 지시한다",

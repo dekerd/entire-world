@@ -37,6 +37,7 @@ void AEWFrontierHUD::BattlePanel(const FBattlePanel& View)
 			const auto& U=A.Units[I];
 			if (U.Ally!=Friendly) continue;
 			const float Y=128+Row++*66;
+			UnitArea(X,Y-29,292,58,EUnitSource::Battle,I);
 			const bool Selected=Prep && SelectedFighter==I;
 			Fade(X+20,Y-28,270,56,Selected ? Teal : Base,Ink(0x0d1422,.63f),true);
 			Portrait(View.Portraits[I],X+29,Y,25,Selected ? Gold : Tint);
@@ -116,6 +117,7 @@ void AEWFrontierHUD::BattlePanel(const FBattlePanel& View)
 		const auto& U=A.Units[I];
 		if (!U.HP) continue;
 		const auto P=Battlefield+U.At;
+		UnitArea(P.X-32,P.Y-32,64,64,EUnitSource::Battle,I);
 		if (Prep && SelectedFighter==I) Ring(P,40,Gold,3);
 		if (Live && !U.Velocity.IsNearlyZero())
 		{

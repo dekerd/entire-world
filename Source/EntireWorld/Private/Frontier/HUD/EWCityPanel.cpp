@@ -20,8 +20,8 @@ void AEWFrontierHUD::CityFrame(int Sel,const FCity& C)
 		StageName+=TEXT("  ·  ");
 		StageName+=Names[Stage];
 		auto* Pic=BranfordArt[Stage].Get();
-		DrawTexture(Pic,Left+316*Scale,Top+628*Scale,302*Scale,170*Scale,0,0,1,1);
-		Hit(316,628,302,170,EOrder::Panorama,0,bPanorama ? TEXT("그림 접기") : TEXT("도시 전경 확대"));
+		DrawTexture(Pic,Left+316*Scale,Top+708*Scale,302*Scale,111*Scale,0,.17f,1,.65f);
+		Hit(316,708,302,111,EOrder::Panorama,0,bPanorama ? TEXT("그림 접기") : TEXT("도시 전경 확대"));
 		if (bPanorama)
 		{
 			Chrome.Emplace(FVector2D(348,98),FVector2D(1252,610));
@@ -33,35 +33,38 @@ void AEWFrontierHUD::CityFrame(int Sel,const FCity& C)
 			Hit(348,98,904,512,EOrder::Panorama,0,{});
 		}
 	}
-	else DrawTexture(CitiesAtlas,Left+316*Scale,Top+628*Scale,302*Scale,170*Scale,
-		(Sel%2)*.5f+.002f,(Sel/2)*.25f+.003f,.496f,.244f);
-	Fade(316,675,302,78,Mist,Ink(0x070d1b,.84f));
-	Rect(316,753,302,45,Ink(0x070d1b,.84f));
-	Label(333,747,C.Friendly ? StageName : TEXT("적 도시    ")+StageName,16,Tint);
-	Label(332,776,C.Name,28,Paper);
-	if (Home) Label(582,777,bPanorama ? TEXT("접기") : TEXT("확대"),15,Gold,1);
-	Label(333,823,TEXT("성벽"),16,Muted);
-	Label(407,823,Num(C.Health)+TEXT(" / ")+Num(C.MaxHealth()),18,Paper,1);
-	Meter(333,849,123,6,float(C.Health)/C.MaxHealth(),C.Friendly ? Ally : Enemy);
-	Line(477,815,477,864,Rule);
-	Label(547,821,C.Friendly ? TEXT("주둔군") : TEXT("적 수비대"),16,Muted,1);
-	Label(547,851,Num(C.Guard)+TEXT("명"),24,Tint,1);
-	Line(623,641,623,868,Rule);
+	else DrawTexture(CitiesAtlas,Left+316*Scale,Top+708*Scale,302*Scale,111*Scale,
+		(Sel%2)*.5f+.002f,(Sel/2)*.25f+.04f,.496f,.163f);
+	Fade(316,721,302,55,Mist,Ink(0x070d1b,.84f));
+	Rect(316,776,302,43,Ink(0x070d1b,.84f));
+	Label(333,770,C.Friendly ? StageName : TEXT("적 도시    ")+StageName,16,Tint);
+	Label(332,798,C.Name,24,Paper);
+	if (Home) Label(582,797,bPanorama ? TEXT("접기") : TEXT("확대"),15,Gold,1);
+	Label(333,842,TEXT("성벽"),16,Muted);
+	Label(410,842,Num(C.Health)+TEXT(" / ")+Num(C.MaxHealth()),18,Paper,1);
+	Meter(333,863,123,6,float(C.Health)/C.MaxHealth(),C.Friendly ? Ally : Enemy);
+	Line(477,828,477,864,Rule);
+	Label(547,835,C.Friendly ? TEXT("주둔군") : TEXT("적 수비대"),16,Muted,1);
+	Label(547,860,Num(C.Guard)+TEXT("명"),20,Tint,1);
+	Line(623,719,623,868,Rule);
 }
 
 void AEWFrontierHUD::RecruitPanel(int Id,const FCity& C)
 {
 	using namespace EW::Frontier::HUD;
 	const auto Unit=C.Recruits();
-	Label(649,653,C.Friendly ? TEXT("생산 병종") : TEXT("점령 시 해금"),17,Gold);
-	for (int I=0; I<FMatch::MaxPop; ++I) Gem(817+I*17,653,5,I<C.Population ? Gold : Rule);
-	Portrait(CityArt+Id,692,726,45,Border);
-	Label(755,711,C.Unit,24,Paper);
-	Label(756,744,C.Role,17,Ally);
-	Line(648,784,899,784,Rule);
-	Label(649,809,TEXT("공격  ")+Num(Unit.Attack)+TEXT("    체력  ")+Num(Unit.Health),17,Paper);
-	Label(649,842,TEXT("사거리  ")+Num(Unit.Range)+FString::Printf(TEXT("    %.2f초 / 타"),Unit.Interval),16,Muted);
-	Line(922,641,922,868,Rule);
+	UnitArea(633,711,282,163,EUnitSource::Garrison,Id);
+	UnitArea(480,822,139,57,EUnitSource::Garrison,Id);
+	Label(646,728,C.Friendly ? TEXT("생산 병종") : TEXT("점령 시 해금"),16,Gold);
+	Label(856,728,TEXT("우클릭 상세"),14,Muted,1);
+	Portrait(CityArt+Id,677,785,32,Border);
+	Label(725,768,C.Unit,21,Paper);
+	Label(725,799,C.Role,16,Ally);
+	Label(882,769,TEXT("T")+Num(C.Population),16,Gold,1);
+	if (C.Friendly) Label(882,799,TEXT("+")+Num(C.UnitRank-1),16,Gold,1);
+	Line(646,827,900,827,Rule);
+	Label(646,851,TEXT("공격  ")+Num(Unit.Attack)+TEXT("     체력  ")+Num(Unit.Health)+TEXT("     사거리  ")+Num(Unit.Range),16,Paper);
+	Line(922,719,922,868,Rule);
 }
 
 // EW: DP-HUD-CITY
@@ -72,9 +75,9 @@ void AEWFrontierHUD::CityPanel(float X,float W,const FCityPanel& View)
 	if (View.Legion)
 	{
 		RecruitPanel(View.Id,View.Town);
-		Label(1241,727,FString::Printf(TEXT("모집    1명 / %.1f초"),View.Period),16,Muted);
-		Label(1493,727,FString::Printf(TEXT("다음 %.1f초"),View.Remaining),16,Ally,1);
-		Meter(1241,745,302,5,1.f-View.Remaining/View.Period,Ally);
+		Label(1241,779,FString::Printf(TEXT("모집    1명 / %.1f초"),View.Period),16,Muted);
+		Label(1493,779,FString::Printf(TEXT("다음 %.1f초"),View.Remaining),16,Ally,1);
+		Meter(1241,795,302,4,1.f-View.Remaining/View.Period,Ally);
 		return;
 	}
 	Button(X,653,140,40,TEXT("병력 출정"),EOrder::Manage,0,{},!bRoadManagement);

@@ -154,6 +154,10 @@ public:
 	}
 	OrderResult ClearRepeat() override { return Play([&]{ return Data.ClearRepeat(Match.Chosen()); }); }
 	OrderResult IncreasePopulation() override { return Play([&]{ return Data.Upgrade(Match,EOrder::Grow,-1); }); }
+	OrderResult ImproveUnit(const CityTarget& Input) override
+	{
+		return Play([&]{ return Data.ImproveUnit(Match,int32(Input.index.value())); });
+	}
 	OrderResult Fortify() override { return Play([&]{ return Data.Upgrade(Match,EOrder::Wall,-1); }); }
 	OrderResult Adopt(const SchoolChoice& Input) override
 	{
@@ -337,6 +341,7 @@ struct FSession::FBindings
 	Screen_WorldMap WorldMap = screen_WorldMap(Api);
 	Screen_Minimap Minimap = screen_Minimap(Api);
 	Screen_CityPanel CityPanel = screen_CityPanel(Api);
+	Screen_UnitDetails UnitDetails = screen_UnitDetails(Api);
 	Screen_HeroCity HeroCity = screen_HeroCity(Api);
 	Screen_Deployment Deployment = screen_Deployment(Api);
 	Screen_Management Management = screen_Management(Api);
@@ -489,6 +494,7 @@ bool FSession::Submit(EOrder Action, int32 Index, FVector2D Point)
 		case EOrder::Resume: return Screens.ArmyPanel.MarchToggle(MarchControl(MarchControl::Arg_id{Index},
 			MarchControl::Arg_halted{Action==EOrder::Hold})).accepted;
 		case EOrder::StopRepeat: return Screens.Deployment.CancelRoute().accepted;
+		case EOrder::UpgradeUnit: return Screens.UnitDetails.Upgrade(CityTarget(CityTarget::Arg_index{CityIndex::parse(Index)})).accepted;
 		case EOrder::Grow: return Screens.Management.Population().accepted;
 		case EOrder::Watch: return Screens.Management.Watchtower().accepted;
 		case EOrder::Wall: return Screens.Management.Rampart().accepted;

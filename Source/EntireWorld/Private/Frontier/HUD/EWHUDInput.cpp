@@ -11,6 +11,7 @@ bool AEWFrontierHUD::BeginMapPress(FVector2D Pixel)
 	using namespace EW::Frontier::HUD;
 	if (!Board.IsValid() || bHelp || Board->Session.View().Encounter().Active() || Ended(Board->Session.View().Phase())) return false;
 	const FVector2D P=(Pixel-FVector2D(Left,Top))/Scale;
+	if (UnitOpen()) return false;
 	if (InDialog()) return BeginTroopPress(P);
 	if (P.X<0 || P.X>1600 || P.Y<0 || P.Y>900 || MiniBounds.IsInsideOrOn(P) ||
 		Chrome.ContainsByPredicate([&](const FBox2D& Bounds){return Bounds.IsInsideOrOn(P);})) return false;
@@ -65,6 +66,7 @@ int32 AEWFrontierHUD::HitIndexAt(FVector2D P) const
 
 void AEWFrontierHUD::Deselect()
 {
+	Inspecting.Reset();
 	bPanel = false;
 	CloseInteraction();
 	bPanorama=bRoadManagement=false;
@@ -97,6 +99,7 @@ AEWFrontierHUD::EPointer AEWFrontierHUD::PointerAt(FVector2D P,const FMatch& M) 
 	if (P.X<0 || P.Y<0 || P.X>1600 || P.Y>900) return EPointer::Default;
 	const auto& Arena=M.Encounter();
 	const int I=HitIndexAt(P);
+	if (UnitOpen()) return I>=0 ? EPointer::Button : EPointer::Default;
 	if (Arena.Active())
 	{
 		const auto Ground=P-Battlefield;
@@ -215,11 +218,53 @@ void AEWFrontierHUD::BattleCommand(FKey Key,TOptional<FVector2D> Pointer)
 	}
 }
 
+void AEWFrontierHUD::UnitArea(float X,float Y,float W,float H,HUD::EUnitSource Source,int32 Index)
+{
+	UnitHits.Add(FUnitHit{FBox2D({X,Y},{X+W,Y+H}),{Source,Index}});
+}
+
+bool AEWFrontierHUD::UnitCommand(FKey Key,TOptional<FVector2D> Pointer)
+{
+	const auto& M=Board->Session.View();
+	if (!UnitOpen() && (Key!=EKeys::RightMouseButton || bHelp || HUD::Ended(M.Phase()) ||
+		Troops || SelectedFighter>=0 || Aim>=0 || bPanning)) return false;
+	float X,Y;
+	if (!Pointer && PlayerOwner->GetMousePosition(X,Y)) Pointer=FVector2D((X-Left)/Scale,(Y-Top)/Scale);
+	const auto P=Pointer.Get(Mouse);
+	if (!UnitOpen())
+	{
+		const int I=UnitHits.FindLastByPredicate([&](const FUnitHit& H){return H.Bounds.IsInsideOrOn(P);});
+		if (I<0) return false;
+		Inspecting=UnitHits[I].Target;
+		CancelMapPress();
+		bMiniDrag=false;
+	}
+	else if (Key==EKeys::Escape || Key==EKeys::RightMouseButton) Inspecting.Reset();
+	else if (Key==EKeys::LeftMouseButton)
+	{
+		const int I=HitIndexAt(P);
+		if (I>=0 && Hits[I].Action==EOrder::UpgradeUnit)
+		{
+			const auto Current=HUD::ReadUnit(Board->Session,*Inspecting);
+			if (Current && Current->CanBuy && Current->Origin==Hits[I].Index)
+				Board->Session.Submit(EOrder::UpgradeUnit,Current->Origin);
+		}
+		else if ((I>=0 && Hits[I].Action==EOrder::Close) || !FBox2D({450,236},{1150,664}).IsInsideOrOn(P))
+			Inspecting.Reset();
+	}
+	else return true;
+	Hits.Reset();
+	MapHitCount=0;
+	UnitHits.Reset();
+	return true;
+}
+
 void AEWFrontierHUD::Command(FKey Key, TOptional<FVector2D> Pointer)
 {
 	using namespace EW::Frontier::HUD;
 	if (!Board.IsValid() || Board->Session.View().Towns().IsEmpty()) return;
 	auto& M = Board->Session.View();
+	if (UnitCommand(Key,Pointer)) return;
 	if (M.Encounter().Active()) { BattleCommand(Key,Pointer); return; }
 	if (InDialog()) { InteractionCommand(Key,Pointer); return; }
 	if (Key==EKeys::G && CityOpen() && !bHelp && !Ended(M.Phase()))

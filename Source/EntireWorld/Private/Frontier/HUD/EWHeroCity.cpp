@@ -21,6 +21,7 @@ void AEWFrontierHUD::InteractionPanel(const FHeroCity& View)
 	Line(398,317,1202,317,Rule);
 	Label(398,350,Exchange ? TEXT("도시 주둔군") : TEXT("적 수비대"),18,Tint);
 	Label(837,350,Exchange ? TEXT("영웅") : TEXT("출전할 영웅"),18,Ally);
+	UnitArea(398,378,338,192,EUnitSource::Garrison,View.Source);
 	const bool OverTown=Exchange && Hit(398,378,338,192,EOrder::Transfer,-1,{});
 	Box(398,378,338,192,OverTown ? Base : Well,OverTown || Back ? Tint : Border);
 	Portrait(CityArt+View.Source,462,451,48,Tint);

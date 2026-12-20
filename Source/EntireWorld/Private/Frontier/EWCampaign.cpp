@@ -130,10 +130,15 @@ bool FMatch::Tell(FString Text, bool Failed)
 bool FMatch::Spend(EOrder Action,int32 School)
 {
 	if (!Towns()[Selected].Friendly) return Tell(TEXT("아군 도시에서만 가능합니다"),true);
+	return SpendGold(Price(Action),Action==EOrder::School ? School : -1);
+}
+
+bool FMatch::SpendGold(int32 Amount,int32 School)
+{
 	FEWResourceCost Gold;
-	Gold.Amount = Price(Action);
+	Gold.Amount=Amount;
 	TArray<FEWResourceCost> Costs{Gold};
-	if (Action == EOrder::School)
+	if (School>=0)
 	{
 		FEWResourceCost Token;
 		Token.ResourceType = Currency(School);

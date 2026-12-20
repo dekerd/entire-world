@@ -16,6 +16,13 @@ namespace EW::Frontier::HUD
 	struct FCityPanel;
 	struct FDeployment;
 	struct FHeroCity;
+	struct FUnitDetails;
+	enum class EUnitSource : uint8 { Garrison, Company, Battle, Raid };
+	struct FUnitTarget
+	{
+		EUnitSource Source;
+		int32 Index;
+	};
 	struct FManagement;
 	struct FEnemyCityPanel;
 	struct FHeroPanel;
@@ -102,11 +109,12 @@ class ENTIREWORLD_API AEWFrontierHUD : public AHUD
 	GENERATED_BODY()
 public:
 	AEWFrontierHUD();
-	static constexpr float CityTop = 622.f;
+	float CityTop=622.f;
 	static constexpr float CityLeft = 310.f;
 	bool CityOpen() const { return bPanel && (Subject==ESubject::City || Subject==ESubject::EnemyCity); }
-	bool SelectionOpen() const { return bPanel && !InDialog(); }
+	bool SelectionOpen() const { return bPanel && !InDialog() && !UnitOpen(); }
 	bool InDialog() const { return InteractionCity!=INDEX_NONE; }
+	bool UnitOpen() const { return Inspecting.IsSet(); }
 	bool ShowingHelp() const { return bHelp; }
 	virtual void DrawHUD() override;
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
@@ -140,6 +148,13 @@ private:
 	void CloseInteraction();
 	void InteractionPanel(const EW::Frontier::HUD::FHeroCity& View);
 	void InteractionCommand(FKey Key,TOptional<FVector2D> Pointer);
+	struct FUnitHit { FBox2D Bounds; EW::Frontier::HUD::FUnitTarget Target; };
+	TArray<FUnitHit,TInlineAllocator<32>> UnitHits;
+	TOptional<EW::Frontier::HUD::FUnitTarget> Inspecting;
+	void UnitArea(float X,float Y,float W,float H,EW::Frontier::HUD::EUnitSource Source,int32 Index);
+	bool UnitCommand(FKey Key,TOptional<FVector2D> Pointer);
+	void DrawUnitWindow(const EW::Frontier::FSession& Session);
+	void UnitPanel(const EW::Frontier::HUD::FUnitDetails& View);
 	int32 HitIndexAt(FVector2D P) const;
 	enum class EPointer : uint8 { Default, Button, City, Hero, Attack, AimSpell, Move, Grab, Pan, Drop, Blocked, Explore };
 	EPointer PointerAt(FVector2D P,const EW::Frontier::FMatch& M) const;

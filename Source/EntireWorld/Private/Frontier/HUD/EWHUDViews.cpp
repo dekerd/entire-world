@@ -1,4 +1,5 @@
 #include "EWHUDViews.h"
+#include "EW/Frontier/EWFrontierBoard.h"
 #include "EWHUDStyle.h"
 #include "EWFrontier.hpp"
 
@@ -92,6 +93,83 @@ FBattlePanel ReadBattle(const FSession& Session)
 	return View;
 }
 
+TOptional<FUnitDetails> ReadUnit(const FSession& Session,const FUnitTarget& Target)
+{
+	const auto& M=Session.View();
+	const auto& A=M.Encounter();
+	if (!M.Legions() || Ended(M.Phase()) || A.Active()!=(Target.Source==EUnitSource::Battle)) return {};
+	FUnitDetails V;
+	const int I=Target.Index;
+	if (Target.Source==EUnitSource::Battle)
+	{
+		if (!A.Units.IsValidIndex(I)) return {};
+		const auto& U=A.Units[I];
+		V.Name=U.Name;
+		V.Ally=U.Ally;
+		V.Role=U.Hero ? TEXT("영웅") : U.Tower ? TEXT("성벽") : TEXT("전투 부대");
+		V.Source=V.Ally ? TEXT("아군") : TEXT("적군");
+		V.Portrait=ReadBattle(Session).Portraits[I];
+		V.Count=U.Count();
+		V.Health=U.HP;
+		V.Stats={U.Vitality,U.Attack,U.Range,U.Interval};
+		V.Status=A.Stage==EStage::Live ? TEXT("실시간 전투 진행 중") : TEXT("전장에서는 강화할 수 없습니다");
+		return V;
+	}
+	if (Target.Source==EUnitSource::Raid)
+	{
+		for (const auto& G : M.Marches())
+		{
+			if (G.Id!=I || !M.Visible(G)) continue;
+			V.Name=FMatch::UnitName(G.Kind);
+			V.Role=TEXT("침공군");
+			V.Portrait=2;
+			V.Source=TEXT("제 ")+Num(G.WaveNumber)+TEXT("파");
+			V.Count=G.Troops;
+			V.Stats=G.Raider();
+			V.Health=G.Troops*V.Stats.Health;
+			V.Status=TEXT("적군 정보");
+			return V;
+		}
+		return {};
+	}
+	const bool Company=Target.Source==EUnitSource::Company;
+	if (Company && (I<0 || I>=FFormation::Slots)) return {};
+	const FCompany* G=Company ? &M.Leader().Formation.Groups[I] : nullptr;
+	if (G && !G->Count) return {};
+	const int Id=G ? G->Origin : I;
+	if (!M.Towns().IsValidIndex(Id)) return {};
+	const auto& C=M.Towns()[Id];
+	if (!G && !M.Map().Known(C.At)) return {};
+	V.Ally=G || C.Friendly;
+	V.Portrait=CityArt+Id;
+	V.Name=C.Unit;
+	V.Count=G ? G->Count : C.Guard;
+	V.Tier=G ? G->Tier : C.Population;
+	const int School=G ? G->School : C.School;
+	V.Rank=V.Ally ? C.UnitRank : 1;
+	V.Role=C.Role;
+	V.Source=C.Name+TEXT("   ·   ")+(School<0 ? FString(TEXT("기본")) : M.SchoolName(School));
+	V.Stats=C.Profile(V.Tier,School,V.Rank);
+	V.Health=V.Count*V.Stats.Health;
+	V.Leadership=FCompany{Id,1,{},V.Tier,School}.Weight();
+	if (!C.Friendly) V.Status=V.Ally ? TEXT("출신 도시 탈환 필요") : TEXT("도시 점령 후 강화 가능");
+	else
+	{
+		V.Origin=Id;
+		V.Cost=C.UpgradeCost();
+		V.Gold=M.Stock();
+		if (!V.Cost) V.Status=TEXT("최고 강화 단계");
+		else
+		{
+			V.Next=C.Profile(V.Tier,School,V.Rank+1);
+			if (M.Phase()==EPhase::Paused) V.Status=TEXT("일시정지 중");
+			else if (V.Gold<V.Cost) V.Status=Num(V.Cost-V.Gold)+TEXT(" G 부족");
+			else V.CanBuy=true;
+		}
+	}
+	return V;
+}
+
 FHeroPanel ReadHero(const FMatch& M)
 {
 	const auto& H=M.Leader();
@@ -102,7 +180,10 @@ FHeroPanel ReadHero(const FMatch& M)
 	{
 		View.Other=M.Deputy();
 		for (const auto& G : H.Formation.Groups)
+		{
 			View.Units.Add(G.Count ? M.Towns()[G.Origin].Unit : FString());
+			View.Ranks.Add(G.Count ? M.Towns()[G.Origin].UnitRank : 0);
+		}
 	}
 	for (const auto& S : M.Camps())
 	{
