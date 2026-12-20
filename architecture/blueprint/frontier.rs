@@ -49,7 +49,9 @@ pub fn campaign() -> Blueprint {
             Raid { route:Edge, troops:I32, kind:I32 }
             Line { route:Edge, delay:Seconds, interval:Seconds, remaining:I32, wave:I32, kind:I32 }
             InvasionState { lines:List(Line,42), raids:List(Raid,21), scouted:List(CityIndex,7), disrupted:I32, watch:Bool, dirty:Bool }
-            FrontLine { position:FrontPosition, assaultLeft:Seconds }
+            FrontUnit { origin:I32, tier:I32, row:I32, kind:I32, x:Coordinate, hp:I32, maxHp:I32, attack:I32, range:I32, interval:Seconds, cooldown:Seconds, swing:Seconds, flash:Seconds }
+            FrontStrike { start:Coordinate, end:Coordinate, row:I32, targetRow:I32, damage:I32, allied:Bool, ranged:Bool, age:Seconds }
+            FrontLine { position:FrontPosition, assaultLeft:Seconds, units:List(FrontUnit,64), strikes:List(FrontStrike,128), alliedLosses:I32, enemyLosses:I32, credit:List(Seconds,7), enemyCredit:Seconds, assaultCredit:Seconds, nextRow:List(I32,2), nextCity:I32, pending:Coordinate }
             SessionState { front:FrontLine, phase:I32, selected:CityIndex, speed:Pace, time:Seconds, incomeTime:Seconds, seed:I32 }
             RepeatResult { accepted:Bool, release:Batch }
             CampaignState { occupied:I32, selected:CityIndex, attack:I32, income:I32, time:Seconds, garrison:I32, batch:I32, watch:Bool }

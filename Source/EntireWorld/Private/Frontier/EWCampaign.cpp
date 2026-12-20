@@ -40,6 +40,7 @@ bool FMatch::Start(UEWRunStateSubsystem* Owner, const TArray<FVector2D>& Places,
 	Owner->InitializeGold(150);
 	Random.Initialize(Seed);
 	City.Found(Layout->Cities);
+	if (FrontEnabled()) Battlefront.Initialize(Towns()[0]);
 	Land.Initialize(Layout->Cities.Num());
 	Exploration.SeedSites(Layout->Camps,Random,Procedural ? TOptional<FVector2D>(Layout->Cities[0]) : TOptional<FVector2D>());
 	Champion.Spawn(FGlobe::Canonical(Layout->Cities[0]+FVector2D(HeroOffset*FieldScale(),0)));
@@ -89,11 +90,15 @@ int32 FMatch::Defense(int32 Town) const
 
 float FMatch::RecruitsPerSecond(int32 Town) const
 {
-	const auto& C = Towns()[Town];
+	return Towns()[Town].RecruitRate(Legions());
+}
+
+float FCity::RecruitRate(bool Legion) const
+{
 	// One basic recruit every five world seconds before city and doctrine bonuses.
-	const float Base = Legions() ? 5.f*C.BasePeriod : C.BasePeriod;
-	const float Period = Production::Cooldown(Base, C.Population, .42f) * (C.School == 2 ? .70f : 1.f);
-	return (C.School==3 ? 2.f : 1.f)/Period;
+	const float Base = Legion ? 5.f*BasePeriod : BasePeriod;
+	const float Period = Production::Cooldown(Base, Population, .42f) * (School == 2 ? .70f : 1.f);
+	return (School==3 ? 2.f : 1.f)/Period;
 }
 
 int32 FMatch::Price(EOrder Action) const
@@ -145,7 +150,7 @@ bool FMatch::SpendGold(int32 Amount,int32 School)
 void FMatch::Step(float Seconds)
 {
 	Elapsed += Seconds;
-	if (FrontEnabled()) State=Battlefront.Step(Seconds,Battlefront.Power(Towns()));
+	if (FrontEnabled()) State=Battlefront.Step(Seconds,Towns());
 	if (Production::Advance(IncomeTime,Seconds,5)>0) Run->AddResource(EEWResourceType::Gold,Income());
 }
 }

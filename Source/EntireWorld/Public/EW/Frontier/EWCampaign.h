@@ -62,6 +62,7 @@ struct FCity
 	FUnitProfile Recruits() const { return Profile(Population,School,Friendly ? UnitRank : 1); }
 	int32 Assault = 0, Armor = 0;
 	float BasePeriod = 1.f, Speed = 480;
+	float RecruitRate(bool Legion) const;
 	int32 Guard = 0, Population = 1, Fort = 0, School = -1;
 	float Production = 0;
 	bool Friendly = false;
@@ -286,19 +287,45 @@ public:
 	int32 Assembly(int32 City) const;
 };
 
-struct FFrontPower
+struct FFrontUnit
 {
-	int Allies=6, Enemies=8, Assault=0;
-	int Delta() const { return Allies-Enemies; }
+	// A spawned recruit keeps its original stats even if the city upgrades mid-fight.
+	int Origin, Tier, Row;
+	ERaidKind Kind;
+	FUnitProfile Stats;
+	float X;
+	int HP;
+	float Cooldown=0, Swing=0, Flash=0;
+	bool Friendly() const { return Origin!=INDEX_NONE; }
+};
+
+struct FFrontStrike
+{
+	float From, To;
+	int Row, TargetRow, Damage;
+	bool Allied, Ranged;
+	float Age=0;
 };
 
 struct FBattlefront
 {
+	static constexpr float Length=1384.f;
+	static constexpr int Rows=3;
 	double Position=50.;
 	float AssaultLeft=0;
-	static int Support(const FCity& City);
-	FFrontPower Power(TConstArrayView<FCity> Cities) const;
-	EPhase Step(float Seconds,const FFrontPower& Forces);
+	TArray<FFrontUnit> Units;
+	TArray<FFrontStrike> Strikes;
+	int AlliedLosses=0, EnemyLosses=0;
+	float Credit[FCity::Families]{};
+	void Initialize(const FCity& Home);
+	EPhase Step(float Seconds,TConstArrayView<FCity> Cities);
+private:
+	double Pending=0;
+	float EnemyCredit=0, AssaultCredit=0;
+	int NextRow[2]{}, NextCity=0;
+	int RowFor(bool Allied) const;
+	void Reinforce(TConstArrayView<FCity> Cities);
+	EPhase Tick(TConstArrayView<FCity> Cities);
 };
 
 class ENTIREWORLD_API FMatch

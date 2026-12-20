@@ -19,11 +19,20 @@ FString RouteLabel(const FMatch& M,int32 From,int32 To)
 FFrontView ReadFront(const FMatch& Game)
 {
 	const auto& Front=Game.Front();
-	FFrontView V{Front.Power(Game.Towns()),float(Front.Position),Game.Time(),Front.AssaultLeft,
-		Game.UntilWave(),Game.Wave(),Game.Towns().Num()-Game.Owned(),Game.HasWatch(),{}};
-	for (const auto& City : Game.Towns())
-		if (City.Friendly)
-			V.Sources.Add({City.Family,City.Population,FBattlefront::Support(City),City.Name,City.RecruitName()});
+	FFrontView V{Front.Units,Front.Strikes,float(Front.Position),Game.Time(),Front.AssaultLeft,
+		Game.UntilWave(),Game.Wave(),Game.Towns().Num()-Game.Owned(),Front.AlliedLosses,Front.EnemyLosses,Game.HasWatch(),0,0,{}};
+	int Counts[FCity::Families]{};
+	for (const auto& U : Front.Units)
+	{
+		if (U.Friendly()) { ++Counts[U.Origin]; ++V.Allies; }
+		else ++V.Enemies;
+	}
+	for (const auto& C : Game.Towns())
+	{
+		if (!C.Friendly) continue;
+		const float Credit=Front.Credit[C.Family];
+		V.Sources.Add({C.Name,C.RecruitName(),C.Family,Counts[C.Family],Credit,(1-Credit)/C.RecruitRate(true)});
+	}
 	return V;
 }
 
@@ -306,7 +315,7 @@ FManagement ReadManagement(const FMatch& M)
 
 FEnemyCityPanel ReadEnemy(const FMatch& M,int City)
 {
-	FEnemyCityPanel View{M.CounterDamage(City),M.Assembly(City),M.CaptureGold,M.FrontEnabled() ? FBattlefront::Support(M.Towns()[City]) : 0,M.Legions(),{}};
+	FEnemyCityPanel View{M.CounterDamage(City),M.Assembly(City),M.CaptureGold,M.FrontEnabled() ? 1.f/M.Towns()[City].RecruitRate(true) : 0.f,M.Legions(),{}};
 	for (int I=0; I<M.Towns().Num(); ++I)
 	{
 		const auto& Home=M.Towns()[I];

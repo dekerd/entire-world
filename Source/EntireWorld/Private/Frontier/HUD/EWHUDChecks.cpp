@@ -31,12 +31,12 @@ void AEWFrontierHUD::RunInputChecks()
 			Command(EKeys::LeftMouseButton,FVector2D(770,31));
 			ensure(FrontOpen() && M.Phase()==EPhase::Ready);
 			Command(EKeys::SpaceBar);
-			Board->Session.Advance(M.UntilWave()+.2f);
+			Board->Session.Advance(M.UntilWave()+4.f);
 			++Stage;
 		}
 		else if (Stage==2)
 		{
-			ensure(FrontOpen() && M.Front().AssaultLeft>0 && M.Front().Position<50);
+			ensure(FrontOpen() && M.Front().AssaultLeft>0 && M.Front().EnemyLosses>0 && M.Front().AlliedLosses>0);
 			FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("FrontAssault.png"),false,false);
 			++Stage;
 		}
@@ -569,8 +569,8 @@ void AEWFrontierHUD::RunInputChecks()
 			ensure(InTown() && Interaction->City==1 && M.Chosen()==1 && PlayingTown==1);
 			if (M.FrontEnabled())
 			{
-				ensure(M.Front().Power(M.Towns()).Delta()>0 && M.Owned()==2);
-				UE_LOG(LogTemp,Display,TEXT("Captured city reverses frontline pressure verified"));
+				ensure(ReadFront(M).Sources.Num()==2 && M.Owned()==2);
+				UE_LOG(LogTemp,Display,TEXT("Captured city joins the front verified"));
 			}
 			ensure(UnitHits.Num()==1 && UnitHits[0].Target.Index==1);
 			ensure(Hits.ContainsByPredicate([](const FHit& Hit){return Hit.Action==EOrder::HeroStack && Hit.Index==0;}));
@@ -649,9 +649,8 @@ void AEWFrontierHUD::RunInputChecks()
 			if (M.FrontEnabled())
 			{
 				Command(EKeys::V);
-				const double Before=M.Front().Position;
-				Board->Session.Advance(1.f);
-				ensure(FrontOpen() && M.Front().Position>Before);
+				Board->Session.Advance(7.f);
+				ensure(FrontOpen() && M.Front().Units.ContainsByPredicate([](const auto& U){return U.Origin==1;}));
 				Step=23;
 			}
 		}
@@ -659,7 +658,7 @@ void AEWFrontierHUD::RunInputChecks()
 		{
 			ensure(FrontOpen() && ReadFront(M).Sources.Num()==2);
 			FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("FrontAfterSiege.png"),false,false);
-			UE_LOG(LogTemp,Display,TEXT("Front advances with two supporting cities verified"));
+			UE_LOG(LogTemp,Display,TEXT("Live reinforcements from two cities verified"));
 			Step=-1;
 		}
 		return;

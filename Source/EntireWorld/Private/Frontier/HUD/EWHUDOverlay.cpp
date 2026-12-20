@@ -54,7 +54,7 @@ void AEWFrontierHUD::Overlay(const FOverlay& M)
 		{
 			Tips[0]=TEXT("V로 탐험맵과 전장을 오갑니다. 전선을 100%까지 밀면 승리하고 0%가 되면 패배합니다.");
 			Tips[3]=TEXT("도시를 점령하면 전장에 지원군이 합류합니다. 주둔군은 줄지 않습니다.");
-			Tips[6]=TEXT("인구와 유닛 강화는 지원을 늘리고 성벽은 적 공세를 줄입니다. 전투 중 전선은 멈춥니다.");
+			Tips[6]=TEXT("지원군은 자동으로 교전하며 성벽은 적 증원을 줄입니다. 영웅 전투 중 전선은 멈춥니다.");
 			Tips[7]=TEXT("우클릭 이동    /    WASD 시점 이동    /    Space 일시정지    /    Tab 배속");
 		}
 		for (int I=0; I<8; ++I) Label(437,275+I*43,Tips[I],17,I==0 ? Ally : Paper);
@@ -69,10 +69,11 @@ void AEWFrontierHUD::Overlay(const FOverlay& M)
 	}
 	if (M.Phase==EPhase::Paused)
 	{
-		Sheet(724,InTown() ? 195 : 101,152,36,Gold);
-		Label(800,InTown() ? 213 : 119,TEXT("일시정지"),17,Gold,1);
+		const float Y=bBattlefront ? 249 : InTown() ? 195 : 101;
+		Sheet(724,Y,152,36,Gold);
+		Label(800,Y+18,TEXT("일시정지"),17,Gold,1);
 	}
-	if (GetWorld()->GetTimeSeconds()<NoticeUntil && LastEvent>0)
+	if (!bBattlefront && GetWorld()->GetTimeSeconds()<NoticeUntil && LastEvent>0)
 	{
 		const float Center = 800.f;
 		const float Width = FMath::Clamp(15.f*M.Notice.Len()+24,200.f,650.f);

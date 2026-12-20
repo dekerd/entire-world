@@ -79,25 +79,51 @@ bool FEWFrontierTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("No drift before orders"),M.Front().Position==50);
 	Session.Submit(EOrder::Pace,1);
 	Session.Advance(5);
-	TestTrue(TEXT("Isolated capital falls back"),M.Front().Position<49 && M.Front().Position>48);
+	const auto& Front=M.Front();
+	TestTrue(TEXT("Both ranks exchange actual blows"),Front.Units.Num()>=6 && Front.Units[0].HP<Front.Units[0].Stats.Health &&
+		Front.Units[1].HP<Front.Units[1].Stats.Health);
 	Session.Submit(EOrder::Pace,0);
-	const double Held=M.Front().Position;
+	const double Held=Front.Position;
+	const auto HeldHealth=Front.Units.IsEmpty() ? 0 : Front.Units[0].HP;
 	Session.Advance(8);
-	TestTrue(TEXT("Pause stops both maps"),M.Front().Position==Held && FMath::IsNearlyEqual(M.Time(),5.f,.001f));
+	TestTrue(TEXT("Pause stops both maps and attacks"),Front.Position==Held && !Front.Units.IsEmpty() && Front.Units[0].HP==HeldHealth && FMath::IsNearlyEqual(M.Time(),5.f,.001f));
 	Session.Submit(EOrder::Pace,1);
 	Session.Advance(M.UntilWave()+.1f);
-	TestTrue(TEXT("Assault enters front instead of spawning map columns"),M.Wave()==2 && M.Front().AssaultLeft>9 &&
-		M.Front().Power(M.Towns()).Assault==8 && M.Marches().IsEmpty());
-	Session.Advance(11);
-	TestTrue(TEXT("Assault subsides"),M.Front().AssaultLeft==0 && M.Front().Power(M.Towns()).Assault==0);
+	TestTrue(TEXT("Assault enters front instead of spawning map columns"),M.Wave()==2 && Front.AssaultLeft>9 &&
+		Front.AlliedLosses>0 && Front.EnemyLosses>0 && M.Marches().IsEmpty());
+	Session.Advance(3.5f);
+	TestTrue(TEXT("Wave deploys breakers"),Front.Units.ContainsByPredicate([](const auto& U){ return U.Kind==ERaidKind::Breakers; }));
+	Session.Advance(7);
+	TestTrue(TEXT("Opening survives the full assault"),M.Phase()==EPhase::Playing && Front.AssaultLeft==0);
 	Session.Advance(180);
-	TestTrue(TEXT("Front collapses without expansion"),M.Front().Position==0 && M.Phase()==EPhase::Lost);
-	TestTrue(TEXT("Restart resets the front"),Session.Restart(42) && M.Front().Position==50 && M.Phase()==EPhase::Ready);
+	TestTrue(TEXT("Front collapses without expansion"),Front.Position==0 && M.Phase()==EPhase::Lost);
+	TestTrue(TEXT("Restart resets the front"),Session.Restart(42) && Front.Position==50 && M.Phase()==EPhase::Ready &&
+		Front.Units.Num()==6 && Front.AlliedLosses==0 && Front.Strikes.IsEmpty());
+	FBattlefront Hold=Front;
+	Hold.Step(28,M.Towns());
+	TestTrue(TEXT("Equal reinforcements hold the opening"),FMath::Abs(Hold.Position-50.)<1 && Hold.AlliedLosses==Hold.EnemyLosses);
 	auto Liberated=M.Towns();
 	for (auto& C : Liberated) C.Friendly=true;
 	FBattlefront Push;
-	const auto Power=Push.Power(Liberated);
-	TestTrue(TEXT("Liberated cities can break the line"),Power.Delta()>0 && Push.Step(60,Power)==EPhase::Won && Push.Position==100);
+	Push.Initialize(Liberated[0]);
+	auto Split=Push;
+	Push.Step(10,Liberated);
+	for (int I=0;I<100;++I) Split.Step(.1f,Liberated);
+	TestTrue(TEXT("Identical combat at different frame rates"),Push.Position==Split.Position &&
+		Push.Units.Num()==Split.Units.Num() && Push.EnemyLosses==Split.EnemyLosses);
+	TestTrue(TEXT("Captured cities reinforce with their units"),Push.Units.ContainsByPredicate(
+		[](const auto& U){ return U.Origin==1 && U.Stats.Range>=315; }));
+	TestTrue(TEXT("Liberated cities can break the line"),Push.Step(120,Liberated)==EPhase::Won && Push.Position==100);
+	FBattlefront Duel;
+	Duel.Initialize(Liberated[0]);
+	Duel.Units.SetNum(2);
+	Duel.Units[0].HP=Duel.Units[1].HP=1;
+	Duel.Step(1,Liberated);
+	TestTrue(TEXT("Simultaneous lethal strikes clear both combatants"),Duel.AlliedLosses==1 && Duel.EnemyLosses==1 && Duel.Units.IsEmpty());
+	Duel.Units.Add({1,1,0,ERaidKind::Unknown,Liberated[1].Recruits(),500,22});
+	Duel.Units.Add({INDEX_NONE,1,0,ERaidKind::Infantry,{22,3,82,1.f},780,22});
+	Duel.Step(.1f,Liberated);
+	TestTrue(TEXT("Ranged unit hits before melee closes"),Duel.Units[0].HP==22 && Duel.Units[1].HP==18 && Duel.Units[1].X<780);
 	// Procedural maps pass through the same session and restart actions as play.
 	if (!TestTrue(TEXT("Seeded campaign"),Session.Start(Run,Board->Places,Board->Sites,310,{},ERules::Legions,ELevelSource::Generated))) return false;
 	auto Snapshot=[&] {

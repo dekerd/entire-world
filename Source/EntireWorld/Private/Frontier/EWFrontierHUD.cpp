@@ -156,11 +156,14 @@ void AEWFrontierHUD::DrawHUD()
 	if (InDialog() && !ValidInteraction()) CloseInteraction();
 	const auto Wave=ReadForecast(Session);
 	const auto Resources=ReadResources(Session);
-	if (bBattlefront)
+	const bool ShowFront=M.FrontEnabled() && !InDialog() && !UnitOpen();
+	TOptional<FFrontView> Front;
+	if (ShowFront) Front.Emplace(ReadFront(M));
+	if (bBattlefront && Front)
 	{
 		MapHitCount=0;
 		Hint.Reset();
-		FrontPanel(ReadFront(M));
+		FrontPanel(*Front);
 		Banner(Resources);
 	}
 	else if (InTown())
@@ -212,7 +215,7 @@ void AEWFrontierHUD::DrawHUD()
 					EOrder::Interact,SubjectId,TEXT("공성 준비"),true);
 		}
 	}
-	if (M.FrontEnabled() && !InDialog() && !UnitOpen()) FrontButton(ReadFront(M));
+	if (Front) FrontButton(*Front);
 	DrawUnitWindow(Session);
 	if (!Ended(Resources.Phase) && !bHelp) Forecast(Wave);
 	Overlay({Resources.Phase,Resources.Time,Resources.Occupied,Wave.Number,M.Revision(),M.Notice(),M.Error(),M.Legions(),M.SeedValue(),M.Generated(),M.FrontEnabled()});
