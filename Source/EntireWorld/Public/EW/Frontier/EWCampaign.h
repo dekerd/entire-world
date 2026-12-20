@@ -13,7 +13,7 @@ namespace ga_Frontier { struct CampaignState; struct WaveInfo; struct CitySummar
 namespace EW::Frontier
 {
 enum class EPhase : uint8 { Ready, Playing, Paused, Won, Lost };
-enum class EOrder : uint8 { Pick, Target, Adjust, Dispatch, Hold, Resume, Grow, Wall, Train, School, Travel, Pace, Restart, Help, Close, InspectHero, InspectColumn, InspectEnemy, PrepareFrom, Repeat, StopRepeat, Manage, Watch, Lead, Transfer, Regroup, Arrange, Engage, Magic, Tempo, ContinueWorld, Aim, Recipient, Panorama, Interact, Visit, UpgradeUnit };
+enum class EOrder : uint8 { Pick, Target, Adjust, Dispatch, Hold, Resume, Grow, Wall, Train, School, Travel, Pace, Restart, Help, Close, InspectHero, InspectColumn, InspectEnemy, PrepareFrom, Repeat, StopRepeat, Manage, Watch, Lead, CityStack, Regroup, Arrange, Engage, Magic, Tempo, ContinueWorld, Aim, HeroStack, Panorama, Interact, Visit, UpgradeUnit };
 
 inline constexpr int SoldierHP = 10;
 inline constexpr float StrikePeriod = 1.f;
@@ -57,6 +57,7 @@ struct FCity
 	int32 UnitRank=1;
 	int32 UpgradeCost() const { return UnitRank<MaxRank ? 60*UnitRank : 0; }
 	FUnitProfile Profile(int32 Tier,int32 Doctrine,int32 Rank) const;
+	TArray<int32,TInlineAllocator<3>> GuardStacks() const;
 	FUnitProfile Recruits() const { return Profile(Population,School,Friendly ? UnitRank : 1); }
 	int32 Assault = 0, Armor = 0;
 	float BasePeriod = 1.f, Speed = 480;
@@ -130,6 +131,13 @@ private:
 
 class FMatch;
 
+struct FHeroCityPair
+{
+	int32 Hero, City;
+	bool Friendly;
+	bool Matches(const FMatch& M) const;
+};
+
 struct FTransfer
 {
 	int32 From, To, Count, Wounds;
@@ -202,7 +210,7 @@ public:
 	void Prepare();
 	void WelcomeDeputy(FVector2D At);
 	bool Select(int32 Id);
-	bool Enlist(FMatch& Game,int32 Count);
+	bool Enlist(FMatch& Game,int32 City,int32 Count);
 	bool Regroup(int32 Slot);
 	void Remember(const FEncounter& Arena);
 	void Return(FMatch& Game,const FEncounter& Arena);
@@ -377,6 +385,8 @@ public:
 	bool Restart(int32 Seed);
 	bool Tactical(EOrder Action,int32 Index=-1,FVector2D Target=FVector2D::ZeroVector);
 	ga_Frontier::BattleInfo BattleReport() const;
+	bool Exchange(FHeroCityPair Pair,int32 Count);
+	bool Visit(FHeroCityPair Pair);
 	bool Dispatch(int32 Target,int32 Troops);
 	bool SetRepeat(int32 Target,int32 Troops);
 	bool Submit(EOrder Action, int32 Index = -1, FVector2D Point = FVector2D::ZeroVector);

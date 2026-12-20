@@ -38,7 +38,7 @@ struct FWorldMap
 	const FHero* Deputy;
 	TConstArrayView<FImpact> Impacts;
 	int Selected;
-	FWorldMap(const FMatch& Match, int ColumnId);
+	FWorldMap(const FMatch& Match, int ColumnId, bool ShowOtherHeroes);
 };
 
 struct FMinimap
@@ -67,7 +67,6 @@ struct FHeroPanel
 	const FHero& Hero;
 	int Known, Cleared, Capacity, TrainCount, TrainCost;
 	bool CanTrain;
-	const FHero* Other=nullptr;
 	TArray<FString> Units{};
 	TArray<int32> Ranks{};
 };
@@ -111,18 +110,23 @@ struct FHeroCity
 {
 	const FCity& Town;
 	int Source;
-	struct FRecipient
+	const FHero& Hero;
+	bool Nearby, Space=false;
+	int Limit=0, Available=0, Weight=1;
+};
+
+struct FSiegePanel
+{
+	struct FStack
 	{
-		const FHero* Hero;
-		bool Nearby, Space=false;
-		int Limit=0, Available=0;
+		FString Name, Role;
+		int Portrait, Tier, Count, Index;
+		FUnitProfile Stats;
 	};
-	TArray<FRecipient,TInlineAllocator<2>> Recipients{};
-	int Weight=1;
-	const FRecipient* Recipient(int Id) const
-	{
-		return Recipients.FindByPredicate([Id](const FRecipient& R){return R.Hero->Id==Id;});
-	}
+	const FCity& Town;
+	const FHero& Hero;
+	TArray<FStack,TInlineAllocator<FFormation::Slots>> Attackers{}, Defenders{};
+	bool Paused=false;
 };
 
 struct FManagement
@@ -158,7 +162,8 @@ FBattlePanel ReadBattle(const FSession& Session);
 FHeroPanel ReadHero(const FMatch& M);
 FArmyPanel ReadArmy(const FMatch& M,const FColumn& G);
 FCityPanel ReadCity(const FSession& Session);
-FHeroCity ReadInteraction(const FMatch& M,int City);
+FHeroCity ReadInteraction(const FMatch& M,FHeroCityPair Pair);
+FSiegePanel ReadSiege(const FMatch& M,FHeroCityPair Pair);
 FDeployment ReadDeployment(const FMatch& M);
 FManagement ReadManagement(const FMatch& M);
 FEnemyCityPanel ReadEnemy(const FMatch& M,int City);

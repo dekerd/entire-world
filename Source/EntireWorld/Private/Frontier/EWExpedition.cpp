@@ -24,9 +24,8 @@ bool FHeroState::Select(int32 Id)
 }
 
 // EW: DP-EXPEDITION
-bool FHeroState::Enlist(FMatch& Game,int32 Count)
+bool FHeroState::Enlist(FMatch& Game,int32 I,int32 Count)
 {
-	const int I=Game.Chosen();
 	const auto& C=Game.Towns()[I];
 	if (Hero.Busy() || !C.Friendly || FGlobe::Distance(C.At,Hero.At)>960)
 		return Game.Tell(TEXT("영웅이 도시 근처에 있어야 합니다"),true);

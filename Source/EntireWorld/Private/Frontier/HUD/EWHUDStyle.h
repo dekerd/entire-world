@@ -26,6 +26,8 @@ inline constexpr int UnitArt(int Origin,int Tier)
 {
 	return UnitArtStart+Origin*FCity::Tiers+Tier-1;
 }
+inline const FBox2D SiegeBounds({256,164},{1344,736});
+inline const FBox2D ExchangeBounds({360,238},{1240,662});
 inline FBox2D UnitBounds(bool HasTiers)
 {
 	return FBox2D({450,HasTiers ? 122. : 236.},{1150,664});

@@ -13,6 +13,8 @@ pub fn campaign() -> Blueprint {
         variants { RouteDecision { Routed; Refused; } }
         records {
             Selection { index:I32 }
+            HeroCityTarget { hero:I32, city:CityIndex, friendly:Bool }
+            ExchangeOrder { target:HeroCityTarget, count:I32 }
             Placement { unit:I32, point:Destination }
             SpellCast { spell:I32, point:Destination }
             Seed { value:I32 }
@@ -88,7 +90,8 @@ pub fn campaign() -> Blueprint {
             }
             Hero [owns HeroState] {
                 SelectHero(Selection)->OrderResult [Write];
-                Enlist(Selection)->OrderResult [Write];
+                Enlist(ExchangeOrder)->OrderResult [Write];
+                Approach(HeroCityTarget)->OrderResult [Write];
                 Divide(Selection)->OrderResult [Write];
                 Recruit()->OrderResult [Write];
                 Travel(Destination)->OrderResult [Write];
@@ -110,6 +113,7 @@ pub fn campaign() -> Blueprint {
         }
         requirements {
             Lead [User MayWrite] via SelectHero;
+            VisitCity [User MayWrite] via Approach;
             Transfer [User MayWrite] via Enlist;
             SplitMerge [User MayWrite] via Divide;
             ReadBattle [User ReadOnly] via Snapshot;
@@ -145,7 +149,7 @@ pub fn campaign() -> Blueprint {
             Display [ReadWave, LocateHome, ReadGarrison];
             Front [Pick, Dispatch, Hold, Repeat, StopRepeat, Recon];
             Growth [Grow, Wall, ChooseSchool, UpgradeUnit];
-            Leadership [Train, MoveHero, Lead, Transfer, SplitMerge];
+            Leadership [Train, MoveHero, Lead, Transfer, VisitCity, SplitMerge];
             Encounter [ReadBattle, Arrange, Engage, Invoke, BattleSpeed, SimulateBattle, ReturnWorld];
         }
         screens {
@@ -171,9 +175,11 @@ pub fn campaign() -> Blueprint {
                 Upgrade => UpgradeUnit;
             }
             HeroCity {
-                Recipient => Lead;
                 Enlistment => Transfer;
-                Visit => MoveHero;
+                Visit => VisitCity;
+            }
+            SiegePanel {
+                Attack => VisitCity;
             }
             Deployment {
                 Route => Dispatch;

@@ -12,7 +12,7 @@ bool AEWFrontierHUD::BeginMapPress(FVector2D Pixel)
 	if (!Board.IsValid() || bHelp || Board->Session.View().Encounter().Active() || Ended(Board->Session.View().Phase())) return false;
 	const FVector2D P=(Pixel-FVector2D(Left,Top))/Scale;
 	if (UnitOpen()) return false;
-	if (InDialog()) return BeginTroopPress(P);
+	if (InDialog()) return ValidInteraction() && Interaction->Friendly && BeginTroopPress(P);
 	if (P.X<0 || P.X>1600 || P.Y<0 || P.Y>900 || MiniBounds.IsInsideOrOn(P) ||
 		Chrome.ContainsByPredicate([&](const FBox2D& Bounds){return Bounds.IsInsideOrOn(P);})) return false;
 	PressPixel=PanLast=Pixel;
@@ -123,21 +123,22 @@ AEWFrontierHUD::EPointer AEWFrontierHUD::PointerAt(FVector2D P,const FMatch& M) 
 	if (bHelp || Ended(M.Phase())) return I>=0 ? EPointer::Button : EPointer::Default;
 	if (InDialog())
 	{
+		if (!ValidInteraction()) return EPointer::Default;
+		if (!Interaction->Friendly)
+			return I<0 ? EPointer::Default : Hits[I].Action==EOrder::Visit ? EPointer::Attack : EPointer::Button;
 		const int Slot=TroopSlot(P);
 		if (Troops)
 		{
 			if (Slot==Troops->FromHero) return EPointer::Pan;
 			const int Id=Troops->FromHero<0 ? Slot : Troops->FromHero;
-			return Slot>=-1 && (Slot<0)!=(Troops->FromHero<0) && DropCount(HUD::ReadInteraction(M,InteractionCity),Id)
+			return Slot>=-1 && (Slot<0)!=(Troops->FromHero<0) && DropCount(HUD::ReadInteraction(M,*Interaction),Id)
 				? EPointer::Drop : EPointer::Blocked;
 		}
 		if (Slot>=-1)
 		{
-			const auto View=ReadInteraction(M,InteractionCity);
-			const auto* R=View.Recipient(Slot);
-			return (Slot<0 ? View.Town.Guard>0 : R && R->Nearby && R->Available>0) ? EPointer::Grab : EPointer::Blocked;
+			const auto View=ReadInteraction(M,*Interaction);
+			return (View.Nearby && (Slot<0 ? View.Town.Guard>0 : Slot==View.Hero.Id && View.Available>0)) ? EPointer::Grab : EPointer::Blocked;
 		}
-		if (I>=0 && Hits[I].Action==EOrder::Visit && !M.Towns()[InteractionCity].Friendly) return EPointer::Attack;
 		return I>=0 ? EPointer::Button : EPointer::Default;
 	}
 	if (bPanning || bMiniDrag || PlayerOwner->IsInputKeyDown(EKeys::MiddleMouseButton)) return EPointer::Pan;
@@ -218,9 +219,9 @@ void AEWFrontierHUD::BattleCommand(FKey Key,TOptional<FVector2D> Pointer)
 	}
 }
 
-void AEWFrontierHUD::UnitArea(float X,float Y,float W,float H,HUD::EUnitSource Source,int32 Index)
+void AEWFrontierHUD::UnitArea(float X,float Y,float W,float H,HUD::EUnitSource Source,int32 Index,int32 Stack)
 {
-	UnitHits.Add(FUnitHit{FBox2D({X,Y},{X+W,Y+H}),{Source,Index}});
+	UnitHits.Add(FUnitHit{FBox2D({X,Y},{X+W,Y+H}),{Source,Index,Stack}});
 }
 
 bool AEWFrontierHUD::UnitCommand(FKey Key,TOptional<FVector2D> Pointer)
@@ -264,6 +265,7 @@ void AEWFrontierHUD::Command(FKey Key, TOptional<FVector2D> Pointer)
 	using namespace EW::Frontier::HUD;
 	if (!Board.IsValid() || Board->Session.View().Towns().IsEmpty()) return;
 	auto& M = Board->Session.View();
+	if (InDialog() && !ValidInteraction()) { CloseInteraction(); return; }
 	if (UnitCommand(Key,Pointer)) return;
 	if (M.Encounter().Active()) { BattleCommand(Key,Pointer); return; }
 	if (InDialog()) { InteractionCommand(Key,Pointer); return; }
@@ -406,7 +408,7 @@ void AEWFrontierHUD::ExecuteOrder(EOrder Action,int32 Index,FVector2D Point)
 		if (CityOpen()) bPanorama=!bPanorama;
 		return;
 	}
-	if (Action==EOrder::Recipient || Action==EOrder::Transfer) return;
+	if (Action==EOrder::HeroStack || Action==EOrder::CityStack || Action==EOrder::Visit) return;
 	if (Action==EOrder::Interact) { OpenInteraction(Index); return; }
 	if (Action==EOrder::Target && M.Legions()) return;
 	if (Action==EOrder::Manage)

@@ -268,9 +268,9 @@
     {
       "fr": "FR-HUD-INTERACTION",
       "parent": "FR-COMMAND",
-      "requirement": "도시와 영웅 간 병력 교환, 호출과 공성 출발은 별도 창에서만 지시한다",
+      "requirement": "선택된 영웅과 아군 도시 사이에서만 병력 교환과 호출을 지시한다",
       "dp": "DP-HUD-INTERACTION",
-      "choice": "HeroCity는 선택한 도시와 대상 영웅을 함께 읽는 독립 화면이다. 드롭 시 거리와 편성, 지도력, 출신 도시를 검사하고 대상 영웅에게 한 번만 반영한다.",
+      "choice": "HeroCity는 영웅 한 명과 도시 한 곳을 열 때 고정한다. 교환 시 거리, 편성, 지도력과 출신 도시를 다시 검사한다. 다른 영웅을 선택하거나 다른 도시로 전환하지 않는다.",
       "related": [
         "DP-FRONTIERHUD"
       ],
@@ -283,13 +283,37 @@
         "model": "FHeroCity"
       },
       "actions": [
-        "Frontier.Lead",
         "Frontier.Transfer",
-        "Frontier.MoveHero"
+        "Frontier.VisitCity"
       ],
       "implementation": [
         "EntireWorld/Private/Frontier/HUD/EWHeroCity.cpp#AEWFrontierHUD::InteractionPanel",
         "EntireWorld/Private/Frontier/HUD/EWHeroCityInput.cpp"
+      ]
+    },
+    {
+      "fr": "FR-HUD-SIEGE",
+      "parent": "FR-COMMAND",
+      "requirement": "선택한 영웅의 군단을 왼쪽에서, 공성 대상과 현재 수비대를 오른쪽에서 비교하고 출발한다",
+      "dp": "DP-HUD-SIEGE",
+      "choice": "SiegePanel은 영웅과 적 도시 한 쌍만 표시한다. 성벽과 수비대는 구분하고 전투와 동일한 배치 규칙으로 각 부대의 유닛과 인원을 표시한다.",
+      "related": [
+        "DP-HUD-INTERACTION",
+        "DP-LEGIONBATTLE"
+      ],
+      "contract": {
+        "when": "영웅을 선택한 뒤 발견한 적 도시에 상호작용한다",
+        "failure": "선택 영웅이나 도시 소유권이 바뀌면 창을 닫고 이동을 거부한다"
+      },
+      "screen": {
+        "name": "SiegePanel",
+        "model": "FSiegePanel"
+      },
+      "actions": [
+        "Frontier.VisitCity"
+      ],
+      "implementation": [
+        "EntireWorld/Private/Frontier/HUD/EWSiegePanel.cpp#AEWFrontierHUD::SiegePanel"
       ]
     },
     {
@@ -717,6 +741,7 @@
       "actions": [
         "Frontier.Lead",
         "Frontier.Transfer",
+        "Frontier.VisitCity",
         "Frontier.SplitMerge"
       ]
     },

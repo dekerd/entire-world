@@ -42,8 +42,8 @@ FWaveForecast ReadForecast(const FSession& Session)
 	return View;
 }
 
-FWorldMap::FWorldMap(const FMatch& M,int ColumnId)
-	: Fog(M.Map()), Hero(M.Leader()), Deputy(M.Deputy()), Impacts(M.Hits()), Selected(M.Chosen())
+FWorldMap::FWorldMap(const FMatch& M,int ColumnId,bool ShowOtherHeroes)
+	: Fog(M.Map()), Hero(M.Leader()), Deputy(ShowOtherHeroes ? M.Deputy() : nullptr), Impacts(M.Hits()), Selected(M.Chosen())
 {
 	const auto& Cities = M.Towns();
 	for (int I=0; I<Cities.Num(); ++I)
@@ -143,6 +143,12 @@ TOptional<FUnitDetails> ReadUnit(const FSession& Session,const FUnitTarget& Targ
 	if (!G && !M.Map().Known(C.At)) return {};
 	V.Ally=G || C.Friendly;
 	V.Count=G ? G->Count : C.Guard;
+	if (!G && Target.Stack!=INDEX_NONE)
+	{
+		const auto Stacks=C.GuardStacks();
+		if (C.Friendly || !Stacks.IsValidIndex(Target.Stack)) return {};
+		V.Count=Stacks[Target.Stack];
+	}
 	V.Tier=G ? G->Tier : C.Population;
 	V.Portrait=UnitArt(Id,V.Tier);
 	V.Name=C.Unit(V.Tier).Name;
@@ -181,7 +187,6 @@ FHeroPanel ReadHero(const FMatch& M)
 	FHeroPanel View{H,0,0,M.MaxRetinue,Count,Cost,Count>0 && !H.Busy() && M.Stock()>=Cost};
 	if (M.Legions())
 	{
-		View.Other=M.Deputy();
 		for (const auto& G : H.Formation.Groups)
 		{
 			View.Units.Add(G.Count ? M.Towns()[G.Origin].Unit(G.Tier).Name : FString());
@@ -222,25 +227,40 @@ const FDeployment::FDirection* FDeployment::Find(int City) const
 	return Routes.FindByPredicate([City](const FDirection& D){ return D.Id==City; });
 }
 
-FHeroCity ReadInteraction(const FMatch& M,int From)
+FHeroCity ReadInteraction(const FMatch& M,FHeroCityPair Pair)
 {
-	const auto& Home=M.Towns()[From];
-	FHeroCity View{Home,From};
-	View.Weight=FCompany{From,1,{},Home.Population}.Weight();
-	for (const FHero* H : {&M.Leader(),M.Deputy()})
+	check(Pair.Friendly && Pair.Matches(M));
+	const auto& Home=M.Towns()[Pair.City];
+	const auto& H=M.Leader();
+	FHeroCity V{Home,Pair.City,H,!H.Busy() && FGlobe::Distance(H.At,Home.At)<=960};
+	V.Weight=FCompany{Pair.City,1,{},Home.Population}.Weight();
+	for (const auto& G : H.Formation.Groups)
 	{
-		if (!H) continue;
-		FHeroCity::FRecipient R{H,!H->Busy() && FGlobe::Distance(H->At,Home.At)<=960};
-		for (const auto& G : H->Formation.Groups)
-		{
-			if (G.Origin==From) R.Available+=G.Count;
-			R.Space|=!G.Count || (G.Origin==From && G.Tier==Home.Population && G.School==Home.School);
-		}
-		if (R.Space && R.Nearby)
-			R.Limit=FMath::Min(Home.Guard,(H->Capacity()-H->Formation.Total(true))/View.Weight);
-		View.Recipients.Add(R);
+		if (G.Origin==Pair.City) V.Available+=G.Count;
+		V.Space|=!G.Count || (G.Origin==Pair.City && G.Tier==Home.Population && G.School==Home.School);
 	}
-	return View;
+	if (V.Space && V.Nearby)
+		V.Limit=FMath::Min(Home.Guard,(H.Capacity()-H.Formation.Total(true))/V.Weight);
+	return V;
+}
+
+FSiegePanel ReadSiege(const FMatch& M,FHeroCityPair Pair)
+{
+	check(!Pair.Friendly && Pair.Matches(M));
+	FSiegePanel V{M.Towns()[Pair.City],M.Leader()};
+	V.Paused=M.Phase()==EPhase::Paused;
+	for (int I=0;I<FFormation::Slots;++I)
+	{
+		const auto& G=V.Hero.Formation.Groups[I];
+		if (!G.Count) continue;
+		const auto& C=M.Towns()[G.Origin];
+		V.Attackers.Add({C.Unit(G.Tier).Name,C.Role,UnitArt(G.Origin,G.Tier),G.Tier,G.Count,I,C.Profile(G.Tier,G.School,C.UnitRank)});
+	}
+	const auto& C=V.Town;
+	const auto Stacks=C.GuardStacks();
+	for (int I=0; I<Stacks.Num(); ++I)
+		V.Defenders.Add({C.RecruitName(),C.Role,UnitArt(Pair.City,C.Population),C.Population,Stacks[I],I,C.Recruits()});
+	return V;
 }
 
 FDeployment ReadDeployment(const FMatch& M)

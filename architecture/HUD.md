@@ -1,6 +1,6 @@
 # Frontier HUD 설계도
 
-[화면과 명령](blueprint/frontier.rs)은 General Architecture v1.3.0으로 선언한다. [화면 계층과 설계 결정](systems/Frontier.json)의 `screen`은 화면 이름, 표시 데이터 타입과 상위 화면을 지정한다. 군단 모드에서 아군 도시의 하위 영역은 `Management`다. `Deployment`는 도로 실험 모드에서 도시 출정만 처리한다. 도시와 영웅이 함께 필요한 상호작용은 독립 화면 `HeroCity`가 맡는다.
+[화면과 명령](blueprint/frontier.rs)은 General Architecture v1.3.0으로 선언한다. [화면 계층과 설계 결정](systems/Frontier.json)의 `screen`은 화면 이름, 표시 데이터 타입과 상위 화면을 지정한다. 군단 모드에서 아군 도시의 하위 영역은 `Management`다. `Deployment`는 도로 실험 모드에서 도시 출정만 처리한다. 도시와 영웅이 함께 필요한 상호작용은 대상 도시의 소유권에 따라 `HeroCity`와 `SiegePanel`이 나누어 맡는다.
 
 ```text
 Frontier HUD
@@ -12,7 +12,8 @@ Frontier HUD
 │  ├─ Deployment     도로 실험 모드의 수동·반복 출정
 │  └─ Management     인구, 성벽, 정찰망과 사상
 ├─ EnemyCityPanel    적 방어, 점령 보상과 해금 유닛
-├─ HeroCity          병력 교환, 영웅 호출과 공성 출발
+├─ HeroCity          선택한 영웅과 아군 도시의 병력 교환 및 방문
+├─ SiegePanel        선택한 영웅과 적 도시의 병력 비교 및 공성 출발
 ├─ UnitDetails       유닛 등급 비교와 골드 강화
 ├─ HeroPanel         영웅 선택과 스택 분할·합병
 ├─ BattlePanel       진형, 실시간 전투, 주문과 결과 확인
@@ -58,9 +59,14 @@ General Architecture는 사용자 명령과 자원 요약, 침공 정보, 미니
 
 월드맵은 왼쪽 버튼을 놓을 때 클릭을 확정한다. 누른 위치에서 6 화면 단위보다 멀리 움직이면 카메라만 이동한다. 미니맵과 패널에서 시작한 입력은 지도 이동에 쓰지 않는다.
 
-좌클릭으로 여는 도시 상세에는 전경, 유닛과 성장 또는 방어만 있다. 영웅 상세는 능력과 편성을 다루며 선택 도시를 입력으로 받지 않는다. 도시에 우클릭하거나 도시 선택 후 G를 누르면 독립 창 [HeroCity](../Source/EntireWorld/Private/Frontier/HUD/EWHeroCity.cpp)가 열린다. 이때 기존 화면의 입력 영역을 비우고 별도 창의 입력만 등록한다. 전투에 들어가거나 소유권이 바뀌면 창과 드래그를 해제한다.
+좌클릭으로 여는 도시 상세에는 전경, 유닛과 성장 또는 방어만 있다. 영웅 상세는 능력과 편성을 다루며 선택 도시를 입력으로 받지 않는다. 영웅 선택은 월드에서만 가능하다.
 
-`ReadInteraction`이 도시와 영웅의 거리, 교환 가능한 병력과 배정 한도를 결합한다. 마우스를 놓을 때 한도를 다시 읽는다. 유효한 교환은 `HeroCity.Recipient`와 `HeroCity.Enlistment`로, 호출과 출전은 `HeroCity.Recipient`와 `HeroCity.Visit`으로 전달한다. 월드의 영웅 선택과 자유 이동은 각자의 경로를 유지한다.
+도시를 우클릭하거나 도시 선택 후 G를 누르면 `OpenInteraction`이 선택 영웅 ID, 대상 도시 인덱스, 개방 시점의 소유권을 `FHeroCityPair`에 고정한다. 배경의 선택 패널과 영웅 목록은 숨기고 창의 입력만 등록한다. 매 프레임과 명령 처리 시에 대상이 여전히 유효한지 검사한다. 영웅 교체, 도시 소유권 변경, 전투 진입, 판 종료 또는 재시작 시 창과 드래그를 해제한다.
+
+- [HeroCity](../Source/EntireWorld/Private/Frontier/HUD/EWHeroCity.cpp)는 아군 도시에 사용한다. `ReadInteraction`이 두 객체의 거리와 지도력, 배정 및 복귀 한도를 계산한다. 드롭 시 다시 계산해 `HeroCity.Enlistment → Transfer`로 전달한다. 멀리 있는 영웅은 `HeroCity.Visit → VisitCity`로 이동한다.
+- [SiegePanel](../Source/EntireWorld/Private/Frontier/HUD/EWSiegePanel.cpp)은 적 도시에 사용한다. `ReadSiege`는 왼쪽의 공격대 편성과 오른쪽의 성벽 및 수비대를 갱신한다. 수비대 구성은 전투와 같은 `FCity::GuardStacks()`를 사용한다. `SiegePanel.Attack → VisitCity`로 출발한 뒤 실제 교전 시점의 병력으로 싸운다.
+
+두 화면의 명령은 `HeroCityTarget`에 양쪽 ID와 소유권을 함께 보낸다. 명령을 실행하기 위해 월드의 선택 영웅이나 선택 도시를 바꾸지 않는다.
 
 `PointerAt`은 입력과 같은 히트 영역 및 창 우선순위를 사용한다. 진형 배치와 마법의 커서와 실행은 각각 `FEncounter::Placement`와 `FEncounter::CanCast`로 판정한다. [커서 그리기](../Source/EntireWorld/Private/Frontier/HUD/EWHUDCursor.cpp)는 결정된 모양만 받는다.
 

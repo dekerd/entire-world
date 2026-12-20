@@ -29,7 +29,7 @@ AEWFrontierHUD::AEWFrontierHUD()
 	IconsAtlas = Icons.Object;
 }
 
-void AEWFrontierHUD::DrawSelection(const FSession& Session,const FHeroPanel& Hero)
+void AEWFrontierHUD::DrawSelection(const FSession& Session)
 {
 	using namespace EW::Frontier::HUD;
 	if (!bPanel) return;
@@ -40,7 +40,7 @@ void AEWFrontierHUD::DrawSelection(const FSession& Session,const FHeroPanel& Her
 	Chrome.Emplace(FVector2D(CityLeft,CityTop),FVector2D(1584,DockBottom));
 	Sheet(CityLeft,CityTop,1584-CityLeft,DockBottom-CityTop,Tint);
 	Button(1536,CityTop+9,32,32,TEXT("×"),EOrder::Close,-1,TEXT("닫기"));
-	if (Subject==ESubject::Hero) { HeroPanel(334,1230,Hero); return; }
+	if (Subject==ESubject::Hero) { HeroPanel(334,1230,ReadHero(M)); return; }
 	if (Group) { ColumnPanel(334,1230,ReadArmy(M,*Group)); return; }
 
 	const float X=596, W=968;
@@ -113,17 +113,17 @@ void AEWFrontierHUD::DrawHUD()
 #if !UE_BUILD_SHIPPING
 	if (FParse::Param(FCommandLine::Get(),TEXT("EWBranfordOrders")))
 	{
-		if (Troops) Mouse={1102,464};
+		if (Troops) Mouse={595,464};
 		else if (!bPanel) Mouse=Screen(M.Towns()[0].At);
 		else if (Subject==ESubject::Hero) Mouse=Screen(M.Leader().At);
 	}
-	if (InDialog() && !bExchange && FParse::Param(FCommandLine::Get(),TEXT("EWLegionOrders"))) Mouse={1110,510};
+	if (InDialog() && !Interaction->Friendly && FParse::Param(FCommandLine::Get(),TEXT("EWLegionOrders"))) Mouse={1260,682};
 #endif
 	CityTop=M.Legions() || Subject==ESubject::Hero || Subject==ESubject::Column ? DockTop : 622.f;
-	const FWorldMap World(M,Subject==ESubject::Column ? SubjectId : INDEX_NONE);
+	if (InDialog() && !ValidInteraction()) CloseInteraction();
+	const FWorldMap World(M,Subject==ESubject::Column ? SubjectId : INDEX_NONE,!InDialog());
 	const auto Wave=ReadForecast(Session);
 	const auto Resources=ReadResources(Session);
-	const auto Hero=ReadHero(M);
 	DrawFog(World.Fog);
 	Fade(0,0,1600,210,Ink(0x080e1a,.65f),Mist);
 	Fade(0,655,1600,245,Mist,Ink(0x060d18,.66f));
@@ -135,24 +135,23 @@ void AEWFrontierHUD::DrawHUD()
 	if (SelectionOpen() && Mouse.X>=CityLeft && Mouse.Y>=CityTop && Mouse.X<=1584 && Mouse.Y<=DockBottom) Hint.Reset();
 	Banner(Resources);
 	Minimap({World,Wave,Session.HomeLongitude(),Resources.Phase});
-	HeroCard(Hero.Hero,true,Hero.Other!=nullptr);
-	if (Hero.Other) HeroCard(*Hero.Other,false,true);
-	if (InDialog() && (Ended(M.Phase()) || !M.Towns().IsValidIndex(InteractionCity) ||
-		M.Towns()[InteractionCity].Friendly!=bExchange || (bExchange && InteractionCity!=M.Chosen()))) CloseInteraction();
 	if (InDialog())
 	{
 		Hits.Reset();
 		MapHitCount=0;
 		Hint.Reset();
 		Chrome.Emplace(FVector2D(0,0),FVector2D(1600,900));
-		InteractionPanel(ReadInteraction(M,InteractionCity));
+		if (Interaction->Friendly) InteractionPanel(ReadInteraction(M,*Interaction));
+		else SiegePanel(ReadSiege(M,*Interaction));
 	}
 	else
 	{
-		DrawSelection(Session,Hero);
+		HeroCard(M.Leader(),true,M.Deputy()!=nullptr);
+		if (M.Deputy()) HeroCard(*M.Deputy(),false,true);
+		DrawSelection(Session);
 		if (M.Legions() && CityOpen())
 			Button(680,12,240,43,TEXT("상호작용    [G]"),
-				EOrder::Interact,Subject==ESubject::City ? M.Chosen() : SubjectId,Subject==ESubject::City ? TEXT("병력 교환 및 영웅 호출") : TEXT("공성 준비"),true);
+				EOrder::Interact,Subject==ESubject::City ? M.Chosen() : SubjectId,Subject==ESubject::City ? TEXT("병력 교환 또는 도시 방문") : TEXT("공성 준비"),true);
 	}
 	DrawUnitWindow(Session);
 	if (!Ended(Resources.Phase) && !bHelp) Forecast(Wave);

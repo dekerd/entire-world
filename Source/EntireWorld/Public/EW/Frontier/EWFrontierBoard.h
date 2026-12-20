@@ -16,12 +16,13 @@ namespace EW::Frontier::HUD
 	struct FCityPanel;
 	struct FDeployment;
 	struct FHeroCity;
+	struct FSiegePanel;
 	struct FUnitDetails;
 	enum class EUnitSource : uint8 { Garrison, Company, Battle, Raid };
 	struct FUnitTarget
 	{
 		EUnitSource Source;
-		int32 Index;
+		int32 Index, Stack=INDEX_NONE;
 	};
 	struct FManagement;
 	struct FEnemyCityPanel;
@@ -113,7 +114,7 @@ public:
 	static constexpr float CityLeft = 310.f;
 	bool CityOpen() const { return bPanel && (Subject==ESubject::City || Subject==ESubject::EnemyCity); }
 	bool SelectionOpen() const { return bPanel && !InDialog() && !UnitOpen(); }
-	bool InDialog() const { return InteractionCity!=INDEX_NONE; }
+	bool InDialog() const { return Interaction.IsSet(); }
 	bool UnitOpen() const { return Inspecting.IsSet(); }
 	bool ShowingHelp() const { return bHelp; }
 	virtual void DrawHUD() override;
@@ -141,8 +142,10 @@ private:
 	int32 TroopSlot(FVector2D P) const;
 	int32 DropCount(const EW::Frontier::HUD::FHeroCity& View,int32 HeroId) const;
 	void DropTroops(FVector2D P);
-	int32 InteractionCity=INDEX_NONE;
-	bool bExchange=false;
+	TOptional<EW::Frontier::FHeroCityPair> Interaction;
+	uint32 InteractionGeneration=0;
+	bool ValidInteraction() const;
+	void SiegePanel(const EW::Frontier::HUD::FSiegePanel& View);
 	bool BeginTroopPress(FVector2D P);
 	void OpenInteraction(int32 City);
 	void CloseInteraction();
@@ -151,7 +154,7 @@ private:
 	struct FUnitHit { FBox2D Bounds; EW::Frontier::HUD::FUnitTarget Target; };
 	TArray<FUnitHit,TInlineAllocator<32>> UnitHits;
 	TOptional<EW::Frontier::HUD::FUnitTarget> Inspecting;
-	void UnitArea(float X,float Y,float W,float H,EW::Frontier::HUD::EUnitSource Source,int32 Index);
+	void UnitArea(float X,float Y,float W,float H,EW::Frontier::HUD::EUnitSource Source,int32 Index,int32 Stack=INDEX_NONE);
 	bool UnitCommand(FKey Key,TOptional<FVector2D> Pointer);
 	void DrawUnitWindow(const EW::Frontier::FSession& Session);
 	void UnitPanel(const EW::Frontier::HUD::FUnitDetails& View);
@@ -235,7 +238,7 @@ private:
 	void Button(float X,float Y,float W,float H,FString Text,EW::Frontier::EOrder Action,int32 Index,FString Tooltip,bool Active=false,bool Enabled=true);
 	void Map(const EW::Frontier::HUD::FWorldMap& World);
 	void Banner(const EW::Frontier::HUD::FResourceBar& View);
-	void DrawSelection(const EW::Frontier::FSession& Session,const EW::Frontier::HUD::FHeroPanel& Hero);
+	void DrawSelection(const EW::Frontier::FSession& Session);
 	void Overlay(const EW::Frontier::HUD::FOverlay& View);
 #if !UE_BUILD_SHIPPING
 	void RunInputChecks();

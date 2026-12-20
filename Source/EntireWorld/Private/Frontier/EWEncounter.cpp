@@ -12,15 +12,23 @@ static void AddSoldiers(FEncounter& A,const FCity& C,const FCompany& G,int Slot,
 	Fighter.Rank=Ally ? C.UnitRank : 1;
 }
 
+TArray<int32,TInlineAllocator<3>> FCity::GuardStacks() const
+{
+	TArray<int32,TInlineAllocator<3>> Counts;
+	const int N=FMath::Min(3,FMath::DivideAndRoundUp(Guard,8));
+	for (int I=0;I<N;++I) Counts.Add(Guard/N+(I<Guard%N));
+	return Counts;
+}
+
 static void AddGarrison(FEncounter& A,const FCity& C,int Town,bool Ally)
 {
 	const int HP=FMath::Max(1,C.Health);
 	A.Units.Add({C.Name,Ally,false,true,-1,{460,Ally ? 560. : 60.},HP,HP,4+C.Fort*3,720,1.6f});
-	const int N=FMath::Min(3,(C.Guard+7)/8);
-	for (int I=0; I<N; ++I)
+	const auto Stacks=C.GuardStacks();
+	for (int I=0; I<Stacks.Num(); ++I)
 	{
 		const FVector2D Position{460.+(I==0 ? 0 : I==1 ? -157 : 157),Ally ? 418. : 202.};
-		AddSoldiers(A,C,{Town,C.Guard/N+(I<C.Guard%N),Position,C.Population,C.School},I,Ally);
+		AddSoldiers(A,C,{Town,Stacks[I],Position,C.Population,C.School},I,Ally);
 	}
 }
 

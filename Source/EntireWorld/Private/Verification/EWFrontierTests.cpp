@@ -496,7 +496,7 @@ bool FEWLegionTest::RunTest(const FString& Parameters)
 		}
 	}
 	TestEqual(TEXT("Seven cities with five tiers"),UnitNames.Num(),35);
-	TestTrue(TEXT("Growth and recruitment"),S.Submit(EOrder::Grow) && S.Submit(EOrder::Transfer,2));
+	TestTrue(TEXT("Growth and recruitment"),S.Submit(EOrder::Grow) && S.Exchange({0,0,true},2));
 	TestTrue(TEXT("Existing and new tiers stay separate"),M.Leader().Formation.Groups[0].Tier==1 &&
 		M.Leader().Formation.Groups[1].Tier==2 && M.Leader().Formation.Total(true)==8 &&
 		M.Towns()[0].RecruitName()==TEXT("경비병"));
@@ -510,6 +510,14 @@ bool FEWLegionTest::RunTest(const FString& Parameters)
 	S.Tactical(EOrder::Engage);
 	S.Advance(130);
 	if (!TestTrue(TEXT("Finish mixed tier encounter"),S.Tactical(EOrder::ContinueWorld) && S.Restart(42))) return false;
+	FCity Wall;
+	TestTrue(TEXT("No phantom defenders"),Wall.GuardStacks().IsEmpty());
+	Wall.Guard=10;
+	auto StackCounts=Wall.GuardStacks();
+	TestTrue(TEXT("Ten guards form two stacks"),StackCounts.Num()==2 && StackCounts[0]==5 && StackCounts[1]==5);
+	Wall.Guard=25;
+	StackCounts=Wall.GuardStacks();
+	TestTrue(TEXT("Full garrison keeps remainder"),StackCounts.Num()==3 && StackCounts[0]==9 && StackCounts[1]==8 && StackCounts[2]==8);
 	const int InitialGold=M.Stock();
 	TestFalse(TEXT("Hostile or missing unit"),S.Submit(EOrder::UpgradeUnit,1) || S.Submit(EOrder::UpgradeUnit,-1));
 	TestTrue(TEXT("Upgrade type without consuming troops or leadership"),S.Submit(EOrder::UpgradeUnit,0) &&
@@ -547,14 +555,14 @@ bool FEWLegionTest::RunTest(const FString& Parameters)
 		M.Towns()[3].Recruits().Interval<M.Towns()[5].Recruits().Interval);
 	S.Restart(42);
 	TestFalse(TEXT("No road dispatch"),S.Dispatch(1,1) || S.SetRepeat(1,1));
-	TestTrue(TEXT("Enlist"),S.Submit(EOrder::Transfer,12));
-	TestFalse(TEXT("Over capacity or guard"),S.Submit(EOrder::Transfer,9) || S.Submit(EOrder::Transfer,4));
+	TestTrue(TEXT("Enlist"),S.Exchange({0,0,true},12));
+	TestFalse(TEXT("Over capacity or guard"),S.Exchange({0,0,true},9) || S.Exchange({0,0,true},4));
 	TestTrue(TEXT("Conservation"),M.Leader().Retinue==16 && M.Towns()[0].Guard==3);
 	TestTrue(TEXT("Split and merge"),S.Submit(EOrder::Regroup,0) && M.Leader().Formation.Groups[1].Count==8 &&
 		S.Submit(EOrder::Regroup,1) && M.Leader().Formation.Groups[0].Count==16);
-	TestTrue(TEXT("Return soldiers"),S.Submit(EOrder::Transfer,-2));
+	TestTrue(TEXT("Return soldiers"),S.Exchange({0,0,true},-2));
 	TestTrue(TEXT("One starting hero"),!M.Deputy() && !S.Submit(EOrder::Lead,1) &&
-		!S.Submit(EOrder::Recipient,1) && M.Leader().Id==0);
+		!S.Exchange({1,0,true},1) && !S.Visit({1,0,true}) && M.Leader().Id==0);
 	S.Submit(EOrder::Travel,-1,Sites[0]);
 	S.Advance(5);
 	if (!TestTrue(TEXT("Camp"),A.Kind==EClash::Camp && A.Stage==EStage::Formation)) return false;
@@ -568,7 +576,7 @@ bool FEWLegionTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Saved deployment"),S.Tactical(EOrder::Arrange,0,Point) &&
 		S.Tactical(EOrder::Engage) && M.Leader().Formation.Commander==Point);
 	TestFalse(TEXT("No world input"),S.Submit(EOrder::Pace,0) || S.Submit(EOrder::Lead,1) ||
-		S.Submit(EOrder::Transfer,1) || S.Restart(5) || S.Tactical(EOrder::Arrange,0,{201,401}));
+		S.Exchange({0,0,true},1) || S.Restart(5) || S.Tactical(EOrder::Arrange,0,{201,401}));
 	TestTrue(TEXT("Haste"),S.Tactical(EOrder::Magic,1,Point));
 	const int Mana=A.Mana;
 	TestFalse(TEXT("Invalid target or cooldown"),S.Tactical(EOrder::Magic,1,Point) || S.Tactical(EOrder::Magic,2,{0,0}));
@@ -599,9 +607,16 @@ bool FEWLegionTest::RunTest(const FString& Parameters)
 	S.Advance(130);
 	TestTrue(TEXT("Conquest and leadership"),A.Won && S.Tactical(EOrder::ContinueWorld) &&
 		M.Towns()[1].Friendly && M.Owned()==2 && M.Leader().Level()==2 && M.Leader().Capacity()>24);
-	TestTrue(TEXT("First conquest unlocks a second hero at home"),M.Deputy() && S.Submit(EOrder::Recipient,1) &&
+	TestTrue(TEXT("First conquest unlocks a second hero at home"),M.Deputy() && S.Submit(EOrder::Lead,1) &&
 		M.Leader().Id==1 && M.Leader().Retinue==0 && S.Submit(EOrder::Pick,0) &&
-		S.Submit(EOrder::Transfer,1) && S.Submit(EOrder::Lead,0) && M.Deputy()->Retinue==1);
+		S.Exchange({1,0,true},1) && S.Submit(EOrder::Lead,0) && M.Deputy()->Retinue==1);
+	const int HomeGuard=M.Towns()[0].Guard;
+	const auto Goal=M.Leader().Goal;
+	TestTrue(TEXT("Wrong actor, stale allegiance and missing target never redirect an order"),
+		!S.Exchange({1,0,true},-1) && !S.Visit({1,0,true}) && !S.Visit({0,1,false}) && !S.Visit({0,99,true}) &&
+		M.Leader().Id==0 && M.Deputy()->Retinue==1 && M.Towns()[0].Guard==HomeGuard && M.Leader().Goal==Goal);
+	TestTrue(TEXT("A visit targets the specified city without changing the city selection"),
+		S.Visit({0,1,true}) && M.Chosen()==0 && M.Leader().Goal.Equals(Towns[1],.01));
 	for (bool Intercept : {false,true})
 	{
 		S.Restart(42);

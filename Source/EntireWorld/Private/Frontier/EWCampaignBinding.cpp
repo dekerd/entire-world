@@ -219,12 +219,33 @@ public:
 	}
 };
 
+bool FHeroCityPair::Matches(const FMatch& M) const
+{
+	return M.Legions() && !M.Encounter().Active() && M.Phase()!=EPhase::Won && M.Phase()!=EPhase::Lost &&
+		M.Leader().Id==Hero && M.Towns().IsValidIndex(City) && M.Towns()[City].Friendly==Friendly &&
+		M.Map().Known(M.Towns()[City].At);
+}
+
+static FHeroCityPair ResolvePair(const HeroCityTarget& T)
+{
+	return {T.hero,int32(T.city.value()),T.friendly};
+}
+
 class FHeroEngine final : public Engine_Hero, public TCommand<FHeroState>
 {
 public:
 	using TCommand::TCommand;
 	OrderResult SelectHero(const Selection& S) override { return Result(Active() && Data.Select(S.index)); }
-	OrderResult Enlist(const Selection& S) override { return Play([&]{return Data.Enlist(Match,S.index);}); }
+	OrderResult Enlist(const ExchangeOrder& S) override
+	{
+		const auto Pair=ResolvePair(S.target);
+		return Play([&]{return Pair.Friendly && Pair.Matches(Match) && Data.Enlist(Match,Pair.City,S.count);});
+	}
+	OrderResult Approach(const HeroCityTarget& T) override
+	{
+		const auto Pair=ResolvePair(T);
+		return Play([&]{return Pair.Matches(Match) && Data.Travel(Match,Match.Towns()[Pair.City].At);});
+	}
 	OrderResult Divide(const Selection& S) override { return Result(Active() && Data.Regroup(S.index)); }
 	OrderResult Travel(const Destination& Input) override
 	{
@@ -343,6 +364,7 @@ struct FSession::FBindings
 	Screen_CityPanel CityPanel = screen_CityPanel(Api);
 	Screen_UnitDetails UnitDetails = screen_UnitDetails(Api);
 	Screen_HeroCity HeroCity = screen_HeroCity(Api);
+	Screen_SiegePanel SiegePanel = screen_SiegePanel(Api);
 	Screen_Deployment Deployment = screen_Deployment(Api);
 	Screen_Management Management = screen_Management(Api);
 	Screen_EnemyCityPanel EnemyCityPanel = screen_EnemyCityPanel(Api);
@@ -467,6 +489,26 @@ bool FSession::Tactical(EOrder Action,int32 Index,FVector2D Target)
 	}
 }
 
+static HeroCityTarget PairTarget(FHeroCityPair Pair)
+{
+	return HeroCityTarget(HeroCityTarget::Arg_hero{Pair.Hero},HeroCityTarget::Arg_city{CityIndex::parse(Pair.City)},
+		HeroCityTarget::Arg_friendly{Pair.Friendly});
+}
+
+bool FSession::Exchange(FHeroCityPair Pair,int32 Count)
+{
+	if (!Bindings || !Pair.Friendly || !Pair.Matches(Match)) return false;
+	return Bindings->HeroCity.Enlistment(ExchangeOrder(ExchangeOrder::Arg_target{PairTarget(Pair)},
+		ExchangeOrder::Arg_count{Count})).accepted;
+}
+
+bool FSession::Visit(FHeroCityPair Pair)
+{
+	if (!Bindings || !Pair.Matches(Match)) return false;
+	const auto Target=PairTarget(Pair);
+	return Pair.Friendly ? Bindings->HeroCity.Visit(Target).accepted : Bindings->SiegePanel.Attack(Target).accepted;
+}
+
 bool FSession::Submit(EOrder Action, int32 Index, FVector2D Point)
 {
 	if (!Bindings || Match.Encounter().Active()) return false;
@@ -476,9 +518,7 @@ bool FSession::Submit(EOrder Action, int32 Index, FVector2D Point)
 		const Selection Input(Selection::Arg_index{Index});
 		switch (Action)
 		{
-		case EOrder::Recipient: return Screens.HeroCity.Recipient(Input).accepted;
 		case EOrder::Lead: return Screens.HeroPanel.Captain(Input).accepted;
-		case EOrder::Transfer: return Screens.HeroCity.Enlistment(Input).accepted;
 		case EOrder::Regroup: return Screens.HeroPanel.Reorganize(Input).accepted;
 		case EOrder::Train: return false;
 		default: break;
@@ -500,8 +540,6 @@ bool FSession::Submit(EOrder Action, int32 Index, FVector2D Point)
 		case EOrder::Wall: return Screens.Management.Rampart().accepted;
 		case EOrder::Train: return Screens.HeroPanel.Retinue().accepted;
 		case EOrder::School: return Screens.Management.School(SchoolChoice(SchoolChoice::Arg_school{Doctrine::parse(Index)})).accepted;
-		case EOrder::Visit: return Match.Legions() && Screens.HeroCity.Visit(Destination(Destination::Arg_x{Coordinate::parse(Point.X)},
-			Destination::Arg_y{Coordinate::parse(Point.Y)})).accepted;
 		case EOrder::Travel: return Screens.WorldMap.DestinationMarker(Destination(Destination::Arg_x{Coordinate::parse(Point.X)},
 			Destination::Arg_y{Coordinate::parse(Point.Y)})).accepted;
 		case EOrder::Pace: return Screens.ResourceBar.SpeedToggle(SpeedChoice(SpeedChoice::Arg_rate{Pace::parse(Index)})).accepted;

@@ -75,11 +75,15 @@ class Design(unittest.TestCase):
         self.assertNotIn("parent", dialog["screen"])
         self.assertEqual({name for name, row in screens.items() if "Frontier.Transfer" in row["actions"]},
                          {"HeroCity"})
-        self.assertIn("Frontier.MoveHero", dialog["actions"])
-        self.assertIn("Frontier.Lead", dialog["actions"])
+        self.assertEqual(set(dialog["actions"]), {"Frontier.Transfer", "Frontier.VisitCity"})
+        siege = screens["SiegePanel"]
+        self.assertNotIn("parent", siege["screen"])
+        self.assertEqual(siege["actions"], ["Frontier.VisitCity"])
+        self.assertEqual({name for name, row in screens.items() if "Frontier.VisitCity" in row["actions"]},
+                         {"HeroCity", "SiegePanel"})
         for name in ("CityPanel", "Management", "Deployment", "EnemyCityPanel"):
             self.assertTrue(set(screens[name]["actions"]).isdisjoint(dialog["actions"]), name)
-        self.assertTrue({"Frontier.Pick", "Frontier.ReadGarrison", "Frontier.MoveHero"}.isdisjoint(
+        self.assertTrue({"Frontier.Pick", "Frontier.ReadGarrison", "Frontier.MoveHero", "Frontier.VisitCity"}.isdisjoint(
             screens["HeroPanel"]["actions"]))
         dialog["screen"]["model"] = screens["HeroPanel"]["screen"]["model"]
         self.reject("screen input mismatch")

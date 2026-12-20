@@ -10,80 +10,71 @@ void AEWFrontierHUD::InteractionPanel(const FHeroCity& View)
 {
 	using namespace EW::Frontier::HUD;
 	const auto& C=View.Town;
-	const bool Exchange=C.Friendly;
+	const auto& H=View.Hero;
 	const bool Back=Troops && Troops->FromHero>=0;
-	const auto Tint=Exchange ? Gold : Enemy;
-	Rect(0,0,1600,900,Ink(0x030b17,.69f));
-	Sheet(360,238,880,424,Tint);
-	Label(398,282,Exchange ? TEXT("병력 교환") : TEXT("공성 준비"),26,Tint);
-	Label(800,282,C.Name,23,Paper,1);
+	const auto& B=ExchangeBounds;
+	Rect(0,0,1600,900,Ink(0x030b17,.76f));
+	Sheet(B.Min.X,B.Min.Y,B.GetSize().X,B.GetSize().Y,Gold);
+	Label(800,278,View.Nearby ? TEXT("병력 교환") : TEXT("도시 방문"),25,Gold,1);
 	Button(1178,259,40,40,TEXT("×"),EOrder::Close,-1,TEXT("닫기   Esc"));
-	Line(398,317,1202,317,Rule);
-	Label(398,350,Exchange ? TEXT("도시 주둔군") : TEXT("적 수비대"),18,Tint);
-	Label(837,350,Exchange ? TEXT("영웅") : TEXT("출전할 영웅"),18,Ally);
-	UnitArea(398,378,338,192,EUnitSource::Garrison,View.Source);
-	const bool OverTown=Exchange && Hit(398,378,338,192,EOrder::Transfer,-1,{});
-	Box(398,378,338,192,OverTown ? Base : Well,OverTown || Back ? Tint : Border);
-	Portrait(UnitArt(View.Source,C.Population),462,451,48,Tint);
-	Label(534,429,C.RecruitName(),C.RecruitName().Len()>5 ? 17 : 20,Paper);
-	Label(534,469,C.Role,17,Muted);
-	Label(687,450,Num(C.Guard)+TEXT("명"),C.Guard>99 ? 18 : 22,Tint,1);
-	Line(417,514,716,514,Rule);
-	Label(425,541,TEXT("성벽    ")+Num(C.Health)+TEXT(" / ")+Num(C.MaxHealth()),17,Muted);
-	Label(654,541,TEXT("등급  ")+Num(C.Population),17,Tint,1);
-	const float A=Exchange && !Back ? 761 : 812, B=Exchange && !Back ? 812 : 761;
-	Line(A,474,B,474,Tint,2);
-	Line(B,474,(A+B*2)/3,463,Tint,2);
-	Line(B,474,(A+B*2)/3,485,Tint,2);
-	const bool Pair=View.Recipients.Num()>1;
-	FString Help=Exchange ? TEXT("주둔군과 영웅 사이로 드래그    ·    Shift 절반    ·    휠로 인원 조절") :
-		TEXT("선택한 영웅이 성에 도착하면 공성이 시작됩니다");
-	if (Exchange && !C.Guard) Help=TEXT("주둔군 모집 중");
-	if (Troops) Help=TEXT("휠로 인원 조절    ·    우클릭 취소");
-	for (const auto& R : View.Recipients)
+	Line(398,315,1202,315,Rule);
+	Label(398,347,TEXT("영웅 군단"),17,Ally);
+	Label(850,347,TEXT("도시 주둔군"),17,Gold);
+	const bool OverHero=View.Nearby && Hit(398,378,352,192,EOrder::HeroStack,H.Id,{});
+	const bool OverTown=View.Nearby && Hit(850,378,352,192,EOrder::CityStack,-1,{});
+	UnitArea(850,378,352,192,EUnitSource::Garrison,View.Source);
+	const int Delta=DropCount(View,H.Id);
+	const bool Preview=Delta && (Back ? OverTown : OverHero);
+	const int Move=Preview ? Delta : 0;
+	Box(398,378,352,192,Preview && !Back ? Teal : Well,OverHero ? Ally : Rule);
+	Portrait(H.Id,457,440,43,Ally);
+	Label(521,420,H.Name(),24,Paper);
+	Label(521,458,TEXT("Lv. ")+Num(H.Level()),17,Muted);
+	Label(694,435,Num(H.Retinue+Move)+TEXT("명"),23,Ally,1);
+	Line(417,496,730,496,Rule);
+	int After=H.Formation.Total(true)+FMath::Max(0,Move)*View.Weight;
+	int Remaining=-Move;
+	for (const auto& G : H.Formation.Groups)
+		if (Remaining>0 && G.Origin==View.Source)
+		{
+			const int Returned=FMath::Min(G.Count,Remaining);
+			After-=Returned*G.Weight();
+			Remaining-=Returned;
+		}
+	Label(418,521,TEXT("지도력   ")+Num(After)+TEXT(" / ")+Num(H.Capacity()),16,Muted);
+	Meter(418,544,311,5,float(After)/H.Capacity(),Ally);
+
+	Box(850,378,352,192,Preview && Back ? Teal : Well,OverTown ? Gold : Rule);
+	Portrait(UnitArt(View.Source,C.Population),908,440,43,Gold);
+	Label(968,420,C.Name,22,Paper);
+	Label(968,459,C.RecruitName()+TEXT("  T")+Num(C.Population),16,Muted);
+	Label(1152,430,Num(C.Guard-Move)+TEXT("명"),C.Guard>99 ? 17 : 22,Gold,1);
+	Line(870,496,1182,496,Rule);
+	FString Help;
+	if (View.Nearby)
 	{
-		const auto& H=*R.Hero;
-		const float Y=378+(Pair ? H.Id*101 : 0), Height=Pair ? 91 : 192;
-		const float Mid=Y+Height/2;
-		const bool Hover=Exchange && R.Nearby && Hit(837,Y,365,Height,EOrder::Recipient,H.Id,{});
-		const int Delta=DropCount(View,H.Id);
-		const bool Preview=Delta && (Back ? OverTown : Hover);
-		const auto Edge=Preview ? Gold : H.Busy() ? Muted : Ally;
-		Box(837,Y,365,Height,Preview ? Teal : Well,Hover || Delta ? Edge : Border);
-		Portrait(H.Id,837+(Pair ? 49 : 66),Mid,Pair ? 35 : 49,Edge);
-		const float L=Pair ? 932 : 972;
-		Label(L,Mid-(Pair ? 20 : 48),H.Name(),Pair ? 19 : 24,Paper);
-		Label(1144,Mid-(Pair ? 20 : 48),Num(H.Retinue)+TEXT("명"),21,Edge,1);
-		if (Exchange && R.Nearby)
+		const FString Info=!View.Space ? TEXT("편성 8칸 가득 참") : !C.Guard ? TEXT("주둔군 모집 중") :
+			View.Limit ? TEXT("최대 ")+Num(View.Limit)+TEXT("명 배정 가능") : TEXT("지도력 부족");
+		Label(870,530,Info,17,Gold);
+		if (View.Available) Label(694,521,TEXT("복귀 ")+Num(View.Available)+TEXT("명"),15,Muted,1);
+		for (int Sign : {-1,1})
 		{
-			int After=H.Formation.Total(true);
-			if (Preview)
-			{
-				After+=FMath::Max(0,Delta)*View.Weight;
-				int Remaining=-Delta;
-				for (const auto& G : H.Formation.Groups)
-					if (Remaining>0 && G.Origin==View.Source)
-					{
-						const int Returned=FMath::Min(G.Count,Remaining);
-						After-=Returned*G.Weight();
-						Remaining-=Returned;
-					}
-				Help=TEXT("주둔군 ")+Num(C.Guard)+TEXT(" → ")+Num(C.Guard-Delta)+TEXT("     ·     ")+H.Name()+TEXT(" ")+Num(H.Retinue)+TEXT(" → ")+Num(H.Retinue+Delta)+TEXT("     ·     휠로 인원 조절");
-			}
-			const float Row=Mid+(Pair ? 9 : 0);
-			Label(L,Row,TEXT("지도력   ")+Num(After)+TEXT(" / ")+Num(H.Capacity()),17,Muted);
-			Meter(L,Row+18,1176-L,5,float(After)/H.Capacity(),Edge);
-			const FString Info=!R.Space ? TEXT("편성 8칸 가득 참") : R.Limit || !C.Guard ?
-				TEXT("최대 ")+Num(R.Limit)+TEXT("명 배정 가능") : TEXT("지도력 부족");
-			if (!Pair) Label(L,Mid+52,Preview ? Num(FMath::Abs(Delta))+(Back ? TEXT("명 복귀") : TEXT("명 배정")) : Info,17,Edge);
-			if (Hover && !Preview && !R.Limit && !Back) Help=Info;
+			const auto Tint=Sign<0 ? Ally : Gold;
+			const float Y=473-Sign*10;
+			Line(775,Y,825,Y,Tint,2);
+			Line(800+Sign*25,Y,800+Sign*14,Y-7,Tint,2);
+			Line(800+Sign*25,Y,800+Sign*14,Y+7,Tint,2);
 		}
-		else
-		{
-			if (Exchange && !Pair) Help=TEXT("영웅이 도시 근처에 도착하면 병력을 교환할 수 있습니다");
-			if (H.Busy()) Label(L,Mid+14,TEXT("회복 중"),17,Muted);
-			else Button(L,Mid+(Pair ? 0 : 5),1176-L,Pair ? 35 : 48,Exchange ? TEXT("도시로 호출") : TEXT("공성 출발"),EOrder::Visit,H.Id,{},!Exchange);
-		}
+		Help=Troops ? TEXT("휠로 인원 조절    ·    우클릭 취소") :
+			TEXT("주둔군과 영웅 사이로 드래그    ·    Shift 절반    ·    휠로 인원 조절");
+		if (Preview) Help=H.Name()+TEXT("  ")+Num(H.Retinue)+TEXT(" → ")+Num(H.Retinue+Move)+
+			TEXT("명       ·       ")+C.Name+TEXT("  ")+Num(C.Guard)+TEXT(" → ")+Num(C.Guard-Move)+TEXT("명");
+	}
+	else
+	{
+		Label(800,462,TEXT("→"),35,Gold,1);
+		Button(871,509,310,46,H.Busy() ? TEXT("전투 또는 회복 중") : TEXT("도시로 이동"),EOrder::Visit,H.Id,{},true,!H.Busy());
+		Help=TEXT("영웅이 도시에 도착하면 병력을 교환할 수 있습니다");
 	}
 	Label(800,614,Help,17,Muted,1);
 	if (Troops)
