@@ -39,8 +39,8 @@ void AEWFrontierHUD::Overlay(const FOverlay& M)
 		};
 		if (M.Legion)
 		{
-			Tips[1]=TEXT("영웅을 먼저 고른 뒤 도시를 우클릭하면 병력 교환 또는 공성 준비가 열립니다.");
-			Tips[2]=TEXT("교환 창에서 병력을 끌어 옮깁니다. 휠은 인원 조절, Esc는 취소입니다.");
+			Tips[1]=TEXT("아군 도시는 클릭해 입장합니다. 적 도시는 우클릭으로 공성을 준비합니다.");
+			Tips[2]=TEXT("도시 하단에서 병력을 끌어 옮깁니다. 휠로 인원을 조절하고 Esc로 나갑니다.");
 			Tips[7]=TEXT("우클릭 이동    /    WASD 시점 이동    /    미니맵의 붉은 화살표는 침공군입니다.");
 			Tips[3]=TEXT("적과 마주치면 두 군단만 전투에 들어갑니다. 성에 도달한 적은 주둔군과 싸웁니다.");
 			Tips[4]=TEXT("아군을 선택해 진형을 바꾸고 Enter로 시작합니다. 전투가 끝날 때까지 월드는 멈춥니다.");
@@ -59,14 +59,14 @@ void AEWFrontierHUD::Overlay(const FOverlay& M)
 	}
 	if (M.Phase==EPhase::Paused)
 	{
-		Sheet(724,101,152,36,Gold);
-		Label(800,119,TEXT("일시정지"),17,Gold,1);
+		Sheet(724,InTown() ? 195 : 101,152,36,Gold);
+		Label(800,InTown() ? 213 : 119,TEXT("일시정지"),17,Gold,1);
 	}
 	if (GetWorld()->GetTimeSeconds()<NoticeUntil && LastEvent>0)
 	{
 		const float Center = 800.f;
 		const float Width = FMath::Clamp(15.f*M.Notice.Len()+24,200.f,650.f);
-		const float Y = SelectionOpen() ? CityTop-49 : 836;
+		const float Y = InTown() ? 529.f : SelectionOpen() ? CityTop-49 : 836;
 		Chrome.Emplace(FVector2D(Center-Width/2,Y),FVector2D(Center+Width/2,Y+37));
 		Fade(Center-Width/2,Y,Width,37,Base,Well);
 		Rect(Center-Width/2,Y,3,37,M.Error ? Enemy : Gold);

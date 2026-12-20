@@ -2,6 +2,9 @@
 #include "HUD/EWHUDStyle.h"
 #include "HUD/EWHUDViews.h"
 #include "Engine/Canvas.h"
+#include "Sound/SoundWave.h"
+#include "Components/AudioComponent.h"
+#include "Kismet/GameplayStatics.h"
 #include "Engine/Texture2D.h"
 #include "EngineUtils.h"
 #include "UObject/ConstructorHelpers.h"
@@ -28,9 +31,33 @@ AEWFrontierHUD::AEWFrontierHUD()
 		ConstructorHelpers::FObjectFinder<UTexture2D> Picture(*Path);
 		BodySheets.Add(Picture.Object);
 	}
+	for (int I=0;I<FCity::Families;++I)
+	{
+		if (I>0)
+		{
+			const auto Path=FString::Printf(TEXT("/Game/Levels/FrontierArt/Towns/TownView_%02d.TownView_%02d"),I,I);
+			ConstructorHelpers::FObjectFinder<UTexture2D> View(*Path);
+			TownViews.Add(View.Object);
+		}
+		const auto TrackPath=FString::Printf(TEXT("/Game/Levels/FrontierArt/Towns/TownMusic_%02d.TownMusic_%02d"),I,I);
+		ConstructorHelpers::FObjectFinder<USoundWave> Track(*TrackPath);
+		TownTracks.Add(Track.Object);
+	}
 	MiniTerrain = Terrain.Object;
 	CitiesAtlas = Cities.Object;
 	IconsAtlas = Icons.Object;
+}
+
+void AEWFrontierHUD::SetTownMusic(int32 Family)
+{
+	if (bTownMuted) Family=INDEX_NONE;
+	if (PlayingTown==Family) return;
+	if (IsValid(TownPlayer)) TownPlayer->FadeOut(.45f,0.f);
+	TownPlayer=nullptr;
+	PlayingTown=Family;
+	if (!TownTracks.IsValidIndex(Family) || !TownTracks[Family]) return;
+	TownPlayer=UGameplayStatics::CreateSound2D(this,TownTracks[Family]);
+	if (TownPlayer) TownPlayer->FadeIn(.7f,.48f);
 }
 
 void AEWFrontierHUD::DrawSelection(const FSession& Session)
@@ -98,6 +125,7 @@ void AEWFrontierHUD::DrawHUD()
 	const auto& M=Session.View();
 	if (M.Encounter().Active())
 	{
+		if (InTown()) Deselect();
 		bMiniDrag=false;
 		CloseInteraction();
 		CancelMapPress();
@@ -117,7 +145,7 @@ void AEWFrontierHUD::DrawHUD()
 #if !UE_BUILD_SHIPPING
 	if (FParse::Param(FCommandLine::Get(),TEXT("EWBranfordOrders")))
 	{
-		if (Troops) Mouse={588,529};
+		if (Troops) Mouse={540,780};
 		else if (!bPanel) Mouse=Screen(M.Towns()[0].At);
 		else if (Subject==ESubject::Hero) Mouse=Screen(M.Leader().At);
 	}
@@ -125,37 +153,50 @@ void AEWFrontierHUD::DrawHUD()
 #endif
 	CityTop=M.Legions() || Subject==ESubject::Hero || Subject==ESubject::Column ? DockTop : 622.f;
 	if (InDialog() && !ValidInteraction()) CloseInteraction();
-	const FWorldMap World(M,Subject==ESubject::Column ? SubjectId : INDEX_NONE,!InDialog());
 	const auto Wave=ReadForecast(Session);
 	const auto Resources=ReadResources(Session);
-	DrawFog(World.Fog);
-	Fade(0,0,1600,210,Ink(0x080e1a,.65f),Mist);
-	Fade(0,655,1600,245,Mist,Ink(0x060d18,.66f));
-	Hint.Reset();
-	if (Left > 0) { Rect(-Left/Scale,0,Left/Scale,900,Dark); Rect(1600,0,Left/Scale,900,Dark); }
-	if (Top > 0) { Rect(0,-Top/Scale,1600,Top/Scale,Dark); Rect(0,900,1600,Top/Scale,Dark); }
-	Map(World);
-	MapHitCount = Hits.Num();
-	if (SelectionOpen() && Mouse.X>=CityLeft && Mouse.Y>=CityTop && Mouse.X<=1584 && Mouse.Y<=DockBottom) Hint.Reset();
-	Banner(Resources);
-	Minimap({World,Wave,Session.HomeLongitude(),Resources.Phase});
-	if (InDialog())
+	if (InTown())
 	{
-		Hits.Reset();
 		MapHitCount=0;
 		Hint.Reset();
-		Chrome.Emplace(FVector2D(0,0),FVector2D(1600,900));
-		if (Interaction->Friendly) InteractionPanel(ReadInteraction(M,*Interaction));
-		else SiegePanel(ReadSiege(M,*Interaction));
+		const auto City=ReadCity(Session);
+		SetTownMusic(City.Town.Family);
+		CityPanel(0,1600,City);
+		Banner(Resources);
+		ManagePanel(0,1600,ReadManagement(M));
+		InteractionPanel(ReadInteraction(M,*Interaction));
 	}
 	else
 	{
-		HeroCard(M.Leader(),true,M.Deputy()!=nullptr);
-		if (M.Deputy()) HeroCard(*M.Deputy(),false,true);
-		DrawSelection(Session);
-		if (M.Legions() && CityOpen())
-			Button(680,12,240,43,TEXT("상호작용    [G]"),
-				EOrder::Interact,Subject==ESubject::City ? M.Chosen() : SubjectId,Subject==ESubject::City ? TEXT("병력 교환 또는 도시 방문") : TEXT("공성 준비"),true);
+		const FWorldMap World(M,Subject==ESubject::Column ? SubjectId : INDEX_NONE,!InDialog());
+		DrawFog(World.Fog);
+		Fade(0,0,1600,210,Ink(0x080e1a,.65f),Mist);
+		Fade(0,655,1600,245,Mist,Ink(0x060d18,.66f));
+		Hint.Reset();
+		if (Left > 0) { Rect(-Left/Scale,0,Left/Scale,900,Dark); Rect(1600,0,Left/Scale,900,Dark); }
+		if (Top > 0) { Rect(0,-Top/Scale,1600,Top/Scale,Dark); Rect(0,900,1600,Top/Scale,Dark); }
+		Map(World);
+		MapHitCount = Hits.Num();
+		if (SelectionOpen() && Mouse.X>=CityLeft && Mouse.Y>=CityTop && Mouse.X<=1584 && Mouse.Y<=DockBottom) Hint.Reset();
+		Banner(Resources);
+		Minimap({World,Wave,Session.HomeLongitude(),Resources.Phase});
+		if (InDialog())
+		{
+			Hits.Reset();
+			MapHitCount=0;
+			Hint.Reset();
+			Chrome.Emplace(FVector2D(0,0),FVector2D(1600,900));
+			SiegePanel(ReadSiege(M,*Interaction));
+		}
+		else
+		{
+			HeroCard(M.Leader(),true,M.Deputy()!=nullptr);
+			if (M.Deputy()) HeroCard(*M.Deputy(),false,true);
+			DrawSelection(Session);
+			if (M.Legions() && CityOpen())
+				Button(680,12,240,43,TEXT("상호작용    [G]"),
+					EOrder::Interact,SubjectId,TEXT("공성 준비"),true);
+		}
 	}
 	DrawUnitWindow(Session);
 	if (!Ended(Resources.Phase) && !bHelp) Forecast(Wave);

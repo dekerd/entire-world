@@ -51,7 +51,7 @@ inline constexpr FBodyTile BodyTiles[]={
 };
 static_assert(UE_ARRAY_COUNT(BodyTiles)==CastleArtStart-UnitArtStart);
 inline const FBox2D SiegeBounds({256,164},{1344,736});
-inline const FBox2D ExchangeBounds({340,204},{1260,696});
+inline constexpr float TownDockTop=596.f;
 inline FBox2D UnitBounds(bool HasTiers)
 {
 	return FBox2D({450,HasTiers ? 122. : 236.},{1150,664});

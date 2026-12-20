@@ -6,6 +6,7 @@
 
 void AEWFrontierHUD::EndPlay(const EEndPlayReason::Type Reason)
 {
+	SetTownMusic(INDEX_NONE);
 	if (bCustomPointer)
 	{
 		if (PlayerOwner) PlayerOwner->CurrentMouseCursor=EMouseCursor::Default;

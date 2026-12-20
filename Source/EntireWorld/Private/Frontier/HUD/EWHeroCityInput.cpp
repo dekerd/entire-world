@@ -48,7 +48,8 @@ bool AEWFrontierHUD::BeginTroopPress(FVector2D P)
 
 bool AEWFrontierHUD::ValidInteraction() const
 {
-	return Interaction && Board.IsValid() && Board->Generation==InteractionGeneration && Interaction->Matches(Board->Session.View());
+	return Interaction && Board.IsValid() && Board->Generation==InteractionGeneration && Interaction->Matches(Board->Session.View()) &&
+		(!Interaction->Friendly || Board->Session.View().Chosen()==Interaction->City);
 }
 
 void AEWFrontierHUD::OpenInteraction(int32 City)
@@ -57,6 +58,11 @@ void AEWFrontierHUD::OpenInteraction(int32 City)
 	if (!M.Towns().IsValidIndex(City)) return;
 	const FHeroCityPair Pair{M.Leader().Id,City,M.Towns()[City].Friendly};
 	if (!Pair.Matches(M)) return;
+	if (Pair.Friendly)
+	{
+		if (!Board->Session.Submit(EOrder::Pick,City)) return;
+		Inspect(ESubject::City,City);
+	}
 	Interaction=Pair;
 	InteractionGeneration=Board->Generation;
 	bMiniDrag=false;
@@ -71,6 +77,12 @@ void AEWFrontierHUD::CloseInteraction()
 {
 	Troops.Reset();
 	if (!InDialog()) return;
+	if (Interaction->Friendly)
+	{
+		bPanel=false;
+		SubjectId=INDEX_NONE;
+		SetTownMusic(INDEX_NONE);
+	}
 	Interaction.Reset();
 	Inspecting.Reset();
 	UnitHits.Reset();
@@ -91,7 +103,15 @@ void AEWFrontierHUD::InteractionCommand(FKey Key,TOptional<FVector2D> Pointer)
 		}
 		return;
 	}
-	if (Key==EKeys::Escape || Key==EKeys::RightMouseButton || Key==EKeys::G) { CloseInteraction(); return; }
+	if (Key==EKeys::Escape || Key==EKeys::RightMouseButton || (!InTown() && Key==EKeys::G)) { CloseInteraction(); return; }
+	if (InTown() && Key!=EKeys::LeftMouseButton)
+	{
+		if (Key==EKeys::G) return;
+		if (Key==EKeys::Q || Key==EKeys::B || Key==EKeys::SpaceBar || Key==EKeys::Tab || Key==EKeys::H ||
+			Key==EKeys::One || Key==EKeys::Two || Key==EKeys::Three || Key==EKeys::Four)
+			WorldCommand(Key,Pointer);
+		return;
+	}
 	if (Key!=EKeys::LeftMouseButton) return;
 	float X,Y;
 	if (!Pointer && PlayerOwner->GetMousePosition(X,Y)) Pointer=FVector2D((X-Left)/Scale,(Y-Top)/Scale);
@@ -99,10 +119,31 @@ void AEWFrontierHUD::InteractionCommand(FKey Key,TOptional<FVector2D> Pointer)
 	const int I=HitIndexAt(P);
 	if (I<0)
 	{
-		if (!(Interaction->Friendly ? HUD::ExchangeBounds : HUD::SiegeBounds).IsInsideOrOn(P)) CloseInteraction();
+		if (!InTown() && !HUD::SiegeBounds.IsInsideOrOn(P)) CloseInteraction();
 		return;
 	}
-	const auto& Click=Hits[I];
+	const auto Click=Hits[I];
+	if (InTown())
+	{
+		switch (Click.Action)
+		{
+		case EOrder::TownAudio:
+			bTownMuted=!bTownMuted;
+			SetTownMusic(Board->Session.View().Towns()[Interaction->City].Family);
+			return;
+		case EOrder::Assign:
+		{
+			const auto View=HUD::ReadInteraction(Board->Session.View(),*Interaction);
+			if (View.Nearby && View.Limit>0) Board->Session.Exchange(*Interaction,View.Limit);
+			return;
+		}
+		case EOrder::Grow: case EOrder::Wall: case EOrder::Watch: case EOrder::School:
+		case EOrder::Pace: case EOrder::Help:
+			ExecuteOrder(Click.Action,Click.Index,{});
+			return;
+		default: break;
+		}
+	}
 	if (Click.Action==EOrder::Close) { CloseInteraction(); return; }
 	if (Click.Action==EOrder::Visit && Click.Index==Interaction->Hero && Board->Session.Visit(*Interaction)) Deselect();
 }

@@ -6,19 +6,55 @@
 using namespace EW::Frontier;
 using EW::Frontier::HUD::FCityPanel;
 
+static FString TownStage(const FCity& C)
+{
+	static const TCHAR* Names[]={TEXT("농촌"),TEXT("장터 마을"),TEXT("성곽 도시"),TEXT("기사령"),TEXT("왕도")};
+	static_assert(UE_ARRAY_COUNT(Names)==FMatch::MaxPop);
+	return FString::FromInt(C.Population)+TEXT("단계")+(C.Family==0 ? FString(TEXT("  ·  "))+Names[C.Population-1] : FString());
+}
+
+void AEWFrontierHUD::TownScene(const FCityPanel& City)
+{
+	using namespace EW::Frontier::HUD;
+	const auto& C=City.Town;
+	const float X=-Left/Scale,Y=-Top/Scale,W=1600-2*X,H=900-2*Y;
+	Rect(X,Y,W,H,Dark);
+	auto* Picture=C.Family==0 ? BranfordArt[C.Population-1].Get() : TownViews[C.Family-1].Get();
+	if (Picture)
+	{
+		const float Aspect=float(Picture->GetSizeX())/Picture->GetSizeY();
+		const float Ratio=W/H;
+		const float U=FMath::Min(1.f,Ratio/Aspect),V=FMath::Min(1.f,Aspect/Ratio);
+		DrawTexture(Picture,0,0,W*Scale,H*Scale,(1-U)*.5f,(1-V)*.34f,U,V);
+	}
+	else CastleView(C.Family,X,Y,W,H);
+	Fade(X,Y,W,164-Y,Ink(0x051122,.83f),Mist);
+	Plate(612,70,376,85,Ink(0x081527,.9f),Border,14);
+	Gem(648,111,5,Gold);
+	Gem(952,111,5,Gold);
+	Label(800,98,C.Name,30,Paper,1);
+	Label(800,134,TownStage(C),16,Gold,1);
+	Fade(X,465,W,205,Mist,Dark);
+	Rect(X,670,W,230-Y,Dark);
+	Button(28,91,156,44,TEXT("←  세계 지도"),EOrder::Close,-1,TEXT("지도 복귀   Esc"));
+	Button(1440,91,132,44,bTownMuted ? TEXT("음악 켜기") : TEXT("음악 끄기"),EOrder::TownAudio,-1,{});
+	Line(0,631,1600,631,Border);
+	Label(43,582,TEXT("성벽    ")+Num(C.Health)+TEXT(" / ")+Num(C.MaxHealth()),19,Paper);
+	Meter(44,605,253,6,float(C.Health)/C.MaxHealth(),Gold);
+	Label(1295,582,FString::Printf(TEXT("모집  1명 / %.1f초"),City.Period),17,Paper);
+	Label(1509,582,FString::Printf(TEXT("다음 %.1f초"),City.Remaining),16,Ally,1);
+	Meter(1295,605,259,6,1.f-City.Remaining/City.Period,Ally);
+}
+
 void AEWFrontierHUD::CityFrame(int Sel,const FCity& C)
 {
 	using namespace EW::Frontier::HUD;
 	const auto Tint=C.Friendly && !C.Besieged ? Gold : Enemy;
 	const int Stage=C.Population-1;
 	const bool Home=Sel==0 && BranfordArt.IsValidIndex(Stage) && BranfordArt[Stage];
-	FString StageName=Num(C.Population)+TEXT("단계");
+	const FString StageName=TownStage(C);
 	if (Home)
 	{
-		static const TCHAR* Names[]={TEXT("농촌"),TEXT("장터 마을"),TEXT("성곽 도시"),TEXT("기사령"),TEXT("왕도")};
-		static_assert(UE_ARRAY_COUNT(Names)==FMatch::MaxPop);
-		StageName+=TEXT("  ·  ");
-		StageName+=Names[Stage];
 		auto* Pic=BranfordArt[Stage].Get();
 		DrawTexture(Pic,Left+316*Scale,Top+708*Scale,302*Scale,111*Scale,0,.17f,1,.65f);
 		Hit(316,708,302,111,EOrder::Panorama,0,bPanorama ? TEXT("그림 접기") : TEXT("도시 전경 확대"));
@@ -70,15 +106,12 @@ void AEWFrontierHUD::RecruitPanel(int Id,const FCity& C)
 void AEWFrontierHUD::CityPanel(float X,float W,const FCityPanel& View)
 {
 	using namespace EW::Frontier::HUD;
-	CityFrame(View.Id,View.Town);
 	if (View.Legion)
 	{
-		RecruitPanel(View.Id,View.Town);
-		Label(1241,779,FString::Printf(TEXT("모집    1명 / %.1f초"),View.Period),16,Muted);
-		Label(1493,779,FString::Printf(TEXT("다음 %.1f초"),View.Remaining),16,Ally,1);
-		Meter(1241,795,302,4,1.f-View.Remaining/View.Period,Ally);
+		TownScene(View);
 		return;
 	}
+	CityFrame(View.Id,View.Town);
 	Button(X,653,140,40,TEXT("병력 출정"),EOrder::Manage,0,{},!bRoadManagement);
 	Button(X+150,653,140,40,TEXT("도시 관리"),EOrder::Manage,1,{},bRoadManagement);
 	Label(1012,667,FString::Printf(TEXT("모집  +%.1f명 / 초"),1.f/View.Period),17,Paper,1);

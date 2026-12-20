@@ -79,7 +79,7 @@ void AEWFrontierHUD::Inspect(ESubject Next, int32 Id)
 {
 	CloseInteraction();
 	bRoadManagement=false;
-	bPanorama=Next==ESubject::City && Board->Session.View().Legions() && Board->Session.View().Chosen()==0;
+	bPanorama=false;
 	Subject = Next;
 	SubjectId = Id;
 	Draft = {};
@@ -268,7 +268,20 @@ void AEWFrontierHUD::Command(FKey Key, TOptional<FVector2D> Pointer)
 	if (InDialog() && !ValidInteraction()) { CloseInteraction(); return; }
 	if (UnitCommand(Key,Pointer)) return;
 	if (M.Encounter().Active()) { BattleCommand(Key,Pointer); return; }
+	if (bHelp && InTown())
+	{
+		if (Key==EKeys::Escape || Key==EKeys::H) ExecuteOrder(EOrder::Help,-1,{});
+		else if (Key==EKeys::LeftMouseButton) WorldCommand(Key,Pointer);
+		return;
+	}
 	if (InDialog()) { InteractionCommand(Key,Pointer); return; }
+	WorldCommand(Key,Pointer);
+}
+
+void AEWFrontierHUD::WorldCommand(FKey Key,TOptional<FVector2D> Pointer)
+{
+	using namespace EW::Frontier::HUD;
+	const auto& M=Board->Session.View();
 	if (Key==EKeys::G && CityOpen() && !bHelp && !Ended(M.Phase()))
 	{
 		OpenInteraction(Subject==ESubject::City ? M.Chosen() : SubjectId);
@@ -398,6 +411,11 @@ void AEWFrontierHUD::ExecuteOrder(EOrder Action,int32 Index,FVector2D Point)
 		return;
 	}
 	if (bHelp || Ended(M.Phase())) return;
+	if (Action==EOrder::Pick && M.Legions())
+	{
+		OpenInteraction(Index);
+		return;
+	}
 	if (Action==EOrder::Lead)
 	{
 		if (Board->Session.Submit(Action,Index)) Inspect(ESubject::Hero);

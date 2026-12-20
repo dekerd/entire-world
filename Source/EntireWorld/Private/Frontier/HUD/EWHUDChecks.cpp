@@ -6,6 +6,8 @@
 #include "EWFrontier.hpp"
 #include "Engine/GameInstance.h"
 #include "Engine/Texture2D.h"
+#include "Sound/SoundWave.h"
+#include "Components/AudioComponent.h"
 #include "EW/Run/EWRunStateSubsystem.h"
 
 using namespace EW::Frontier;
@@ -58,7 +60,7 @@ void AEWFrontierHUD::RunInputChecks()
 			break;
 		case 6:
 			ensure(CityTop==DockTop);
-			RightClick(677,785);
+			RightClick(1055,780);
 			ensure(UnitOpen());
 			break;
 		case 7:
@@ -67,18 +69,19 @@ void AEWFrontierHUD::RunInputChecks()
 			ensure(!UnitOpen() && CityOpen());
 			break;
 		case 8: Command(EKeys::G); break;
-		case 9: RightClick(909,517); ensure(UnitOpen() && InDialog()); break;
+		case 9: RightClick(957,780); ensure(UnitOpen() && InDialog()); break;
 		case 10: Command(EKeys::Escape); ensure(!UnitOpen() && InDialog()); break;
-		case 11: Command(EKeys::Escape); ensure(CityOpen()); break;
-		case 12: LeftClick(442,771); break;
+		case 11: Command(EKeys::Escape); ensure(!InTown() && !CityOpen()); break;
+		case 12: Command(EKeys::RightMouseButton,Screen(M.Towns()[0].At)); ensure(InTown()); break;
 		case 13:
-			ensure(!bPanorama && M.Leader().Retinue==4 && M.Towns()[0].Guard==15);
+			ensure(InTown() && M.Leader().Retinue==4 && M.Towns()[0].Guard==15);
 			Shot(TEXT("UnitCity.png"));
-			LeftClick(1060,765);
+			LeftClick(164,714);
 			ensure(M.Towns()[0].Population==2 && Board->Session.Exchange({0,0,true},2));
 			break;
 		case 14:
-			LeftClick(60,139);
+			Command(EKeys::Escape);
+			Command(EKeys::One);
 			break;
 		case 15:
 			ensure(CitiesAtlas && CitiesAtlas->GetResource() && CitiesAtlas->GetSizeX()==1086 && CitiesAtlas->GetSizeY()==1448);
@@ -193,8 +196,8 @@ void AEWFrontierHUD::RunInputChecks()
 		auto Click=[&](float X,float Y){ Command(EKeys::LeftMouseButton,FVector2D(X,Y)); };
 		auto Shot=[&](FString Name){ FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/(TEXT("Branford")+Name+TEXT(".png")),false,false); };
 		const auto Center=FVector2D(Left,Top)+Screen(M.Towns()[0].At)*Scale;
-		const auto Guard=FVector2D(Left,Top)+FVector2D(909,517)*Scale;
-		const auto Captain=FVector2D(Left,Top)+FVector2D(435,517)*Scale;
+		const auto Guard=FVector2D(Left,Top)+FVector2D(957,780)*Scale;
+		const auto Captain=FVector2D(Left,Top)+FVector2D(416,780)*Scale;
 		if (GetWorld()->GetTimeSeconds()<1.f || Step>=20) return;
 		switch (Step)
 		{
@@ -218,26 +221,34 @@ void AEWFrontierHUD::RunInputChecks()
 		case 2:
 		{
 			auto Has=[&](EOrder Action){return Hits.ContainsByPredicate([Action](const FHit& H){return H.Action==Action;});};
-			ensure(bPanorama && !M.Deputy() && M.Leader().Id==0);
+			ensure(InTown() && !M.Deputy() && M.Leader().Id==0 && MapHitCount==0);
+			ensure(TownViews.Num()==FCity::Families-1 && TownTracks.Num()==FCity::Families);
+			for (auto& Pic:TownViews) ensure(Pic && Pic->GetResource());
+			for (auto& Track:TownTracks) ensure(Track && Track->bLooping && Track->Duration>20.f);
+			ensure(PlayingTown==0);
+			if (GetWorld()->AllowAudioPlayback() && !FParse::Param(FCommandLine::Get(),TEXT("NoSound")))
+				ensure(TownPlayer && TownPlayer->IsPlaying());
 			ensure(!Has(EOrder::Manage) && Has(EOrder::Grow) && Has(EOrder::Wall) && Has(EOrder::Watch) &&
-				Has(EOrder::School) && !Has(EOrder::CityStack) && !Has(EOrder::HeroStack) && Has(EOrder::Interact));
+				Has(EOrder::School) && Has(EOrder::CityStack) && Has(EOrder::HeroStack) && Has(EOrder::Assign) && !Has(EOrder::Interact));
 			Shot(TEXT("City"));
-			Click(800,34);
-			ensure(InDialog());
+			Click(1500,112);
+			ensure(bTownMuted && PlayingTown==INDEX_NONE && !TownPlayer);
+			Click(1500,112);
+			ensure(InTown() && PlayingTown==0 && !bTownMuted);
 			break;
 		}
 		case 3:
 		{
-			ensure(PointerAt({909,517},M)==EPointer::Grab);
+			ensure(PointerAt({957,780},M)==EPointer::Grab);
 			ensure(TroopSlot({920,346})==-2 && TroopSlot({437,346})==-2);
-			ensure(UnitHits.Num()==1 && !UnitHits[0].Bounds.IsInsideOrOn({920,346}) && UnitHits[0].Bounds.IsInsideOrOn({909,517}));
-			ensure(!Hits.ContainsByPredicate([](const FHit& H){return H.Action==EOrder::Grow || H.Action==EOrder::Pick;}));
+			ensure(UnitHits.Num()==1 && !UnitHits[0].Bounds.IsInsideOrOn({920,346}) && UnitHits[0].Bounds.IsInsideOrOn({957,780}));
+			ensure(!Hits.ContainsByPredicate([](const FHit& H){return H.Action==EOrder::Lead || H.Action==EOrder::Pick;}));
 			Shot(TEXT("Exchange"));
+			ensure(BeginMapPress(Guard));
 			Command(EKeys::Q);
 			ensure(M.Towns()[0].Population==1);
-			ensure(BeginMapPress(Guard));
 			TrackMapPress(FVector2D(Left,Top)+FVector2D(760,462)*Scale,true);
-			ensure(!Troops && M.Towns()[0].Guard==15 && M.Leader().Retinue==4 && bPanorama);
+			ensure(!Troops && M.Towns()[0].Guard==15 && M.Leader().Retinue==4 && InTown());
 			break;
 		}
 		case 4:
@@ -245,12 +256,12 @@ void AEWFrontierHUD::RunInputChecks()
 			for (int I=0; I<8; ++I) Command(EKeys::MouseScrollDown);
 			TrackMapPress(Captain,false);
 			ensure(Troops && Troops->Count==7 && M.Towns()[0].Guard==15);
-			ensure(PointerAt({435,517},M)==EPointer::Drop && PointerAt({100,100},M)==EPointer::Blocked);
+			ensure(PointerAt({416,780},M)==EPointer::Drop && PointerAt({100,100},M)==EPointer::Blocked);
 			break;
 		case 5:
 			Shot(TEXT("Assign"));
 			TrackMapPress(Captain,true);
-			ensure(M.Leader().Retinue==11 && M.Towns()[0].Guard==8 && bPanorama);
+			ensure(M.Leader().Retinue==11 && M.Towns()[0].Guard==8 && InTown());
 			break;
 		case 6:
 			ensure(BeginMapPress(Captain));
@@ -264,7 +275,7 @@ void AEWFrontierHUD::RunInputChecks()
 			TrackMapPress(Captain,true);
 			ensure(M.Towns()[0].Guard==9 && !Troops);
 			Command(EKeys::Escape);
-			ensure(!InDialog() && CityOpen());
+			ensure(!InDialog() && !CityOpen() && PlayingTown==INDEX_NONE && !TownPlayer);
 			break;
 		case 8:
 			Click(60,139);
@@ -282,21 +293,21 @@ void AEWFrontierHUD::RunInputChecks()
 			ExecuteOrder(EOrder::Pick,0,{});
 			break;
 		case 10:
-			ensure(bPanorama);
+			ensure(InTown());
 			GetGameInstance()->GetSubsystem<UEWRunStateSubsystem>()->AddResource(EEWResourceType::Gold,500);
 			break;
 		case 11: case 12: case 13: case 14: case 15:
 		{
 			const int Stage=Step-10;
-			ensure(!bRoadManagement && bPanorama && M.Towns()[0].Population==Stage && M.Towns()[0].Name==TEXT("브랜포드"));
+			ensure(!bRoadManagement && InTown() && M.Towns()[0].Population==Stage && M.Towns()[0].Name==TEXT("브랜포드"));
 			ensure(BranfordArt.Num()==5 && BranfordArt[Stage-1] && BranfordArt[Stage-1]->GetName()==TEXT("T_Branford_0")+Num(Stage));
 			Shot(Num(Stage));
-			if (Stage<5) Click(1060,765);
+			if (Stage<5) Click(164,714);
 			break;
 		}
 		case 16:
-			Click(435,744);
-			ensure(!bPanorama);
+			Click(107,112);
+			ensure(!InTown() && !CityOpen() && PlayingTown==INDEX_NONE);
 			Board->Restart();
 			Deselect();
 			break;
@@ -308,10 +319,15 @@ void AEWFrontierHUD::RunInputChecks()
 			Shot(TEXT("Help"));
 			Click(975,654);
 			ensure(!bHelp);
+			ExecuteOrder(EOrder::Pick,0,{});
 			break;
 		case 19:
+			ensure(InTown() && M.Towns()[0].Guard==15);
+			Click(800,770);
+			ensure(M.Towns()[0].Guard==0 && M.Leader().Retinue==19);
+			Command(EKeys::Escape);
 			ensure(M.Towns()[0].Population==1 && !bPanel);
-			UE_LOG(LogTemp,Display,TEXT("Branford 1-5, pan vs click, selection, transfer and return verified"));
+			UE_LOG(LogTemp,Display,TEXT("Branford town scene, music, 5 stages, pan, selection, direct assignment, transfer and return verified"));
 			break;
 		}
 		++Step;
@@ -341,13 +357,13 @@ void AEWFrontierHUD::RunInputChecks()
 		}
 		else if (Step==12)
 		{
-			ensure(BeginMapPress(FVector2D(Left,Top)+FVector2D(909,517)*Scale));
+			ensure(BeginMapPress(FVector2D(Left,Top)+FVector2D(957,780)*Scale));
 			ensure(Troops && Troops->Count==15 && M.Towns()[0].Guard==15);
 			Step=11;
 		}
 		else if (Step==11)
 		{
-			TrackMapPress(FVector2D(Left,Top)+FVector2D(435,517)*Scale,true);
+			TrackMapPress(FVector2D(Left,Top)+FVector2D(416,780)*Scale,true);
 			Step=1;
 			Command(EKeys::Escape);
 			ensure(M.Leader().Retinue>=19);
@@ -466,8 +482,19 @@ void AEWFrontierHUD::RunInputChecks()
 			Click(1310,826);
 			ensure(M.Time()==Now && !A.Active() && M.Towns()[1].Friendly);
 			ensure(M.Deputy() && M.Deputy()->Id==1 && M.Deputy()->Retinue==0);
+			ExecuteOrder(EOrder::Pick,1,{});
+			Step=21;
+		}
+		else if (Step==21)
+		{
+			ensure(InTown() && Interaction->City==1 && M.Chosen()==1 && PlayingTown==1);
+			ensure(UnitHits.Num()==1 && UnitHits[0].Target.Index==1);
+			ensure(Hits.ContainsByPredicate([](const FHit& Hit){return Hit.Action==EOrder::HeroStack && Hit.Index==0;}));
+			FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("LegionMoonwell.png"),false,false);
+			Command(EKeys::Escape);
+			ensure(!InTown() && PlayingTown==INDEX_NONE);
 			OpenInteraction(0);
-			++Step;
+			Step=7;
 		}
 		else if (Step==7)
 		{
@@ -477,7 +504,7 @@ void AEWFrontierHUD::RunInputChecks()
 			FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("LegionLeonOnly.png"),false,false);
 			Command(EKeys::Two);
 			ensure(M.Leader().Id==0 && InDialog());
-			const auto Home=FVector2D(Left,Top)+FVector2D(909,517)*Scale;
+			const auto Home=FVector2D(Left,Top)+FVector2D(957,780)*Scale;
 			ensure(!BeginMapPress(Home) && !Troops);
 			Command(EKeys::Escape);
 			++Step;
@@ -492,8 +519,8 @@ void AEWFrontierHUD::RunInputChecks()
 		else if (Step==9)
 		{
 			const auto Origin=FVector2D(Left,Top);
-			const auto Garrison=Origin+FVector2D(909,517)*Scale;
-			const auto Serin=Origin+FVector2D(435,517)*Scale;
+			const auto Garrison=Origin+FVector2D(957,780)*Scale;
+			const auto Serin=Origin+FVector2D(416,780)*Scale;
 			ensure(Interaction && Interaction->Hero==1 && Interaction->City==0);
 			ensure(!Hits.ContainsByPredicate([](const FHit& Hit){return Hit.Action==EOrder::Lead ||
 				(Hit.Action==EOrder::HeroStack && Hit.Index!=1) || Hit.Action==EOrder::Visit;}));

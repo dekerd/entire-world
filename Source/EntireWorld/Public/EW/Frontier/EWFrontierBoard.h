@@ -115,6 +115,7 @@ public:
 	bool CityOpen() const { return bPanel && (Subject==ESubject::City || Subject==ESubject::EnemyCity); }
 	bool SelectionOpen() const { return bPanel && !InDialog() && !UnitOpen(); }
 	bool InDialog() const { return Interaction.IsSet(); }
+	bool InTown() const { return InDialog() && Interaction->Friendly; }
 	bool UnitOpen() const { return Inspecting.IsSet(); }
 	bool ShowingHelp() const { return bHelp; }
 	virtual void DrawHUD() override;
@@ -133,6 +134,13 @@ private:
 	};
 	UPROPERTY() TObjectPtr<UTexture2D> CitiesAtlas;
 	UPROPERTY() TArray<TObjectPtr<UTexture2D>> BranfordArt;
+	UPROPERTY() TArray<TObjectPtr<UTexture2D>> TownViews;
+	UPROPERTY() TArray<TObjectPtr<class USoundWave>> TownTracks;
+	UPROPERTY() TObjectPtr<class UAudioComponent> TownPlayer;
+	int32 PlayingTown=INDEX_NONE;
+	bool bTownMuted=false;
+	void SetTownMusic(int32 Family);
+	void TownScene(const EW::Frontier::HUD::FCityPanel& City);
 	bool bPanorama=false, bPanning=false;
 	struct FTroopDrag
 	{
@@ -151,6 +159,7 @@ private:
 	void CloseInteraction();
 	void InteractionPanel(const EW::Frontier::HUD::FHeroCity& View);
 	void InteractionCommand(FKey Key,TOptional<FVector2D> Pointer);
+	void WorldCommand(FKey Key,TOptional<FVector2D> Pointer);
 	struct FUnitHit { FBox2D Bounds; EW::Frontier::HUD::FUnitTarget Target; };
 	TArray<FUnitHit,TInlineAllocator<32>> UnitHits;
 	TOptional<EW::Frontier::HUD::FUnitTarget> Inspecting;
