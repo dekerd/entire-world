@@ -54,7 +54,7 @@
       "parent": "FR-COMMAND",
       "requirement": "도시, 영웅과 시야 안의 부대를 선택해 상태를 확인하고 대상별로 명령한다",
       "dp": "DP-FRONTIERHUD",
-      "choice": "공통 HUD가 프레임마다 화면별 읽기 자료를 준비하고, 선택과 닫기 및 입력 우선순위를 관리한다. 도시, 영웅과 부대는 동일한 하단 상세 패널에서 교체한다. 월드맵의 왼쪽 버튼 입력은 이동 거리로 드래그와 선택을 구분하며 전투와 미니맵 입력은 분리한다.",
+      "choice": "공통 HUD가 프레임마다 화면별 읽기 자료를 준비하고, 선택과 닫기 및 입력 우선순위를 관리한다. 도시, 영웅과 부대는 동일한 하단 상세 패널에서 교체한다. 월드맵의 왼쪽 버튼 입력은 이동 거리로 드래그와 선택을 구분하며 전투와 미니맵 입력은 분리한다. 커서는 클릭과 같은 대상, 가림 순서, 배치·주문 판정을 사용한다. 상호작용 창은 지도와 상세 입력을 차단한다.",
       "related": [
         "DP-FRONTIER"
       ],
@@ -71,7 +71,8 @@
         "EntireWorld/Private/Frontier/HUD/EWHUDChecks.cpp",
         "EntireWorld/Private/Frontier/HUD/EWHUDStyle.h",
         "EntireWorld/Private/Frontier/HUD/EWHUDViews.cpp",
-        "EntireWorld/Private/Frontier/HUD/EWHUDViews.h"
+        "EntireWorld/Private/Frontier/HUD/EWHUDViews.h",
+        "EntireWorld/Private/Frontier/HUD/EWHUDCursor.cpp"
       ]
     },
     {
@@ -103,15 +104,15 @@
     {
       "fr": "FR-HUD-WAVE",
       "parent": "FR-COMMAND",
-      "requirement": "침공 시각과 병력, 파악된 공격 방향을 확인한다",
+      "requirement": "적군이 출발할 때만 침공을 알린다",
       "dp": "DP-HUD-WAVE",
-      "choice": "한 번 읽은 침공 정보를 상단과 전장에 공유한다. 10초 전부터 목표 도시 위에 적군 인원과 침공 예정을 표시한다",
+      "choice": "실제로 출발한 웨이브의 부대를 읽어 중앙에 3초간 한 번 알린다. 다음 침공 시간, 인원, 경로는 미리 표시하지 않는다.",
       "related": [
         "DP-FRONTIERHUD"
       ],
       "contract": {
-        "when": "침공 정보가 갱신된다",
-        "failure": "파악하지 못한 출발지와 병종을 숨긴다",
+        "when": "침공군이 진군을 시작한다",
+        "failure": "평시 적 병력이나 빈 경로는 경보를 울리지 않는다",
         "automated": true
       },
       "screen": {
@@ -158,7 +159,7 @@
       "parent": "FR-EXPLORE",
       "requirement": "넓어진 전장을 미니맵으로 파악하고 병력에 명령하지 않고 시점을 이동한다",
       "dp": "DP-FRONTIERMAP",
-      "choice": "전체 경도와 위도를 미니맵에 고정하고, 탐험 기록과 화면의 지면 투영 범위를 겹쳐 그린다. WASD, 방향키, 휠 드래그와 미니맵은 카메라 위치만 변경한다",
+      "choice": "미니맵은 진행 중인 침공군에 한해 안개 속 위치도 표시한다. 정찰망이 있으면 해당 병력 수와 목표까지 경로를 표시한다. 미발견 지형과 도시는 그대로 가린다.",
       "related": [
         "DP-GLOBE",
         "DP-FRONTIERHUD",
@@ -188,7 +189,7 @@
       "parent": "FR-COMMAND",
       "requirement": "아군 도시를 선택하면 생산하는 병종과 역할, 병사 한 명의 능력치, 주둔 인원과 다음 모집 시간을 볼 수 있다",
       "dp": "DP-HUD-CITY",
-      "choice": "아군 도시 선택 시 하단에 도시 성장과 생산 병종 및 병력 배정을 함께 표시한다. CitySummary에 모집 주기와 남은 시간을 담고 진행률을 계산한다. 병력 정보는 실전과 같은 FCity::Profile을 쓴다. 브랜포드의 전경은 인구 단계 1~5로 선택하고 확대 표시는 HUD 내부에서만 관리한다.",
+      "choice": "병종과 모집 진행률, 주둔군, 단계별 전경과 성장을 표시한다. 도시의 데이터에 영웅이나 교환 명령을 포함하지 않는다.",
       "related": [
         "DP-FRONTIERHUD"
       ],
@@ -214,14 +215,14 @@
     {
       "fr": "FR-HUD-DEPLOYMENT",
       "parent": "FR-COMMAND",
-      "requirement": "도시에서 대상과 인원을 명확하게 선택하고 확정한 인원만 배정한다",
+      "requirement": "도로 모드에서 도시 출정 방향과 인원을 선택한다",
       "dp": "DP-HUD-DEPLOYMENT",
-      "choice": "군단 모드는 생산한 주둔군을 영웅에게 끌어 배정하고 반대 방향으로 출신 병력을 복귀시킨다. 변화할 인원과 지도력을 표시하고 드롭할 때만 명령을 전달한다. 도로 모드는 방향 및 인원별 출정 명령을 유지한다.",
+      "choice": "도시별 수동 출정과 반복 출정만 담당한다. 영웅 편성은 독립 화면에서 처리한다.",
       "related": [
         "DP-HUD-CITY"
       ],
       "contract": {
-        "when": "병력을 배정하거나 복귀시킬 영웅을 고르고 인원을 지정한다",
+        "when": "병력의 목적지와 인원을 지정한다",
         "failure": "편성 중에는 주둔 인원이 바뀌지 않는다. 병력이 부족하면 즉시 출정을 막는다"
       },
       "screen": {
@@ -232,12 +233,37 @@
       "actions": [
         "Frontier.Dispatch",
         "Frontier.Repeat",
-        "Frontier.StopRepeat",
-        "Frontier.Transfer",
-        "Frontier.Lead"
+        "Frontier.StopRepeat"
       ],
       "implementation": [
         "EntireWorld/Private/Frontier/HUD/EWDeployment.cpp#AEWFrontierHUD::OrdersPanel"
+      ]
+    },
+    {
+      "fr": "FR-HUD-INTERACTION",
+      "parent": "FR-COMMAND",
+      "requirement": "도시와 영웅 간 병력 교환, 호출과 공성 출발은 별도 창에서만 지시한다",
+      "dp": "DP-HUD-INTERACTION",
+      "choice": "HeroCity는 선택한 도시와 대상 영웅을 함께 읽는 독립 화면이다. 드롭 시 거리와 편성, 지도력, 출신 도시를 검사하고 대상 영웅에게 한 번만 반영한다.",
+      "related": [
+        "DP-FRONTIERHUD"
+      ],
+      "contract": {
+        "when": "도시를 우클릭하거나 선택 후 G를 누른다",
+        "failure": "취소 또는 잘못된 드롭은 인원과 이동 목표를 바꾸지 않는다"
+      },
+      "screen": {
+        "name": "HeroCity",
+        "model": "FHeroCity"
+      },
+      "actions": [
+        "Frontier.Lead",
+        "Frontier.Transfer",
+        "Frontier.MoveHero"
+      ],
+      "implementation": [
+        "EntireWorld/Private/Frontier/HUD/EWHeroCity.cpp#AEWFrontierHUD::InteractionPanel",
+        "EntireWorld/Private/Frontier/HUD/EWHeroCityInput.cpp"
       ]
     },
     {
@@ -297,7 +323,7 @@
       "parent": "FR-COMMAND",
       "requirement": "영웅의 전력, 탐험 성과와 직속대를 확인하고 충원한다",
       "dp": "DP-HUD-HERO",
-      "choice": "왼쪽 초상과 지도에서 영웅을 선택하면 도시와 같은 하단 위치에 지도력과 여덟 칸의 편성을 표시한다. 각 칸은 출신 병종, 등급과 생존 인원을 보여 준다.",
+      "choice": "영웅의 능력치와 편성에 필요한 데이터만 읽는다. 선택한 도시와 무관하게 하단에 여덟 부대 칸을 표시한다.",
       "related": [
         "DP-FRONTIERHUD"
       ],
@@ -592,9 +618,9 @@
     {
       "fr": "FR-FRONTIERINTEL",
       "parent": "FR-THREAT",
-      "requirement": "탐험과 정찰망 투자로 침공 경로를 미리 파악한다",
+      "requirement": "탐험과 정찰망 투자로 집결지와 출발한 침공군의 경로를 파악한다",
       "dp": "DP-FRONTIERINTEL",
-      "choice": "영웅이 접근한 집결지의 규모를 밝힌다. 기본 예고는 10초 전, 정찰망은 20초 전이며 마법 도시가 있으면 적 주력 부대의 병종도 식별한다",
+      "choice": "영웅이 접근한 집결지의 규모를 밝힌다. 정찰망은 이동 중인 침공군의 인원과 경로를 미니맵에 추가한다. 내부 경로 예측 정보는 화면에 표시하지 않는다",
       "related": [
         "DP-MARCH",
         "DP-FRONTIERSCOUT"

@@ -314,7 +314,7 @@ void AEWFrontierController::BeginPlay()
 void AEWFrontierController::SetupInputComponent()
 {
 	Super::SetupInputComponent();
-	for (auto K : {EKeys::LeftMouseButton,EKeys::RightMouseButton,EKeys::SpaceBar,EKeys::Q,EKeys::W,EKeys::B,EKeys::E,EKeys::R,
+	for (auto K : {EKeys::LeftMouseButton,EKeys::RightMouseButton,EKeys::SpaceBar,EKeys::Escape,EKeys::G,EKeys::Q,EKeys::W,EKeys::B,EKeys::E,EKeys::R,
 		EKeys::MouseScrollUp,EKeys::MouseScrollDown,EKeys::One,EKeys::Two,EKeys::Three,EKeys::Four,EKeys::H,EKeys::Enter,EKeys::Tab})
 		InputComponent->BindKey(K,IE_Pressed,this,&AEWFrontierController::Command);
 	InputComponent->BindKey(EKeys::LeftMouseButton,IE_Released,this,&AEWFrontierController::ReleasePrimary);
@@ -361,7 +361,7 @@ void AEWFrontierController::PlayerTick(float DeltaSeconds)
 	const auto& Hero = M.Leader();
 	FVector2D Center(Board->Meridian,Board->CenterY);
 	constexpr float Span = 10600.f;
-	const bool Free = !Hud || !Hud->ShowingHelp();
+	const bool Free = !Hud || (!Hud->ShowingHelp() && !Hud->InDialog());
 	if (Generation!=Board->Generation || (Free && WasInputKeyJustPressed(EKeys::Home)))
 	{
 		Generation = Board->Generation;
@@ -393,7 +393,7 @@ void AEWFrontierController::PlayerTick(float DeltaSeconds)
 	FVector2D LeftPan=FVector2D::ZeroVector;
 	if (Hud)
 	{
-		if (!Free) Hud->CancelMapPress();
+		if (Hud->ShowingHelp()) Hud->CancelMapPress();
 		else if (IsInputKeyDown(EKeys::LeftMouseButton) && GetMousePosition(X,Y))
 			Hud->TrackMapPress({X,Y},false);
 		LeftPan=Hud->ConsumePan();

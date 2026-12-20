@@ -76,7 +76,11 @@ struct FEncounter
 	bool Active() const { return Stage!=EStage::World; }
 	bool Commanding(bool Ally=true) const;
 	int32 Survivors(bool Ally) const;
+	int32 FighterAt(FVector2D At) const;
+	bool Placement(int32 Unit,FVector2D To,int32& SwapWith) const;
 	bool Arrange(int32 Unit,FVector2D To);
+	bool Ready(int32 Index) const;
+	bool CanCast(int32 Index,FVector2D Point) const;
 	bool Begin();
 	bool Spell(int32 Index,FVector2D Point);
 	bool Tick(float Seconds);

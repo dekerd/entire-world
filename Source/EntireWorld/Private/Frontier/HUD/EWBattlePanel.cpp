@@ -64,7 +64,8 @@ void AEWFrontierHUD::BattlePanel(const FBattlePanel& View)
 		const float FrontY=Battlefield.Y+A.Front;
 		Rect(Battlefield.X,FrontY,A.Width,A.Height-A.Front,Ink(0x1ca98b,.17f));
 		Line(Battlefield.X,FrontY,Battlefield.X+A.Width,FrontY,Ally,2);
-		if (A.Units.IsValidIndex(SelectedFighter) && A.Valid(Cursor) && Cursor.Y>=A.Front)
+		int32 SwapWith;
+		if (A.Placement(SelectedFighter,Cursor,SwapWith))
 		{
 			const auto Start=Battlefield+A.Units[SelectedFighter].At, End=Battlefield+A.Bound(Cursor);
 			Line(Start.X,Start.Y,End.X,End.Y,Gold,2);
@@ -76,7 +77,7 @@ void AEWFrontierHUD::BattlePanel(const FBattlePanel& View)
 		Ring(Battlefield+A.Meteor,A.Area[3],Enemy,3);
 		Ring(Battlefield+A.Meteor,A.Area[3]*A.MeteorTime/1.2,Gold,2);
 	}
-	if (Live && Aim>=0 && A.Commanding() && A.Valid(Cursor))
+	if (Live && A.CanCast(Aim,Cursor))
 	{
 		const auto Tint=Aim==0 || Aim==3 ? Enemy : Ally;
 		const double Radius=A.Area[Aim];
@@ -164,7 +165,7 @@ void AEWFrontierHUD::BattlePanel(const FBattlePanel& View)
 		for (int I=0; I<4; ++I)
 		{
 			const float X=310+I*246;
-			const bool Ready=A.Commanding() && View.Mana>=A.Cost[I] && A.Cooldown[I]<=0;
+			const bool Ready=A.Ready(I);
 			const bool Hover=Ready && Hit(X,766,235,113,EOrder::Aim,I,{});
 			if (Aim==I || Hover)
 			{

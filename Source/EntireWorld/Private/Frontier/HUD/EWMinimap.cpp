@@ -109,6 +109,7 @@ void AEWFrontierHUD::Minimap(const FMinimap& Mini)
 	}
 	for (const auto& March : M.Marches)
 	{
+		if (!March.Group->Friendly && March.Group->WaveNumber>0) continue;
 		const auto P=Pixel(March.At);
 		Disc(P.X,P.Y,4,Dark);
 		Disc(P.X,P.Y,2.8f,March.Group->Friendly ? Ally : Enemy);
@@ -121,4 +122,38 @@ void AEWFrontierHUD::Minimap(const FMinimap& Mini)
 	const auto Leader=Pixel(M.Hero.At);
 	Disc(Leader.X,Leader.Y,5,Dark);
 	Gem(Leader.X,Leader.Y,5,Gold);
+	const auto Danger=Ink(0xff4939);
+	const float Pulse=10+3*FMath::Sin(GetWorld()->GetTimeSeconds()*6);
+	for (const auto& Raid : Mini.Wave.Active)
+	{
+		const auto P=Pixel(Raid.At);
+		const auto Dir=FGlobe::Heading(Raid.At,Raid.Target);
+		if (Mini.Wave.Watch)
+		{
+			auto Prev=Raid.At;
+			for (int I=1; I<=FGlobe::Segments; ++I)
+			{
+				const auto Next=FGlobe::Near(FGlobe::Along(Raid.At,Raid.Target,double(I)/FGlobe::Segments),Prev.X);
+				Segment(Prev,Next,Danger,2);
+				Prev=Next;
+			}
+		}
+		Disc(P.X,P.Y,Pulse,Ink(0xff3228,.28f));
+		Disc(P.X,P.Y,7,Dark);
+		Disc(P.X,P.Y,5,Danger);
+		const auto Tip=P+Dir*10;
+		for (int S : {-1,1})
+		{
+			const auto Tail=P+Dir*2+FVector2D(-Dir.Y,Dir.X)*(S*5);
+			Line(Tail.X,Tail.Y,Tip.X,Tip.Y,Dark,5);
+			Line(Tail.X,Tail.Y,Tip.X,Tip.Y,Paper,2);
+		}
+		if (Mini.Wave.Watch)
+		{
+			const float CX=FMath::Clamp(float(P.X),X+17,X+W-17);
+			const float CY=P.Y<Y+26 ? P.Y+18 : P.Y-18;
+			Plate(CX-17,CY-9,34,18,Well,Danger,3);
+			Label(CX,CY,Num(Raid.Troops),14,Paper,1);
+		}
+	}
 }

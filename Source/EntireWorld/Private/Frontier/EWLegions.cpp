@@ -59,20 +59,36 @@ bool FEncounter::Commanding(bool Ally) const
 	return Units.ContainsByPredicate([&](const FFighter& U){return U.Ally==Ally && U.Hero && U.HP>0;});
 }
 
+int32 FEncounter::FighterAt(FVector2D At) const
+{
+	return Units.IndexOfByPredicate([&](const FFighter& U){
+		return U.Ally && !U.Tower && (U.At-At).Size()<=Radius;
+	});
+}
+
+bool FEncounter::Placement(int32 Unit,FVector2D To,int32& SwapWith) const
+{
+	SwapWith=INDEX_NONE;
+	if (Stage!=EStage::Formation || !Units.IsValidIndex(Unit) || !Valid(To) || To.Y<Front) return false;
+	if (!Units[Unit].Ally || Units[Unit].Tower) return false;
+	To=Bound(To);
+	for (int I=0; I<Units.Num(); ++I)
+	{
+		const auto& V=Units[I];
+		if (I==Unit || (V.At-To).Size()>=2*Radius) continue;
+		if (V.Tower || (V.At-To).Size()>Radius) return false;
+		SwapWith=I;
+		break;
+	}
+	return true;
+}
+
 bool FEncounter::Arrange(int32 Unit,FVector2D To)
 {
-	if (Stage!=EStage::Formation || !Units.IsValidIndex(Unit) || !Valid(To) || To.Y<Front) return false;
-	auto& U=Units[Unit];
-	if (!U.Ally || U.Tower) return false;
-	To=Bound(To);
-	for (auto& V : Units)
-	{
-		if (&V==&U || (V.At-To).Size()>=2*Radius) continue;
-		if (V.Tower || (V.At-To).Size()>Radius) return false;
-		Swap(V.At,U.At);
-		return true;
-	}
-	U.At=To;
+	int32 Other;
+	if (!Placement(Unit,To,Other)) return false;
+	if (Other>=0) Swap(Units[Other].At,Units[Unit].At);
+	else Units[Unit].At=Bound(To);
 	return true;
 }
 
@@ -99,11 +115,23 @@ void FEncounter::Blast(FVector2D Point,int32 Damage,double Range)
 		if (U.HP && !U.Ally && (Point-U.At).Size()<=Range) Hurt(U,Damage,Point);
 }
 
+bool FEncounter::Ready(int32 Index) const
+{
+	return Stage==EStage::Live && Index>=0 && Index<4 && Commanding() && Cooldown[Index]<=0 && Mana>=Cost[Index];
+}
+
+bool FEncounter::CanCast(int32 Index,FVector2D Point) const
+{
+	if (!Ready(Index) || !Valid(Point)) return false;
+	return Index==0 || Index==3 || Units.ContainsByPredicate([&](const FFighter& U){
+		return U.Ally && U.HP && (Point-U.At).Size()<=Area[Index];
+	});
+}
+
 // EW: DP-LEGIONCLOCK
 bool FEncounter::Spell(int32 Index,FVector2D Point)
 {
-	if (Stage!=EStage::Live || !Valid(Point) || Index<0 || Index>=4 || !Commanding() ||
-		Cooldown[Index]>0 || Mana<Cost[Index]) return false;
+	if (!CanCast(Index,Point)) return false;
 	if (Index==0) Blast(Point,32,Area[Index]);
 	else if (Index==3) { Meteor=Point; MeteorTime=1.2f; }
 	else

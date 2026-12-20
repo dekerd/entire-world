@@ -71,20 +71,10 @@ void AEWFrontierHUD::CityPanel(float X,float W,const FCityPanel& View)
 	CityFrame(View.Id,View.Town);
 	if (View.Legion)
 	{
-		const auto& C=View.Town;
-		const auto Unit=C.Recruits();
-		Label(904,652,TEXT("도시 주둔군"),18,Gold);
-		for (int I=0; I<FMatch::MaxPop; ++I) Gem(1080+I*18,652,5,I<C.Population ? Gold : Rule);
-		Box(904,677,266,163,Well,Border);
-		Portrait(CityArt+View.Id,946,718,32,Gold);
-		Label(987,703,C.Unit,21,Paper);
-		Label(988,731,C.Role,16,Ally);
-		Label(1122,740,FString::Printf(TEXT("%.2f초/타"),Unit.Interval),14,Muted,1);
-		Line(918,752,1155,752,Rule);
-		Label(919,772,TEXT("공격 ")+Num(Unit.Attack)+TEXT("    체력 ")+Num(Unit.Health)+TEXT("    사거리 ")+Num(Unit.Range),16,Paper);
-		Label(918,804,FString::Printf(TEXT("모집  1명 / %.1f초"),View.Period),15,Muted);
-		Label(1115,804,FString::Printf(TEXT("다음 %.1f초"),View.Remaining),15,Ally,1);
-		Meter(918,821,237,5,1.f-View.Remaining/View.Period,Ally);
+		RecruitPanel(View.Id,View.Town);
+		Label(1241,727,FString::Printf(TEXT("모집    1명 / %.1f초"),View.Period),16,Muted);
+		Label(1493,727,FString::Printf(TEXT("다음 %.1f초"),View.Remaining),16,Ally,1);
+		Meter(1241,745,302,5,1.f-View.Remaining/View.Period,Ally);
 		return;
 	}
 	Button(X,653,140,40,TEXT("병력 출정"),EOrder::Manage,0,{},!bRoadManagement);

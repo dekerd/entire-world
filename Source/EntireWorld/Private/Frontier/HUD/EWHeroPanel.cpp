@@ -62,7 +62,6 @@ void AEWFrontierHUD::HeroPanel(float X,float W,const FHeroPanel& View)
 			Label(L+66,Y+47,TEXT("T")+Num(G.Tier),15,Gold);
 			Label(L+173,Y+47,Num(G.Count)+TEXT("명"),17,Ally,1);
 		}
-		Button(X+W-245,831,245,40,View.ReturnName+TEXT("    병력 관리"),EOrder::Pick,View.ReturnCity,{});
 		return;
 	}
 	Section(X,378,654,TEXT("직속 부대"));
@@ -79,5 +78,4 @@ void AEWFrontierHUD::HeroPanel(float X,float W,const FHeroPanel& View)
 	Stat(X,W,763,14,TEXT("토벌 완료"),Num(View.Cleared)+TEXT("곳"));
 	if (H.Recovery>0 || H.Fighting>=0)
 		Label(X+W/2,798,FString::Printf(TEXT("%.1f초"),H.Recovery>0 ? H.Recovery : H.BattleTime),17,Red,1);
-	Button(X,816,W,47,View.ReturnName+TEXT("  도시 정보"),EOrder::Pick,View.ReturnCity,{});
 }

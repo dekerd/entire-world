@@ -99,7 +99,6 @@ void FInvasionState::Invade(FMatch& Game)
 		// Complete the current wave within 16 seconds even on a single long-running front.
 		Line->Interval = FMath::Min(I==0 ? .75f : 1.25f,16.f/Raid.Troops);
 	}
-	Game.Tell(FString::Printf(TEXT("제%d파  ·  %d개 전선  ·  총 %d명"),Game.Wave(),Raids.Num(),Game.Incoming()));
 	Game.Run->AdvanceWaveIndex();
 	PlanWave(Game);
 }

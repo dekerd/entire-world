@@ -165,9 +165,12 @@ pub fn campaign() -> Blueprint {
             CityPanel {
                 Garrison => ReadGarrison;
             }
-            Deployment {
+            HeroCity {
                 Recipient => Lead;
                 Enlistment => Transfer;
+                Visit => MoveHero;
+            }
+            Deployment {
                 Route => Dispatch;
                 AutoRoute => Repeat;
                 CancelRoute => StopRepeat;

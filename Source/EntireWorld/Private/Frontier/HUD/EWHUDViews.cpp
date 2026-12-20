@@ -31,13 +31,12 @@ FResourceBar ReadResources(const FSession& Session)
 FWaveForecast ReadForecast(const FSession& Session)
 {
 	const auto Report = Session.Forecast();
-	const auto& Cities = Session.View().Towns();
-	FWaveForecast View{Report.wave,FMath::CeilToInt(Report.remaining.value()),Report.total,Report.disrupted,
-		Report.target,Report.troops,Report.watch,TEXT("침공 경로 미확인"),TEXT("적군")};
-	if (Report.target>=0)
+	const auto& M=Session.View();
+	FWaveForecast View{Report.wave,Report.watch};
+	for (const auto& G : M.Marches())
 	{
-		View.Direction = (Report.origin>=0 ? Cities[Report.origin].Name : FString(TEXT("?"))) + TEXT(" → ")+Cities[Report.target].Name;
-		if (Report.kind!=int32(ERaidKind::Unknown)) View.Unit=FMatch::UnitName(ERaidKind(Report.kind));
+		if (G.Friendly || G.WaveNumber<=0 || G.Troops<=0 || !M.Towns()[G.To].Friendly) continue;
+		View.Active.Add({M.Location(G),M.Towns()[G.To].At,G.Troops});
 	}
 	return View;
 }
@@ -98,7 +97,7 @@ FHeroPanel ReadHero(const FMatch& M)
 	const auto& H=M.Leader();
 	const int Count=FMath::Min(3,M.MaxRetinue-H.Retinue);
 	const int Cost=M.Price(EOrder::Train);
-	FHeroPanel View{H,M.Chosen(),0,0,M.MaxRetinue,Count,Cost,Count>0 && !H.Busy() && M.Stock()>=Cost,M.Towns()[M.Chosen()].Name};
+	FHeroPanel View{H,0,0,M.MaxRetinue,Count,Cost,Count>0 && !H.Busy() && M.Stock()>=Cost};
 	if (M.Legions())
 	{
 		View.Other=M.Deputy();
@@ -139,29 +138,32 @@ const FDeployment::FDirection* FDeployment::Find(int City) const
 	return Routes.FindByPredicate([City](const FDirection& D){ return D.Id==City; });
 }
 
+FHeroCity ReadInteraction(const FMatch& M,int From)
+{
+	const auto& Home=M.Towns()[From];
+	FHeroCity View{Home,From};
+	View.Weight=FCompany{From,1,{},Home.Population}.Weight();
+	for (const FHero* H : {&M.Leader(),M.Deputy()})
+	{
+		if (!H) continue;
+		FHeroCity::FRecipient R{H,!H->Busy() && FGlobe::Distance(H->At,Home.At)<=960};
+		for (const auto& G : H->Formation.Groups)
+		{
+			if (G.Origin==From) R.Available+=G.Count;
+			R.Space|=!G.Count || (G.Origin==From && G.Tier==Home.Population && G.School==Home.School);
+		}
+		if (R.Space && R.Nearby)
+			R.Limit=FMath::Min(Home.Guard,(H->Capacity()-H->Formation.Total(true))/View.Weight);
+		View.Recipients.Add(R);
+	}
+	return View;
+}
+
 FDeployment ReadDeployment(const FMatch& M)
 {
 	const int From=M.Chosen();
 	const auto& Home=M.Towns()[From];
 	FDeployment View{{},Home.Repeat,From,Home.Guard};
-	if (M.Legions())
-	{
-		View.Weight=FCompany{From,1,{},Home.Population}.Weight();
-		for (const FHero* H : {&M.Leader(),M.Deputy()})
-		{
-			if (!H) continue;
-			FDeployment::FRecipient R{H,!H->Busy() && FGlobe::Distance(H->At,Home.At)<=960};
-			for (const auto& G : H->Formation.Groups)
-			{
-				if (G.Origin==From) R.Available+=G.Count;
-				R.Space|=!G.Count || (G.Origin==From && G.Tier==Home.Population && G.School==Home.School);
-			}
-			if (R.Space && R.Nearby)
-				R.Limit=FMath::Min(Home.Guard,(H->Capacity()-H->Formation.Total(true))/View.Weight);
-			View.Recipients.Add(R);
-		}
-		return View;
-	}
 	for (int I=0; I<M.Towns().Num(); ++I)
 	{
 		if (!M.CanRoute(From,I)) continue;
@@ -185,7 +187,7 @@ FManagement ReadManagement(const FMatch& M)
 
 FEnemyCityPanel ReadEnemy(const FMatch& M,int City)
 {
-	FEnemyCityPanel View{M.CounterDamage(City),M.Assembly(City),M.CaptureGold,M.Legions() ? &M.Leader() : nullptr,{}};
+	FEnemyCityPanel View{M.CounterDamage(City),M.Assembly(City),M.CaptureGold,M.Legions(),{}};
 	for (int I=0; I<M.Towns().Num(); ++I)
 	{
 		const auto& Home=M.Towns()[I];

@@ -9,28 +9,31 @@ using EW::Frontier::HUD::FWaveForecast;
 void AEWFrontierHUD::Forecast(const FWaveForecast& Wave)
 {
 	using namespace EW::Frontier::HUD;
-	const int T=Wave.Remaining;
-	const bool Alert=T<=10;
-	const auto Tint=Alert ? Enemy : Gold;
-	const FString Time=Alert ? Num(T)+TEXT("초 후") : Num(T-5)+TEXT("~")+Num(T+5)+TEXT("초 후");
-	const FBox2D Header({558,0},{1042,82});
-	Chrome.Add(Header);
-	Fade(558,0,484,81,Ink(0x101729),Alert ? Ink(0x512631) : Ink(0x22324b));
-	for (int I : {-1,1})
+	const double Now=GetWorld()->GetTimeSeconds();
+	if (AlertGeneration!=Board->Generation || Wave.Number<LastWave)
 	{
-		const float X=800+I*242;
-		Line(X,0,X,81,Border);
-		Line(X,81,800+I*5,81,Tint);
-		Gem(X,67,5,Tint);
+		AlertGeneration=Board->Generation;
+		LastWave=0;
+		AlertUntil=0;
 	}
-	Gem(800,81,5,Tint);
-	Portrait(2,610,40,29,Alert ? Enemy : Border);
-	Label(661,25,TEXT("제")+Num(Wave.Number)+TEXT("파    ·    적군 ")+Num(Wave.Total)+TEXT("명 침공"),20,Paper);
-	Label(965,25,Time,21,Tint,1);
-	FString Intel=Wave.Target>=0 ? Wave.Unit+TEXT(" ")+Num(Wave.Troops)+TEXT("명") :
-		Wave.Disrupted ? TEXT("와해 −")+Num(Wave.Disrupted)+TEXT("명") :
-		Wave.Watch ? TEXT("정찰망 가동") : TEXT("");
-	Label(661,55,Wave.Direction,16,Alert ? Enemy : Muted);
-	Label(958,55,Intel,16,Gold,1);
-	if (Header.IsInsideOrOn(Mouse)) Hint=Wave.Watch ? TEXT("정찰망 가동 중  ·  경로 20초 전 공개") : TEXT("침공 경로는 10초 전에 공개됩니다");
+	if (Wave.Active.IsEmpty()) { AlertUntil=0; return; }
+	if (Wave.Number>LastWave)
+	{
+		LastWave=Wave.Number;
+		AlertUntil=Now+3.;
+	}
+	if (Now>=AlertUntil) return;
+	const float Y=InDialog() ? 169 : 386;
+	const auto Crimson=Ink(0xe45949);
+	const auto Backdrop=Ink(0x310f1c,.95f);
+	Fade(515,Y-38,100,76,Mist,Backdrop,true);
+	Rect(615,Y-38,370,76,Backdrop);
+	Fade(985,Y-38,100,76,Backdrop,Mist,true);
+	for (int S : {-1,1})
+	{
+		Line(590,Y+S*37,1010,Y+S*37,Crimson,2);
+		Gem(800,Y+S*37,5,Gold);
+	}
+	Portrait(2,645,Y,28,Crimson);
+	Label(840,Y,TEXT("적군이 침공중입니다"),27,Paper,1);
 }

@@ -14,6 +14,46 @@ using namespace EW::Frontier;
 void AEWFrontierHUD::RunInputChecks()
 {
 	using namespace EW::Frontier::HUD;
+	if (FParse::Param(FCommandLine::Get(),TEXT("EWAlertOrders")))
+	{
+		const auto& M=Board->Session.View();
+		static int Stage=0;
+		if (!Stage && GetWorld()->GetTimeSeconds()>1)
+		{
+			ensure(!LastWave && ReadForecast(Board->Session).Active.IsEmpty());
+			Board->Session.Submit(EOrder::Pace,1);
+			Board->Session.Advance(M.UntilWave()-.25f);
+			++Stage;
+		}
+		else if (Stage==1 && M.Wave()==1)
+		{
+			ensure(!LastWave && !AlertUntil && ReadForecast(Board->Session).Active.IsEmpty());
+			FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("BeforeInvasion.png"),false,false);
+			++Stage;
+		}
+		else if (Stage==2 && M.Wave()==2)
+		{
+			const auto Wave=ReadForecast(Board->Session);
+			ensure(!Wave.Active.IsEmpty() && LastWave==M.Wave() && AlertUntil>GetWorld()->GetTimeSeconds());
+			FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("Invasion.png"),false,false);
+			Board->Session.Submit(EOrder::Watch);
+			++Stage;
+		}
+		else if (Stage==3 && GetWorld()->GetTimeSeconds()>AlertUntil)
+		{
+			ensure(LastWave==M.Wave() && M.HasWatch() && !ReadForecast(Board->Session).Active.IsEmpty());
+			FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("InvasionWatch.png"),false,false);
+			Board->Restart();
+			++Stage;
+		}
+		else if (Stage==4)
+		{
+			ensure(!LastWave && !AlertUntil);
+			UE_LOG(LogTemp,Display,TEXT("Active wave only, timed alert, minimap tracking and restart verified"));
+			++Stage;
+		}
+		return;
+	}
 	if (FParse::Param(FCommandLine::Get(),TEXT("EWCapitalOrders")))
 	{
 		if (GetWorld()->GetTimeSeconds()<5.f) return;
@@ -53,14 +93,16 @@ void AEWFrontierHUD::RunInputChecks()
 		auto Click=[&](float X,float Y){ Command(EKeys::LeftMouseButton,FVector2D(X,Y)); };
 		auto Shot=[&](FString Name){ FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/(TEXT("Branford")+Name+TEXT(".png")),false,false); };
 		const auto Center=FVector2D(Left,Top)+Screen(M.Towns()[0].At)*Scale;
-		const auto Guard=FVector2D(Left,Top)+FVector2D(946,718)*Scale;
-		const auto Captain=FVector2D(Left,Top)+FVector2D(1301,758)*Scale;
-		if (GetWorld()->GetTimeSeconds()<1.f || Step>=18) return;
+		const auto Guard=FVector2D(Left,Top)+FVector2D(462,451)*Scale;
+		const auto Captain=FVector2D(Left,Top)+FVector2D(900,474)*Scale;
+		if (GetWorld()->GetTimeSeconds()<1.f || Step>=20) return;
 		switch (Step)
 		{
 		case 0:
 			Shot(TEXT("World"));
 			ensure(ArtAtlas && ArtAtlas->GetResource());
+			ensure(PointerAt(Screen(M.Towns()[0].At),M)==EPointer::City);
+			ensure(PointerAt({60,139},M)==EPointer::Hero && PlayerOwner->CurrentMouseCursor==EMouseCursor::Custom);
 			StartX=Board->Meridian;
 			ensure(!BeginMapPress(FVector2D(Left,Top)+MiniCenter*Scale));
 			ensure(BeginMapPress(Center));
@@ -78,71 +120,94 @@ void AEWFrontierHUD::RunInputChecks()
 			auto Has=[&](EOrder Action){return Hits.ContainsByPredicate([Action](const FHit& H){return H.Action==Action;});};
 			ensure(bPanorama && !M.Deputy() && M.Leader().Id==0);
 			ensure(!Has(EOrder::Manage) && Has(EOrder::Grow) && Has(EOrder::Wall) && Has(EOrder::Watch) &&
-				Has(EOrder::School) && Has(EOrder::Transfer) && Has(EOrder::Recipient));
+				Has(EOrder::School) && !Has(EOrder::Transfer) && !Has(EOrder::Recipient) && Has(EOrder::Interact));
 			Shot(TEXT("City"));
-			ensure(BeginMapPress(Guard));
-			TrackMapPress(Center,true);
-			ensure(!Troops && M.Towns()[0].Guard==15 && M.Leader().Retinue==4 && bPanorama);
+			Click(800,34);
+			ensure(InDialog());
 			break;
 		}
 		case 3:
+		{
+			ensure(PointerAt({462,451},M)==EPointer::Grab);
+			ensure(!Hits.ContainsByPredicate([](const FHit& H){return H.Action==EOrder::Grow || H.Action==EOrder::Pick;}));
+			Shot(TEXT("Exchange"));
+			Command(EKeys::Q);
+			ensure(M.Towns()[0].Population==1);
+			ensure(BeginMapPress(Guard));
+			TrackMapPress(FVector2D(Left,Top)+FVector2D(760,462)*Scale,true);
+			ensure(!Troops && M.Towns()[0].Guard==15 && M.Leader().Retinue==4 && bPanorama);
+			break;
+		}
+		case 4:
 			ensure(BeginMapPress(Guard));
 			for (int I=0; I<8; ++I) Command(EKeys::MouseScrollDown);
 			TrackMapPress(Captain,false);
 			ensure(Troops && Troops->Count==7 && M.Towns()[0].Guard==15);
+			ensure(PointerAt({900,474},M)==EPointer::Drop && PointerAt({100,100},M)==EPointer::Blocked);
 			break;
-		case 4:
+		case 5:
 			Shot(TEXT("Assign"));
 			TrackMapPress(Captain,true);
 			ensure(M.Leader().Retinue==11 && M.Towns()[0].Guard==8 && bPanorama);
 			break;
-		case 5:
+		case 6:
 			ensure(BeginMapPress(Captain));
 			for (int I=0; I<10; ++I) Command(EKeys::MouseScrollDown);
 			TrackMapPress(Guard,true);
 			ensure(M.Leader().Retinue==10 && M.Towns()[0].Guard==9);
 			break;
-		case 6:
+		case 7:
 			ensure(BeginMapPress(Guard));
 			Command(EKeys::RightMouseButton);
 			TrackMapPress(Captain,true);
 			ensure(M.Towns()[0].Guard==9 && !Troops);
+			Command(EKeys::Escape);
+			ensure(!InDialog() && CityOpen());
+			break;
+		case 8:
 			Click(60,139);
 			ensure(SelectionOpen() && Subject==ESubject::Hero && M.Leader().Id==0);
 			break;
-		case 7:
+		case 9:
+			ensure(Subject==ESubject::Hero && PointerAt(Screen(M.Towns()[0].At),M)==EPointer::City);
+			for (int I=MapHitCount; I<Hits.Num(); ++I)
+			{
+				const auto Action=Hits[I].Action;
+				ensure(Action!=EOrder::Pick && Action!=EOrder::Interact && Action!=EOrder::Visit &&
+					Action!=EOrder::Transfer && Action!=EOrder::Recipient);
+			}
 			Shot(TEXT("Hero"));
 			ExecuteOrder(EOrder::Pick,0,{});
 			break;
-		case 8:
+		case 10:
 			ensure(bPanorama);
 			GetGameInstance()->GetSubsystem<UEWRunStateSubsystem>()->AddResource(EEWResourceType::Gold,500);
 			break;
-		case 9: case 10: case 11: case 12: case 13:
+		case 11: case 12: case 13: case 14: case 15:
 		{
-			const int Stage=Step-8;
+			const int Stage=Step-10;
 			ensure(!bRoadManagement && bPanorama && M.Towns()[0].Population==Stage && M.Towns()[0].Name==TEXT("브랜포드"));
 			ensure(BranfordArt.Num()==5 && BranfordArt[Stage-1] && BranfordArt[Stage-1]->GetName()==TEXT("T_Branford_0")+Num(Stage));
 			Shot(Num(Stage));
-			if (Stage<5) Click(765,690);
+			if (Stage<5) Click(1060,704);
 			break;
 		}
-		case 14:
+		case 16:
 			Click(435,744);
 			ensure(!bPanorama);
 			Board->Restart();
 			Deselect();
 			break;
-		case 15:
+		case 17:
 			Click(1564,34);
 			ensure(bHelp);
 			break;
-		case 16:
+		case 18:
 			Shot(TEXT("Help"));
 			Click(975,654);
 			ensure(!bHelp);
 			break;
-		case 17:
+		case 19:
 			ensure(M.Towns()[0].Population==1 && !bPanel);
 			UE_LOG(LogTemp,Display,TEXT("Branford 1-5, pan vs click, selection, transfer and return verified"));
 			break;
@@ -168,14 +233,21 @@ void AEWFrontierHUD::RunInputChecks()
 		else if (Step==1)
 		{
 			FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("LegionCity.png"),false,false);
-			ensure(BeginMapPress(FVector2D(Left,Top)+FVector2D(946,718)*Scale));
+			Command(EKeys::G);
+			ensure(InDialog());
+			Step=12;
+		}
+		else if (Step==12)
+		{
+			ensure(BeginMapPress(FVector2D(Left,Top)+FVector2D(462,451)*Scale));
 			ensure(Troops && Troops->Count==15 && M.Towns()[0].Guard==15);
 			Step=11;
 		}
 		else if (Step==11)
 		{
-			TrackMapPress(FVector2D(Left,Top)+FVector2D(1301,758)*Scale,true);
+			TrackMapPress(FVector2D(Left,Top)+FVector2D(900,474)*Scale,true);
 			Step=1;
+			Command(EKeys::Escape);
 			ensure(M.Leader().Retinue>=19);
 			ExecuteOrder(EOrder::Regroup,0,{});
 			ExecuteOrder(EOrder::Regroup,0,{});
@@ -190,15 +262,28 @@ void AEWFrontierHUD::RunInputChecks()
 			else
 			{
 				FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("LegionEnemy.png"),false,false);
-				Step=10;
+				ensure(!Hits.ContainsByPredicate([](const FHit& H){return H.Action==EOrder::Visit || H.Action==EOrder::Recipient;}));
+				Command(EKeys::RightMouseButton,Screen(M.Towns()[1].At));
+				ensure(InDialog() && InteractionCity==1);
+				Step=13;
 			}
+		}
+		else if (Step==13 && !A.Active())
+		{
+			ensure(PointerAt({1050,506},M)==EPointer::Attack);
+			FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("LegionSiege.png"),false,false);
+			Click(1050,506);
+			ensure(!InDialog() && M.Leader().Goal.Equals(M.Towns()[1].At,1));
+			Step=10;
 		}
 		else if ((Step==2 || Step==10) && A.Stage==EStage::Formation)
 		{
 			Step=2;
 			Now=M.Time();
 			FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("LegionFormation.png"),false,false);
+			ensure(PointerAt({800,610},M)==EPointer::Grab);
 			Click(800,610);
+			ensure(PointerAt({800,180},M)==EPointer::Blocked && PointerAt({488,489},M)==EPointer::Move);
 			Click(488,489);
 			Click(800,834);
 			ensure(M.Leader().Formation.Commander.Equals({148,389},.001) && A.Stage==EStage::Live);
@@ -206,7 +291,9 @@ void AEWFrontierHUD::RunInputChecks()
 		}
 		else if (Step==3 && A.Stage==EStage::Live)
 		{
+			ensure(PointerAt({800,302},M)==EPointer::Attack);
 			Click(370,820);
+			ensure(PointerAt({800,302},M)==EPointer::AimSpell);
 			ensure(Aim==0);
 			++Step;
 		}
@@ -235,7 +322,7 @@ void AEWFrontierHUD::RunInputChecks()
 			Click(1310,826);
 			ensure(M.Time()==Now && !A.Active() && M.Towns()[1].Friendly);
 			ensure(M.Deputy() && M.Deputy()->Id==1 && M.Deputy()->Retinue==0);
-			ExecuteOrder(EOrder::Pick,0,{});
+			OpenInteraction(0);
 			++Step;
 		}
 		else if (Step==7)
@@ -243,15 +330,15 @@ void AEWFrontierHUD::RunInputChecks()
 			// The first siege may finish before the 4.5 s recruitment cycle does.
 			if (!M.Towns()[0].Guard)
 			{
-				ensure(BeginMapPress(FVector2D(Left,Top)+FVector2D(946,718)*Scale));
+				ensure(BeginMapPress(FVector2D(Left,Top)+FVector2D(462,451)*Scale));
 				ensure(!Troops);
 				return;
 			}
 			FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("LegionPair.png"),false,false);
 			const auto Origin=FVector2D(Left,Top);
-			const auto Garrison=Origin+FVector2D(547,851)*Scale;
-			const auto Serin=Origin+FVector2D(1340,801)*Scale;
-			const auto Leon=Origin+FVector2D(1280,711)*Scale;
+			const auto Garrison=Origin+FVector2D(462,451)*Scale;
+			const auto Serin=Origin+FVector2D(980,530)*Scale;
+			const auto Leon=Origin+FVector2D(900,420)*Scale;
 			const int Before=M.Towns()[0].Guard;
 			ensure(BeginMapPress(Garrison));
 			TrackMapPress(Leon,true);

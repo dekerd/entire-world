@@ -15,6 +15,7 @@ namespace EW::Frontier::HUD
 	struct FMinimap;
 	struct FCityPanel;
 	struct FDeployment;
+	struct FHeroCity;
 	struct FManagement;
 	struct FEnemyCityPanel;
 	struct FHeroPanel;
@@ -104,9 +105,11 @@ public:
 	static constexpr float CityTop = 622.f;
 	static constexpr float CityLeft = 310.f;
 	bool CityOpen() const { return bPanel && (Subject==ESubject::City || Subject==ESubject::EnemyCity); }
-	bool SelectionOpen() const { return bPanel; }
+	bool SelectionOpen() const { return bPanel && !InDialog(); }
+	bool InDialog() const { return InteractionCity!=INDEX_NONE; }
 	bool ShowingHelp() const { return bHelp; }
 	virtual void DrawHUD() override;
+	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 	bool BeginMapPress(FVector2D Pixel);
 	void TrackMapPress(FVector2D Pixel,bool Released);
 	FVector2D ConsumePan() { return std::exchange(PanPixels,FVector2D::ZeroVector); }
@@ -128,8 +131,23 @@ private:
 	};
 	TOptional<FTroopDrag> Troops;
 	int32 TroopSlot(FVector2D P) const;
-	int32 DropCount(const EW::Frontier::HUD::FDeployment& View,int32 HeroId) const;
+	int32 DropCount(const EW::Frontier::HUD::FHeroCity& View,int32 HeroId) const;
 	void DropTroops(FVector2D P);
+	int32 InteractionCity=INDEX_NONE;
+	bool bExchange=false;
+	bool BeginTroopPress(FVector2D P);
+	void OpenInteraction(int32 City);
+	void CloseInteraction();
+	void InteractionPanel(const EW::Frontier::HUD::FHeroCity& View);
+	void InteractionCommand(FKey Key,TOptional<FVector2D> Pointer);
+	int32 HitIndexAt(FVector2D P) const;
+	enum class EPointer : uint8 { Default, Button, City, Hero, Attack, AimSpell, Move, Grab, Pan, Drop, Blocked, Explore };
+	EPointer PointerAt(FVector2D P,const EW::Frontier::FMatch& M) const;
+	void DrawPointer(EPointer Shape);
+	bool bCustomPointer=false;
+	int32 LastWave=0;
+	double AlertUntil=0;
+	uint32 AlertGeneration=0;
 	TOptional<FVector2D> PressPixel;
 	FVector2D PanPixels=FVector2D::ZeroVector, PanLast=FVector2D::ZeroVector;
 	UPROPERTY() TObjectPtr<UTexture2D> IconsAtlas;
@@ -199,7 +217,7 @@ private:
 	void DrawRoute(FVector2D From,FVector2D To,bool Marching);
 	bool Hit(float X,float Y,float W,float H,EW::Frontier::EOrder Action,int32 Index,FString Tooltip);
 	void Button(float X,float Y,float W,float H,FString Text,EW::Frontier::EOrder Action,int32 Index,FString Tooltip,bool Active=false,bool Enabled=true);
-	void Map(const EW::Frontier::HUD::FWorldMap& World,const EW::Frontier::HUD::FWaveForecast& Wave);
+	void Map(const EW::Frontier::HUD::FWorldMap& World);
 	void Banner(const EW::Frontier::HUD::FResourceBar& View);
 	void DrawSelection(const EW::Frontier::FSession& Session,const EW::Frontier::HUD::FHeroPanel& Hero);
 	void Overlay(const EW::Frontier::HUD::FOverlay& View);

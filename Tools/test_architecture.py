@@ -48,6 +48,22 @@ class Design(unittest.TestCase):
         child["screen"].update(model="FDeployment", parent="Deployment")
         self.reject("invalid parent screen")
 
+    def test_hero_city_interaction_boundary(self):
+        rows = self.systems["Frontier"]["decisions"]
+        screens = {r["screen"]["name"]: r for r in rows if "screen" in r}
+        dialog = screens["HeroCity"]
+        self.assertNotIn("parent", dialog["screen"])
+        self.assertEqual({name for name, row in screens.items() if "Frontier.Transfer" in row["actions"]},
+                         {"HeroCity"})
+        self.assertIn("Frontier.MoveHero", dialog["actions"])
+        self.assertIn("Frontier.Lead", dialog["actions"])
+        for name in ("CityPanel", "Management", "Deployment", "EnemyCityPanel"):
+            self.assertTrue(set(screens[name]["actions"]).isdisjoint(dialog["actions"]), name)
+        self.assertTrue({"Frontier.Pick", "Frontier.ReadGarrison", "Frontier.MoveHero"}.isdisjoint(
+            screens["HeroPanel"]["actions"]))
+        dialog["screen"]["model"] = screens["HeroPanel"]["screen"]["model"]
+        self.reject("screen input mismatch")
+
     def test_display_cannot_query_the_session(self):
         path = next(p for p in self.source if p.endswith("/HUD/EWDeployment.cpp"))
         self.source[path] = self.source[path].replace("const int Sel=", "Board->Session.View(); const int Sel=")

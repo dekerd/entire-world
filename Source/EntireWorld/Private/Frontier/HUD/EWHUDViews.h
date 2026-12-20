@@ -16,9 +16,10 @@ struct FResourceBar
 
 struct FWaveForecast
 {
-	int Number, Remaining, Total, Disrupted, Target, Troops;
+	struct FIncursion { FVector2D At, Target; int Troops; };
+	int Number;
 	bool Watch;
-	FString Direction, Unit;
+	TArray<FIncursion,TInlineAllocator<8>> Active{};
 };
 
 struct FWorldMap
@@ -43,6 +44,7 @@ struct FWorldMap
 struct FMinimap
 {
 	const FWorldMap& Markers;
+	const FWaveForecast& Wave;
 	double HomeX;
 	EPhase Phase;
 };
@@ -50,9 +52,8 @@ struct FMinimap
 struct FHeroPanel
 {
 	const FHero& Hero;
-	int ReturnCity, Known, Cleared, Capacity, TrainCount, TrainCost;
+	int Known, Cleared, Capacity, TrainCount, TrainCost;
 	bool CanTrain;
-	FString ReturnName;
 	const FHero* Other=nullptr;
 	TArray<FString> Units{};
 };
@@ -89,6 +90,13 @@ struct FDeployment
 	TArray<FDirection,TInlineAllocator<6>> Routes;
 	TOptional<FRepeatOrder> Repeat;
 	int Source, Guard;
+	const FDirection* Find(int City) const;
+};
+
+struct FHeroCity
+{
+	const FCity& Town;
+	int Source;
 	struct FRecipient
 	{
 		const FHero* Hero;
@@ -101,7 +109,6 @@ struct FDeployment
 	{
 		return Recipients.FindByPredicate([Id](const FRecipient& R){return R.Hero->Id==Id;});
 	}
-	const FDirection* Find(int City) const;
 };
 
 struct FManagement
@@ -117,7 +124,7 @@ struct FEnemyCityPanel
 {
 	struct FOrigin { int Id; FString Name; int Guard; };
 	int Counter, Assembly, CaptureGold;
-	const FHero* Commander;
+	bool Legion;
 	TArray<FOrigin,TInlineAllocator<6>> Origins;
 };
 
@@ -137,6 +144,7 @@ FBattlePanel ReadBattle(const FSession& Session);
 FHeroPanel ReadHero(const FMatch& M);
 FArmyPanel ReadArmy(const FMatch& M,const FColumn& G);
 FCityPanel ReadCity(const FSession& Session);
+FHeroCity ReadInteraction(const FMatch& M,int City);
 FDeployment ReadDeployment(const FMatch& M);
 FManagement ReadManagement(const FMatch& M);
 FEnemyCityPanel ReadEnemy(const FMatch& M,int City);

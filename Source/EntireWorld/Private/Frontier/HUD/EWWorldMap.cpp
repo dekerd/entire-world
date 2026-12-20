@@ -6,7 +6,6 @@
 #include "Engine/Texture2D.h"
 
 using namespace EW::Frontier;
-using EW::Frontier::HUD::FWaveForecast;
 using EW::Frontier::HUD::FWorldMap;
 
 void AEWFrontierHUD::DrawRoute(FVector2D From,FVector2D To,bool Marching)
@@ -124,7 +123,7 @@ void AEWFrontierHUD::SelectionFrame(FVector2D Center, float HalfW, float HalfH, 
 }
 
 // EW: DP-HUD-WORLD
-void AEWFrontierHUD::Map(const FWorldMap& M,const FWaveForecast& Wave)
+void AEWFrontierHUD::Map(const FWorldMap& M)
 {
 	using namespace EW::Frontier::HUD;
 	const auto& Hero=M.Hero;
@@ -156,11 +155,6 @@ void AEWFrontierHUD::Map(const FWorldMap& M,const FWaveForecast& Wave)
 		{
 			Rect(P.X-55,P.Y+31,110,7,Dark);
 			Rect(P.X-54,P.Y+32,108.f*C.Health/C.Maximum,5,C.Friendly ? Ally : Enemy);
-		}
-		if (Wave.Target==I && Wave.Remaining<=10)
-		{
-			Box(P.X-98,RoofY-32,196,29,Ink(0x511d23),Enemy);
-			Label(P.X,RoofY-18,TEXT("적군 ")+Num(Wave.Troops)+TEXT("명 침공 예정"),16,Paper,1);
 		}
 
 	}

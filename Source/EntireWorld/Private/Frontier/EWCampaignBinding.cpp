@@ -337,6 +337,7 @@ struct FSession::FBindings
 	Screen_WorldMap WorldMap = screen_WorldMap(Api);
 	Screen_Minimap Minimap = screen_Minimap(Api);
 	Screen_CityPanel CityPanel = screen_CityPanel(Api);
+	Screen_HeroCity HeroCity = screen_HeroCity(Api);
 	Screen_Deployment Deployment = screen_Deployment(Api);
 	Screen_Management Management = screen_Management(Api);
 	Screen_EnemyCityPanel EnemyCityPanel = screen_EnemyCityPanel(Api);
@@ -470,9 +471,9 @@ bool FSession::Submit(EOrder Action, int32 Index, FVector2D Point)
 		const Selection Input(Selection::Arg_index{Index});
 		switch (Action)
 		{
-		case EOrder::Recipient: return Screens.Deployment.Recipient(Input).accepted;
+		case EOrder::Recipient: return Screens.HeroCity.Recipient(Input).accepted;
 		case EOrder::Lead: return Screens.HeroPanel.Captain(Input).accepted;
-		case EOrder::Transfer: return Screens.Deployment.Enlistment(Input).accepted;
+		case EOrder::Transfer: return Screens.HeroCity.Enlistment(Input).accepted;
 		case EOrder::Regroup: return Screens.HeroPanel.Reorganize(Input).accepted;
 		case EOrder::Train: return false;
 		default: break;
@@ -493,6 +494,8 @@ bool FSession::Submit(EOrder Action, int32 Index, FVector2D Point)
 		case EOrder::Wall: return Screens.Management.Rampart().accepted;
 		case EOrder::Train: return Screens.HeroPanel.Retinue().accepted;
 		case EOrder::School: return Screens.Management.School(SchoolChoice(SchoolChoice::Arg_school{Doctrine::parse(Index)})).accepted;
+		case EOrder::Visit: return Match.Legions() && Screens.HeroCity.Visit(Destination(Destination::Arg_x{Coordinate::parse(Point.X)},
+			Destination::Arg_y{Coordinate::parse(Point.Y)})).accepted;
 		case EOrder::Travel: return Screens.WorldMap.DestinationMarker(Destination(Destination::Arg_x{Coordinate::parse(Point.X)},
 			Destination::Arg_y{Coordinate::parse(Point.Y)})).accepted;
 		case EOrder::Pace: return Screens.ResourceBar.SpeedToggle(SpeedChoice(SpeedChoice::Arg_rate{Pace::parse(Index)})).accepted;

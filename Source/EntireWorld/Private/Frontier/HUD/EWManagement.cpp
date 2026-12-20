@@ -17,12 +17,12 @@ void AEWFrontierHUD::ManagePanel(float X,float W,const FManagement& View)
 		Stat(X,290,835,15,C.Unit,C.Trait);
 	}
 
-	const float L = View.Legion ? 641 : X+318;
-	const float Span=View.Legion ? 224 : 265;
+	const float L = View.Legion ? 947 : X+318;
+	const float Span=265;
 	if (View.Legion)
 	{
 		Label(L,652,TEXT("도시 성장"),18,Gold);
-		Line(884,641,884,868,Rule);
+		Line(1227,641,1227,868,Rule);
 	}
 	for (int I=0; I<2; ++I)
 	{
@@ -30,20 +30,24 @@ void AEWFrontierHUD::ManagePanel(float X,float W,const FManagement& View)
 		const bool Max = I ? C.Fort>=View.WallLimit : C.Population>=View.PopulationLimit;
 		const int Price=I ? View.WallCost : View.GrowCost;
 		const FString Cost = Max ? TEXT("최대") : Num(Price)+TEXT(" G");
-		const float Y=View.Legion ? 673+I*40 : 715+I*56;
+		const float Y=View.Legion ? 685+I*61 : 715+I*56;
 		const FString Name = I ? TEXT("성벽  ")+Num(C.Fort) : TEXT("인구  ")+Num(C.Population);
-		Button(L,Y,Span,View.Legion ? 35 : 46,TEXT("    ")+Name+TEXT("     ·     ")+Cost,A,-1,
+		Button(L,Y,Span,46,TEXT("    ")+Name+TEXT("     ·     ")+Cost,A,-1,
 			I ? TEXT("방어 +3   ·   성 체력 +25") : View.Legion ? TEXT("병력 등급과 지도력 비용 증가") : TEXT("모집 속도 증가"),false,!Max && View.Gold>=Price);
-		Icon(10+I,L+21,Y+(View.Legion ? 17 : 22),24);
+		Icon(10+I,L+21,Y+(22),24);
 	}
-	Button(L,View.Legion ? 753 : 823,Span,View.Legion ? 35 : 44,View.HasWatch ? TEXT("정찰망 가동 중") : TEXT("정찰망  ")+Num(View.WatchCost)+TEXT(" G"),
-		EOrder::Watch,-1,TEXT("침공 경로 예고 10초 → 20초"),false,!View.HasWatch && View.Gold>=View.WatchCost);
+	Button(L,View.Legion ? 807 : 823,Span,44,View.HasWatch ? TEXT("정찰망 가동 중") : TEXT("정찰망  ")+Num(View.WatchCost)+TEXT(" G"),
+		EOrder::Watch,-1,TEXT("미니맵에 침공군 인원과 진군 경로 표시"),false,!View.HasWatch && View.Gold>=View.WatchCost);
 
-	X=View.Legion ? L : X+615;
-	W=View.Legion ? Span : W-615;
+	X=View.Legion ? 1241 : X+615;
+	W=View.Legion ? 302 : W-615;
 	if (!View.Legion) Section(X,W,711,TEXT("도시 사상"));
-	const float TopY=View.Legion ? 814 : 745, Height=View.Legion ? 63 : 92;
-	if (View.Legion) Label(X,803,TEXT("사상"),16,Gold);
+	const float TopY=View.Legion ? 765 : 745, Height=92;
+	if (View.Legion)
+	{
+		Label(X,652,TEXT("도시 사상"),18,Gold);
+		Label(X,687,C.Trait,17,Ally);
+	}
 	const TCHAR* Effect[] = {TEXT("공격 시 전력 +2"),TEXT("도시 방어력 +3"),TEXT("생산 시간 30% 감소"),TEXT("모집 인원 2배")};
 	if (View.Legion) Effect[1]=TEXT("병사 체력 +8");
 	for (int I=0; I<4; ++I)
@@ -53,8 +57,8 @@ void AEWFrontierHUD::ManagePanel(float X,float W,const FManagement& View)
 		const bool Enabled = View.Schools[I].Enabled;
 		const bool Hover = Hit(Slot,TopY,W/4,Height,EOrder::School,I,Num(I+1)+TEXT("   ·   ")+View.Schools[I].Resource+TEXT(" 1   /   ")+Effect[I]);
 		if (Hover || Active) Plate(Slot+1,TopY,W/4-2,Height,Active ? Teal : Rule,Border);
-		Icon(I,Slot+W/8,View.Legion ? 834 : 777,View.Legion ? 42 : 64,Active || Enabled || Hover ? 1.f : .66f);
-		Label(Slot+W/8,View.Legion ? 865 : 822,View.Schools[I].Name,View.Legion ? 15 : 18,Active || Enabled ? Paper : Muted,1);
+		Icon(I,Slot+W/8,TopY+32,64,Active || Enabled || Hover ? 1.f : .66f);
+		Label(Slot+W/8,TopY+77,View.Schools[I].Name,18,Active || Enabled ? Paper : Muted,1);
 	}
-	Label(X+W/2+(View.Legion ? 30 : 0),View.Legion ? 803 : 855,C.School<0 ? Num(View.SchoolCost)+TEXT(" G + 사상 자원 1") : View.Schools[C.School].Name+TEXT(" 채택"),15,Muted,1);
+	Label(X+W/2+(View.Legion ? 52 : 0),View.Legion ? 687 : 855,C.School<0 ? Num(View.SchoolCost)+TEXT(" G + 사상 자원 1") : View.Schools[C.School].Name+TEXT(" 채택"),15,Muted,1);
 }
