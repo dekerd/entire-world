@@ -73,6 +73,23 @@ bool FEWFrontierTest::RunTest(const FString& Parameters)
 			*FString::Join(Writes,TEXT(",")), *Results, *Before,*After);
 		return Applied;
 	};
+	// Play the opening routes on the shipped level, including the western crossing.
+	for (int Destination : {1,2,6})
+	{
+		if (!TestTrue(TEXT("Legion campaign on Frontier"),Session.Start(Run,Board->Places,Board->Sites,94))) return false;
+		const FVector2D City = M.Towns()[Destination].At;
+		const FVector2D Start = M.Leader().At;
+		TestTrue(TEXT("Unseen city at departure"),!M.Map().Known(City));
+		TestTrue(TEXT("Scout toward city"),Session.Submit(EOrder::Travel,-1,City));
+		for (int I=0; I<100; ++I) Session.Advance(.05f);
+		TestFalse(TEXT("Five seconds of exploration before a city"),M.Map().Known(City));
+		if (Destination!=6)
+			TestTrue(TEXT("A camp is visible off each eastern route"),M.Camps().ContainsByPredicate(
+				[&](const FSite& Site){return M.Map().Known(Site.At) && !Site.Taken;}));
+		for (int I=0; I<200 && !M.Map().Known(City); ++I) Session.Advance(.05f);
+		TestTrue(TEXT("Scouting opens a front before contact"),M.Adjacent(0,Destination) && M.Encounter().Stage==EStage::World);
+		UE_LOG(LogTemp,Display,TEXT("Frontier route 0-%d: %.0f from hero, discovered at %.2fs"),Destination,FGlobe::Distance(Start,City),M.Time());
+	}
 	auto Reset = [&](){ return Session.Start(Run,Board->Places,Board->Sites,94,
 		[&](const char* Operation){ Writes.Add(UTF8_TO_TCHAR(Operation)); }, ERules::Roads); };
 	if (!TestTrue(TEXT("Connected graph"),Reset())) return false;
@@ -88,7 +105,7 @@ bool FEWFrontierTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Ready waits for input"),M.Time(),0.f);
 	for (int A=0; A<M.Towns().Num(); ++A)
 		for (int B=0; B<A; ++B)
-			TestTrue(TEXT("Separated city footprints including the seam"),FGlobe::Distance(M.Towns()[A].At,M.Towns()[B].At)>3600.);
+			TestTrue(TEXT("Separated city footprints including the seam"),FGlobe::Distance(M.Towns()[A].At,M.Towns()[B].At)>7400.);
 	auto Until = [&](auto Condition, float Timeout)
 	{
 		for (int N=0; N<FMath::CeilToInt(Timeout*20) && !Condition(); ++N) Session.Advance(.05f);

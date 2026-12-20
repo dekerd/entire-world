@@ -6,7 +6,7 @@ namespace EW::Frontier
 {
 namespace
 {
-constexpr double Contact = 490.;
+constexpr double Contact = 490.*FMatch::RoadScale;
 int Melee(int Soldiers) { return 4*FMath::Min(Soldiers,5); }
 }
 
@@ -91,12 +91,12 @@ void FBattleState::ResolveRoads(FMatch& Game,float Seconds)
 		if (Target!=INDEX_NONE) Mode = ECombat::Field;
 		// A scout standing on the spawn point cannot pin the whole army inside its keep.
 		else if (!G.Friendly && Hero.Fighting<0 && Hero.Recovery<=0 &&
-			FGlobe::Distance(At,Cities[G.From].At)>CombatRules::SiegeRange && FGlobe::Distance(At,Hero.At)<=400)
+			FGlobe::Distance(At,Cities[G.From].At)>CombatRules::SiegeRange*FMatch::RoadScale && FGlobe::Distance(At,Hero.At)<=400*FMatch::RoadScale)
 		{
 			Mode = ECombat::Hero;
 			if (Duel<0 || G.Id==Hero.Duel) Duel=I;
 		}
-		else if (C.Friendly!=G.Friendly && FGlobe::Distance(At,C.At)<=CombatRules::SiegeRange+.1)
+		else if (C.Friendly!=G.Friendly && FGlobe::Distance(At,C.At)<=CombatRules::SiegeRange*FMatch::RoadScale+.1)
 		{
 			Mode = ECombat::Siege;
 			if (Counter[G.To]<0) Counter[G.To]=I;

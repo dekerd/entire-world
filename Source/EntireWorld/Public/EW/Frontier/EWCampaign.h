@@ -117,7 +117,7 @@ struct FHero
 class FExploration
 {
 public:
-	static constexpr int Cell = 45, Width = FGlobe::Circumference/Cell, Height = 448;
+	static constexpr int Cell = 45, Width = FGlobe::Circumference/Cell, Height = Width/2 + 228;
 	static_assert(FGlobe::Circumference%(4*Cell)==0);
 	void Reveal(FVector2D Center,float Radius);
 	bool Known(FVector2D Point) const;
@@ -311,7 +311,10 @@ public:
 	const TArray<FSite>& Camps() const { return Exploration.Camps(); }
 	const TArray<FIntPoint>& Links() const { return Land.Links(); }
 	const TArray<FIntPoint>& BuiltRoads() const { return Land.BuiltRoads(); }
-	static constexpr double Reach = 5300;
+	static constexpr double Reach = 10600;
+	// Legacy road battles use the original marching timetable on the expanded globe.
+	static constexpr double RoadScale = Reach/5300.;
+	double FieldScale() const { return Legions() ? 1. : RoadScale; }
 	static constexpr double HeroOffset = 720;
 	const FHero& Leader() const { return Champion.Leader(); }
 	const FHero* Deputy() const { return Champion.Deputy(); }

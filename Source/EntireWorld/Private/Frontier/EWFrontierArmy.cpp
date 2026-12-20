@@ -10,7 +10,7 @@ void FArmyState::Move(const FMatch& Game,float Seconds)
 	{
 		const auto& C = Cities[G.To];
 		const double Length = FGlobe::Distance(Cities[G.From].At,C.At);
-		const float Limit = C.Friendly==G.Friendly ? 1.f : FMath::Max(0.,1.-CombatRules::SiegeRange/Length);
+		const float Limit = C.Friendly==G.Friendly ? 1.f : FMath::Max(0.,1.-CombatRules::SiegeRange*Game.FieldScale()/Length);
 		if (!G.Halted && !G.Attacking()) G.Progress = FMath::Max(G.Progress,FMath::Min(Limit,G.Progress+Seconds/G.Travel));
 	}
 }
@@ -47,7 +47,7 @@ void FArmyState::Launch(const FMatch& Game,FTransfer Group,bool Friendly,int32 W
 {
 	const auto [From,To,Count,Wounds] = Group;
 	const auto& Cities = Game.Towns();
-	const float Distance = FGlobe::Distance(Cities[From].At,Cities[To].At);
+	const float Distance = FGlobe::Distance(Cities[From].At,Cities[To].At)/Game.FieldScale();
 	const int32 School = Friendly ? Cities[From].School : -1;
 	Columns.Add(FColumn{NextId++,From,To,Count,0,FMath::Max(1.f,Distance/(Friendly ? Cities[From].Speed : 360)),Friendly,School});
 	auto& G=Columns.Last();

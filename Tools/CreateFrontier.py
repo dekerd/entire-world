@@ -115,18 +115,23 @@ for i,(x,y) in enumerate(camps):
 
 
 def clear(x,y):
-    if abs(x-1790-310*math.sin(y/400)-106*math.sin(y/187))<250:
+    if abs(x-3580-620*math.sin(y/800)-212*math.sin(y/374))<250:
         return False
     if any(math.hypot(x-u,y-v)<650 for u,v in towns+camps):
         return False
     return True
 
 
+for kind, points in layout['landmarks'].items():
+    for i, (x,y) in enumerate(points):
+        obj = mesh(foliage+kind,f'Wilds | Landmark {i:03}',x,y,240+36*(i%4),i*137%360,-12)
+        obj.set_folder_path('Wilds')
+
 for n in range(260):
-    cx,cy = rng.uniform(-layout['width']/2,layout['width']/2),rng.uniform(-4950,4950)
+    cx,cy = rng.uniform(-layout['width']/2,layout['width']/2),rng.uniform(-layout['width']/4,layout['width']/4)
     tree = rng.choice(['Trees/SM_SS_SpruceTree','Trees/SM_SS_OakTree01','Ground/SM_RockLarge_01'])
     for k in range(6):
-        x,y = rng.gauss(cx,232),rng.gauss(cy,193)
+        x,y = rng.gauss(cx,464),rng.gauss(cy,386)
         if clear(x,y):
             kind = tree if k<4 else 'Ground/SM_Bush_01'
             width = rng.uniform(215,410) if k<4 else rng.uniform(90,175)

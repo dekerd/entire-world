@@ -46,7 +46,7 @@ void FHeroState::Fall(FMatch& Game)
 	Game.Exploration.Drop(Game.Random.RandRange(0,Game.Camps().Num()-1),Lost);
 	Hero.Gear -= Lost;
 	Hero.Recovery = 6;
-	Hero.At = Hero.Goal = FGlobe::Canonical(Game.Towns()[0].At + FVector2D(FMatch::HeroOffset,0));
+	Hero.At = Hero.Goal = FGlobe::Canonical(Game.Towns()[0].At + FVector2D(FMatch::HeroOffset*Game.FieldScale(),0));
 	Game.Tell(FString::Printf(TEXT("영웅 귀환  ·  직속대 전멸  ·  장비 %d개 유실"),Lost),true);
 }
 
@@ -85,7 +85,8 @@ void FHeroState::StepHero(FMatch& Game,float Seconds)
 	}
 	if (Hero.Duel>=0) return;
 	const double Remaining = FGlobe::Distance(Hero.At,Hero.Goal);
-	Hero.At = Remaining<=Seconds*740. ? Hero.Goal : FGlobe::Along(Hero.At,Hero.Goal,Seconds*740./Remaining);
+	const double Step = Seconds*740.*FMatch::RoadScale;
+	Hero.At = Remaining<=Step ? Hero.Goal : FGlobe::Along(Hero.At,Hero.Goal,Step/Remaining);
 	for (int32 I = 0; I < Spots.Num(); ++I)
 	{
 		const auto& S = Spots[I];

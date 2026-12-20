@@ -659,13 +659,21 @@ void AEWFrontierHUD::RunInputChecks()
 			++Step;
 		}
 	}
+	// Distant destinations are now outside the starting viewport. Move the
+	// camera before exercising the same screen-space hit regions as a player.
+	auto Frame = [&](FVector2D Target) {
+		if (Screen(Target).Equals(FVector2D(800,450),2.)) return true;
+		CastChecked<AEWFrontierController>(PlayerOwner)->LookAtMap(Target);
+		return false;
+	};
 	if (FParse::Param(FCommandLine::Get(),TEXT("EWLineOrders")))
 	{
 		const auto& M = Board->Session.View();
-		if (M.Phase()==EPhase::Ready && GetWorld()->GetTimeSeconds()>1)
+		if (M.Phase()==EPhase::Ready && GetWorld()->GetTimeSeconds()>1 && Frame(M.Towns()[1].At))
 			Command(EKeys::RightMouseButton,Screen(M.Towns()[1].At));
 		if (M.Time()>5 && M.Time()<6.1f && !M.Towns()[0].Repeat.IsSet())
 		{
+			if (!Frame(M.Towns()[0].At)) return;
 			if (!bPanel) Command(EKeys::LeftMouseButton,Screen(M.Towns()[0].At));
 			else
 			{
@@ -705,9 +713,12 @@ void AEWFrontierHUD::RunInputChecks()
 		for (const auto& G : M.Marches()) if (G.Friendly) Allies.Add(&G);
 		if (M.Phase()==EPhase::Ready && GetWorld()->GetTimeSeconds()>1)
 		{
+			if (!Frame(FGlobe::Canonical(West.At+FVector2D(2200,0)))) return;
 			const auto Target = Screen(West.At);
 			ensure(Target.X>0 && Target.X<Screen(M.Towns()[0].At).X);
-			Command(EKeys::RightMouseButton,Target);
+			// Deprojection truncates pixel coordinates. Use the closest physical pixel.
+			Command(EKeys::RightMouseButton,FVector2D(FMath::RoundToDouble(Left+Target.X*Scale)-Left,
+				FMath::RoundToDouble(Top+Target.Y*Scale)-Top)/Scale);
 		}
 		if (M.Time()>7 && M.Time()<10 && Allies.IsEmpty() && M.Leader().At.Equals(M.Leader().Goal,1.))
 		{
@@ -723,6 +734,7 @@ void AEWFrontierHUD::RunInputChecks()
 		if (Allies.Num()==2 && !Allies[0]->Halted && Allies[0]->Progress>.6)
 		{
 			const auto& G = *Allies[0];
+			if (!Frame(FGlobe::Along(M.Towns()[0].At,West.At,.6))) return;
 			ensure(G.To==6 && M.Location(G).X>8000 && Screen(M.Location(G)).X<Screen(M.Towns()[0].At).X);
 			const auto P = Screen(M.Location(G));
 			Command(EKeys::LeftMouseButton,P);
@@ -738,6 +750,14 @@ void AEWFrontierHUD::RunInputChecks()
 	if (FParse::Param(FCommandLine::Get(),TEXT("EWFrontierOrders")))
 	{
 		auto& M = Board->Session.View();
+		static bool bScouting = false;
+		if (bScouting)
+		{
+			if (!Frame(M.Towns()[1].At)) return;
+			Command(EKeys::RightMouseButton,Screen(M.Towns()[1].At)-FVector2D(155,0));
+			bScouting = false;
+			return;
+		}
 		if (M.Phase()==EPhase::Ready && GetWorld()->GetTimeSeconds()>1)
 		{
 			if (Subject!=ESubject::Hero && !bPanel && GetWorld()->GetTimeSeconds()<1.25f)
@@ -777,10 +797,11 @@ void AEWFrontierHUD::RunInputChecks()
 			Command(EKeys::LeftMouseButton,FVector2D(1046,737));
 			Command(EKeys::LeftMouseButton,FVector2D(450,754));
 			ensure(CityOpen() && bRoadManagement && Draft.Source==0 && Draft.Destination==1 && M.Marches().IsEmpty());
-			Command(EKeys::RightMouseButton,Screen(M.Towns()[1].At)-FVector2D(155,0));
+			bScouting = true;
 		}
 		if (M.Time()>4.f && M.Time()<5.2f && M.Map().Known(M.Towns()[1].At) && (!bPanel || bRoadManagement))
 		{
+			if (!Frame(M.Towns()[0].At)) return;
 			if (!bPanel) Command(EKeys::LeftMouseButton,Screen(M.Towns()[0].At));
 			else
 			{
@@ -805,6 +826,7 @@ void AEWFrontierHUD::RunInputChecks()
 			}
 			else if (!bStaged)
 			{
+				if (!Frame(FGlobe::Along(M.Towns()[1].At,M.Camps()[0].At,.5))) return;
 				if (FParse::Param(FCommandLine::Get(),TEXT("EWFrontierPreview")))
 					FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("WaveOrders.png"),false,false);
 				ensure(Draft.Source==0 && !M.Towns()[0].Repeat.IsSet());
@@ -835,11 +857,16 @@ void AEWFrontierHUD::RunInputChecks()
 		{
 			if (Subject!=ESubject::Column)
 			{
+				if (!Frame(FGlobe::Along(M.Towns()[0].At,M.Towns()[1].At,.45))) return;
 				Command(EKeys::LeftMouseButton,Screen(M.Location(*March)));
 				ensure(SelectedColumn()==March && !March->Halted);
 				return;
 			}
-			Command(EKeys::LeftMouseButton,FVector2D(1400,732));
+			const auto* Stop=Hits.FindByPredicate([&](const FHit& H){
+				return H.Action==EOrder::Hold && H.Index==March->Id && H.Box.GetCenter().Y>=DockTop;
+			});
+			if (!ensure(Stop)) return;
+			Command(EKeys::LeftMouseButton,Stop->Box.GetCenter());
 			ensure(March->Halted);
 		}
 		if (March && M.Time()>=8.9f && March->Halted)
@@ -861,6 +888,7 @@ void AEWFrontierHUD::RunInputChecks()
 		}
 		if (M.Time()>10 && M.Chosen()==0 && M.Towns()[1].Friendly)
 		{
+			if (!Frame(M.Towns()[1].At)) return;
 			Command(EKeys::LeftMouseButton,Screen(M.Towns()[1].At)+FVector2D(0,38));
 			ensure(bPanel && Subject==ESubject::City && M.Chosen()==1);
 			ensure(M.Towns()[0].Population==2 && M.BuiltRoads().Num()==1);

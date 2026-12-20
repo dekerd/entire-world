@@ -19,7 +19,16 @@ for key, places in old.items():
 stretch = layout['places'][0][0] / old['places'][0][0]
 width = layout['width']
 moved = dict(places=0, sites=0, ground=0)
-for actor in actors:
+# Reuse existing foliage instead of creating duplicate meshes on each bake.
+landmarks = {Path(k).name: list(reversed(v)) for k,v in layout['landmarks'].items()}
+
+
+def scenery_order(actor):
+    label = actor.get_actor_label()
+    return (0, label) if label.startswith('Wilds | Landmark') else (1, actor.get_name())
+
+
+for actor in sorted(actors, key=scenery_order):
     name = actor.get_actor_label()
     loc = actor.get_actor_location()
     x, y = loc.y, -loc.x
@@ -34,7 +43,9 @@ for actor in actors:
             actor.set_actor_rotation(u.Rotator(0,0,facing[model]),True)
         moved[key] += 1
     elif name.startswith('Wilds'):
-        x, y = x*stretch, y*stretch
+        model = actor.static_mesh_component.get_editor_property('static_mesh').get_name()
+        points = landmarks.get(model)
+        x, y = points.pop() if points else (x*stretch, y*stretch)
         x = (x+width/2)%width-width/2
         # Move foliage off city and camp footprints, without moving the landmarks.
         for cx,cy in layout['places']+layout['sites']:
@@ -50,6 +61,7 @@ for actor in actors:
     else:
         continue
     actor.set_actor_location(u.Vector(-y,x,loc.z),False,True)
+assert not any(landmarks.values()), "Frontier is missing scenery for the trail markers"
 assert moved == dict(places=len(old['places']), sites=5*len(old['sites']), ground=1), moved
 for key in old:
     board.set_editor_property(key, [u.Vector2D(*p) for p in layout[key]])

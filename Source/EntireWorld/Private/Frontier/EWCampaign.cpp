@@ -51,7 +51,7 @@ bool FMatch::Start(UEWRunStateSubsystem* Owner, const TArray<FVector2D>& Places,
 	City.Found(Places);
 	Land.Initialize(Places.Num());
 	Exploration.SeedSites(Sites,Random);
-	Champion.Spawn(FGlobe::Canonical(Places[0]+FVector2D(HeroOffset,0)));
+	Champion.Spawn(FGlobe::Canonical(Places[0]+FVector2D(HeroOffset*FieldScale(),0)));
 	if (Legions()) Champion.Prepare();
 	Exploration.Explore(*this);
 	Land.Connect(*this);
@@ -92,7 +92,7 @@ int32 FMatch::Schools() const
 int32 FMatch::Defense(int32 Town) const
 {
 	const auto& C = Towns()[Town];
-	const bool Nearby = !Legions() && FGlobe::Distance(C.At, Leader().At) < 620 && Leader().Recovery <= 0 && Leader().Fighting < 0;
+	const bool Nearby = !Legions() && FGlobe::Distance(C.At, Leader().At) < 620*RoadScale && Leader().Recovery <= 0 && Leader().Fighting < 0;
 	return (C.Friendly ? C.Armor : 0) + C.Fort * 3 + (C.School == 1 ? 3 : 0) + (C.Friendly && Nearby ? Leader().Power()/2 : 0);
 }
 
