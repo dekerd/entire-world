@@ -1,0 +1,197 @@
+#include "EW/Frontier/EWFrontierBoard.h"
+#include "EWHUDStyle.h"
+#include "EWHUDViews.h"
+#include "Engine/Texture2D.h"
+#include "GameFramework/PlayerController.h"
+
+using namespace EW::Frontier;
+
+namespace
+{
+// The existing UI atlases are opaque. Key the navy backing once into transient
+// render textures for the field; cards and source assets keep their old material.
+UTexture2D* KeyForField(UTexture2D* Source)
+{
+	if (!Source || Source->GetPixelFormat()!=PF_B8G8R8A8 || Source->GetNumMips()!=1) return nullptr;
+	const int W=Source->GetSizeX(),H=Source->GetSizeY();
+	void* Levels[2]{};
+	Source->GetMipData(0,Levels);
+	if (!Levels[0]) return nullptr;
+	const auto* Src=static_cast<const FColor*>(Levels[0]);
+	auto* Tex=UTexture2D::CreateTransient(W,H,PF_B8G8R8A8);
+	Tex->SRGB=true;
+	auto& Pixels=Tex->GetPlatformData()->Mips[0].BulkData;
+	auto* Dst=static_cast<FColor*>(Pixels.Lock(LOCK_READ_WRITE));
+	for (int I=0;I<W*H;++I)
+	{
+		const FColor C=Src[I];
+		const int Delta=FMath::Max3(FMath::Abs(int(C.R)-3),FMath::Abs(int(C.G)-17),FMath::Abs(int(C.B)-57));
+		Dst[I]=C;
+		Dst[I].A=uint8(FMath::Clamp((Delta-13)*15,0,255));
+	}
+	Pixels.Unlock();
+	FMemory::Free(Levels[0]);
+	Tex->UpdateResource();
+	return Tex;
+}
+
+UTexture2D* FootShadow()
+{
+	constexpr int N=64;
+	auto* Tex=UTexture2D::CreateTransient(N,N,PF_B8G8R8A8);
+	auto& Pixels=Tex->GetPlatformData()->Mips[0].BulkData;
+	auto* Dst=static_cast<FColor*>(Pixels.Lock(LOCK_READ_WRITE));
+	for (int Y=0;Y<N;++Y) for (int X=0;X<N;++X)
+	{
+		const float Radius=FVector2D(X-31.5,Y-31.5).SizeSquared()/1024;
+		Dst[X+N*Y]=FColor(23,16,9,uint8(178*FMath::Square(FMath::Max(0.f,1-Radius))));
+	}
+	Pixels.Unlock();
+	Tex->UpdateResource();
+	return Tex;
+}
+}
+
+void AEWFrontierHUD::DrawSoldier(int Id,float X,float Y,float Height,bool Reverse,float Flash)
+{
+	using namespace EW::Frontier::HUD;
+	const int Page=BodySheet(Id);
+	if (!FieldSheets.IsValidIndex(Page) || !FieldSheets[Page]) { UnitCard(Id,X,Y-Height/2,Height,Gold); return; }
+	const auto Tile=BodyTiles[Id-UnitArtStart];
+	const auto Size=BodySheetSizes[Page];
+	const float W=Tile.Right-Tile.Left,H=Tile.Bottom-Tile.Top;
+	const float Width=W*Height/H;
+	const float L=Left+(X-Width*.5f)*Scale,TopY=Top+(Y-Height)*Scale;
+	const float U=float(Reverse ? Tile.Right : Tile.Left)/Size.X;
+	const float DU=(Reverse ? -W : W)/Size.X;
+	DrawTexture(FieldSheets[Page],L,TopY,Width*Scale,Height*Scale,U,float(Tile.Top)/Size.Y,DU,H/Size.Y);
+	if (Flash>0) DrawTexture(FieldSheets[Page],L,TopY,Width*Scale,Height*Scale,U,float(Tile.Top)/Size.Y,
+		DU,H/Size.Y,FLinearColor(1,.58f,.23f,Flash*5.f),BLEND_Additive);
+}
+
+void AEWFrontierHUD::DrawField(const HUD::FFrontView& V)
+{
+	using namespace EW::Frontier::HUD;
+	if (FieldSheets.IsEmpty())
+	{
+		for (const auto& Sheet : BodySheets) FieldSheets.Add(KeyForField(Sheet));
+		FieldSheets.Add(FootShadow());
+	}
+	auto ScreenAt=[&](FVector2D Pos)
+	{
+		FVector2D P;
+		PlayerOwner->ProjectWorldLocationToScreen(AEWFrontierBoard::FieldPoint(Pos),P,true);
+		return (P-FVector2D(Left,Top))/Scale;
+	};
+	auto Oval=[&](float X,float Y,float W,float H,FLinearColor Tint,float Thickness)
+	{
+		for (int I=0;I<28;++I)
+		{
+			const float A=I*UE_TWO_PI/28,B=(I+1)*UE_TWO_PI/28;
+			Line(X+W*FMath::Cos(A),Y+H*FMath::Sin(A),X+W*FMath::Cos(B),Y+H*FMath::Sin(B),Tint,Thickness);
+		}
+	};
+	Fade(0,0,1600,166,Ink(0x0b111b,.82f),Mist);
+	Fade(0,686,1600,214,Mist,Ink(0x090f18,.96f));
+	TArray<int,TInlineAllocator<16>> Order;
+	for (int I=0;I<V.Units.Num();++I) Order.Add(I);
+	Order.Sort([&](int A,int B){return V.Units[A].Y<V.Units[B].Y;});
+	for (int I : Order)
+	{
+		const auto& U=V.Units[I];
+		const auto P=ScreenAt(U.At());
+		const float Perspective=1+U.Y*.00024f;
+		const auto Team=U.Friendly() ? Ally : Enemy;
+		const float R=32*Perspective;
+		DrawTexture(FieldSheets.Last(),Left+(P.X-41)*Scale,Top+(P.Y-28)*Scale,108*Scale,48*Scale,0,0,1,1);
+		Oval(P.X,P.Y,R,13*Perspective,Ink(0x22190d,.75f),3);
+		Oval(P.X,P.Y,R,13*Perspective,Team,1.6f);
+	}
+	for (int I : Order)
+	{
+		const auto& U=V.Units[I];
+		const auto P=ScreenAt(U.At());
+		const float Step=U.Moving ? FMath::Abs(FMath::Sin(U.Distance*.103f)) : 0;
+		const float Hit=FMath::Sin(U.Swing*UE_PI/.25f);
+		const float Side=U.Friendly() ? 1.f : -1.f;
+		const float X=P.X+Side*(Hit*12-U.Flash*29);
+		const float H=(U.Kind==ERaidKind::Breakers ? 106 : 87)*(1+U.Y*.00024f);
+		const int Art=U.Friendly() ? UnitArt(U.Origin,U.Tier) : RaidArt(U.Kind);
+		if (U.Moving)
+		{
+			for (int J=0;J<3;++J)
+			{
+				const float A=FMath::Fmod(U.Distance*.018f+J/3.f,1.f);
+				Gem(P.X-Side*(17+A*20),P.Y-3-9*A,4*A,Ink(0xffdfaa,.48f*(1-A)));
+			}
+		}
+		DrawSoldier(Art,X,P.Y-3-Step*4,H,!U.Friendly(),U.Flash);
+	}
+	for (int I : Order)
+	{
+		const auto& U=V.Units[I];
+		const auto P=ScreenAt(U.At());
+		const auto Team=U.Friendly() ? Ally : Enemy;
+		const float X=P.X,Y=P.Y+9;
+		Plate(X-18,Y-10,36,21,U.Friendly() ? Ink(0x103d43) : Ink(0x541b21),Team,6);
+		Label(X,Y+1,Num(U.Count()),16,Paper,1);
+		Rect(X-20,Y+11,40,6,Dark);
+		Rect(X-19,Y+12,38.f*U.HP/(U.Initial*U.Stats.Health),4,Team);
+	}
+	TArray<FVector2D,TInlineAllocator<48>> Labels;
+	for (const auto& U : V.Units) Labels.Add(ScreenAt(U.At())+FVector2D(0,11));
+	for (const auto& Hit : V.Strikes)
+	{
+		const auto A=ScreenAt(Hit.From)-FVector2D(0,59);
+		const auto B=ScreenAt(Hit.To)-FVector2D(0,54);
+		const auto Color=Hit.Allied ? Ally : Enemy;
+		if (Hit.Ranged && Hit.Age<.2f)
+		{
+			Line(A.X,A.Y,B.X,B.Y,Ink(0x60d4ff,.56f),7);
+			Line(A.X,A.Y,B.X,B.Y,Paper,2);
+		}
+		if (Hit.Age<.2f)
+		{
+			const auto Point=Hit.Ranged ? B : (A+B)*.5;
+			Gem(Point.X,Point.Y,9-Hit.Age*38,Paper);
+			for (int K=0;K<7;++K)
+			{
+				const FVector2D D(FMath::Cos(K*.898),FMath::Sin(K*.898));
+				const auto Start=Point+D*(5+Hit.Age*110);
+				const auto End=Start+D*(13-Hit.Age*53);
+				Line(Start.X,Start.Y,End.X,End.Y,Gold,2);
+			}
+		}
+		// Reserve the entire upward path, so numbers cannot cross a count badge.
+		const double Side=Hit.Allied ? 1. : -1.;
+		FVector2D Anchor(B.X,B.Y-42);
+		for (int K=0;K<14;++K)
+		{
+			const double Offset=K%2 ? (K+1)/2 : -K/2;
+			Anchor.X=B.X+Side*Offset*45;
+			if (!Labels.ContainsByPredicate([&](FVector2D Other){
+				return FMath::Abs(Other.X-Anchor.X)<42 && Other.Y>Anchor.Y-52 && Other.Y<Anchor.Y+28;
+			})) break;
+		}
+		Labels.Add(Anchor);
+		Label(Anchor.X,Anchor.Y-Hit.Age*46,TEXT("-")+Num(Hit.Damage),19,Color,1);
+	}
+
+	// Fixed slot order survives deaths, just like the draft.
+	Plate(284,780,1032,104,Ink(0x111928,.95f),Border,13);
+	Label(378,817,TEXT("연합군"),20,Ally,1);
+	Label(378,851,Num(V.Allies)+TEXT("명"),24,Paper,1);
+	Label(1222,817,TEXT("외부신 군단"),19,Enemy,1);
+	Label(1222,851,Num(V.Enemies)+TEXT("명"),24,Paper,1);
+	for (int I=0;I<FBattlefront::Slots;++I)
+	{
+		const auto& Slot=V.Roster[I];
+		const float X=506+84*I;
+		Box(X-39,789,78,85,Well,Slot.Current>0 ? Border : Rule);
+		if (!Slot.Initial) { Label(X,831,Num(I+1),17,Rule,1); continue; }
+		DrawSoldier(Slot.Art,X-5,868,75,false,0);
+		if (Slot.Current==0) Rect(X-38,790,76,83,Ink(0x0c1220,.7f));
+		Plate(X+2,846,35,25,Base,Border,5);
+		Label(X+19,858,Num(Slot.Current),16,Slot.Current ? Gold : Enemy,1);
+	}
+}

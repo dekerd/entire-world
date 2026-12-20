@@ -6,32 +6,49 @@ namespace EW::Frontier
 namespace
 {
 constexpr float TickTime=.05f;
-constexpr float Spacing=76.f;
-constexpr float Reach=41.f;
+constexpr double Spacing=79.;
+constexpr double RockClearance=88.;
 
-FFrontUnit Recruit(const FCity& C,int Row,float X)
+FVector2D Formation(int Slot,int Total,bool Friendly,bool Ranged)
 {
-	const auto Stats=C.Recruits();
-	return {C.Family,C.Population,Row,ERaidKind::Unknown,Stats,X,Stats.Health};
+	const int Lines=Total>4 ? 2 : 1;
+	const int Front=(Total+Lines-1)/Lines;
+	const bool Rear=Slot>=Front;
+	const int Size=Rear ? Total-Front : Front;
+	const double Y=((Rear ? Slot-Front : Slot)-.5*(Size-1))*184.+(Rear ? 21 : -12);
+	const double X=335-(Rear ? 142 : 0)-(Ranged ? 100 : 0);
+	return {Friendly ? X : FBattlefront::Length-X,Y};
+}
 }
 
-FFrontUnit Invader(int Row,float X,bool Assault)
+int FBattlefront::Used() const
 {
-	const FUnitProfile Stats=Assault ? FUnitProfile{32,6,88,1.15f} : FUnitProfile{22,3,82,1.f};
-	return {INDEX_NONE,1,Row,Assault ? ERaidKind::Breakers : ERaidKind::Infantry,Stats,X,Stats.Health};
+	int Total=0;
+	for (int N : Ranks) Total+=N;
+	return Total;
 }
+
+bool FBattlefront::Divide(TConstArrayView<FCity> Cities,int Index,int Change)
+{
+	if (Stage!=ERoundStage::Draft || !Cities.IsValidIndex(Index) || !Cities[Index].Friendly ||
+		(Change!=1 && Change!=-1)) return false;
+	const int Next=Ranks[Index]+Change;
+	if (Next<1 || Next>Levy[Index] || Used()+Change>Slots) return false;
+	Ranks[Index]=Next;
+	return true;
 }
 
 void FBattlefront::Prepare(TConstArrayView<FCity> Cities,int Round)
 {
 	*this=FBattlefront{};
 	Stage=ERoundStage::Draft;
-	EnemyTotal=EnemyReserve=Threat(Round);
+	EnemyTotal=Threat(Round);
 	int Walls=0;
 	for (int I=0;I<Cities.Num();++I)
 	{
 		if (!Cities[I].Friendly) continue;
 		Levy[I]=Cities[I].Guard;
+		Ranks[I]=Levy[I]>0 ? 1 : 0;
 		Walls+=Cities[I].Fort;
 	}
 	Breakers=FMath::Max(0,Round-1-Walls);
@@ -42,28 +59,53 @@ bool FBattlefront::Adjust(TConstArrayView<FCity> Cities,int Index,int Change)
 	if (Stage!=ERoundStage::Draft || !Cities.IsValidIndex(Index) || !Cities[Index].Friendly ||
 		(Change!=1 && Change!=-1)) return false;
 	const int Count=Levy[Index]+Change;
-	if (Count<0 || Count>Cities[Index].Guard) return false;
+	if (Count<0 || Count>Cities[Index].Guard || (Count && !Ranks[Index] && Used()>=Slots)) return false;
+	Ranks[Index]=Count ? FMath::Clamp(Ranks[Index],1,Count) : 0;
 	Levy[Index]=Count;
 	return true;
 }
 
 bool FBattlefront::Deploy(FCityState& City)
 {
-	if (Stage!=ERoundStage::Draft) return false;
+	if (Stage!=ERoundStage::Draft || Used()>Slots) return false;
 	const auto& Cities=City.Towns();
 	int Total=0,Available=0;
 	for (int I=0;I<Cities.Num();++I)
 	{
 		const int Guard=Cities[I].Friendly ? Cities[I].Guard : 0;
-		if (Levy[I]<0 || Levy[I]>Guard) return false;
+		if (Levy[I]<0 || Levy[I]>Guard || Ranks[I]<0 || Ranks[I]>Levy[I] || (Levy[I]>0 && !Ranks[I])) return false;
 		Available+=Guard;
 		Total+=Levy[I];
 	}
 	if (!Total && Available) return false;
+	int Slot=0;
 	for (int I=0;I<Cities.Num();++I)
-		if (Levy[I]) Reserve[I]=City.Reserve(I,I,Levy[I]).Count;
+	{
+		if (!Levy[I]) continue;
+		const auto& C=Cities[I];
+		const auto Stats=C.Recruits();
+		City.Reserve(I,I,Levy[I]);
+		for (int K=0;K<Ranks[I];++K,++Slot)
+		{
+			const int Count=Levy[I]/Ranks[I]+(K<Levy[I]%Ranks[I]);
+			const auto P=Formation(Slot,Used(),true,Stats.Range>150);
+			SlotOrigin[Slot]=I;
+			SlotSize[Slot]=Count;
+			Units.Add({I,C.Population,Slot,ERaidKind::Unknown,Stats,float(P.X),Count*Stats.Health,float(P.Y),Count});
+		}
+	}
+	const int Regular=EnemyTotal-Breakers;
+	const int Groups=FMath::Min(Slots-(Breakers>0),FMath::DivideAndRoundUp(Regular,4));
+	const int EnemySlots=Groups+(Breakers>0);
+	for (int I=0;I<EnemySlots;++I)
+	{
+		const bool Heavy=I==Groups;
+		const int Count=Heavy ? Breakers : Regular/Groups+(I<Regular%Groups);
+		const auto Stats=Heavy ? FUnitProfile{32,6,88,1.15f} : FUnitProfile{22,3,82,1.f};
+		const auto P=Formation(I,EnemySlots,false,false);
+		Units.Add({INDEX_NONE,1,I,Heavy ? ERaidKind::Breakers : ERaidKind::Infantry,Stats,float(P.X),Count*Stats.Health,float(P.Y),Count});
+	}
 	Stage=ERoundStage::Fight;
-	Reinforce(Cities);
 	return true;
 }
 
@@ -99,7 +141,7 @@ void FMatch::FightRound(float Seconds)
 	if (Battlefront.Stage!=ERoundStage::Fight) return;
 	const auto Outcome=Battlefront.Step(Seconds,Towns());
 	if (Outcome==EPhase::Playing) return;
-	// The unfielded reserves are part of the original levy and return too.
+	// Settle once per city, even if several stacks came from that city.
 	for (int I=0;I<Towns().Num();++I)
 	{
 		const int Returned=Battlefront.Levy[I]-Battlefront.Fallen[I];
@@ -111,62 +153,15 @@ void FMatch::FightRound(float Seconds)
 	if (Outcome==EPhase::Lost) State=EPhase::Lost;
 }
 
-int FBattlefront::RowFor(bool Allied) const
-{
-	for (int I=0;I<Rows;++I)
-	{
-		const int Row=(NextRow[Allied]+I)%Rows;
-		if (!Units.ContainsByPredicate([=](const FFrontUnit& U)
-			{ return U.Row==Row && (Allied ? U.X : Length-U.X)<Spacing; })) return Row;
-	}
-	return INDEX_NONE;
-}
-
-void FBattlefront::Reinforce(TConstArrayView<FCity> Cities)
-{
-	// Both armies draw from finite reserves. Rotate origins so a large city
-	// cannot occupy every place in the first ranks.
-	const bool Opening=FightSeconds==0;
-	for (int K=0;K<Rows;++K)
-	{
-		const int Row=RowFor(true);
-		if (Row==INDEX_NONE) break;
-		int Tried=0;
-		while (Tried<Cities.Num() && !Reserve[NextCity])
-		{
-			NextCity=(NextCity+1)%Cities.Num();
-			++Tried;
-		}
-		if (Tried==Cities.Num()) break;
-		Units.Add(Recruit(Cities[NextCity],Row,Opening ? Length/2-90-Row*36 : 0));
-		--Reserve[NextCity];
-		NextCity=(NextCity+1)%Cities.Num();
-		NextRow[1]=(Row+1)%Rows;
-	}
-	for (int K=0;K<Rows && EnemyReserve>0;++K)
-	{
-		const int Row=RowFor(false);
-		if (Row==INDEX_NONE) break;
-		Units.Add(Invader(Row,Opening ? Length/2+90+Row*36 : Length,Breakers>0));
-		if (Breakers>0) --Breakers;
-		--EnemyReserve;
-		NextRow[0]=(Row+1)%Rows;
-	}
-	SpawnDelay=1.4f;
-}
-
-EPhase FBattlefront::Tick(TConstArrayView<FCity> Cities)
+EPhase FBattlefront::Tick(TConstArrayView<FCity>)
 {
 	FightSeconds+=TickTime;
-	SpawnDelay-=TickTime;
-	if (SpawnDelay<=0) Reinforce(Cities);
 	for (auto& Hit : Strikes) Hit.Age+=TickTime;
-	Strikes.RemoveAll([](const auto& Hit){ return Hit.Age>.45f; });
+	Strikes.RemoveAll([](const auto& Hit){ return Hit.Age>.55f; });
 
-	// Resolve movement and hits from a common snapshot. A lethal hit cannot cancel
-	// a counterattack that was already ready on the same tick.
-	struct FIntent { float Move=0; int Damage=0; };
-	TArray<FIntent,TInlineAllocator<64>> Orders;
+	// Read a single snapshot. Retaliation and incoming casualties resolve together.
+	struct FIntent { FVector2D At=FVector2D::ZeroVector; int Damage=0; };
+	TArray<FIntent,TInlineAllocator<2*Slots>> Orders;
 	Orders.SetNum(Units.Num());
 	for (int I=0;I<Units.Num();++I)
 	{
@@ -174,61 +169,93 @@ EPhase FBattlefront::Tick(TConstArrayView<FCity> Cities)
 		U.Flash=FMath::Max(0.f,U.Flash-TickTime);
 		U.Swing=FMath::Max(0.f,U.Swing-TickTime);
 		U.Cooldown=FMath::Max(0.f,U.Cooldown-TickTime);
-		const int Sign=U.Friendly() ? 1 : -1;
-		float Limit=(U.Origin==3 ? 110.f : 83.f)*TickTime;
-		float Nearest=Length+1;
+		double Nearest=TNumericLimits<double>::Max();
 		int Target=INDEX_NONE;
 		for (int J=0;J<Units.Num();++J)
 		{
 			const auto& Other=Units[J];
-			const float Gap=Sign*(Other.X-U.X);
-			if (Other.Friendly()==U.Friendly())
-			{
-				if (Other.Row==U.Row && Gap>0) Limit=FMath::Min(Limit,Gap-Spacing);
-				continue;
-			}
-			Limit=FMath::Min(Limit,(Gap-Spacing)*.5f);
-			// Depth rows share the same front. Prefer the opposing rank within reach.
-			const float Score=Gap+FMath::Abs(Other.Row-U.Row)*35.f;
-			if (Gap<=U.Stats.Range && Score<Nearest) { Target=J; Nearest=Score; }
+			if (Other.Friendly()==U.Friendly()) continue;
+			const double Gap=FVector2D::Distance(U.At(),Other.At());
+			if (Gap<Nearest) { Target=J; Nearest=Gap; }
 		}
-		if (Target==INDEX_NONE) { Orders[I].Move=Sign*FMath::Max(0.f,Limit); continue; }
-		if (U.Cooldown>1.e-5f) continue;
-		U.Cooldown=U.Stats.Interval;
-		U.Swing=.22f;
+		Orders[I].At=U.At();
+		if (Target==INDEX_NONE) continue;
 		const auto& Victim=Units[Target];
-		Orders[Target].Damage+=U.Stats.Attack;
-		Strikes.Add({U.X,Victim.X,U.Row,Victim.Row,U.Stats.Attack,U.Friendly(),U.Stats.Range>150});
+		if (Nearest<=U.Stats.Range+.01)
+		{
+			if (U.Cooldown>1.e-5f) continue;
+			U.Cooldown=U.Stats.Interval;
+			U.Swing=.25f;
+			const int Damage=U.Stats.Attack*U.Count();
+			Orders[Target].Damage+=Damage;
+			Strikes.Add({U.At(),Victim.At(),Damage,U.Friendly(),U.Stats.Range>150});
+			continue;
+		}
+		FVector2D Dir=(Victim.At()-U.At()).GetSafeNormal();
+		// Steer around the two outcrops and friendly ranks instead of queuing on a lane.
+		auto Avoid=[&](FVector2D Center,double Radius)
+		{
+			const auto To=Center-U.At();
+			const double Ahead=FVector2D::DotProduct(To,Dir);
+			const FVector2D Side(-Dir.Y,Dir.X);
+			const double Lateral=FVector2D::DotProduct(To,Side);
+			if (Ahead>0 && Ahead<Radius*1.45 && FMath::Abs(Lateral)<Radius)
+				Dir=(Dir+Side*(Lateral>0 ? -1. : 1.)*(1.5-FMath::Abs(Lateral)/Radius)).GetSafeNormal();
+		};
+		for (int Side : {-1,1}) Avoid(Boulder(Side),RockClearance);
+		for (int J=0;J<Units.Num();++J)
+			if (J!=I && Units[J].Friendly()==U.Friendly()) Avoid(Units[J].At(),Spacing*.92);
+		Orders[I].At+=Dir*FMath::Min(double((U.Origin==3 ? 132.f : 95.f)*TickTime),Nearest-U.Stats.Range+.2);
+	}
+	for (int Pass=0;Pass<3;++Pass)
+	{
+		for (int I=0;I<Orders.Num();++I)
+		{
+			auto& P=Orders[I].At;
+			for (int J=I+1;J<Orders.Num();++J)
+			{
+				const auto D=P-Orders[J].At;
+				// Friendly formations keep room for the rank behind them.
+				const double Separation=Units[I].Friendly()==Units[J].Friendly() ? 108. : Spacing;
+				if (D.SizeSquared()>=Separation*Separation) continue;
+				const auto Shift=D.GetSafeNormal()*(Separation-D.Size())*.5;
+				P+=Shift;
+				Orders[J].At-=Shift;
+			}
+			for (int Side : {-1,1})
+			{
+				const auto D=P-Boulder(Side);
+				if (D.Size()<RockClearance) P=Boulder(Side)+D.GetSafeNormal()*RockClearance;
+			}
+			P.X=FMath::Clamp(P.X,75.,Length-75.);
+			P.Y=FMath::Clamp(P.Y,-double(HalfDepth),double(HalfDepth));
+		}
 	}
 
-	float Left=0,Right=Length;
+	double Left=0,Right=Length;
 	bool HaveAllies=false,HaveEnemies=false;
 	for (int I=0;I<Units.Num();++I)
 	{
 		auto& U=Units[I];
-		U.HP-=Orders[I].Damage;
-		if (U.HP<=0)
-		{
-			if (U.Friendly()) { ++AlliedLosses; ++Fallen[U.Origin]; }
-			else ++EnemyLosses;
-			continue;
-		}
+		const int Before=U.Count();
+		U.HP=FMath::Max(0,U.HP-Orders[I].Damage);
+		const int Loss=Before-U.Count();
+		if (U.Friendly()) { AlliedLosses+=Loss; Fallen[U.Origin]+=Loss; }
+		else EnemyLosses+=Loss;
+		if (!U.HP) continue;
 		if (Orders[I].Damage>0) U.Flash=.16f;
-		U.X=FMath::Clamp(U.X+Orders[I].Move,0.f,Length);
-		if (U.Friendly()) { HaveAllies=true; Left=FMath::Max(Left,U.X); }
-		else { HaveEnemies=true; Right=FMath::Min(Right,U.X); }
+		const float Travel=float(FVector2D::Distance(U.At(),Orders[I].At));
+		U.Moving=Travel>.25f;
+		U.Distance+=Travel;
+		U.X=Orders[I].At.X;
+		U.Y=Orders[I].At.Y;
+		if (U.Friendly()) { HaveAllies=true; Left=FMath::Max(Left,double(U.X)); }
+		else { HaveEnemies=true; Right=FMath::Min(Right,double(U.X)); }
 	}
-	Units.RemoveAll([](const auto& U){ return U.HP<=0; });
-	// Hold conquered ground across gaps. Only an advancing survivor can move the line.
-	bool Waiting=false;
-	for (int Count : Reserve) Waiting|=Count>0;
-	if (!HaveEnemies && !EnemyReserve) { Position=100; return EPhase::Won; }
-	if (!HaveAllies && !Waiting) { Position=0; return EPhase::Lost; }
-	if (HaveAllies && Left>=Length-Reach) { Position=100; return EPhase::Won; }
-	if (HaveEnemies && Right<=Reach) { Position=0; return EPhase::Lost; }
-	const double A=HaveAllies ? Left+Reach : 0;
-	const double B=HaveEnemies ? Right-Reach : Length;
-	Position=100.*(A>B ? (A+B)*.5 : FMath::Clamp(Position*Length/100.,A,B))/Length;
+	Units.RemoveAll([](const auto& U){return U.HP<=0;});
+	if (!HaveEnemies) { Position=100; return EPhase::Won; }
+	if (!HaveAllies) { Position=0; return EPhase::Lost; }
+	Position=50.*(Left+Right)/Length;
 	return EPhase::Playing;
 }
 

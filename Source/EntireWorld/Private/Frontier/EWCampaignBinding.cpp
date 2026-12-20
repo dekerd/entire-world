@@ -99,6 +99,11 @@ public:
 		return Result(Active() && Match.FrontEnabled() && Match.Battlefront.Adjust(Match.Towns(),int(Input.city.value()),Input.change));
 	}
 
+	OrderResult AdjustRanks(const LevyChoice& Input) override
+	{
+		return Result(Active() && Match.FrontEnabled() && Match.Battlefront.Divide(Match.Towns(),int(Input.city.value()),Input.change));
+	}
+
 	OrderResult AdvanceRound() override
 	{
 		return Result(Active() && Match.NextRoundStage());
@@ -532,6 +537,12 @@ bool FSession::Submit(EOrder Action, int32 Index, FVector2D Point)
 	if (!Bindings || Match.Encounter().Active()) return false;
 	const auto& Screens = *Bindings;
 	if (Action==EOrder::RoundNext) return Screens.Battlefront.Confirm().accepted;
+	if (Action==EOrder::SplitRank || Action==EOrder::MergeRank)
+	{
+		if (!Match.Towns().IsValidIndex(Index)) return false;
+		return Screens.Battlefront.Stacks(LevyChoice(LevyChoice::Arg_city{CityIndex::parse(Index)},
+			LevyChoice::Arg_change{Action==EOrder::SplitRank ? 1 : -1})).accepted;
+	}
 	if (Action==EOrder::LevyMore || Action==EOrder::LevyLess)
 	{
 		if (!Match.Towns().IsValidIndex(Index)) return false;

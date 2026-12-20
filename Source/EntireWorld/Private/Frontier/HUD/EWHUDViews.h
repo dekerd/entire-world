@@ -7,15 +7,19 @@ namespace EW::Frontier::HUD
 // One game-thread draw. Borrow immutable entities and fog only until DrawHUD returns.
 struct FFrontView
 {
-	struct FSource { FString City, Unit; int Family, Tier, Index, Guard, Count, Levy, Reserve, Fallen, Attack; };
+	struct FSource { FString City, Unit; int Family, Tier, Index, Guard, Count, Levy, Ranks, Fallen, Attack; };
 	TConstArrayView<FFrontUnit> Units;
 	TConstArrayView<FFrontStrike> Strikes;
 	ERoundStage Stage;
 	float Position, Time, Next;
-	int Wave, HostileCities, AlliedLosses, EnemyLosses, Threat, EnemyReserve;
+	int Wave, HostileCities, AlliedLosses, EnemyLosses, Threat, Slots;
 	bool Watch;
 	int Allies=0, Enemies=0, Available=0, Selected=0;
 	TArray<FSource,TInlineAllocator<FCity::Families>> Sources;
+	struct FSlot { int Art=0, Initial=0, Current=0; };
+	FSlot Roster[FBattlefront::Slots]{};
+	bool Paused=false;
+	int Speed=1;
 };
 FFrontView ReadFront(const FMatch& Game);
 

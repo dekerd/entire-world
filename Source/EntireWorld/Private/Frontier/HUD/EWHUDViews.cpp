@@ -20,13 +20,25 @@ FFrontView ReadFront(const FMatch& Game)
 {
 	const auto& Front=Game.Front();
 	FFrontView V{Front.Units,Front.Strikes,Front.Stage,float(Front.Position),Front.FightSeconds,Game.UntilWave(),
-		Game.Wave(),Game.Towns().Num()-Game.Owned(),Front.AlliedLosses,Front.EnemyLosses,Game.Incoming(),Front.EnemyReserve,
+		Game.Wave(),Game.Towns().Num()-Game.Owned(),Front.AlliedLosses,Front.EnemyLosses,Game.Incoming(),Front.Used(),
 		Game.HasWatch(),0,0,0,0,{}};
+	V.Speed=Game.Speed();
+	V.Paused=Game.Phase()==EPhase::Paused;
 	int Counts[FCity::Families]{};
+	for (int I=0;I<V.Slots;++I)
+	{
+		const auto& C=Game.Towns()[Front.SlotOrigin[I]];
+		V.Roster[I]={UnitArt(C.Family,C.Population),Front.SlotSize[I],0};
+	}
 	for (const auto& U : Front.Units)
 	{
-		if (U.Friendly()) { ++Counts[U.Origin]; ++V.Allies; }
-		else ++V.Enemies;
+		if (U.Friendly())
+		{
+			Counts[U.Origin]+=U.Count();
+			V.Allies+=U.Count();
+			V.Roster[U.Slot].Current=U.Count();
+		}
+		else V.Enemies+=U.Count();
 	}
 	for (int I=0;I<Game.Towns().Num();++I)
 	{
@@ -35,7 +47,7 @@ FFrontView ReadFront(const FMatch& Game)
 		V.Available+=C.Guard;
 		V.Selected+=Front.Levy[I];
 		V.Sources.Add({C.Name,C.RecruitName(),C.Family,C.Population,I,C.Guard,Counts[C.Family],Front.Levy[I],
-			Front.Reserve[I],Front.Fallen[I],C.Recruits().Attack});
+			Front.Ranks[I],Front.Fallen[I],C.Recruits().Attack});
 	}
 	return V;
 }

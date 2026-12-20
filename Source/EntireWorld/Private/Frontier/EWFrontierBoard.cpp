@@ -189,6 +189,7 @@ void AEWFrontierBoard::BeginPlay()
 	}
 	Meridian=Session.HomeLongitude();
 	TileLevel();
+	if (Mode==ERules::Battlefront) BuildArena();
 	ApplyLayout();
 	UpdateCapital();
 }
@@ -378,6 +379,22 @@ void AEWFrontierController::PlayerTick(float DeltaSeconds)
 	auto* Camera = Cast<ACameraActor>(GetViewTarget());
 	if (Size.Y<=0 || !PlayerCameraManager || !Camera || !Board.IsValid()) return;
 	const auto& M = Board->Session.View();
+	if (M.FrontEnabled() && M.Front().Stage==EW::Frontier::ERoundStage::Fight)
+	{
+		if (!MapCamera) MapCamera=Camera->GetActorTransform();
+		const FRotator Look(-49,0,0);
+		const float AspectScale=FMath::Max(1.f,Size.X*9.f/(Size.Y*16.f));
+		Camera->SetActorLocationAndRotation(AEWFrontierBoard::FieldPoint({692,0})-Look.Vector()*11500.,Look);
+		PlayerCameraManager->SetFOV(2.f*FMath::RadiansToDegrees(FMath::Atan(AspectScale*6510.f/23000.f)));
+		bDragging=false;
+		return;
+	}
+	if (MapCamera)
+	{
+		Camera->SetActorTransform(*MapCamera);
+		MapCamera.Reset();
+		PlayerCameraManager->SetFOV(22);
+	}
 	if (M.Encounter().Active() || (Hud && Hud->FrontOpen()))
 	{
 		bDragging=false;

@@ -40,25 +40,30 @@ void AEWFrontierHUD::RunInputChecks()
 		{
 			ensure(FrontOpen() && M.Front().Stage==ERoundStage::Draft);
 			FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("RoundDraft.png"),false,false);
-			Command(EKeys::LeftMouseButton,FVector2D(956,450));
+			Command(EKeys::LeftMouseButton,FVector2D(874,450));
 			ensure(M.Front().Levy[0]==M.Towns()[0].Guard-1);
+			for (int I=0;I<4;++I) Command(EKeys::LeftMouseButton,FVector2D(1210,450));
+			ensure(M.Front().Used()==5);
 			++Stage;
 		}
 		else if (Stage==3)
 		{
+			FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("FieldDraft.png"),false,false);
 			Command(EKeys::LeftMouseButton,FVector2D(1150,555));
 			ensure(M.Front().Stage==ERoundStage::Fight && M.Towns()[0].Guard==1);
 			const auto Goal=M.Leader().Goal;
 			Command(EKeys::RightMouseButton,FVector2D(800,500));
 			Command(EKeys::V);
 			ensure(FrontOpen() && M.Leader().Goal==Goal);
-			Board->Session.Advance(5);
+			Board->Session.Advance(4.45f);
 			++Stage;
 		}
 		else if (Stage==4)
 		{
+			ensure(M.Front().Used()==5 && M.Front().Units.Num()<=16);
 			FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("RoundFight.png"),false,false);
 			Board->Session.Advance(90);
+			ensure(M.Front().Stage==ERoundStage::Report);
 			++Stage;
 		}
 		else if (Stage==5)

@@ -22,7 +22,7 @@
       "parent": "FR-RUN",
       "requirement": "경영으로 확보한 도시의 주둔군을 차출해 라운드별 공세를 막는다",
       "dp": "DP-BATTLEFRONT",
-      "choice": "경영과 방어전의 시간을 분리한다. 출전 확정 시에만 주둔군을 차감하고 0.05초마다 자동 전투를 진행한다. 생존자와 예비병을 원래 도시로 복귀시킨다.",
+      "choice": "경영과 방어전의 시간을 분리한다. 출전 확정 시에만 주둔군을 차감한다. 진영마다 최대 8개 부대로 나누고 0.05초마다 지형 회피와 동시 공격을 계산한다. 체력과 공격력은 병력에 따라 합산하며 생존자는 출신 도시로 복귀한다.",
       "related": [
         "DP-FRONTIER",
         "DP-HUD-RESOURCES",
@@ -37,7 +37,8 @@
         "EntireWorld.Map.Frontier"
       ],
       "implementation": [
-        "EntireWorld/Private/Frontier/EWBattlefront.cpp"
+        "EntireWorld/Private/Frontier/EWBattlefront.cpp",
+        "EntireWorld/Private/Frontier/EWArena.cpp"
       ]
     },
     {
@@ -45,7 +46,7 @@
       "parent": "FR-COMMAND",
       "requirement": "도시별 차출 규모를 선택하고 방어에 투입된 병력과 복귀 인원을 확인한다",
       "dp": "DP-HUD-BATTLEFRONT",
-      "choice": "경영 중에는 남은 시간과 주둔군을, 차출 시 출전과 잔류 인원을, 전투 중에는 생존 인원을, 결과에서는 도시별 전사 및 복귀 인원을 표시한다.",
+      "choice": "경영 중에는 남은 시간과 주둔군을, 차출 시 출전과 잔류 인원 및 부대 수를, 전투 중에는 입체 지형 위에 부대별 생존 인원을, 결과에서는 도시별 전사 및 복귀 인원을 표시한다.",
       "related": ["DP-BATTLEFRONT", "DP-HUD-RESOURCES"],
       "contract": {
         "when": "병력 현황을 확인하고 도시별 차출 인원을 결정한다",
@@ -55,10 +56,11 @@
         "name": "Battlefront",
         "model": "FFrontView"
       },
-      "actions": ["Frontier.Observe", "Frontier.SetLevy", "Frontier.NextRound"],
+      "actions": ["Frontier.Observe", "Frontier.SetLevy", "Frontier.SetRanks", "Frontier.NextRound"],
       "implementation": [
         "EntireWorld/Private/Frontier/HUD/EWBattlefrontPanel.cpp#AEWFrontierHUD::FrontPanel",
-        "EntireWorld/Private/Frontier/HUD/EWBattlefrontPanel.cpp#AEWFrontierHUD::FrontButton"
+        "EntireWorld/Private/Frontier/HUD/EWBattlefrontPanel.cpp#AEWFrontierHUD::FrontButton",
+        "EntireWorld/Private/Frontier/HUD/EWFieldView.cpp"
       ]
     },
     {

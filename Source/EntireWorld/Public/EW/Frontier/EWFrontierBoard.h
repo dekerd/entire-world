@@ -50,6 +50,7 @@ public:
 	virtual void Tick(float DeltaSeconds) override;
 	EW::Frontier::FSession Session;
 	void Restart();
+	static FVector FieldPoint(FVector2D P) { return FVector(64000-P.Y*4,(P.X-692)*4,500); }
 	double CapitalHeight() const;
 	UTexture2D* TerrainAtlas() const { return Atlas; }
 	double Meridian = 0, CenterY = 0;
@@ -75,6 +76,7 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UTexture2D> Atlas;
 	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> TerrainTiles;
 	void ApplyLayout();
+	void BuildArena();
 	int32 NextSeed() const;
 	void TileLevel();
 	void UpdateCapital();
@@ -116,6 +118,7 @@ private:
 	FVector2D LastGoal = FVector2D::ZeroVector;
 	FVector2D LastMouse = FVector2D::ZeroVector;
 	bool bDragging = false;
+	TOptional<FTransform> MapCamera;
 };
 
 UCLASS()
@@ -251,6 +254,9 @@ private:
 	void Icon(int32 Index,float X,float Y,float W,float Opacity=1.f);
 	UPROPERTY() TObjectPtr<UTexture2D> ArtAtlas;
 	UPROPERTY() TArray<TObjectPtr<UTexture2D>> BodySheets;
+	UPROPERTY(Transient) TArray<TObjectPtr<UTexture2D>> FieldSheets;
+	void DrawField(const EW::Frontier::HUD::FFrontView& View);
+	void DrawSoldier(int Id,float X,float Y,float Height,bool Reverse,float Flash);
 	void CastleView(int Family,float X,float Y,float W,float H);
 	void UnitCard(int Id,float X,float Y,float Height,FLinearColor Edge);
 	void EntityArt(int Id,float X,float Y,float Radius,FLinearColor Edge);

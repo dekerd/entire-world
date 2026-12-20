@@ -171,7 +171,7 @@ void AEWFrontierHUD::DrawHUD()
 		MapHitCount=0;
 		Hint.Reset();
 		FrontPanel(*Front);
-		Banner(Resources);
+		if (Front->Stage!=ERoundStage::Fight) Banner(Resources);
 	}
 	else if (InTown())
 	{

@@ -422,7 +422,7 @@ void AEWFrontierHUD::ExecuteOrder(EOrder Action,int32 Index,FVector2D Point)
 		return;
 	}
 	if (bHelp || Ended(M.Phase())) return;
-	if (Action==EOrder::RoundNext || Action==EOrder::LevyLess || Action==EOrder::LevyMore)
+	if (Action==EOrder::SplitRank || Action==EOrder::MergeRank || Action==EOrder::RoundNext || Action==EOrder::LevyLess || Action==EOrder::LevyMore)
 	{
 		if (bBattlefront && Board->Session.Submit(Action,Index) && Action==EOrder::RoundNext)
 		{

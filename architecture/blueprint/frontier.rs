@@ -50,9 +50,9 @@ pub fn campaign() -> Blueprint {
             Raid { route:Edge, troops:I32, kind:I32 }
             Line { route:Edge, delay:Seconds, interval:Seconds, remaining:I32, wave:I32, kind:I32 }
             InvasionState { lines:List(Line,42), raids:List(Raid,21), scouted:List(CityIndex,7), disrupted:I32, watch:Bool, dirty:Bool }
-            FrontUnit { origin:I32, tier:I32, row:I32, kind:I32, x:Coordinate, hp:I32, maxHp:I32, attack:I32, range:I32, interval:Seconds, cooldown:Seconds, swing:Seconds, flash:Seconds }
-            FrontStrike { start:Coordinate, end:Coordinate, row:I32, targetRow:I32, damage:I32, allied:Bool, ranged:Bool, age:Seconds }
-            FrontLine { stage:I32, position:FrontPosition, fightSeconds:Seconds, units:List(FrontUnit,64), strikes:List(FrontStrike,128), alliedLosses:I32, enemyLosses:I32, levy:List(I32,7), reserves:List(I32,7), fallen:List(I32,7), enemyTotal:I32, enemyReserve:I32, breakers:I32, spawnDelay:Coordinate, nextRow:List(I32,2), nextCity:I32, pending:Coordinate }
+            FrontUnit { origin:I32, tier:I32, slot:I32, kind:I32, initial:I32, y:Coordinate, x:Coordinate, hp:I32, maxHp:I32, attack:I32, range:I32, interval:Seconds, cooldown:Seconds, swing:Seconds, flash:Seconds }
+            FrontStrike { start:Destination, end:Destination, damage:I32, allied:Bool, ranged:Bool, age:Seconds }
+            FrontLine { stage:I32, position:FrontPosition, fightSeconds:Seconds, units:List(FrontUnit,16), strikes:List(FrontStrike,128), alliedLosses:I32, enemyLosses:I32, levy:List(I32,7), ranks:List(I32,7), slotOrigins:List(I32,8), slotSizes:List(I32,8), fallen:List(I32,7), enemyTotal:I32, breakers:I32, pending:Coordinate }
             SessionState { front:FrontLine, phase:I32, selected:CityIndex, speed:Pace, time:Seconds, incomeTime:Seconds, seed:I32 }
             RepeatResult { accepted:Bool, release:Batch }
             CampaignState { occupied:I32, selected:CityIndex, attack:I32, income:I32, time:Seconds, garrison:I32, batch:I32, watch:Bool }
@@ -65,6 +65,7 @@ pub fn campaign() -> Blueprint {
                 SelectCity(CityTarget)->OrderResult [Write];
                 ChangeSpeed(SpeedChoice)->OrderResult [Write];
                 AdjustLevy(LevyChoice)->OrderResult [Write];
+                AdjustRanks(LevyChoice)->OrderResult [Write];
                 AdvanceRound()->OrderResult [Write];
             }
             City [owns CityState] {
@@ -151,10 +152,11 @@ pub fn campaign() -> Blueprint {
             MoveHero [User MayWrite] via Travel;
             SetPace [User MayWrite] via ChangeSpeed;
             SetLevy [User MayWrite] via AdjustLevy;
+            SetRanks [User MayWrite] via AdjustRanks;
             NextRound [User MayWrite] via AdvanceRound;
         }
         groups {
-            Session [BeginMatch, RestartMatch, Simulate, Observe, SetPace, SetLevy, NextRound];
+            Session [BeginMatch, RestartMatch, Simulate, Observe, SetPace, SetLevy, SetRanks, NextRound];
             Display [ReadWave, LocateHome, ReadGarrison];
             Front [Pick, Dispatch, Hold, Repeat, StopRepeat, Recon];
             Growth [Grow, Wall, ChooseSchool, UpgradeUnit];
@@ -170,6 +172,7 @@ pub fn campaign() -> Blueprint {
             Battlefront {
                 Pressure => Observe;
                 Allocation => SetLevy;
+                Stacks => SetRanks;
                 Confirm => NextRound;
             }
             WaveForecast {

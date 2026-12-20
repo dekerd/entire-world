@@ -14,7 +14,7 @@ namespace EW::Frontier
 {
 enum class ELevelSource : uint8 { Authored, Generated };
 enum class EPhase : uint8 { Ready, Playing, Paused, Won, Lost };
-enum class EOrder : uint8 { Pick, Target, Adjust, Dispatch, Hold, Resume, Grow, Wall, Train, School, Travel, Pace, Restart, Help, Close, InspectHero, InspectColumn, InspectEnemy, PrepareFrom, Repeat, StopRepeat, Manage, Watch, Lead, CityStack, Regroup, Arrange, Engage, Magic, Tempo, ContinueWorld, Aim, HeroStack, Panorama, Interact, Visit, Assign, TownAudio, UpgradeUnit, SwitchMap, LevyLess, LevyMore, RoundNext };
+enum class EOrder : uint8 { Pick, Target, Adjust, Dispatch, Hold, Resume, Grow, Wall, Train, School, Travel, Pace, Restart, Help, Close, InspectHero, InspectColumn, InspectEnemy, PrepareFrom, Repeat, StopRepeat, Manage, Watch, Lead, CityStack, Regroup, Arrange, Engage, Magic, Tempo, ContinueWorld, Aim, HeroStack, Panorama, Interact, Visit, Assign, TownAudio, UpgradeUnit, SwitchMap, LevyLess, LevyMore, MergeRank, SplitRank, RoundNext };
 
 inline constexpr int SoldierHP = 10;
 inline constexpr float StrikePeriod = 1.f;
@@ -290,19 +290,24 @@ public:
 struct FFrontUnit
 {
 	// A spawned recruit keeps its original stats even if the city upgrades mid-fight.
-	int Origin, Tier, Row;
+	int Origin, Tier, Slot;
 	ERaidKind Kind;
 	FUnitProfile Stats;
 	float X;
 	int HP;
-	float Cooldown=0, Swing=0, Flash=0;
+	float Y=0;
+	int Initial=1;
+	float Cooldown=0, Swing=0, Flash=0, Distance=0;
+	bool Moving=false;
+	int Count() const { return HP>0 ? 1+(HP-1)/Stats.Health : 0; }
+	FVector2D At() const { return {X,Y}; }
 	bool Friendly() const { return Origin!=INDEX_NONE; }
 };
 
 struct FFrontStrike
 {
-	float From, To;
-	int Row, TargetRow, Damage;
+	FVector2D From, To;
+	int Damage;
 	bool Allied, Ranged;
 	float Age=0;
 };
@@ -312,15 +317,20 @@ enum class ERoundStage : uint8 { Manage, Draft, Fight, Report };
 struct FBattlefront
 {
 	static constexpr float Length=1384.f;
-	static constexpr int Rows=3;
+	static constexpr int Slots=8;
+	static constexpr float HalfDepth=300;
+	static FVector2D Boulder(int Side) { return {Length*.5+Side*222.,Side*212.}; }
 	double Position=50.;
 	static constexpr float ManagementSeconds=60.f;
 	ERoundStage Stage=ERoundStage::Manage;
 	TArray<FFrontUnit> Units;
 	TArray<FFrontStrike> Strikes;
 	int AlliedLosses=0, EnemyLosses=0;
-	int Levy[FCity::Families]{}, Reserve[FCity::Families]{}, Fallen[FCity::Families]{};
-	int EnemyTotal=0, EnemyReserve=0, Breakers=0;
+	int Levy[FCity::Families]{}, Ranks[FCity::Families]{}, Fallen[FCity::Families]{};
+	int EnemyTotal=0, Breakers=0;
+	int SlotOrigin[Slots]{}, SlotSize[Slots]{};
+	int Used() const;
+	bool Divide(TConstArrayView<FCity> Cities,int Index,int Change);
 	float FightSeconds=0;
 	static int Threat(int Round) { return 10+5*(Round-1); }
 	void Prepare(TConstArrayView<FCity> Cities,int Round);
@@ -329,10 +339,6 @@ struct FBattlefront
 	EPhase Step(float Seconds,TConstArrayView<FCity> Cities);
 private:
 	double Pending=0;
-	float SpawnDelay=0;
-	int NextRow[2]{}, NextCity=0;
-	int RowFor(bool Allied) const;
-	void Reinforce(TConstArrayView<FCity> Cities);
 	EPhase Tick(TConstArrayView<FCity> Cities);
 };
 

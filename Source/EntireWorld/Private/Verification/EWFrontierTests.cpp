@@ -91,25 +91,29 @@ bool FEWFrontierTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Leave a defender"),Session.Submit(EOrder::LevyLess,0));
 	Session.Advance(8);
 	TestTrue(TEXT("Draft freezes time and only previews withdrawals"),M.Time()==ManagedTime && M.Towns()[0].Guard==FullGuard);
+		for (int I=1;I<8;++I) TestTrue(TEXT("Split one town into up to eight stacks"),Session.Submit(EOrder::SplitRank,0));
+	TestFalse(TEXT("Cannot occupy a ninth slot"),Session.Submit(EOrder::SplitRank,0));
+	for (int I=8;I>3;--I) TestTrue(TEXT("Merge companies before deploying"),Session.Submit(EOrder::MergeRank,0));
 	TestTrue(TEXT("Deploy once"),Session.Submit(EOrder::RoundNext) && M.Towns()[0].Guard==1 && Front.Units.Num()==6);
+	TestTrue(TEXT("All levied recruits stacked exactly once"),Front.Used()==3 && Front.SlotSize[0]+Front.SlotSize[1]+Front.SlotSize[2]==FullGuard-1);
+	TestFalse(TEXT("No regroup in combat"),Session.Submit(EOrder::SplitRank,0));
 	TestFalse(TEXT("No duplicate deployment"),Session.Submit(EOrder::RoundNext));
 	TestFalse(TEXT("No economy during combat"),Session.Submit(EOrder::Grow));
 	auto Split=Front;
-	for (int I=0;I<50;++I) Split.Step(.1f,M.Towns());
-	Session.Advance(5);
+	// At the opening distance it takes 3.4s to meet. Compare after the third volley.
+	for (int I=0;I<60;++I) Split.Step(.1f,M.Towns());
+	Session.Advance(6);
 	TestTrue(TEXT("Identical combat at different frame rates"),Front.Position==Split.Position &&
 		Front.Units.Num()==Split.Units.Num() && Front.EnemyLosses==Split.EnemyLosses);
-	TestTrue(TEXT("Both ranks exchange actual blows"),Front.Units.Num()>=6 &&
-		Front.Units.ContainsByPredicate([](const auto& U){return U.Friendly() && U.HP<U.Stats.Health;}) &&
-		Front.Units.ContainsByPredicate([](const auto& U){return !U.Friendly() && U.HP<U.Stats.Health;}) &&
-		Front.AlliedLosses>0 && Front.EnemyLosses>0);
+	TestTrue(TEXT("Both ranks exchange real damage"),Front.AlliedLosses>0 && Front.EnemyLosses>0 &&
+		Front.Units.ContainsByPredicate([](const auto& U){return U.Friendly() && U.HP<U.Initial*U.Stats.Health;}));
 	Session.Submit(EOrder::Pace,0);
 	const float HeldTime=Front.FightSeconds;
 	Session.Advance(8);
 	TestTrue(TEXT("Pause freezes both clocks"),Front.FightSeconds==HeldTime && M.Time()==ManagedTime);
 	Session.Submit(EOrder::Pace,1);
 	Session.Advance(100);
-	TestTrue(TEXT("Victory returns survivors including reserves"),Front.Stage==ERoundStage::Report && Front.AlliedLosses>0 &&
+	TestTrue(TEXT("Victory returns survivors across all stacks"),Front.Stage==ERoundStage::Report && Front.AlliedLosses>0 &&
 		M.Towns()[0].Guard==FullGuard-Front.AlliedLosses && M.Stock()==SavedGold && M.Time()==ManagedTime);
 	TestTrue(TEXT("New management round"),Session.Submit(EOrder::RoundNext) && M.Managing() && M.Wave()==2 &&
 		M.Incoming()==15 && M.UntilWave()>59);
@@ -133,6 +137,19 @@ bool FEWFrontierTest::RunTest(const FString& Parameters)
 	Duel.Units.Add({INDEX_NONE,1,0,ERaidKind::Infantry,{22,3,82,1.f},780,22});
 	Duel.Step(.1f,M.Towns());
 	TestTrue(TEXT("Ranged unit hits before melee closes"),Duel.Units[0].HP==22 && Duel.Units[1].HP==18 && Duel.Units[1].X<780);
+	FBattlefront Stacks;
+	Stacks.Units.Add({0,1,0,ERaidKind::Unknown,{10,2,82,1.f},500,30,0,3});
+	Stacks.Units.Add({INDEX_NONE,1,0,ERaidKind::Infantry,{100,10,82,1.f},580,100});
+	Stacks.Step(.1f,M.Towns());
+	TestTrue(TEXT("Three soldiers attack, one casualty"),Stacks.Units[1].HP==94 && Stacks.Units[0].Count()==2 && Stacks.Fallen[0]==1);
+	Stacks.Step(1.f,M.Towns());
+	TestTrue(TEXT("Two surviving soldiers deal four damage"),Stacks.Units[1].HP==90 && Stacks.Units[0].Count()==1);
+	FBattlefront Approach;
+	Approach.Units.Add({0,1,0,ERaidKind::Unknown,{22,3,82,1.f},310,22,-260});
+	Approach.Units.Add({INDEX_NONE,1,0,ERaidKind::Infantry,{22,3,82,1.f},900,22,220});
+	Approach.Step(1,M.Towns());
+	TestTrue(TEXT("Off-axis targets close the gap across the ground"),Approach.Units[0].Y>-260 && Approach.Units[1].Y<220);
+	TestTrue(TEXT("Path past rocks resolves"),Approach.Step(40,M.Towns())!=EPhase::Playing);
 	// Procedural maps pass through the same session and restart actions as play.
 	if (!TestTrue(TEXT("Seeded campaign"),Session.Start(Run,Board->Places,Board->Sites,310,{},ERules::Legions,ELevelSource::Generated))) return false;
 	auto Snapshot=[&] {
