@@ -90,12 +90,7 @@ void AEWFrontierHUD::RealmExchange()
 	Label(369,525,H.Name,26,Paper);
 	Label(511,525,TEXT("지도력    ")+Num(H.Total())+TEXT(" / ")+Num(H.Capacity()),20,Ally);
 	Meter(739,522,213,6,float(H.Total())/H.Capacity(),Ally);
-	if (!Here)
-	{
-		const bool Going=H.Remaining>0 && H.To.Equals(M.Gate(Id),1.);
-		RealmButton(1022,498,324,55,Going ? TEXT("이동 중   ")+Num(FMath::CeilToInt(H.Remaining))+TEXT("초") : TEXT("도시로 이동"),RA::Visit,0,0,0,!Going,true);
-	}
-	else if (!Available) Label(1182,526,H.Total()>=H.Capacity() ? TEXT("지도력 한도 도달") : M.Reserve(Id)>0 ? TEXT("빈칸 없음") : TEXT("배정 가능 인원 없음"),17,Gold,1);
+	if (Here && !Available) Label(1182,526,H.Total()>=H.Capacity() ? TEXT("지도력 한도 도달") : M.Reserve(Id)>0 ? TEXT("빈칸 없음") : TEXT("배정 가능 인원 없음"),17,Gold,1);
 	RealmRoster(V,248,600,1104,Here);
 	if (D.Dragging()) UnitCard(UnitArt(Id,D.Tier),Mouse.X,Mouse.Y-25,86,Ally);
 }

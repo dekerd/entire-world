@@ -19,7 +19,7 @@ struct FCommander
 {
 	FString Name;
 	FVector2D At, From, To;
-	int Level=1, Site=-1, Front=-1;
+	int Level=1, Site=-1, Front=-1, Assault=-1;
 	float Remaining=0, Duration=0;
 	FVector2D Goal() const { return Remaining>0 ? To : At; }
 	bool Chalice=false, Delivering=false;
@@ -83,7 +83,7 @@ struct FProject
 };
 
 enum class ERealmIntent : uint8 { Select, Command, Exchange, Learn, Offer, Appoint, Reinforce, Invoke, Siege, MoveStack };
-enum class ERealmEffect : uint8 { None, Focus, Inspect, SelectTown, Enter, Scout, Preview, Moving, Visiting, Done };
+enum class ERealmEffect : uint8 { None, Focus, Inspect, SelectTown, Enter, Scout, Preview, AssaultPreview, Moving, Visiting, Done };
 
 class FRealmObject
 {
@@ -112,7 +112,14 @@ struct FRealm
 {
 	FRealm(TConstArrayView<FCity> Towns,TConstArrayView<FSite> Camps);
 	FExploration Territory;
-	FVector2D Gate(int City) const;
+	static constexpr double CityReach=610.;
+	bool AtCity(int City,FVector2D Point) const;
+	FVector2D Approach(int City,FVector2D From) const;
+	int ApproachSeconds(int City,FVector2D From) const;
+	bool CanAssault(int Hero,int City) const;
+	bool Contested(int City) const;
+	const FDefense& Engagement() const { return Siege ? Siege.GetValue() : Defense; }
+	void ResumeSiege();
 	int ExploreTime(int Hero,int Site) const;
 	bool Travel(int Hero,FVector2D Point);
 	void RevealField();
@@ -120,6 +127,7 @@ struct FRealm
 	FCommander Leaders[2];
 	FRealmSite Sites[4];
 	FDefense Defense;
+	TOptional<FDefense> Siege;
 	FCityWorks Works[3];
 	int Round=4;
 
@@ -157,8 +165,7 @@ struct FRealm
 	bool Assign(int Hero,int Front);
 	bool Explore(int Hero,int Site);
 	bool Offer(int Hero);
-	int SourceFor(int Target) const;
-	bool Attack(int Count,int Target=1);
+	bool Attack(int From,int Target,int Count);
 	bool Cast(int Front);
 	void StartBattle();
 	void Tick(float Seconds);
@@ -169,18 +176,22 @@ private:
 	void MoveTroops(int City,int Count,FRealmTroops& Army);
 	void MarkLost(int City);
 	void CompleteMarch();
+	bool StartAssault(int Hero,int City);
+	void BeginSiege(int Hero);
+	void ResolveSiege();
+	void ApplyCommander(FDefense& Encounter);
 	void UpdateHero(int Hero,float Seconds);
 	void Settle();
 };
 
 namespace HUD
 {
-enum class ERealmPage : uint8 { Map, City, Plan, Offer, Siege, Stock, Exchange, Recruit, Tech, Unit, Status, Magic };
+enum class ERealmPage : uint8 { Map, City, Plan, Offer, Siege, Assault, Stock, Exchange, Recruit, Tech, Unit, Status, Magic };
 enum class ERealmAction : uint8
 {
-	Map, Object, OpenCity, Plan, Offer, Siege, Stock, Back, Recruit, Quantity, Slider, Order,
-	Tech, Node, School, Build, Unit, Status, Exchange, Visit, GarrisonCard, ArmySlot, SplitBar, SplitAdjust, SplitCancel, Transfer, Magic, Learn, Next,
-	Levy, Assign, Deliver, Count, Attack, Fight, Cast, Restart
+	Map, Object, OpenCity, Plan, Offer, Stock, Back, Recruit, Quantity, Slider, Order,
+	Tech, Node, School, Build, Unit, Status, Exchange, GarrisonCard, ArmySlot, SplitBar, SplitAdjust, SplitCancel, Transfer, Magic, Learn, Next,
+	Levy, Assign, Deliver, Count, Attack, Assault, Fight, Cast, Restart
 };
 struct FRealmHit
 {
@@ -200,6 +211,7 @@ struct FRealmPanel
 	ERealmPage Page=ERealmPage::Map;
 	int City=0, Hero=-1, ActiveHero=0, Site=-1, Troops=12;
 	int Quantity=1, Node=7, School=1, Visitor=-1;
+	int ExpeditionTarget=INDEX_NONE;
 	int VisitCity=INDEX_NONE, VisitHero=INDEX_NONE;
 	FSlotTransfer Split;
 	FRealmObject Selected() const

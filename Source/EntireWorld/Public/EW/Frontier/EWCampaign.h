@@ -329,7 +329,8 @@ struct FBattlefront
 	int AlliedLosses=0, EnemyLosses=0;
 	int Levy[FCity::Families]{}, Ranks[FCity::Families]{}, Fallen[FCity::Families]{};
 	int EnemyTotal=0, Breakers=0;
-	int SlotOrigin[Slots]{}, SlotSize[Slots]{};
+	int SlotOrigin[Slots]{}, SlotSize[Slots]{}, SlotTier[Slots]{};
+	static FVector2D Formation(int Slot,int Total,bool Friendly,bool Ranged);
 	int Used() const;
 	bool Divide(TConstArrayView<FCity> Cities,int Index,int Change);
 	float FightSeconds=0;

@@ -60,13 +60,19 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 		case Effect::Inspect: RealmUI.Site=Id; RealmUI.Hero=-1; break;
 		case Effect::SelectTown:
 		case Effect::Enter:
-		case Effect::Scout:
-			RealmUI.City=Id;
+		RealmUI.City=Id;
 			RealmUI.Site=RealmUI.Hero=-1;
 			if (Result==Effect::Enter) RealmUI.Page=RP::City;
-			if (Result==Effect::Scout) RealmUI.Page=RP::Siege;
+			break;
+		case Effect::Scout:
+			RealmUI.ExpeditionTarget=Id;
+			RealmUI.Page=RP::Siege;
 			break;
 		case Effect::Preview: RealmUI.OpenExchange(RealmUI.Hero,Id); break;
+		case Effect::AssaultPreview:
+			RealmUI.City=Id;
+			RealmUI.Page=RP::Assault;
+			break;
 		case Effect::Visiting:
 			RealmUI.VisitCity=Id;
 			RealmUI.VisitHero=RealmUI.Hero;
@@ -108,11 +114,20 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 	if (M.Phase==ERoundStage::Fight)
 	{
 
-		if (Hit.Action==RA::Cast) M.Interact({Obj::Actor(M.Defense.Leader),Obj::Front()},Intent::Invoke);
+		if (Hit.Action==RA::Cast) M.Interact({Obj::Actor(M.Engagement().Leader),Obj::Front()},Intent::Invoke);
 		return;
 	}
 	if (M.Phase==ERoundStage::Report && Hit.Action==RA::Next)
 	{
+		if (M.Siege)
+		{
+			RealmUI={};
+			RealmUI.City=M.Siege->Gate;
+			RealmUI.Hero=RealmUI.ActiveHero=M.Siege->Leader;
+			M.ResumeSiege();
+			if (auto* PC=Cast<AEWFrontierController>(PlayerOwner)) PC->LookAtMap(M.Leaders[RealmUI.Hero].At);
+			return;
+		}
 		M.NextWave();
 		RealmUI={};
 		RealmUI.City=M.Defense.Gate;
@@ -125,7 +140,6 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 	case RA::Object: Interact(Hit.Object,A,Intent::Select); break;
 	case RA::OpenCity: RealmUI.Hero=-1; RealmUI.Site=-1; RealmUI.Page=RP::City; break;
 	case RA::Plan: RealmUI.Page=RP::Plan; break;
-	case RA::Siege: RealmUI.Page=RP::Siege; break;
 	case RA::Stock: RealmUI.ReturnTo=RealmUI.Page; RealmUI.Page=RP::Stock; break;
 	case RA::Back: RealmUI.Page=RealmUI.ParentPage(); break;
 	case RA::Recruit: RealmUI.Sliding=false; RealmUI.Page=RP::Recruit; RealmUI.Quantity=1; break;
@@ -161,7 +175,6 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 		if (Hit.Action==RA::Offer) RealmUI.Page=RP::Offer;
 		break;
 	}
-	case RA::Visit: M.Interact(RealmUI.VisitPair(),Intent::Command); break;
 	case RA::GarrisonCard: Split={A}; break;
 	case RA::ArmySlot:
 	{
@@ -183,8 +196,12 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 		if (M.Interact(RealmUI.VisitPair(),Intent::Offer)==Effect::Done) RealmUI.Page=RealmUI.ReturnTo;
 		break;
 	case RA::Count: RealmUI.Troops+=A; break;
+	case RA::Assault:
+		if (M.Interact({RealmUI.Selected(),Obj::Town(RealmUI.City)},Intent::Siege)==Effect::Moving)
+			RealmUI.Page=RP::Map;
+		break;
 	case RA::Attack:
-		if (M.Interact({Obj::Town(M.SourceFor(RealmUI.City)),Obj::Town(RealmUI.City)},Intent::Siege,RealmUI.Troops)==Effect::Done) RealmUI.Page=RP::Map;
+		if (M.Interact({RealmUI.Selected(),Obj::Town(RealmUI.ExpeditionTarget)},Intent::Siege,RealmUI.Troops)==Effect::Done) RealmUI.Page=RP::Map;
 		break;
 	case RA::Fight: M.StartBattle(); break;
 	default: break;
@@ -270,8 +287,12 @@ void AEWFrontierHUD::RealmChecks()
 	case 75: Hit(RA::Magic); break;
 	case 77: Hit(RA::Learn); break;
 	case 79: ensure(M.Leaders[0].Spells==1); Hit(RA::Restart); break;
-	case 81: M.Territory.Reveal(M.Cities[1].At,1300); RealmUI.City=1; break;
-	case 83: Hit(RA::Siege); break;
+	case 81:
+		M.Territory.Reveal(M.Cities[1].At,1300);
+		Object(Ref::Town(0));
+		CastChecked<AEWFrontierController>(PlayerOwner)->LookAtMap(M.Cities[1].At);
+		break;
+	case 83: Object(Ref::Town(1),EKeys::RightMouseButton); break;
 	case 85: Capture(TEXT("RealmSiege.png")); Click(778,480); break;
 	case 87: Hit(RA::Attack); break;
 	case 89: ensure(M.Expedition>=19); M.Tick(12); ensure(M.Cities[1].Friendly); Hit(RA::Restart); break;
@@ -309,10 +330,13 @@ void AEWFrontierHUD::RealmChecks()
 		break;
 	case 108: Object(Ref::Actor(0)); break;
 	case 111: Object(Ref::Town(0)); break;
+	case 112:
+		ensure(RealmUI.Page==RP::Map && RealmUI.Hero<0 && RealmUI.City==0 && !M.Leaders[0].Remaining);
+		Object(Ref::Actor(0));
+		break;
 	case 114:
-		ensure(RealmUI.Page==RP::Exchange && RealmUI.Visitor==0 && RealmUI.City==0 && M.MaxPickup(0,0)==27);
-		Capture(TEXT("RealmPickup.png"));
-		Hit(RA::Visit);
+		ensure(M.MaxPickup(0,0)==27);
+		Object(Ref::Town(0),EKeys::RightMouseButton);
 		break;
 	case 115: ensure(M.Leaders[0].Remaining>0 && !M.Leaders[0].Total()); M.Tick(10); break;
 	case 118: Capture(TEXT("RealmPickupReady.png")); Hit(RA::GarrisonCard); Release(595,651); break;
@@ -347,6 +371,28 @@ void AEWFrontierHUD::RealmChecks()
 	case 161:
 		Capture(TEXT("RealmSite.png"));
 		ensure(!RealmUI.Targets.ContainsByPredicate([](const auto& T){return T.Bounds.Min.Y>=692 && T.Bounds.Min.X>=313;}));
+		M.Territory.Reveal(M.Cities[1].At,1400);
+		M.Leaders[0].At=FGlobe::Canonical(M.Cities[1].At+FVector2D(1700,0));
+		break;
+	case 163: Object(Ref::Actor(0)); break;
+	case 167: Object(Ref::Town(1),EKeys::RightMouseButton); break;
+	case 170:
+		ensure(RealmUI.Page==RP::Assault && RealmUI.Hero==0 && RealmUI.City==1);
+		Capture(TEXT("RealmAssault.png"));
+		Hit(RA::Assault);
+		break;
+	case 172: ensure(M.Leaders[0].Assault==1); M.Tick(8); break;
+	case 175: ensure(M.Siege && M.Phase==ERoundStage::Fight && M.AtCity(1,M.Leaders[0].At)); Hit(RA::Cast); M.Tick(2.5f); break;
+	case 178: Capture(TEXT("RealmAssaultFight.png")); M.Tick(65); break;
+	case 181:
+		ensure(M.Siege && M.Phase==ERoundStage::Report && M.Cities[1].Friendly);
+		Capture(TEXT("RealmAssaultResult.png"));
+		Hit(RA::Next);
+		break;
+	case 185:
+		ensure(!M.Siege && M.Phase==ERoundStage::Manage && M.Round==4 && M.Visitor(1,0)==0 && RealmUI.Hero==0);
+		Capture(TEXT("RealmConquest.png"));
+		UE_LOG(LogTemp,Display,TEXT("Realm hero siege, combat, capture and same wave resume verified"));
 		UE_LOG(LogTemp,Display,TEXT("Realm selected pair, right click arrival, roster split, cancellation and site isolation verified"));
 		UE_LOG(LogTemp,Display,TEXT("Realm live field, drag, hero travel and focus, exploration, siege, production, construction, single defense, report and restart verified"));
 		UE_LOG(LogTemp,Display,TEXT("Realm pickup preview, travel, transfer, return and city access verified"));

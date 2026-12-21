@@ -186,9 +186,9 @@ void AEWFrontierHUD::DrawField(const HUD::FFieldView& V)
 
 	// Fixed slot order survives deaths, just like the draft.
 	Plate(284,780,1032,104,Ink(0x111928,.95f),Border,13);
-	Label(378,817,TEXT("연합군"),20,Ally,1);
+	Label(378,817,V.Siege ? TEXT("직속 부대") : TEXT("연합군"),20,Ally,1);
 	Label(378,851,Num(V.Allies)+TEXT("명"),24,Paper,1);
-	Label(1222,817,TEXT("외부신 군단"),19,Enemy,1);
+	Label(1222,817,V.Siege ? TEXT("수비대") : TEXT("외부신 군단"),19,Enemy,1);
 	Label(1222,851,Num(V.Enemies)+TEXT("명"),24,Paper,1);
 	for (int I=0;I<FBattlefront::Slots;++I)
 	{

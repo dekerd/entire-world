@@ -76,20 +76,11 @@ bool FRealm::Allocate(int City,int Front,int Amount)
 	return true;
 }
 
-int FRealm::SourceFor(int Target) const
+bool FRealm::Attack(int From,int Target,int Count)
 {
-	int Best=-1;
-	for (int I : {2,0,1})
-		if (Cities[I].Friendly && I!=Target && (Best<0 || Reserve(I)>Reserve(Best))) Best=I;
-	return Best;
-}
-
-bool FRealm::Attack(int Count,int Target)
-{
-	if (Phase!=ERoundStage::Manage || Expedition || !Cities.IsValidIndex(Target) || Cities[Target].Friendly || !Territory.Known(Cities[Target].At) ||
+	if (Phase!=ERoundStage::Manage || Expedition || Contested(Target) || !Cities.IsValidIndex(Target) || Cities[Target].Friendly || !Territory.Known(Cities[Target].At) ||
 		Count<=0 || Remaining<12) return false;
-	const int From=SourceFor(Target);
-	if (From<0 || Count>Reserve(From)) return false;
+	if (!Cities.IsValidIndex(From) || !Cities[From].Friendly || Count>Reserve(From)) return false;
 	Source=From;
 	Destination=Target;
 	MoveTroops(Source,Count,Marching);
@@ -132,9 +123,21 @@ static int TravelTime(FVector2D A,FVector2D B)
 	return FMath::Max(1,FMath::CeilToInt(FGlobe::Distance(A,B)/480.));
 }
 
-FVector2D FRealm::Gate(int City) const
+bool FRealm::AtCity(int City,FVector2D Point) const
 {
-	return FGlobe::Canonical(Cities[City].At+FVector2D(0,610));
+	return Cities.IsValidIndex(City) && FGlobe::Distance(Cities[City].At,Point)<=CityReach+.01;
+}
+
+FVector2D FRealm::Approach(int City,FVector2D From) const
+{
+	if (AtCity(City,From)) return From;
+	const auto Center=Cities[City].At;
+	return FGlobe::Along(Center,From,CityReach/FGlobe::Distance(Center,From));
+}
+
+int FRealm::ApproachSeconds(int City,FVector2D From) const
+{
+	return AtCity(City,From) ? 0 : TravelTime(From,Approach(City,From));
 }
 
 void FRealm::RevealField()
@@ -153,9 +156,9 @@ bool FRealm::Travel(int Hero,FVector2D Point)
 	if (Phase!=ERoundStage::Manage || Hero<0 || Hero>1 || Point.ContainsNaN()) return false;
 	auto& H=Leaders[Hero];
 	Point=FGlobe::Canonical(Point);
-	H.Site=H.Front=-1;
+	H.Site=H.Front=H.Assault=-1;
 	H.Delivering=false;
-	H.Move(Point,TravelTime(H.At,Point));
+	H.Move(Point,FGlobe::Distance(H.At,Point)<.01 ? 0 : TravelTime(H.At,Point));
 	Started=true;
 	return true;
 }
@@ -163,9 +166,8 @@ bool FRealm::Travel(int Hero,FVector2D Point)
 int FRealm::ETA(int Hero,int Front) const
 {
 	const auto& H=Leaders[Hero];
-	const auto GatePosition=Gate(Defense.Gate);
-	if (H.Site>=0 || H.Delivering) return FMath::CeilToInt(H.Remaining)+TravelTime(H.To,GatePosition);
-	return H.Front==Front ? FMath::CeilToInt(H.Remaining) : TravelTime(H.At,GatePosition);
+	if (H.Site>=0 || H.Delivering) return FMath::CeilToInt(H.Remaining)+ApproachSeconds(Defense.Gate,H.To);
+	return H.Front==Front ? FMath::CeilToInt(H.Remaining) : ApproachSeconds(Defense.Gate,H.At);
 }
 
 bool FRealm::Available(int Site) const
@@ -178,6 +180,7 @@ bool FRealm::Explore(int Hero,int Site)
 	if (Phase!=ERoundStage::Manage || Hero<0 || Hero>1 || !Available(Site)) return false;
 	auto& H=Leaders[Hero];
 	if (H.Site>=0 || H.Delivering) return false;
+	H.Assault=-1;
 	H.Site=Site;
 	H.Move(Sites[Site].At,ExploreTime(Hero,Site));
 	return true;
@@ -189,14 +192,14 @@ bool FRealm::Assign(int Hero,int Front)
 	auto& H=Leaders[Hero];
 	if (Leaders[1-Hero].Front==Front) return false;
 	if (H.Delivering) return false;
+	H.Assault=-1;
 	H.Front=H.Front==Front ? -1 : Front;
 	if (H.Site<0)
 	{
 		H.Remaining=0;
 		if (H.Front>=0)
 		{
-			const auto Target=Gate(Defense.Gate);
-			H.Move(Target,TravelTime(H.At,Target));
+			H.Move(Approach(Defense.Gate,H.At),ApproachSeconds(Defense.Gate,H.At));
 		}
 	}
 	return true;
@@ -205,7 +208,7 @@ bool FRealm::Assign(int Hero,int Front)
 bool FRealm::CanOffer(int Hero) const
 {
 	const auto& H=Leaders[Hero];
-	return Cities[0].Friendly && !Works[0].Offered && H.Chalice && !H.Remaining && H.Site<0 && !H.Delivering && H.At.Equals(Gate(0),1.);
+	return Cities[0].Friendly && !Works[0].Offered && H.Chalice && !H.Remaining && H.Site<0 && !H.Delivering && AtCity(0,H.At);
 }
 
 bool FRealm::Offer(int Hero)
@@ -221,9 +224,9 @@ bool FRealm::Offer(int Hero)
 	}
 	else
 	{
-		H.Front=-1;
-		H.Delivering=true;
-		H.Move(Gate(0),TravelTime(H.At,Gate(0)));
+		H.Front=H.Assault=-1;
+		H.Delivering=!AtCity(0,H.At);
+		H.Move(Approach(0,H.At),ApproachSeconds(0,H.At));
 	}
 	return true;
 }
@@ -252,10 +255,9 @@ void FRealm::UpdateHero(int Hero,float Seconds)
 	H.Delivering=false;
 	if (H.Front>=0)
 	{
-		const auto GatePosition=Gate(Defense.Gate);
-		if (!H.At.Equals(GatePosition,1.))
+		if (!AtCity(Defense.Gate,H.At))
 		{
-			H.Move(GatePosition,TravelTime(H.At,GatePosition));
+			H.Move(Approach(Defense.Gate,H.At),ApproachSeconds(Defense.Gate,H.At));
 			if (Extra>0) UpdateHero(Hero,Extra);
 		}
 	}
@@ -313,6 +315,7 @@ void FRealm::StartBattle()
 			U.Stats=Cities[Id].Profile(U.Tier,U.Tier>=3 ? Cities[Id].School : -1,1);
 			U.HP=U.Initial*U.Stats.Health;
 			B.SlotSize[U.Slot]=U.Initial;
+			B.SlotTier[U.Slot]=U.Tier;
 			ChangeGuard(Id,-U.Initial);
 		}
 		// Each hostile city can replace one stack without increasing wave size.
@@ -339,18 +342,25 @@ void FRealm::StartBattle()
 				U.Stats.Attack*=3;
 				U.HP=U.Stats.Health*U.Initial;
 			}
-			else if (U.Friendly() && L.Leader>=0)
-			{
-				const auto& Leader=Leaders[L.Leader];
-				U.Stats.Attack+=Leader.Level/3;
-				if (Leader.Spells & 2) U.Stats.Attack+=2;
-				if (Leader.Spells & 4) U.Stats.Interval*=.9f;
-				if (Leader.Spells & 1)
-				{
-					U.Stats.Health+=FMath::Max(1,U.Stats.Health/10);
-					U.HP=U.Initial*U.Stats.Health;
-				}
-			}
+		}
+		ApplyCommander(L);
+	}
+}
+
+void FRealm::ApplyCommander(FDefense& Encounter)
+{
+	if (Encounter.Leader<0) return;
+	const auto& Leader=Leaders[Encounter.Leader];
+	for (auto& U:Encounter.Battle.Units)
+	{
+		if (!U.Friendly()) continue;
+		U.Stats.Attack+=Leader.Level/3;
+		if (Leader.Spells & 2) U.Stats.Attack+=2;
+		if (Leader.Spells & 4) U.Stats.Interval*=.9f;
+		if (Leader.Spells & 1)
+		{
+			U.Stats.Health+=FMath::Max(1,U.Stats.Health/10);
+			U.HP=U.Initial*U.Stats.Health;
 		}
 	}
 }
@@ -358,7 +368,7 @@ void FRealm::StartBattle()
 bool FRealm::Cast(int Front)
 {
 	if (Phase!=ERoundStage::Fight || Front!=0) return false;
-	auto& L=Defense;
+	auto& L=Siege ? Siege.GetValue() : Defense;
 	if (L.Battle.Stage!=ERoundStage::Fight || L.Leader<0 || L.SpellUsed) return false;
 	L.SpellUsed=true;
 	const auto& Caster=Leaders[L.Leader];
@@ -400,7 +410,7 @@ void FRealm::Settle()
 
 void FRealm::NextWave()
 {
-	if (Phase!=ERoundStage::Report || !Owned()) return;
+	if (Phase!=ERoundStage::Report || Siege || !Owned()) return;
 	const int Old=Defense.Gate;
 	const auto Previous=MoveTemp(Defense.Battle);
 	Defense=FDefense{};
@@ -423,15 +433,18 @@ void FRealm::Tick(float Seconds)
 	NoticeTime-=Seconds;
 	if (Phase==ERoundStage::Fight)
 	{
-		auto& L=Defense;
+		auto& L=Siege ? Siege.GetValue() : Defense;
 		const auto Result=L.Battle.Step(Seconds);
 		if (Result==EPhase::Playing && L.Battle.FightSeconds<60) return;
 		L.Held=Result==EPhase::Won;
 		L.Battle.Stage=ERoundStage::Report;
-		Settle();
+		if (Siege) ResolveSiege();
+		else Settle();
 		return;
 	}
 	Seconds=FMath::Min(Seconds,Remaining);
+	for (const auto& H:Leaders)
+		if (H.Assault>=0) Seconds=FMath::Min(Seconds,H.Remaining);
 	Remaining-=Seconds;
 	for (int I=0;I<Cities.Num();++I)
 		if (Cities[I].Friendly) AdvanceCity(I,Seconds);
@@ -440,6 +453,12 @@ void FRealm::Tick(float Seconds)
 	Taxes-=Paid;
 	for (int I=0;I<2;++I) UpdateHero(I,Seconds);
 	if (Expedition && (March-=Seconds)<=0) CompleteMarch();
+	for (int I=0;I<int(UE_ARRAY_COUNT(Leaders));++I)
+	{
+		if (Leaders[I].Assault<0 || Leaders[I].Remaining>0) continue;
+		BeginSiege(I);
+		if (Siege) return;
+	}
 	if (Remaining<=0) StartBattle();
 }
 }

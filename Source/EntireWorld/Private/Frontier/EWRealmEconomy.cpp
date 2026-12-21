@@ -194,7 +194,7 @@ int FRealm::Visitor(int City,int Preferred) const
 {
 	if (!Cities.IsValidIndex(City) || !Cities[City].Friendly) return -1;
 	for (int I:{Preferred,1-Preferred})
-		if (I>=0 && I<2 && !Leaders[I].Remaining && Leaders[I].At.Equals(Gate(City),1.)) return I;
+		if (I>=0 && I<2 && !Leaders[I].Remaining && AtCity(City,Leaders[I].At)) return I;
 	return -1;
 }
 

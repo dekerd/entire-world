@@ -14,7 +14,7 @@ ERealmEffect FRealm::Interact(FRealmPair Pair,ERealmIntent Intent,int Amount,int
 	const bool Click=Intent==Action::Select;
 	const bool Command=Intent==Action::Command;
 	auto Apply=[](bool Ok){return Ok ? Result::Done : Result::None;};
-	if (Intent==Action::Invoke && Actor && B.Kind==Kind::Front && Defense.Leader==I) return Apply(Cast(J));
+	if (Intent==Action::Invoke && Actor && B.Kind==Kind::Front && Engagement().Leader==I) return Apply(Cast(J));
 	if (Phase!=ERoundStage::Manage) return Result::None;
 	if (B.Kind==Kind::Front)
 	{
@@ -29,26 +29,31 @@ ERealmEffect FRealm::Interact(FRealmPair Pair,ERealmIntent Intent,int Amount,int
 	if (B.Kind==Kind::Field && Command && Actor && Travel(I,B.At)) return Result::Moving;
 	if (B.Kind==Kind::Site && J>=0 && J<int(UE_ARRAY_COUNT(Sites)) && Territory.Known(Sites[J].At))
 	{
-		if (Actor && (Command || Click) && Available(J) && Explore(I,J)) return Result::Moving;
+		if (Actor && Command && Available(J) && Explore(I,J)) return Result::Moving;
 		return Click ? Result::Inspect : Result::None;
 	}
 	if (B.Kind!=Kind::Town || !Cities.IsValidIndex(J)) return Result::None;
 	const auto& C=Cities[J];
 	if (!C.Friendly && !Territory.Known(C.At)) return Result::None;
-	if (Intent==Action::Siege && A.Kind==Kind::Town && I==SourceFor(J)) return Apply(Attack(Amount,J));
-	if (Click)
+	if (Click) return Result::SelectTown;
+	if (A.Kind==Kind::Town && Cities.IsValidIndex(I) && Cities[I].Friendly)
 	{
-		if (Actor && C.Friendly) return Result::Preview;
-		if (A==B) return C.Friendly ? Result::Enter : Result::Scout;
-		return Result::SelectTown;
+		if (Intent==Action::Siege) return Apply(Attack(I,J,Amount));
+		if (Command && A==B) return Result::Enter;
+		if (Command && !C.Friendly) return Result::Scout;
 	}
 	if (!Actor) return Result::None;
+	if (!C.Friendly)
+	{
+		if (Command) return Result::AssaultPreview;
+		if (Intent!=Action::Siege) return Result::None;
+		return StartAssault(I,J) ? Result::Moving : Result::AssaultPreview;
+	}
 	if (Command)
 	{
-		if (Visitor(J,I)!=I && !Travel(I,Gate(J))) return Result::None;
-		return C.Friendly ? Result::Visiting : Result::Moving;
+		if (!Travel(I,Approach(J,Leaders[I].At))) return Result::None;
+		return Result::Visiting;
 	}
-	if (!C.Friendly) return Result::None;
 	if (Intent==Action::Offer && J==0) return Apply(Offer(I));
 	if (Visitor(J,I)!=I) return Result::None;
 	if (Intent==Action::Exchange) return Result::Preview;

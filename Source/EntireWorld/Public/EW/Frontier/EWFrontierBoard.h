@@ -148,6 +148,7 @@ public:
 	void RealmMenu();
 	void RealmPlan();
 	void RealmBattle();
+	void RealmAssault();
 	void RealmDialog();
 	void RealmChecks();
 	void RealmArt(UTexture2D* Art,float X=0,float Y=0,float W=1600,float H=900);

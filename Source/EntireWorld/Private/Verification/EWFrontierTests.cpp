@@ -859,9 +859,9 @@ bool FEWFrontierRealmTest::RunTest(const FString& Parameters)
 	M=FRealm(Cities,Camps);
 	TestTrue(TEXT("Pickup preview excludes levy and rejects enemy"),M.MaxPickup(0,0)==27 && M.MaxPickup(1,0)==0 && M.MaxPickup(2,1)==26);
 	TestTrue(TEXT("No remote pickup"),!M.Transfer(0,0,4,0,27) && M.Cities[0].Guard==46 && !M.Leaders[0].Total());
-	M.Leaders[1].At=M.Gate(0);
+	M.Leaders[1].At=M.Approach(0,M.Leaders[1].At);
 	TestTrue(TEXT("A different visitor cannot collect"),M.Visitor(0,0)==1 && !M.Transfer(0,0,4,0,27));
-	TestTrue(TEXT("Hero travels without transferring"),M.Travel(0,M.Gate(0)) && !M.Transfer(0,0,4,0,1));
+	TestTrue(TEXT("Hero travels without transferring"),M.Travel(0,M.Approach(0,M.Leaders[0].At)) && !M.Transfer(0,0,4,0,1));
 	M.Tick(10);
 	TestTrue(TEXT("Selection stays with requested hero"),M.Visitor(0,0)==0 && M.Visitor(0,1)==1);
 	TestTrue(TEXT("Changing reservations revalidates the preview"),M.Allocate(0,0,25) && M.MaxPickup(0,0)==21 && !M.Transfer(0,0,4,0,27));
@@ -872,6 +872,51 @@ bool FEWFrontierRealmTest::RunTest(const FString& Parameters)
 	using Obj=FRealmObject;
 	using Intent=ERealmIntent;
 	using Effect=ERealmEffect;
+	const FRealmPair Raid{Obj::Actor(0),Obj::Town(1)};
+	for (int D=0;D<8;++D)
+	{
+		const double Angle=D*UE_DOUBLE_PI/4;
+		const FVector2D From(1600*FMath::Cos(Angle),1600*FMath::Sin(Angle));
+		const auto Contact=M.Approach(0,From);
+		M.Leaders[0].At=Contact;
+		TestTrue(TEXT("Radial contact on shortest arc"),M.Visitor(0,0)==0 && !M.AtCity(0,From) &&
+			FMath::IsNearlyEqual(FGlobe::Distance(From,Contact)+FGlobe::Distance(Contact,Cities[0].At),FGlobe::Distance(From,Cities[0].At),.01) &&
+			FMath::IsNearlyEqual(FGlobe::Distance(Contact,Cities[0].At),FRealm::CityReach,.01) && M.Approach(0,Contact)==Contact);
+	}
+	M.Cities[0].At={19700,1400};
+	const auto Across=M.Approach(0,{-18300,1400});
+	TestTrue(TEXT("Seam approach"),M.AtCity(0,Across) && Across.X<0 && FGlobe::Distance(Across,{-18300,1400})<1000);
+	M=FRealm(Cities,Camps);
+	M.Territory.Reveal(Cities[1].At,1100);
+	TestTrue(TEXT("Empty party previews, never attacks"),M.Interact(Raid,Intent::Command)==Effect::AssaultPreview && !M.Leaders[0].Remaining);
+	M.Leaders[0].At={0,-600};
+	TestTrue(TEXT("Distinct stacks for siege"),M.Transfer(0,0,4,3,12) && M.Transfer(0,0,4,7,15));
+	TestTrue(TEXT("Preview never moves"),M.Interact(Raid,Intent::Select)==Effect::SelectTown && M.Interact(Raid,Intent::Command)==Effect::AssaultPreview && M.Leaders[0].Assault<0);
+	TestTrue(TEXT("Orders prevent duplicate attacks"),M.Interact(Raid,Intent::Siege)==Effect::Moving && !M.Attack(0,1,5));
+	TestTrue(TEXT("Redirect cancels siege"),M.Travel(0,{0,900}) && M.Leaders[0].Assault<0);
+	TestTrue(TEXT("Hero can launch from preview"),M.Interact(Raid,Intent::Siege)==Effect::Moving);
+	M.Tick(30);
+	if (!TestTrue(TEXT("Fights on arrival"),M.Siege.IsSet() && M.Phase==ERoundStage::Fight)) return false;
+	const float TimeLeft=M.Remaining;
+	TestTrue(TEXT("Exactly this party and garrison"),M.Siege->Leader==0 && M.Siege->Sent()==27 &&
+		M.Siege->Survivors(false)==14 && M.Siege->Battle.SlotSize[3]==12 && M.Siege->Battle.SlotSize[7]==15 &&
+		M.Siege->Battle.SlotSize[0]==0 && M.Cities[0].Guard==19 && M.Cities[2].Guard==32 && M.Defense.Sent()==25);
+	TestTrue(TEXT("Independent hero spell"),M.Interact({Obj::Actor(0),Obj::Front()},Intent::Invoke)==Effect::Done && !M.Cast(0) && !M.Defense.SpellUsed);
+	M.Tick(65);
+	TestTrue(TEXT("Capture preserves commander survivors and pauses wave"),M.Phase==ERoundStage::Report && M.Cities[1].Friendly &&
+		M.Cities[1].Guard==0 && M.Leaders[0].Total()+M.Siege->Battle.AlliedLosses==27 && M.Remaining==TimeLeft &&
+		M.Leaders[0].Army[3].Count+M.Leaders[0].Army[7].Count==M.Leaders[0].Total());
+	M.ResumeSiege();
+	TestTrue(TEXT("Resume same wave as visitor"),!M.Siege && M.Phase==ERoundStage::Manage && M.Round==4 && M.Visitor(1,0)==0 && M.Defense.Sent()==25);
+	M=FRealm(Cities,Camps);
+	M.Territory.Reveal(Cities[1].At,1100);
+	M.Leaders[0].Army[4]={0,1,1};
+	M.Leaders[0].At=Cities[1].At+FVector2D(0,-580);
+	M.Interact(Raid,Intent::Siege);
+	M.Tick(65);
+	TestTrue(TEXT("Defeat keeps survivors in enemy city"),M.Phase==ERoundStage::Report && !M.Cities[1].Friendly &&
+		M.Cities[1].Guard>0 && M.Cities[1].Guard==M.Works[1].Garrison[1] && !M.Leaders[0].Total());
+	M=FRealm(Cities,Camps);
 	const FRealmPair Visit{Obj::Actor(1),Obj::Town(2)};
 	TestTrue(TEXT("No actor means no dispatch"),M.Interact({Obj::Site(0),Obj::Town(2)},Intent::Command)==Effect::None);
 	TestTrue(TEXT("Unknown targets unavailable"),M.Interact({Obj::Actor(1),Obj::Town(1)},Intent::Select)==Effect::None);
@@ -885,6 +930,7 @@ bool FEWFrontierRealmTest::RunTest(const FString& Parameters)
 		M.Leaders[1].Army[6].Count==4 && M.Leaders[1].Army[3].Count==8 && M.Cities[2].Guard==20);
 	M.Territory.Reveal(M.Sites[0].At,1100);
 	const FRealmPair SitePair{Obj::Actor(1),Obj::Site(0)};
+	TestTrue(TEXT("Left click only inspects"),M.Interact(SitePair,Intent::Select)==Effect::Inspect && M.Leaders[1].Site<0);
 	TestTrue(TEXT("Dispatch uses selected actor"),M.Interact(SitePair,Intent::Command)==Effect::Moving && M.Leaders[1].Site==0 && M.Leaders[0].Site<0);
 	M.Tick(30);
 	TestTrue(TEXT("Secured site only inspects"),M.Sites[0].Taken && M.Interact(SitePair,Intent::Command)==Effect::None &&
@@ -909,12 +955,12 @@ bool FEWFrontierRealmTest::RunTest(const FString& Parameters)
 	M.Started=true;
 	TestTrue(TEXT("Send two explorers"),M.Explore(0,0) && M.Explore(1,1));
 	M.Tick(12);
-	TestFalse(TEXT("Undiscovered cities cannot be attacked"),M.Attack(20));
+	TestFalse(TEXT("Undiscovered cities cannot be attacked"),M.Attack(2,1,20));
 	M.Territory.Reveal(M.Cities[1].At,1100);
 	TestTrue(TEXT("Area discounts"),M.Project(0,7,1).Gold==48 && M.Project(0,7,1).Seconds==24);
 	TestTrue(TEXT("One school per city"),!M.Construct(2,5,1) && M.Construct(2,5,0));
-	TestTrue(TEXT("Reject overbooking"),!M.Allocate(2,0,90) && !M.Attack(28));
-	TestTrue(TEXT("Reassign to siege"),M.Allocate(2,0,0) && M.Attack(23) && M.Source==2);
+	TestTrue(TEXT("Reject overbooking"),!M.Allocate(2,0,90) && !M.Attack(2,1,28));
+	TestTrue(TEXT("Reassign to siege"),M.Allocate(2,0,0) && M.Attack(2,1,23) && M.Source==2);
 	M.Tick(12);
 	TestTrue(TEXT("Liberation"),M.Cities[1].Friendly && M.Allocate(1,0,2));
 	M.Tick(36);
@@ -931,7 +977,7 @@ bool FEWFrontierRealmTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Only weak garrison falls, preserving tier"),M.Phase==ERoundStage::Report &&
 		!M.Cities[0].Friendly && M.Cities[0].Population==4 && M.Cities[2].Friendly);
 	M.NextWave();
-	TestTrue(TEXT("Reclaim fallen city from friendly source"),M.Attack(31,0) && M.Source==2 && M.Destination==0);
+	TestTrue(TEXT("Reclaim fallen city from friendly source"),M.Attack(2,0,31) && M.Source==2 && M.Destination==0);
 	M.Tick(12);
 	TestTrue(TEXT("Reclaimed city keeps tier"),M.Cities[0].Friendly && M.Cities[0].Population==4);
 	M=FRealm(Cities,Camps);

@@ -9,7 +9,9 @@ constexpr float TickTime=.05f;
 constexpr double CombatSpacing=79.;
 constexpr double RockClearance=88.;
 
-FVector2D Formation(int Slot,int Total,bool Friendly,bool Ranged)
+}
+
+FVector2D FBattlefront::Formation(int Slot,int Total,bool Friendly,bool Ranged)
 {
 	const int Lines=Total>4 ? 2 : 1;
 	const int Front=(Total+Lines-1)/Lines;
@@ -18,7 +20,6 @@ FVector2D Formation(int Slot,int Total,bool Friendly,bool Ranged)
 	const double Y=((Rear ? Slot-Front : Slot)-.5*(Size-1))*184.+(Rear ? 21 : -12);
 	const double X=335-(Rear ? 142 : 0)-(Ranged ? 100 : 0);
 	return {Friendly ? X : FBattlefront::Length-X,Y};
-}
 }
 
 int FBattlefront::Used() const
@@ -98,6 +99,7 @@ void FBattlefront::Spawn(TConstArrayView<FCity> Cities)
 			const auto P=Formation(Slot,Used(),true,Stats.Range>150);
 			SlotOrigin[Slot]=I;
 			SlotSize[Slot]=Count;
+			SlotTier[Slot]=C.Population;
 			Units.Add({I,C.Population,Slot,ERaidKind::Unknown,Stats,float(P.X),Count*Stats.Health,float(P.Y),Count});
 		}
 	}
