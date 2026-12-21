@@ -14,7 +14,6 @@ void AEWFrontierHUD::RealmNewGame(bool ToTitle)
 	if (!ToTitle)
 	{
 		Board->Restart();
-		Board->StartRealm();
 	}
 	Board->Realm->Title=ToTitle;
 	Board->Realm->Started=!ToTitle;

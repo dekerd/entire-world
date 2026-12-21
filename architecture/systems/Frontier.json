@@ -114,7 +114,7 @@
       "parent": "FR-EXPLORE",
       "requirement": "매 판 다른 지도에서 핵심 자원을 탐험한다",
       "dp": "DP-RANDOMMAP",
-      "choice": "도시 배치를 시드로 변형하고 구면 거리, 초반 두 갈래와 전 도시 연결을 유지한다. 탐험 거점을 경로 옆에 놓고 지형과 미니맵은 같은 판의 지도를 읽는다.",
+      "choice": "도시 배치를 시드로 변형하고 구면 거리, 초반 두 갈래와 전 도시 연결을 유지한다. 서부 변경에서는 탐험 거점 옆을 지나는 굽은 도로를 시드로 생성한다. 원정대가 도로를 따라가며 지형과 미니맵은 같은 지도를 사용한다. 영웅은 자유 이동한다.",
       "related": [
         "DP-GLOBE",
         "DP-FRONTIER",
@@ -131,6 +131,7 @@
       "implementation": [
         "EntireWorld/Private/Frontier/EWLevelLayout.h",
         "EntireWorld/Private/Frontier/EWLevelLayout.cpp",
+        "EntireWorld/Private/Frontier/EWRealmRoad.cpp#FRealm::BuildRoads",
         "EntireWorld/Private/Frontier/EWLevelScenery.cpp"
       ]
     },

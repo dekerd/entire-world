@@ -120,8 +120,11 @@ void AEWFrontierHUD::RealmMarch()
 	const auto& B=M.Cities[M.Destination];
 	const auto Here=M.MarchPoint();
 	const auto P=Screen(Here);
-	DrawRoute(A.At,Here,false);
-	DrawRoute(Here,B.At,false);
+	if (!M.MarchRoad())
+	{
+		DrawRoute(A.At,Here,false);
+		DrawRoute(Here,B.At,false);
+	}
 	if (P.X>0 && P.X<1600 && P.Y>115 && P.Y<660)
 	{
 		Plate(P.X-40,P.Y-113,80,36,Base,Ally,5);

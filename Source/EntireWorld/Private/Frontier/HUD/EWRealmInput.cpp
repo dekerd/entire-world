@@ -453,7 +453,15 @@ void AEWFrontierHUD::RealmChecks()
 	case 75: Hit(RA::Magic,-1,EKeys::RightMouseButton); break;
 	case 77: Capture(TEXT("RealmAcademy.png")); Hit(RA::Learn); break;
 	case 79: ensure(M.Leaders[0].Spells==1); Hit(RA::Restart); break;
+	case 80:
+		for (const auto& Road:M.Roads) for (int J=0;J<Road.Points.Num();J+=8) M.Territory.Reveal(Road.Points[J],1250);
+		CastChecked<AEWFrontierController>(PlayerOwner)->LookAtMap(M.Roads[0].At(.45));
+		break;
 	case 81:
+		Capture(TEXT("RealmRoad.png"));
+		CastChecked<AEWFrontierController>(PlayerOwner)->LookAtMap(M.Cities[0].At);
+		break;
+	case 82:
 		M.Territory.Reveal(M.Cities[1].At,1300);
 		Object(Ref::Town(0));
 		CastChecked<AEWFrontierController>(PlayerOwner)->LookAtMap(M.Cities[1].At);

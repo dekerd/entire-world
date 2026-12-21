@@ -146,9 +146,18 @@ struct FRealmTransition
 	float Duration() const { return RevealAt()+(Returning ? .44f : .54f); }
 };
 
+// Samples follow the projected road in travel order. X wraps at the globe seam.
+struct FRealmRoad
+{
+	int A=0, B=0;
+	TArray<FVector2D> Points;
+	FVector2D At(double Progress) const;
+	bool Connects(int From,int To) const { return (From==A && To==B) || (From==B && To==A); }
+};
+
 struct FRealm
 {
-	FRealm(TConstArrayView<FCity> Towns,TConstArrayView<FSite> Camps,ERealmStart Start=ERealmStart::NewGame);
+	FRealm(TConstArrayView<FCity> Towns,TConstArrayView<FSite> Camps,ERealmStart Start=ERealmStart::NewGame,int32 Seed=0);
 	FExploration Territory;
 	static constexpr double CityReach=610.;
 	bool AtCity(int City,FVector2D Point) const;
@@ -178,7 +187,9 @@ struct FRealm
 	int RewardHero=-1, RewardIcon=0;
 	float RewardTime=0;
 	FString Reward;
-	FVector2D MarchPoint() const { return FGlobe::Along(Cities[Source].At,Cities[Destination].At,1.-March/12.); }
+	TArray<FRealmRoad> Roads;
+	const FRealmRoad* MarchRoad() const;
+	FVector2D MarchPoint(double Ahead=0) const;
 	void Liberate(int City);
 	void Award(int Hero,int Icon,int XP,FString Text);
 	static FString SpellName(int Index);
@@ -224,6 +235,7 @@ struct FRealm
 	void Tick(float Seconds);
 	void Notify(FString Text);
 private:
+	void BuildRoads(int32 Seed);
 	void DeployDefense();
 	void ResumeManagement();
 	void AdvanceCity(int City);

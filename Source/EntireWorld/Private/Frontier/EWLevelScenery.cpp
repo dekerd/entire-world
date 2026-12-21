@@ -17,11 +17,12 @@ struct FRiver
 	}
 };
 
-FRiver FindRiver(const FMatch& Game)
+FRiver FindRiver(const FMatch& Game,TConstArrayView<FRealmRoad> Roads)
 {
 	TArray<double> X;
 	for (const auto& C : Game.Towns()) X.Add(C.At.X);
 	for (const auto& S : Game.Camps()) X.Add(S.At.X);
+	for (const auto& Road:Roads) for (const auto P:Road.Points) X.Add(P.X);
 	X.Sort();
 	X.Add(X[0]+FGlobe::Circumference);
 	double Width=0, East=0;
@@ -34,7 +35,67 @@ FRiver FindRiver(const FMatch& Game)
 	return {FGlobe::Longitude(East), (Game.SeedValue() & 255)*.02454};
 }
 
-UTexture2D* PaintGround(const FMatch& Game, FRiver River)
+// Draw into the shared terrain atlas once per seed. Only visit the narrow
+// strip around each segment. The closest segment wins at bends and junctions.
+void PaintRoads(FColor* Pixels,int W,int H,TConstArrayView<FRealmRoad> Roads,int Seed)
+{
+	if (Roads.IsEmpty()) return;
+	const double SX=W/double(FGlobe::Circumference), SY=H/FGlobe::TerrainHeight;
+	TArray<float> Distance;
+	Distance.Init(12.f,W*H);
+	TArray<int> Touched;
+	auto PixelAt=[&](FVector2D P){return FVector2D(P.X*SX+W*.5-.5,P.Y*SY+H*.5-.5);};
+	for (const auto& Road:Roads)
+	{
+		for (int I=1;I<Road.Points.Num();++I)
+		{
+			const auto Start=Road.Points[I-1];
+			const auto A=PixelAt(Start), B=PixelAt(FGlobe::Near(Road.Points[I],Start.X));
+			const auto D=B-A;
+			const double LengthSquared=FMath::Max(D.SizeSquared(),.00001);
+			const int X0=FMath::FloorToInt(FMath::Min(A.X,B.X))-11, X1=FMath::CeilToInt(FMath::Max(A.X,B.X))+11;
+			const int Y0=FMath::Max(0,FMath::FloorToInt(FMath::Min(A.Y,B.Y))-11);
+			const int Y1=FMath::Min(H-1,FMath::CeilToInt(FMath::Max(A.Y,B.Y))+11);
+			for (int Y=Y0; Y<=Y1; ++Y) for (int X=X0; X<=X1; ++X)
+			{
+				const FVector2D V=FVector2D(X,Y)-A;
+				const double T=FMath::Clamp(FVector2D::DotProduct(V,D)/LengthSquared,0.,1.);
+				const float R=float((V-D*T).Size());
+				const int Id=Y*W+(X+W)%W;
+				if (R>=Distance[Id]) continue;
+				if (Distance[Id]==12.f) Touched.Add(Id);
+				Distance[Id]=R;
+			}
+		}
+	}
+	FRandomStream Grain(Seed^0x7f324);
+	for (int Id:Touched)
+	{
+		const FVector2D P(Id%W,Id/W);
+		const float Scatter=Grain.FRand()-.5f;
+		const float Wear=FMath::PerlinNoise2D(P*.08);
+		const float Radius=Distance[Id]+Wear*.9f+Scatter*.95f;
+		const float Edge=1.f-FMath::SmoothStep(4.6f,8.6f,Radius);
+		const float Rut=1.f-FMath::SmoothStep(.16f,1.18f,FMath::Abs(Radius-2.45f));
+		const float Verge=1.f-FMath::SmoothStep(7.f,11.f,Radius);
+		const float Fleck=Scatter*29.f+Wear*18.f+(Scatter>.41f ? 19.f : 0.f)-Rut*33.f;
+		auto& C=Pixels[Id];
+		const auto Soil=FVector3f(177+Fleck,125+Fleck,68+Fleck);
+		auto Color=FMath::Lerp(FVector3f(C.R,C.G,C.B),FVector3f(103,93,47),Verge*.58f);
+		Color=FMath::Lerp(Color,Soil,Edge);
+		C=FColor(uint8(Color.X),uint8(Color.Y),uint8(Color.Z));
+	}
+}
+
+bool OnRoad(FVector2D Point,TConstArrayView<FRealmRoad> Roads)
+{
+	for (const auto& Road:Roads)
+		for (const auto P:Road.Points)
+			if (FMath::Abs(P.Y-Point.Y)<320 && (FGlobe::Near(P,Point.X)-Point).SizeSquared()<320.*320.) return true;
+	return false;
+}
+
+UTexture2D* PaintGround(const FMatch& Game, FRiver River,TConstArrayView<FRealmRoad> Roads)
 {
 	constexpr int W=2048, H=1152;
 	auto* Texture=UTexture2D::CreateTransient(W,H,PF_B8G8R8A8);
@@ -77,6 +138,7 @@ UTexture2D* PaintGround(const FMatch& Game, FRiver River)
 			Pixels[Y*W+X]=FColor(uint8(Color.X),uint8(Color.Y),uint8(Color.Z));
 		}
 	}
+	PaintRoads(Pixels,W,H,Roads,Game.SeedValue());
 	auto Clear=[&](FVector2D P,int R)
 	{
 		const int CX=FMath::FloorToInt((P.X/FGlobe::Circumference+.5)*W);
@@ -91,8 +153,10 @@ UTexture2D* PaintGround(const FMatch& Game, FRiver River)
 				uint8(FMath::Lerp(float(Pixel.G),146.f+GrainValue,A)),uint8(FMath::Lerp(float(Pixel.B),79.f+GrainValue,A)));
 		}
 	};
-	for (const auto& C : Game.Towns()) Clear(C.At,28);
-	for (const auto& S : Game.Camps()) Clear(S.At,12);
+	const int TownCount=Roads.IsEmpty() ? Game.Towns().Num() : 3;
+	const int SiteCount=Roads.IsEmpty() ? Game.Camps().Num() : 4;
+	for (int I=0;I<TownCount;++I) Clear(Game.Towns()[I].At,28);
+	for (int I=0;I<SiteCount;++I) Clear(Game.Camps()[I].At,12);
 	Bulk.Unlock();
 	Texture->UpdateResource();
 	return Texture;
@@ -103,8 +167,10 @@ void AEWFrontierBoard::ApplyLayout()
 {
 	const auto& Game=Session.View();
 	if (!Game.Generated()) return;
-	const FRiver River=FindRiver(Game);
-	Atlas=PaintGround(Game,River);
+	TConstArrayView<FRealmRoad> Roads;
+	if (Realm) Roads=Realm->Roads;
+	const FRiver River=FindRiver(Game,Roads);
+	Atlas=PaintGround(Game,River,Roads);
 	auto* Material=UMaterialInstanceDynamic::Create(AtlasMaterial,this);
 	Material->SetTextureParameterValue(TEXT("Atlas"),Atlas);
 	for (UStaticMeshComponent* Tile : TerrainTiles) Tile->SetMaterial(0,Material);
@@ -140,7 +206,7 @@ void AEWFrontierBoard::ApplyLayout()
 			Visible=FMath::Abs(Point.Y)<FGlobe::Pole && FMath::Abs(FGlobe::Longitude(Point.X-River.East(Point.Y)))>360 &&
 				!Game.Towns().ContainsByPredicate([&](const FCity& C){return FGlobe::Distance(Point,C.At)<700;}) &&
 				!Game.Camps().ContainsByPredicate([&](const FSite& S){return FGlobe::Distance(Point,S.At)<460;}) &&
-				FGlobe::Distance(Point,Game.Leader().At)>380;
+				FGlobe::Distance(Point,Game.Leader().At)>380 && !OnRoad(Point,Roads);
 		}
 		Original->SetVisibility(Visible);
 		Twin->SetVisibility(Visible);

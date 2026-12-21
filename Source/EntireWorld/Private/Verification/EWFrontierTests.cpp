@@ -166,9 +166,29 @@ bool FEWFrontierTest::RunTest(const FString& Parameters)
 		return Result;
 	};
 	const auto Original=Snapshot();
+	const FRealm Opening(M.Towns(),M.Camps(),ERealmStart::NewGame,310);
 	for (int Seed : {0,311,1948,MAX_int32,310})
 	{
 		if (!TestTrue(TEXT("Generate fresh layout"),Session.Restart(Seed))) return false;
+		const FRealm World(M.Towns(),M.Camps(),ERealmStart::NewGame,Seed);
+		if (!TestTrue(TEXT("Both opening castles connected"),World.Roads.Num()>=2)) return false;
+		for (int I=0;I<World.Roads.Num();++I)
+		{
+			const auto& Road=World.Roads[I];
+			const auto Start=World.Cities[Road.A].At, End=World.Cities[Road.B].At;
+			TestTrue(TEXT("Road ends at both castles"),Road.At(0).Equals(Start,.01) && Road.At(1).Equals(End,.01));
+			TestTrue(TEXT("Winding route"),FGlobe::Distance(Road.At(.25),FGlobe::Along(Start,End,.25))>100);
+			bool Continuous=true;
+			for (int J=1;J<Road.Points.Num();++J)
+				Continuous&=FGlobe::Distance(Road.Points[J-1],Road.Points[J])<320;
+			TestTrue(TEXT("No breaks or long jumps"),Continuous);
+			if (I<2)
+			{
+				const double Offset=FGlobe::Distance(Road.At(.5),M.Camps()[I].At);
+				TestTrue(TEXT("Road passes within sight of a landmark"),Offset>220 && Offset<850);
+				if (Seed==310) TestTrue(TEXT("Deterministic road geometry"),Road.Points==Opening.Roads[I].Points);
+			}
+		}
 		TestTrue(TEXT("Seed replay or changed city and camp layout"),M.SeedValue()==Seed && M.Generated() &&
 			(Seed==310 ? Snapshot()==Original : Snapshot()[1]!=Original[1] && Snapshot().Last()!=Original.Last()));
 		TestTrue(TEXT("Branford alone, no pre-discovered roads"),M.Owned()==1 && M.Towns()[0].At==Board->Places[0] &&
@@ -838,6 +858,11 @@ bool FEWFrontierRealmTest::RunTest(const FString& Parameters)
 	{
 		return M.Interact({Source,Target},Intent::MoveStack,N,From,To)==Effect::Done;
 	};
+	auto AcrossSeam=Cities;
+	AcrossSeam[0].At={17800,500};
+	AcrossSeam[1].At={-13800,300};
+	const FRealm Seam(AcrossSeam,Camps);
+	TestTrue(TEXT("Opening road takes the short arc across longitude 180"),FMath::Abs(Seam.Roads[0].At(.5).X)>15000);
 	M.Sites[3].At={4000,1000};
 	TestTrue(TEXT("Only the capital and one hero explore on a new map"),M.Round==1 && M.Owned()==1 &&
 		M.HeroCount==1 && !M.Territory.Known(Cities[2].At) && !M.Travel(1,{0,0}) && !M.Assign(1,0));
@@ -857,6 +882,7 @@ bool FEWFrontierRealmTest::RunTest(const FString& Parameters)
 	M.Territory.Reveal(Cities[1].At,1100);
 	TestTrue(TEXT("Dispatch from the capital"),M.Attack(0,1,16));
 	M.Tick(6);
+	TestTrue(TEXT("Expedition follows the road"),M.MarchRoad() && M.MarchPoint().Equals(M.Roads[0].At(.5),.01));
 	TestTrue(TEXT("March advances on the world"),M.Owned()==1 && FGlobe::Distance(M.MarchPoint(),Cities[1].At)>3000);
 	M.Tick(6);
 	TestTrue(TEXT("First liberation recruits a second commander"),M.HeroCount==2 && M.Cities[1].Friendly && M.Owned()==2 && M.Visitor(1,1)==1);

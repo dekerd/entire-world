@@ -200,7 +200,7 @@ void AEWFrontierBoard::StartRealm()
 {
 	const auto& Match=Session.View();
 	const bool Fixture=FParse::Param(FCommandLine::Get(),TEXT("EWRealmChecks")) && (!Realm || !Realm->Title);
-	Realm.Emplace(Match.Towns(),Match.Camps(),Fixture ? EW::Frontier::ERealmStart::Developed : EW::Frontier::ERealmStart::NewGame);
+	Realm.Emplace(Match.Towns(),Match.Camps(),Fixture ? EW::Frontier::ERealmStart::Developed : EW::Frontier::ERealmStart::NewGame,Match.SeedValue());
 	Realm->Title=!Fixture;
 	Meridian=Realm->Cities[0].At.X;
 	CenterY=Realm->Cities[0].At.Y;
@@ -210,6 +210,7 @@ void AEWFrontierBoard::StartRealm()
 void AEWFrontierBoard::Restart()
 {
 	if (!Session.Restart(NextSeed())) return;
+	if (Realm) StartRealm();
 	ApplyLayout();
 	for (auto& Pair : Pieces) Pair.Value->DestroyComponent();
 	Pieces.Reset();
@@ -292,7 +293,7 @@ void AEWFrontierBoard::Tick(float DeltaSeconds)
 		}
 		if (Realm->Expedition)
 		{
-			const auto Destination=Realm->Cities[Realm->Destination].At;
+			const auto Destination=Realm->MarchPoint(.02);
 			const auto Point=Realm->MarchPoint();
 			Piece(1,Point,FGlobe::Heading(Point,Destination),2);
 			Realm->Territory.Reveal(Point,1100);

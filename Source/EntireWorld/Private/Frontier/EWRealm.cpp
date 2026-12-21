@@ -2,7 +2,7 @@
 
 namespace EW::Frontier
 {
-FRealm::FRealm(TConstArrayView<FCity> Towns,TConstArrayView<FSite> Camps,ERealmStart Start)
+FRealm::FRealm(TConstArrayView<FCity> Towns,TConstArrayView<FSite> Camps,ERealmStart Start,int32 Seed)
 {
 	check(Towns.Num()>=3 && Camps.Num()>=4);
 	auto Add=[this,Towns](FString Name,int Tier,int Guard,bool Friendly)
@@ -35,6 +35,7 @@ FRealm::FRealm(TConstArrayView<FCity> Towns,TConstArrayView<FSite> Camps,ERealmS
 	Sites[1]={TEXT("채석장"),TEXT("건설 기간 1턴 단축"),Camps[2].At};
 	Sites[2]={TEXT("별빛 성소"),TEXT("태양의 성배  ·  유물 +1"),Camps[0].At};
 	Sites[3]={TEXT("늑대 소굴"),TEXT("중립 몬스터"),Camps[3].At};
+	BuildRoads(Seed);
 	Defense.Name=Cities[0].Name+TEXT(" 방어전");
 	Defense.Threat=FBattlefront::Threat(Round);
 	RevealField();
