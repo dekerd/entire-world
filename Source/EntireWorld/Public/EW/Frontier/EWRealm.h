@@ -119,6 +119,18 @@ struct FRealmPair
 enum class ERealmStart : uint8 { NewGame, Developed };
 enum class ERealmEnding : uint8 { None, Victory, Defeat };
 
+// Only the fully covered part may switch between simulation phases.
+struct FRealmTransition
+{
+	static constexpr float Cover=.30f;
+	int City=INDEX_NONE;
+	bool Returning=false, Lost=false;
+	float Elapsed=0;
+	bool Active() const { return City!=INDEX_NONE; }
+	float RevealAt() const { return Returning ? .40f : 2.06f; }
+	float Duration() const { return RevealAt()+(Returning ? .44f : .54f); }
+};
+
 struct FRealm
 {
 	FRealm(TConstArrayView<FCity> Towns,TConstArrayView<FSite> Camps,ERealmStart Start=ERealmStart::NewGame);
@@ -138,6 +150,7 @@ struct FRealm
 	FCommander Leaders[2];
 	FRealmSite Sites[4];
 	FDefense Defense;
+	FRealmTransition Transition;
 	TOptional<FDefense> Siege;
 	FCityWorks Works[3];
 	int Round=1, HeroCount=1;
@@ -198,6 +211,8 @@ struct FRealm
 	void Tick(float Seconds);
 	void Notify(FString Text);
 private:
+	void DeployDefense();
+	void ResumeManagement();
 	void AdvanceCity(int City,double Seconds);
 	void ChangeGuard(int City,int Delta,int Tier=0);
 	void MoveTroops(int City,int Count,FRealmTroops& Army);

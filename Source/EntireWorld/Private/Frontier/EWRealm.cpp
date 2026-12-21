@@ -281,7 +281,12 @@ void FRealm::Notify(FString Text)
 
 void FRealm::StartBattle()
 {
-	if (Phase!=ERoundStage::Manage) return;
+	if (Phase!=ERoundStage::Manage || Transition.Active() || Title) return;
+	Transition={Defense.Gate};
+}
+
+void FRealm::DeployDefense()
+{
 	EncounterHero=-1;
 	FinalWave=Owned()==Cities.Num();
 	// A voluntary early start recalls troops that have not reached the siege.
@@ -379,7 +384,7 @@ void FRealm::ApplyCommander(FDefense& Encounter)
 
 bool FRealm::Cast(int Front)
 {
-	if (Phase!=ERoundStage::Fight || Front!=0) return false;
+	if (Transition.Active() || Phase!=ERoundStage::Fight || Front!=0) return false;
 	auto& L=Siege ? Siege.GetValue() : Defense;
 	if (L.Battle.Stage!=ERoundStage::Fight || L.Leader<0 || L.SpellUsed) return false;
 	L.SpellUsed=true;
@@ -425,7 +430,12 @@ void FRealm::Settle()
 
 void FRealm::NextWave()
 {
-	if (Phase!=ERoundStage::Report || Siege || Ending!=ERealmEnding::None || !Owned()) return;
+	if (Phase!=ERoundStage::Report || Siege || Ending!=ERealmEnding::None || !Owned() || Transition.Active()) return;
+	Transition={Defense.Gate,true,Defense.Breached};
+}
+
+void FRealm::ResumeManagement()
+{
 	const int Old=Defense.Gate;
 	const auto Previous=MoveTemp(Defense.Battle);
 	Defense=FDefense{};
@@ -444,7 +454,21 @@ void FRealm::NextWave()
 
 void FRealm::Tick(float Seconds)
 {
-	if (Title || !Started || Seconds<=0 || Phase==ERoundStage::Report) return;
+	if (Title || Seconds<=0) return;
+	if (Transition.Active())
+	{
+		const float Before=Transition.Elapsed;
+		Transition.Elapsed+=Seconds;
+		if (Before<FRealmTransition::Cover && Transition.Elapsed>=FRealmTransition::Cover)
+		{
+			if (Transition.Returning) ResumeManagement();
+			else DeployDefense();
+		}
+		// Never spend a reveal frame on combat or on the following countdown.
+		if (Transition.Elapsed>=Transition.Duration()) Transition={};
+		return;
+	}
+	if (!Started || Phase==ERoundStage::Report) return;
 	NoticeTime-=Seconds;
 	RewardTime=FMath::Max(0.f,RewardTime-Seconds);
 	if (Phase==ERoundStage::Fight)

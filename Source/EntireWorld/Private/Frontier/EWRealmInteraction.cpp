@@ -7,6 +7,7 @@ ERealmEffect FRealm::Interact(FRealmPair Pair,ERealmIntent Intent,int Amount,int
 	using Kind=FRealmObject::EKind;
 	using Action=ERealmIntent;
 	using Result=ERealmEffect;
+	if (Transition.Active()) return Result::None;
 	const auto& A=Pair.From;
 	const auto& B=Pair.To;
 	const int I=A.Id,J=B.Id;

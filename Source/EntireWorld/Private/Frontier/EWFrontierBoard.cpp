@@ -282,7 +282,7 @@ void AEWFrontierBoard::Tick(float DeltaSeconds)
 	Super::Tick(DeltaSeconds);
 	if (Realm)
 	{
-		Realm->Tick(DeltaSeconds);
+		Realm->Tick(Realm->Transition.Active() ? FMath::Min(DeltaSeconds,.1f) : DeltaSeconds);
 		if (Realm->Phase!=EW::Frontier::ERoundStage::Manage) return;
 		UpdateCapital();
 		for (int I=0;I<Realm->HeroCount;++I)
@@ -394,6 +394,7 @@ void AEWFrontierController::Command(FKey Key)
 		float X,Y;
 		if (Board.IsValid() && Board->Realm)
 		{
+			if (Board->Realm->Transition.Active()) return;
 			if (Key==EKeys::LeftMouseButton && !Board->Realm->Title && !Hud->bRealmSettings && Hud->RealmUI.Page==EW::Frontier::HUD::ERealmPage::Map &&
 				Board->Realm->Phase==EW::Frontier::ERoundStage::Manage && GetMousePosition(X,Y) && Hud->BeginMapPress({X,Y})) return;
 			Hud->RealmInput(Key);
@@ -409,6 +410,7 @@ void AEWFrontierController::ReleasePrimary()
 	if (auto* Hud=Cast<AEWFrontierHUD>(GetHUD()))
 	{
 		float X,Y;
+		if (Board.IsValid() && Board->Realm && Board->Realm->Transition.Active()) { Hud->CancelMapPress(); return; }
 		if (Board.IsValid() && Board->Realm && Hud->RealmUI.Page==EW::Frontier::HUD::ERealmPage::Exchange)
 		{
 			if (GetMousePosition(X,Y)) Hud->RealmRelease({X,Y});
@@ -430,7 +432,7 @@ void AEWFrontierController::PlayerTick(float DeltaSeconds)
 	const bool bSelection = Hud && (Hud->SelectionOpen() || (Board.IsValid() && Board->Realm));
 	auto* Camera = Cast<ACameraActor>(GetViewTarget());
 	if (Size.Y<=0 || !PlayerCameraManager || !Camera || !Board.IsValid()) return;
-	if (Board->Realm && (Board->Realm->Title || (Hud && Hud->bRealmSettings) || Board->Realm->Phase!=EW::Frontier::ERoundStage::Manage ||
+	if (Board->Realm && (Board->Realm->Transition.Active() || Board->Realm->Title || (Hud && Hud->bRealmSettings) || Board->Realm->Phase!=EW::Frontier::ERoundStage::Manage ||
 		(Hud && Hud->RealmUI.Page!=EW::Frontier::HUD::ERealmPage::Map)))
 	{
 		bDragging=false;

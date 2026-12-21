@@ -134,6 +134,14 @@ void AEWFrontierHUD::DrawRealm()
 		}
 		if (bRealmSettings || RealmConfirm!=RA::Cancel) RealmSystem();
 	}
+	if (M.Transition.Active())
+	{
+		RealmUI.Targets.Reset();
+		CancelMapPress();
+		bMiniDrag=false;
+		DrawRealmTransition();
+	}
+	else RealmCueStage=0;
 	PlayerOwner->CurrentMouseCursor=RealmUI.Targets.ContainsByPredicate([this](const auto& T){return T.Bounds.IsInside(Mouse);}) ?
 		EMouseCursor::Hand : EMouseCursor::Default;
 #if !UE_BUILD_SHIPPING

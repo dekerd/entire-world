@@ -163,6 +163,8 @@ public:
 	void RealmMenu();
 	void RealmPlan();
 	void RealmBattle();
+	void DrawRealmTransition();
+	int RealmCueStage=0;
 	void RealmAssault();
 	void RealmDialog();
 	void RealmChecks();

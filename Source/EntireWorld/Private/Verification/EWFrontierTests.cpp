@@ -859,6 +859,7 @@ bool FEWFrontierRealmTest::RunTest(const FString& Parameters)
 	M.Transfer(0,0,1,1,3);
 	M.Works[0].Garrison[0]=M.Cities[0].Guard=0;
 	M.StartBattle();
+	M.Tick(3);
 	M.Tick(61);
 	TestTrue(TEXT("Losing the last city ends play"),M.Ending==ERealmEnding::Defeat && !M.Owned());
 	M=FRealm(Cities,Camps,ERealmStart::Developed);
@@ -869,6 +870,7 @@ bool FEWFrontierRealmTest::RunTest(const FString& Parameters)
 	M.Allocate(2,0,32);
 	TestTrue(TEXT("Conquest still needs the last defense"),M.Ending==ERealmEnding::None);
 	M.StartBattle();
+	M.Tick(3);
 	M.Tick(61);
 	M.NextWave();
 	TestTrue(TEXT("Final victory cannot resume a wave"),M.Ending==ERealmEnding::Victory && M.Phase==ERoundStage::Report);
@@ -1007,7 +1009,17 @@ bool FEWFrontierRealmTest::RunTest(const FString& Parameters)
 	M.Tick(12);
 	TestTrue(TEXT("Liberation"),M.Cities[1].Friendly && M.Allocate(1,0,2));
 	M.Tick(36);
-	TestTrue(TEXT("Timeout starts one battle"),M.Phase==ERoundStage::Fight);
+	TestTrue(TEXT("Timeout signals the actual target"),M.Transition.Active() && !M.Transition.Returning &&
+		M.Transition.City==M.Defense.Gate && M.Phase==ERoundStage::Manage);
+	M.Tick(.15f);
+	M.StartBattle();
+	TestTrue(TEXT("Repeated orders do not restart the curtain"),M.Transition.Elapsed>.1f &&
+		M.Interact(Visit,Intent::Command)==Effect::None);
+	M.Tick(1.5f);
+	TestTrue(TEXT("Wave waits while the city is announced"),M.Phase==ERoundStage::Fight && M.Transition.Active() &&
+		!M.Defense.Battle.FightSeconds && !M.Cast(0));
+	M.Tick(1);
+	TestTrue(TEXT("Wave opens with no time lost"),!M.Transition.Active() && !M.Defense.Battle.FightSeconds);
 	TestTrue(TEXT("Moonwell sends allies only"),M.Defense.Battle.Units.ContainsByPredicate(
 		[](const auto& U){return U.Friendly() && U.Origin==1 && U.Initial==2;}) &&
 		!M.Defense.Battle.Units.ContainsByPredicate([](const auto& U){return U.EnemyFamily==1;}));
@@ -1016,10 +1028,16 @@ bool FEWFrontierRealmTest::RunTest(const FString& Parameters)
 	for (int I : {0,2}) M.Allocate(I,0,0);
 	M.Cities[0].Guard=M.Works[0].Garrison[3]=2;
 	M.StartBattle();
+	M.Tick(3);
 	M.Tick(1);
 	TestTrue(TEXT("Only weak garrison falls, preserving tier"),M.Phase==ERoundStage::Report &&
 		!M.Cities[0].Friendly && M.Cities[0].Population==4 && M.Cities[2].Friendly);
 	M.NextWave();
+	M.Tick(.5f);
+	TestTrue(TEXT("Return keeps the old target and holds the new round"),M.Transition.Returning && M.Transition.Lost &&
+		M.Transition.City==0 && M.Defense.Gate==2 && M.Remaining==60 && M.Round==5);
+	M.Tick(.4f);
+	TestTrue(TEXT("New round starts only after reveal"),!M.Transition.Active() && M.Remaining==60 && M.Round==5);
 	TestTrue(TEXT("Reclaim fallen city from friendly source"),M.Attack(2,0,31) && M.Source==2 && M.Destination==0);
 	M.Tick(12);
 	TestTrue(TEXT("Reclaimed city keeps tier"),M.Cities[0].Friendly && M.Cities[0].Population==4);
@@ -1035,6 +1053,7 @@ bool FEWFrontierRealmTest::RunTest(const FString& Parameters)
 	M.Tick(10);
 	TestTrue(TEXT("Old and new orders retain tiers"),M.Works[0].Garrison[3]==47 && M.Works[0].Garrison[4]==1);
 	M.StartBattle();
+	M.Tick(3);
 	TestTrue(TEXT("Mixed tiers deploy independently"),M.Defense.Battle.Units.ContainsByPredicate(
 		[](const auto& U){return U.Origin==0 && U.Initial==1 && U.Tier==5;}) &&
 		M.Defense.Battle.Units.ContainsByPredicate([](const auto& U){return U.Origin==0 && U.Initial==18 && U.Tier==4;}));

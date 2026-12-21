@@ -13,7 +13,7 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 	if (!Board.IsValid() || !Board->Realm) return;
 	auto& M=Board->Realm.GetValue();
 	using namespace EW::Frontier::HUD;
-	if (RealmSystemInput(Key,Pointer)) return;
+	if (M.Transition.Active() || RealmSystemInput(Key,Pointer)) return;
 	const bool Field=M.Phase==ERoundStage::Manage && RealmUI.Page==RP::Map;
 	auto& Split=RealmUI.Split;
 	if (Split.Tier && (Key==EKeys::Escape || (!Split.Picked && Key==EKeys::RightMouseButton)))
@@ -348,6 +348,27 @@ void AEWFrontierHUD::RealmChecks()
 	};
 	auto Release=[&](double X,double Y){ RealmRelease(FVector2D(Left,Top)+FVector2D(X,Y)*Scale); };
 	using Ref=FRealmObject;
+	const bool Record=FParse::Param(FCommandLine::Get(),TEXT("EWTransitionShots"));
+	if (Record && Frame>=41 && Frame<=54)
+	{
+		// Let the field run for a short, uninterrupted preview at 24 fps.
+		static int Shot=0, Held=0;
+		if ((Frame==41 && Held==16) || (Frame==53 && M.Transition.Elapsed<.05f)) UE_LOG(LogTemp,Display,TEXT("Realm transition cue frame %d"),Shot);
+		Capture(*FString::Printf(TEXT("RealmMotion%04d.png"),Shot++));
+		const int Hold=Frame==41 ? 16 : Frame==45 ? 75 : Frame==52 ? 24 : Frame==54 ? 17 : 0;
+		if (Held++<Hold) return;
+		Held=0;
+	}
+	if (M.Transition.Active())
+	{
+		const auto& T=M.Transition;
+		if (!Record && T.Elapsed>=.8f && T.Elapsed<1.0f && !T.Returning) Capture(TEXT("RealmInvasion.png"));
+		if (!Record && T.Elapsed>T.RevealAt()+.16f && T.Elapsed<T.RevealAt()+.24f)
+			Capture(T.Returning ? TEXT("RealmReturn.png") : TEXT("RealmReveal.png"));
+		ensure(!M.Defense.Battle.FightSeconds || (T.Returning && M.Phase==ERoundStage::Report));
+		ensure(RealmUI.Targets.IsEmpty());
+		return;
+	}
 	switch (++Frame)
 	{
 	case 6: ensure(!M.Started && M.Remaining==60 && Board->TerrainAtlas() && FieldArt); Capture(TEXT("RealmMap.png")); break;
@@ -371,11 +392,12 @@ void AEWFrontierHUD::RealmChecks()
 	case 41: Capture(TEXT("RealmPlan.png")); Hit(RA::Assign,0); break;
 	case 42: M.Tick(7); Hit(RA::Fight); break;
 	case 44: ensure(M.Phase==ERoundStage::Fight && M.Defense.Leader==0); Hit(RA::Cast); break;
-	case 46: ensure(M.Defense.SpellUsed && !M.Cast(0)); M.Tick(3.1f); break;
-	case 48: Capture(TEXT("RealmFight.png")); break;
+	case 46: ensure(M.Defense.SpellUsed && !M.Cast(0)); if (!Record) M.Tick(3.1f); break;
+	case 48: if (!Record) Capture(TEXT("RealmFight.png")); break;
 	case 50: M.Tick(65); break;
 	case 53: ensure(M.Phase==ERoundStage::Report && M.Defense.Sent()==M.Defense.Survivors(true)+M.Defense.Battle.AlliedLosses);
-		Capture(TEXT("RealmReport.png")); Hit(RA::Next); break;
+		if (!Record) Capture(TEXT("RealmReport.png"));
+		Hit(RA::Next); break;
 	case 55: ensure(M.Round==5); Hit(RA::Restart); break;
 	case 57: ensure(!M.Started && M.Remaining==60 && M.Wealth==162); Object(Ref::Actor(0)); break;
 	case 59: ensure(RealmUI.Hero==0); Capture(TEXT("RealmHero.png")); M.Explore(0,2); M.Tick(18); break;
@@ -538,13 +560,13 @@ void AEWFrontierHUD::RealmChecks()
 	case 245:
 		M.Liberate(1); M.Liberate(2);
 		for (int Id=0;Id<M.Cities.Num();++Id) M.Allocate(Id,0,M.Cities[Id].Guard);
-		M.StartBattle(); M.Tick(61); break;
+		M.StartBattle(); M.Tick(3); M.Tick(61); break;
 	case 248: ensure(M.Ending==ERealmEnding::Victory); Hit(RA::Finish); break;
 	case 251: ensure(bRealmFinish); Capture(TEXT("RealmVictory.png")); Hit(RA::Title); break;
 	case 254: Hit(RA::NewRun); break;
 	case 257:
 		M.Allocate(0,0,0); M.Works[0].Garrison[0]=M.Cities[0].Guard=0;
-		M.StartBattle(); M.Tick(61); break;
+		M.StartBattle(); M.Tick(3); M.Tick(61); break;
 	case 260: ensure(M.Ending==ERealmEnding::Defeat); Hit(RA::Finish); break;
 	case 263:
 		ensure(bRealmFinish); Capture(TEXT("RealmDefeat.png"));
