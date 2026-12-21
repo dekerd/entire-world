@@ -178,6 +178,11 @@ int32 AEWFrontierBoard::NextSeed() const
 void AEWFrontierBoard::BeginPlay()
 {
 	Super::BeginPlay();
+	if (FParse::Param(FCommandLine::Get(),TEXT("EWRealm")))
+	{
+		Realm.Emplace();
+		return;
+	}
 	using namespace EW::Frontier;
 	const auto Mode=FParse::Param(FCommandLine::Get(),TEXT("EWRoads")) ? ERules::Roads :
 		FParse::Param(FCommandLine::Get(),TEXT("EWLegions")) ? ERules::Legions : ERules::Battlefront;
@@ -263,9 +268,11 @@ void AEWFrontierBoard::BuildTrack(FIntPoint Link)
 	++RoadCount;
 }
 
+// EW: DP-REALM
 void AEWFrontierBoard::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	if (Realm) { Realm->Tick(DeltaSeconds); return; }
 	Session.Advance(DeltaSeconds);
 	const auto& Match = Session.View();
 	if (!Match.Managing()) return;
@@ -354,6 +361,7 @@ void AEWFrontierController::Command(FKey Key)
 	if (auto* Hud=Cast<AEWFrontierHUD>(GetHUD()))
 	{
 		float X,Y;
+		if (Board.IsValid() && Board->Realm) { Hud->RealmInput(Key); return; }
 		if (Key==EKeys::LeftMouseButton && GetMousePosition(X,Y) && Hud->BeginMapPress({X,Y})) return;
 		Hud->Command(Key);
 	}
@@ -361,6 +369,7 @@ void AEWFrontierController::Command(FKey Key)
 
 void AEWFrontierController::ReleasePrimary()
 {
+	if (Board.IsValid() && Board->Realm) return;
 	if (auto* Hud=Cast<AEWFrontierHUD>(GetHUD()))
 	{
 		float X,Y;
@@ -373,6 +382,7 @@ void AEWFrontierController::ReleasePrimary()
 void AEWFrontierController::PlayerTick(float DeltaSeconds)
 {
 	Super::PlayerTick(DeltaSeconds);
+	if (Board.IsValid() && Board->Realm) return;
 	FIntPoint Size;
 	GetViewportSize(Size.X,Size.Y);
 	auto* Hud = Cast<AEWFrontierHUD>(GetHUD());

@@ -41,12 +41,16 @@ FFrontView ReadFront(const FMatch& Game)
 
 FFieldView ReadField(const FMatch& Game)
 {
-	const auto& Front=Game.Front();
+	return ReadField(Game.Front(),Game.Towns());
+}
+
+FFieldView ReadField(const FBattlefront& Front,TConstArrayView<FCity> Cities)
+{
 	FFieldView V{Front.Units,Front.Strikes};
 	const int Slots=Front.Used();
 	for (int I=0;I<Slots;++I)
 	{
-		const auto& C=Game.Towns()[Front.SlotOrigin[I]];
+		const auto& C=Cities[Front.SlotOrigin[I]];
 		V.Roster[I]={UnitArt(C.Family,C.Population),Front.SlotSize[I],0};
 	}
 	for (const auto& U : Front.Units)

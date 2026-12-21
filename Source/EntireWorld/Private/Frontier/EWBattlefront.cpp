@@ -78,13 +78,20 @@ bool FBattlefront::Deploy(FCityState& City)
 		Total+=Levy[I];
 	}
 	if (!Total && Available) return false;
+	for (int I=0;I<Cities.Num();++I)
+		if (Levy[I]) City.Reserve(I,I,Levy[I]);
+	Spawn(Cities);
+	return true;
+}
+
+void FBattlefront::Spawn(TConstArrayView<FCity> Cities)
+{
 	int Slot=0;
 	for (int I=0;I<Cities.Num();++I)
 	{
 		if (!Levy[I]) continue;
 		const auto& C=Cities[I];
 		const auto Stats=C.Recruits();
-		City.Reserve(I,I,Levy[I]);
 		for (int K=0;K<Ranks[I];++K,++Slot)
 		{
 			const int Count=Levy[I]/Ranks[I]+(K<Levy[I]%Ranks[I]);
@@ -106,7 +113,6 @@ bool FBattlefront::Deploy(FCityState& City)
 		Units.Add({INDEX_NONE,1,I,Heavy ? ERaidKind::Breakers : ERaidKind::Infantry,Stats,float(P.X),Count*Stats.Health,float(P.Y),Count});
 	}
 	Stage=ERoundStage::Fight;
-	return true;
 }
 
 bool FMatch::NextRoundStage()

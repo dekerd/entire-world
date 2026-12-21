@@ -299,6 +299,7 @@ struct FFrontUnit
 	int Initial=1;
 	float Cooldown=0, Swing=0, Flash=0, Distance=0;
 	bool Moving=false;
+	int EnemyFamily=INDEX_NONE;
 	int Count() const { return HP>0 ? 1+(HP-1)/Stats.Health : 0; }
 	FVector2D At() const { return {X,Y}; }
 	bool Friendly() const { return Origin!=INDEX_NONE; }
@@ -336,6 +337,7 @@ struct FBattlefront
 	void Prepare(TConstArrayView<FCity> Cities,int Round);
 	bool Adjust(TConstArrayView<FCity> Cities,int City,int Change);
 	bool Deploy(FCityState& City);
+	void Spawn(TConstArrayView<FCity> Cities);
 	EPhase Step(float Seconds);
 private:
 	double Pending=0;

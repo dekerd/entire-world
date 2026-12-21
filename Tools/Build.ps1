@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [ValidateSet("Editor", "Game", "ProjectFiles", "Tests", "StartMap", "Frontier", "Play")]
+    [ValidateSet("Editor", "Game", "ProjectFiles", "Tests", "StartMap", "Frontier", "Play", "Realm")]
     [string] $Target = "Editor",
     [string] $EngineRoot,
     [string] $SdkRoot = $env:UE_SDKS_ROOT,
@@ -29,7 +29,14 @@ try {
         $SdkRoot = (Get-Content -Raw -LiteralPath $LocalSDK).Trim()
     }
     if ($SdkRoot) { $env:UE_SDKS_ROOT = (Resolve-Path -LiteralPath $SdkRoot).Path }
-    if ($Target -eq "Play") {
+    if ($Target -eq "Realm") {
+        $Editor = Join-Path $Engine "Binaries/Win64/UnrealEditor.exe"
+        $Arguments = @('"' + $Project + '"')
+        $Arguments += @('/Game/Levels/Frontier', '-game', '-EWRealm', '-d3d11', '-sm5', '-NoSplash', '-NoP4',
+            '-NoLiveCoding', '-NoRestoreOpenAssets', '-windowed', '-ResX=1600', '-ResY=900', '-ForceRes',
+            "-corelimit=$Jobs", '-ModelContextProtocolPort=18326', '-log=RealmPlay.log')
+        Start-Process -FilePath $Editor -WorkingDirectory $Root -ArgumentList $Arguments -PassThru
+    } elseif ($Target -eq "Play") {
         $Log = Join-Path $Root "Saved/Logs/EntireWorld-Play.log"
         $Editor = Join-Path $Engine "Binaries/Win64/UnrealEditor-Cmd.exe"
         & $Editor $Project /Game/Levels/StartMap -game -RenderOffscreen -d3d11 -sm5 -NoSound -NoSplash -unattended -NoP4 -NoLiveCoding -NoRestoreOpenAssets -ResX=640 -ResY=360 -NoAnalytics -NoAutoSave -NoSteam "-corelimit=$Jobs" -seconds=25 "-ExecCmds=t.MaxFPS 25" "-abslog=$Log"

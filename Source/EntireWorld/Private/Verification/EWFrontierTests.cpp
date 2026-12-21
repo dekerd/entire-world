@@ -815,4 +815,44 @@ bool FEWLegionTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Moving units can evade"),Impact.MeteorTime<=0 && Impact.Units[1].HP>5 && Impact.Units[1].At.Y>248);
 	return true;
 }
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FEWFrontierRealmTest,"EntireWorld.Map.FrontierRealm",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+// EW: DP-FRONTIERTEST
+bool FEWFrontierRealmTest::RunTest(const FString& Parameters)
+{
+	using namespace EW::Frontier;
+	FRealm M;
+	M.Started=true;
+	TestTrue(TEXT("One explorer per shrine"),M.Explore(0,2) && !M.Explore(1,2));
+	M.Tick(18);
+	TestTrue(TEXT("Carry the chalice before offering"),M.Leaders[0].Chalice && M.Offer(0) && !M.CanOffer(0));
+	M.Tick(30);
+	TestTrue(TEXT("Consume once at Branford"),M.CanOffer(0) && M.Offer(0) && M.Cities[0].Population==5 && !M.Offer(0));
+	M=FRealm{};
+	M.Started=true;
+	TestTrue(TEXT("Send two explorers"),M.Explore(0,0) && M.Explore(1,1));
+	M.Tick(12);
+	TestTrue(TEXT("Area discounts"),M.Cost(0,0)==88 && M.Cost(0,1)==48 && M.Invest(0,0) && M.Invest(0,1));
+	TestTrue(TEXT("One school per city"),M.Invest(2,3) && M.Tokens[0]==1 && !M.Invest(2,4));
+	TestTrue(TEXT("Reject overbooking"),!M.Allocate(2,1,90) && !M.Attack(21));
+	TestTrue(TEXT("Reassign to siege"),M.Allocate(2,1,0) && M.Attack(23));
+	M.Tick(12);
+	TestTrue(TEXT("Liberation"),M.Cities[1].Friendly && M.Allocate(1,0,2));
+	M.Tick(36);
+	TestTrue(TEXT("Timeout starts both battles"),M.Phase==ERoundStage::Fight);
+	TestTrue(TEXT("Moonwell sends allies only"),M.Lines[0].Battle.Units.ContainsByPredicate(
+		[](const auto& U){return U.Friendly() && U.Origin==1 && U.Initial==2;}) &&
+		!M.Lines[1].Battle.Units.ContainsByPredicate([](const auto& U){return U.EnemyFamily==1;}));
+	M=FRealm{};
+	M.Started=true;
+	for (int F : {0,1}) for (int I : {0,2}) M.Allocate(I,F,0);
+	M.Cities[0].Guard=2;
+	M.StartBattle();
+	M.Tick(1);
+	TestTrue(TEXT("Only weak garrison falls, preserving tier"),M.Phase==ERoundStage::Report &&
+		!M.Cities[0].Friendly && M.Cities[0].Population==4 && M.Cities[2].Friendly);
+	return true;
+}
 #endif

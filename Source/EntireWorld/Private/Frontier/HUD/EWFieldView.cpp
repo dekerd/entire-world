@@ -79,6 +79,7 @@ void AEWFrontierHUD::DrawField(const HUD::FFieldView& V)
 	}
 	auto ScreenAt=[&](FVector2D Pos)
 	{
+		if (Board->Realm) return FVector2D(800+(Pos.X-692)*.95,441+Pos.Y*.85);
 		FVector2D P;
 		PlayerOwner->ProjectWorldLocationToScreen(AEWFrontierBoard::FieldPoint(Pos),P,true);
 		return (P-FVector2D(Left,Top))/Scale;
@@ -121,7 +122,8 @@ void AEWFrontierHUD::DrawField(const HUD::FFieldView& V)
 		const float Side=U.Friendly() ? 1.f : -1.f;
 		const float X=P.X+Side*(Hit*12-U.Flash*29);
 		const float H=(U.Kind==ERaidKind::Breakers ? 106 : 87)*(1+U.Y*.00024f);
-		const int Art=U.Friendly() ? UnitArt(U.Origin,U.Tier) : RaidArt(U.Kind);
+		const int Family=U.Friendly() ? U.Origin : U.EnemyFamily;
+		const int Art=Family>=0 ? UnitArt(Family,U.Tier) : RaidArt(U.Kind);
 		if (U.Moving)
 		{
 			for (int J=0;J<3;++J)

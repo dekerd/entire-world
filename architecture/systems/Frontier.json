@@ -3,6 +3,7 @@
   "name": "실시간 전선 실험",
   "owns": [
     "실험 전장 지도",
+    "서부 변경의 공유 금고, 탐험 거점과 동시 방어전",
     "정찰로 발견한 지도 영역",
     "전선별 배치와 행군",
     "영웅 탐험과 유실 장비",
@@ -17,6 +18,41 @@
     "EWFrontierBoard.h"
   ],
   "decisions": [
+    {
+      "fr": "FR-REALM",
+      "parent": "FR-RUN",
+      "requirement": "제한 시간 안에 같은 주둔군을 원정과 두 전선에 나눠 보내고 해방한 도시의 유닛을 아군으로 쓴다",
+      "dp": "DP-REALM",
+      "choice": "제4라운드 전용 상태가 세금, 성장, 탐험과 두 방어전의 시계를 관리한다. 원정은 출발 시 차감하고 두 전선의 예약은 전투 시작 시 한 번 차감한다. 점령 상태에 따라 달빛 술사의 진영이 정해진다.",
+      "related": ["DP-BATTLEFRONT", "DP-REALM-HUD"],
+      "contract": {
+        "when": "첫 선택부터 60초가 지나거나 방어전을 앞당긴다",
+        "failure": "중복 차출, 현장에 없는 지휘관의 주문과 원격 봉헌을 거부한다. 돌파 후 잔류군까지 밀리면 도시의 등급을 보존하고 소유권만 넘긴다.",
+        "automated": true
+      },
+      "tests": ["EntireWorld.Map.FrontierRealm"],
+      "implementation": [
+        "EntireWorld/Public/EW/Frontier/EWRealm.h",
+        "EntireWorld/Private/Frontier/EWRealm.cpp",
+        "EntireWorld/Private/Frontier/EWFrontierBoard.cpp#AEWFrontierBoard::Tick"
+      ]
+    },
+    {
+      "fr": "FR-REALM-HUD",
+      "parent": "FR-COMMAND",
+      "requirement": "한 지역의 자원과 장수 이동 시간을 확인하고 지휘관과 병력을 배정한 뒤 두 전선을 오가며 주문을 사용한다",
+      "dp": "DP-REALM-HUD",
+      "choice": "EWRealm 모드에서 지도, 도시, 배정, 성물 운반, 방어전과 보고서를 전환한다. 입력은 표시된 영역의 명령만 처리하며 전선 선택은 관전 대상만 바꾼다.",
+      "related": ["DP-REALM", "DP-HUD-BATTLEFRONT"],
+      "contract": {
+        "when": "서부 변경에서 도시, 장수, 거점 또는 전선을 선택한다",
+        "failure": "전투 중 경영 명령을 처리하지 않는다. 이미 쓴 주문과 중복 지휘를 막는다."
+      },
+      "implementation": [
+        "EntireWorld/Private/Frontier/HUD/EWRealmHUD.cpp",
+        "EntireWorld/Private/Frontier/HUD/EWRealmInput.cpp"
+      ]
+    },
     {
       "fr": "FR-BATTLEFRONT",
       "parent": "FR-RUN",

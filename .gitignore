@@ -8,6 +8,9 @@
 !/Config/Default*.ini
 !/Content.revision
 !/Source/
+!/Resources/
+/Resources/*
+!/Resources/Realm/
 !/Tools/
 !/architecture/
 /architecture/target/

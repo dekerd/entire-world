@@ -5,6 +5,7 @@
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/HUD.h"
 #include "EW/Frontier/EWCampaign.h"
+#include "EW/Frontier/EWRealm.h"
 #include "EWFrontierBoard.generated.h"
 
 namespace EW::Frontier::HUD
@@ -51,6 +52,7 @@ public:
 	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaSeconds) override;
 	EW::Frontier::FSession Session;
+	TOptional<EW::Frontier::FRealm> Realm;
 	void Restart();
 	static FVector FieldPoint(FVector2D P) { return FVector(64000-P.Y*4,(P.X-692)*4,500); }
 	double CapitalHeight() const;
@@ -129,6 +131,20 @@ class ENTIREWORLD_API AEWFrontierHUD : public AHUD
 	GENERATED_BODY()
 public:
 	AEWFrontierHUD();
+	void RealmInput(FKey Key);
+	void DrawRealm();
+	void RealmMap();
+	void RealmCity();
+	void RealmPlan();
+	void RealmBattle();
+	void RealmDialog();
+	void RealmChecks();
+	void RealmArt(UTexture2D* Art,float X=0,float Y=0,float W=1600,float H=900);
+	void RealmButton(float X,float Y,float W,float H,FString Text,EW::Frontier::HUD::ERealmAction Action,
+		int A=0,int B=0,int C=0,bool Active=true,bool Primary=false);
+	EW::Frontier::HUD::FRealmPanel RealmUI;
+	UPROPERTY(Transient) TObjectPtr<UTexture2D> Valley;
+	UPROPERTY(Transient) TObjectPtr<UTexture2D> FieldArt;
 	float CityTop=622.f;
 	static constexpr float CityLeft = 310.f;
 	bool CityOpen() const { return bPanel && (Subject==ESubject::City || Subject==ESubject::EnemyCity); }

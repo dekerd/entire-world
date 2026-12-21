@@ -34,6 +34,7 @@ struct FFieldView
 	FSlot Roster[FBattlefront::Slots]{};
 };
 FFieldView ReadField(const FMatch& Game);
+FFieldView ReadField(const FBattlefront& Front,TConstArrayView<FCity> Cities);
 
 struct FResourceBar
 {

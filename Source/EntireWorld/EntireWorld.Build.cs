@@ -20,6 +20,9 @@ public class EntireWorld : ModuleRules
 
 		PrivateDependencyModuleNames.AddRange(new string[] { "Slate", "SlateCore", "RenderCore" });
 		
+		foreach (string Art in new[] { "valley.png", "field.png" })
+			RuntimeDependencies.Add("$(ProjectDir)/Resources/Realm/" + Art, StagedFileType.UFS);
+
 		// Uncomment if you are using online features
 		// PrivateDependencyModuleNames.Add("OnlineSubsystem");
 

@@ -108,7 +108,7 @@ void AEWFrontierHUD::DrawHUD()
 	{
 		for (TActorIterator<AEWFrontierBoard> It(GetWorld()); It; ++It) { Board = *It; break; }
 	}
-	if (!Board.IsValid() || Board->Session.View().Towns().IsEmpty() || !Canvas || !Canvas->SizeX || !Canvas->SizeY) return;
+	if (!Board.IsValid() || (!Board->Realm && Board->Session.View().Towns().IsEmpty()) || !Canvas || !Canvas->SizeX || !Canvas->SizeY) return;
 	Scale = FMath::Min(Canvas->SizeX/1600.f,Canvas->SizeY/900.f);
 	Left = (Canvas->SizeX-1600*Scale)*.5f;
 	Top = (Canvas->SizeY-900*Scale)*.5f;
@@ -118,6 +118,7 @@ void AEWFrontierHUD::DrawHUD()
 	Hits.Reset();
 	UnitHits.Reset();
 	Chrome.Reset();
+	if (Board->Realm) { DrawRealm(); return; }
 	if (Subject==ESubject::Column && !SelectedColumn()) Deselect();
 	if (Subject==ESubject::EnemyCity && Board->Session.View().Towns()[SubjectId].Friendly) Deselect();
 	if (Draft.Source!=Board->Session.View().Chosen()) Draft = {};
