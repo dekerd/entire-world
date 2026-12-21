@@ -2,6 +2,7 @@
 #include "EWHUDStyle.h"
 #include "EWHUDViews.h"
 #include "Engine/Texture2D.h"
+#include "Engine/Canvas.h"
 #include "GameFramework/PlayerController.h"
 
 using namespace EW::Frontier;
@@ -77,9 +78,10 @@ void AEWFrontierHUD::DrawField(const HUD::FFieldView& V)
 		for (const auto& Sheet : BodySheets) FieldSheets.Add(KeyForField(Sheet));
 		FieldSheets.Add(FootShadow());
 	}
+	const bool Placing=Board->Realm && Board->Realm->Phase==ERoundStage::Draft;
 	auto ScreenAt=[&](FVector2D Pos)
 	{
-		if (Board->Realm) return FVector2D(800+(Pos.X-692)*.95,441+Pos.Y*.85);
+		if (Board->Realm) return FRealmField::Project(Pos);
 		FVector2D P;
 		PlayerOwner->ProjectWorldLocationToScreen(AEWFrontierBoard::FieldPoint(Pos),P,true);
 		return (P-FVector2D(Left,Top))/Scale;
@@ -92,6 +94,32 @@ void AEWFrontierHUD::DrawField(const HUD::FFieldView& V)
 			Line(X+W*FMath::Cos(A),Y+H*FMath::Sin(A),X+W*FMath::Cos(B),Y+H*FMath::Sin(B),Tint,Thickness);
 		}
 	};
+	// Map the outcrop along the northern edge of field.png to the two collision sites.
+	if (Board->Realm && FieldArt)
+	{
+		static const FVector2D Rim[]={{830,114},{844,79},{863,69},{880,56},{904,51},{934,38},{957,41},
+			{978,48},{987,74},{1013,66},{1038,73},{1052,100},{1052,118},{994,133},{897,125}};
+		const FVector2D Pivot(942,91),AtlasSize(1672,941);
+		TArray<FCanvasUVTri> Rocks;
+		for (int Side:{-1,1})
+		{
+			const auto P=ScreenAt(FBattlefront::Boulder(Side));
+			DrawTexture(FieldSheets.Last(),Left+(P.X-82)*Scale,Top+(P.Y-27)*Scale,180*Scale,82*Scale,0,0,1,1);
+			const auto Point=[&](FVector2D UV)
+			{
+				return FVector2D(Left,Top)+(P+(UV-Pivot)*FVector2D(.61,.78))*Scale;
+			};
+			for (int I=0;I<UE_ARRAY_COUNT(Rim);++I)
+			{
+				const auto A=Rim[I],B=Rim[(I+1)%UE_ARRAY_COUNT(Rim)];
+				auto& T=Rocks.AddDefaulted_GetRef();
+				T.V0_Pos=Point(Pivot); T.V1_Pos=Point(A); T.V2_Pos=Point(B);
+				T.V0_UV=Pivot/AtlasSize; T.V1_UV=A/AtlasSize; T.V2_UV=B/AtlasSize;
+				T.V0_Color=T.V1_Color=T.V2_Color=V.Siege ? FLinearColor::White : FLinearColor(.39f,.46f,.68f);
+			}
+		}
+		Canvas->K2_DrawTriangle(FieldArt,MoveTemp(Rocks));
+	}
 	Fade(0,0,1600,166,Ink(0x0b111b,.82f),Mist);
 	Fade(0,686,1600,214,Mist,Ink(0x090f18,.96f));
 	TArray<int,TInlineAllocator<16>> Order;
@@ -108,6 +136,12 @@ void AEWFrontierHUD::DrawField(const HUD::FFieldView& V)
 		const auto P=Positions[I];
 		const float Perspective=1+U.Y*.00024f;
 		const auto Team=U.Friendly() ? Ally : Enemy;
+		if (Placing && U.Friendly())
+		{
+			RealmButton(P.X-37,P.Y-90,74,116,{},ERealmAction::Position,U.Slot,1);
+			if (RealmUI.DeploySlot==U.Slot || RealmUI.Targets.Last().Bounds.IsInside(Mouse))
+				Oval(P.X,P.Y,39,16,Gold,3);
+		}
 		const float R=32*Perspective;
 		DrawTexture(FieldSheets.Last(),Left+(P.X-41)*Scale,Top+(P.Y-28)*Scale,108*Scale,48*Scale,0,0,1,1);
 		Oval(P.X,P.Y,R,13*Perspective,Ink(0x22190d,.75f),3);
@@ -186,7 +220,7 @@ void AEWFrontierHUD::DrawField(const HUD::FFieldView& V)
 
 	// Fixed slot order survives deaths, just like the draft.
 	Plate(284,780,1032,104,Ink(0x111928,.95f),Border,13);
-	Label(378,817,V.Siege ? TEXT("직속 부대") : TEXT("연합군"),20,Ally,1);
+	Label(378,817,(V.Siege || Board->Realm) ? TEXT("직속 부대") : TEXT("연합군"),20,Ally,1);
 	Label(378,851,Num(V.Allies)+TEXT("명"),24,Paper,1);
 	Label(1222,817,V.Siege ? TEXT("수비대") : TEXT("외부신 군단"),19,Enemy,1);
 	Label(1222,851,Num(V.Enemies)+TEXT("명"),24,Paper,1);
@@ -196,6 +230,12 @@ void AEWFrontierHUD::DrawField(const HUD::FFieldView& V)
 		const float X=506+84*I;
 		Box(X-39,789,78,85,Well,Slot.Current>0 ? Border : Rule);
 		if (!Slot.Initial) { Label(X,831,Num(I+1),17,Rule,1); continue; }
+		if (Placing)
+		{
+			RealmButton(X-39,789,78,85,{},ERealmAction::Position,I);
+			if (RealmUI.DeploySlot==I || RealmUI.Targets.Last().Bounds.IsInside(Mouse))
+				Box(X-39,789,78,85,Teal,Gold);
+		}
 		DrawSoldier(Slot.Art,X-5,868,75,false,0);
 		if (Slot.Current==0) Rect(X-38,790,76,83,Ink(0x0c1220,.7f));
 		Plate(X+2,846,35,25,Base,Border,5);

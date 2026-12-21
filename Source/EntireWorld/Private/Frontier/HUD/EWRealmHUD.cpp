@@ -149,7 +149,7 @@ void AEWFrontierHUD::DrawRealm()
 		DrawRealmTransition();
 	}
 	else RealmCueStage=0;
-	PlayerOwner->CurrentMouseCursor=RealmUI.Targets.ContainsByPredicate([this](const auto& T){return T.Bounds.IsInside(Mouse);}) ?
+	PlayerOwner->CurrentMouseCursor=RealmUI.DeploySlot>=0 ? EMouseCursor::GrabHandClosed : RealmUI.Targets.ContainsByPredicate([this](const auto& T){return T.Bounds.IsInside(Mouse);}) ?
 		EMouseCursor::Hand : EMouseCursor::Default;
 #if !UE_BUILD_SHIPPING
 	if (FParse::Param(FCommandLine::Get(),TEXT("EWRealmChecks"))) RealmChecks();
@@ -325,33 +325,47 @@ void AEWFrontierHUD::RealmPlan()
 	const auto& M=Board->Realm.GetValue();
 	const auto& L=M.Defense;
 	const auto& Hero=M.Leaders[M.Defender];
-	Sheet(212,140,1176,630,Gold);
-	Disc(280,201,22,Gold);
-	Disc(289,193,20,Base);
-	Label(326,201,Num(M.Round)+TEXT("일차   밤"),27,Gold);
-	Label(1258,201,M.Owned()==M.Cities.Num() ? TEXT("최후의 공성전") : TEXT("야간 공성전"),22,Paper,1);
-	Rect(260,246,1080,1,Rule);
+	const auto Invasion=M.PreviewInvasion();
+	const auto& Enemies=Invasion.Force.Units;
+	Sheet(211,108,1178,738,Gold);
+	Disc(277,163,19,Gold);
+	Disc(285,156,17,Base);
+	Label(313,163,Num(M.Round)+TEXT("일차 밤"),20,Gold);
+	Label(800,163,TEXT("적 군단의 공세가 시작되었습니다"),30,Paper,1);
+	Label(1233,149,TEXT("방어 목표"),16,Muted,1);
+	Label(1233,178,M.Cities[L.Gate].Name,22,Gold,1);
+	Rect(258,207,1084,1,Rule);
+	Label(258,239,M.Owned()==M.Cities.Num() ? TEXT("외부신 군단   ·   최후의 공세") : TEXT("외부신 군단"),22,Enemy);
+	Label(1285,239,Soldiers(L.Threat),25,Enemy,1);
+	const float Pitch=1094.f/FRealmArmy::Size;
+	for (int I=0;I<Enemies.Num();++I)
+	{
+		const auto& U=Enemies[I];
+		const int Family=U.EnemyFamily;
+		const float X=800+(I-(Enemies.Num()-1)*.5f)*Pitch;
+		Plate(X-Pitch*.5f+4,267,Pitch-8,146,Ink(0x21151e),Ink(0x89433b),5);
+		UnitCard(Family>=0 ? UnitArt(Family,U.Tier) : RaidArt(U.Kind),X,319,84,Enemy);
+		Label(X,372,Family>=0 ? M.Cities[Family].Unit(U.Tier).Name : FMatch::UnitName(U.Kind),16,Paper,1);
+		Label(X,396,Soldiers(U.Initial),20,Enemy,1);
+	}
+	Rect(258,436,1084,1,Rule);
 	for (int I=0;I<M.HeroCount;++I)
 	{
-		const float X=326+I*122;
+		const float X=300+I*199;
 		const bool Picked=I==M.Defender;
-		Portrait(I,X,339,Picked ? 53 : 43,Picked ? Ally : Border);
-		Label(X,419,M.Leaders[I].Name,19,Picked ? Ally : Muted,1);
-		RealmButton(X-58,273,116,166,{},RA::Assign,I);
+		Portrait(I,X,497,Picked ? 41 : 34,Picked ? Ally : Border);
+		Label(X+59,497,M.Leaders[I].Name,22,Picked ? Ally : Muted);
+		RealmButton(X-44,450,187,94,{},RA::Assign,I);
 	}
-	Label(613,330,TEXT("출전 병력"),19,Muted,1);
-	Label(613,382,Soldiers(Hero.Total()),36,Hero.Total() ? Ally : Enemy,1);
-	Label(800,357,TEXT("VS"),32,Gold,1);
-	CastleView(L.Gate,924,280,194,116);
-	Label(1021,419,M.Cities[L.Gate].Name,20,Paper,1);
-	Label(1247,330,TEXT("침공군"),19,Muted,1);
-	Label(1247,382,Soldiers(L.Threat),36,Enemy,1);
-	RealmRoster(FRealmObject::Actor(M.Defender),253,463,1094,146,false);
-	Rect(260,639,1080,1,Rule);
-	RealmButton(257,672,232,58,TEXT("돌아가기"),RA::Map);
-	const FString Caption=!M.CanEndTurn() ? TEXT("이동 중") : Hero.Total() ? Hero.Name+TEXT(" 출전   ·   턴 종료") : TEXT("병력 없이 턴 종료");
-	RealmButton(877,672,465,58,Caption,RA::Fight,0,0,0,M.CanEndTurn(),Hero.Total()>0);
-	if (!Hero.Total()) Label(684,702,M.Cities[L.Gate].Name+TEXT(" 함락 확정"),20,Enemy,1);
+	Label(1140,497,TEXT("출전 병력"),18,Muted);
+	Label(1285,497,Soldiers(Hero.Total()),26,Hero.Total() ? Ally : Enemy,1);
+	RealmRoster(FRealmObject::Actor(M.Defender),253,555,1094,146,false);
+	Rect(258,725,1084,1,Rule);
+	RealmButton(257,753,216,60,TEXT("돌아가기"),RA::Map);
+	const FString Caption=!M.CanEndTurn() ? TEXT("이동 중") : Hero.Total() ?
+		TEXT("영웅 ")+Hero.Name+TEXT("을 출전시켜 방어하기") : TEXT("병력 없이 턴 종료");
+	RealmButton(830,753,512,60,Caption,RA::Fight,0,0,0,M.CanEndTurn(),Hero.Total()>0);
+	if (!Hero.Total()) Label(650,783,M.Cities[L.Gate].Name+TEXT(" 함락 확정"),20,Enemy,1);
 }
 
 void AEWFrontierHUD::RealmDialog()
@@ -488,19 +502,47 @@ void AEWFrontierHUD::RealmBattle()
 	}
 	auto Field=ReadField(L.Battle,M.Cities);
 	Field.Siege=M.Siege.IsSet();
+	const bool Placing=M.Phase==ERoundStage::Draft;
+	if (Placing && Field.Allies)
+	{
+		const auto Area=M.DeploymentArea();
+		const auto A=FRealmField::Project(Area.Min),Z=FRealmField::Project(Area.Max);
+		Box(A.X,A.Y,Z.X-A.X,Z.Y-A.Y,Ink(0x087e83,.19f),Ally);
+		if (RealmUI.DeploySlot>=0) for (int I=0;I<32;++I)
+		{
+			const auto Edge=[](int Step)
+			{
+				const double Angle=UE_TWO_PI*Step/32.;
+				return FRealmField::Project(FBattlefront::Boulder(-1)+FVector2D(FMath::Cos(Angle),FMath::Sin(Angle))*FBattlefront::RockClearance);
+			};
+			const auto P=Edge(I),Q=Edge(I+1);
+			Line(P.X,P.Y,Q.X,Q.Y,Enemy,1.5f);
+		}
+	}
 	DrawField(Field);
+	if (Placing && RealmUI.DeploySlot>=0)
+	{
+		const auto P=Mouse+RealmUI.GrabOffset;
+		const auto Valid=M.CanPlace(RealmUI.DeploySlot,FRealmField::Unproject(P));
+		const auto Edge=Valid ? Ally : Enemy;
+		const int Art=Field.Roster[RealmUI.DeploySlot].Art;
+		Line(P.X-32,P.Y,P.X+32,P.Y,Edge,3);
+		DrawSoldier(Art,P.X,P.Y-3,87,false,0);
+		Gem(P.X,P.Y,7,Edge);
+	}
 	Plate(408,13,784,78,Base,Gold);
 	RealmMark(434,45,9,true,M.Siege ? Enemy : Ally);
 	Label(452,45,M.Siege ? L.Name : (M.FinalWave ? TEXT("최후 · ") : TEXT("밤 · "))+L.Name,23,Paper);
 	Label(819,45,Soldiers(L.Survivors(true))+TEXT("   VS   ")+Soldiers(L.Survivors(false)),22,Paper,1);
-	Label(1090,45,Clock(L.Battle.FightSeconds),21,Gold,1);
-	Meter(451,72,698,6,L.Battle.Position*.01,Ally);
+	Label(1090,45,Placing ? TEXT("부대 배치") : Clock(L.Battle.FightSeconds),21,Gold,1);
+	if (!Placing) Meter(451,72,698,6,L.Battle.Position*.01,Ally);
 	if (L.Leader>=0)
 	{
 		const auto& H=M.Leaders[L.Leader];
 		Portrait(L.Leader,89,828,43,Ally);
 		Label(153,821,H.Name,22,Paper);
-		RealmButton(1333,800,239,64,L.SpellUsed ? TEXT("시전 완료") : H.PowerName(),RA::Cast,0,0,0,!L.SpellUsed,true);
+		if (Placing) RealmButton(1333,800,239,64,TEXT("배치 완료 · 전투 시작"),RA::BeginFight,0,0,0,true,true);
+		else RealmButton(1333,800,239,64,L.SpellUsed ? TEXT("시전 완료") : H.PowerName(),RA::Cast,0,0,0,!L.SpellUsed,true);
 	}
 	else Label(138,831,TEXT("지휘관 없음"),19,Paper,1);
 }

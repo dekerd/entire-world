@@ -320,6 +320,7 @@ struct FBattlefront
 	static constexpr float Length=1384.f;
 	static constexpr int Slots=8;
 	static constexpr float HalfDepth=300;
+	static constexpr double RockClearance=88., FriendlySpacing=108.;
 	static FVector2D Boulder(int Side) { return {Length*.5+Side*222.,Side*212.}; }
 	double Position=50.;
 	static constexpr float ManagementSeconds=60.f;

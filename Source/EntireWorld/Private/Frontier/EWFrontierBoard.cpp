@@ -412,10 +412,10 @@ void AEWFrontierController::ReleasePrimary()
 	{
 		float X,Y;
 		if (Board.IsValid() && Board->Realm && Board->Realm->Transition.Active()) { Hud->CancelMapPress(); return; }
-		if (Board.IsValid() && Board->Realm && Hud->RealmUI.EditingArmy())
+		if (Board.IsValid() && Board->Realm && (Hud->RealmUI.EditingArmy() || Board->Realm->Phase==EW::Frontier::ERoundStage::Draft))
 		{
 			if (GetMousePosition(X,Y)) Hud->RealmRelease({X,Y});
-			else Hud->RealmUI.Split={};
+			else { Hud->RealmUI.Split={}; Hud->RealmUI.DeploySlot=INDEX_NONE; }
 			return;
 		}
 		if (GetMousePosition(X,Y)) Hud->TrackMapPress({X,Y},true);

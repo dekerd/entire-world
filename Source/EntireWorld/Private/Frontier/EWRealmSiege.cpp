@@ -46,7 +46,7 @@ void FRealm::DeploySiege(int Hero,int City)
 	L.Threat=Guard(City);
 	auto& B=L.Battle;
 	B.EnemyTotal=L.Threat;
-	B.Stage=Phase=ERoundStage::Fight;
+	B.Stage=Phase=ERoundStage::Draft;
 	NoticeTime=0;
 
 	DeployParty(L);

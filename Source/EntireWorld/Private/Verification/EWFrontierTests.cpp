@@ -894,6 +894,7 @@ bool FEWFrontierRealmTest::RunTest(const FString& Parameters)
 	M.StartBattle();
 	TestTrue(TEXT("No change to orders at night"),!M.CanEndTurn() && !Move(Home,0,Leon,0,10) && !M.Recruit(0,1));
 	M.Tick(3);
+	M.ConfirmDeployment();
 	M.Tick(61);
 	TestTrue(TEXT("Garrison alone cannot defend the last city"),M.Ending==ERealmEnding::Defeat && !M.Owned() &&
 		!M.Defense.Won && M.Defense.CityLost && M.Guard(0)==46 && !M.Defense.Sent());
@@ -904,8 +905,27 @@ bool FEWFrontierRealmTest::RunTest(const FString& Parameters)
 	M.Tick(1200);
 	TestTrue(TEXT("Movement exhausted, construction waits for dawn"),!Hero.Movement && !M.Visit(0,0) && M.Works[0].Building==1 &&
 		FMath::IsNearlyEqual(FGlobe::Distance(Hero.At,Cities[0].At),FCommander::StepDistance*FCommander::DailyMove,.05));
+	const int GuardBefore=M.Guard(1);
+	const auto Preview=M.PreviewInvasion();
+	TestTrue(TEXT("Reading the roster is free"),Preview.Force.EnemyTotal==10 && M.PreviewInvasion().Drafts.Num()>0 && M.Guard(1)==GuardBefore);
 	M.StartBattle();
 	M.Tick(3);
+	M.Tick(120);
+	const auto& Deployed=M.Defense.Battle;
+	TestTrue(TEXT("Deployment waits for explicit confirmation"),M.Phase==ERoundStage::Draft &&
+		!Deployed.FightSeconds && !M.Cast(0) && M.Guard(1)<GuardBefore && !M.CanEndTurn());
+	if (!TestEqual(TEXT("One party plus previewed invaders"),Deployed.Units.Num(),1+Preview.Force.Units.Num())) return false;
+	for (int K=0;K<Preview.Force.Units.Num();++K)
+	{
+		const auto& Expected=Preview.Force.Units[K];
+		const auto& Actual=Deployed.Units[K+1];
+		TestTrue(TEXT("Preview matches actual enemy"),!Actual.Friendly() && Expected.Kind==Actual.Kind &&
+			Expected.EnemyFamily==Actual.EnemyFamily && Expected.Tier==Actual.Tier && Expected.Initial==Actual.Initial && Expected.HP==Actual.HP);
+	}
+	TestTrue(TEXT("Move a stack without changing its slot"),M.PlaceUnit(7,{320,40}) && !M.PlaceUnit(0,{300,0}) &&
+		!M.PlaceUnit(7,{990,0}) && !M.PlaceUnit(7,FBattlefront::Boulder(-1)) && Deployed.Units[0].At().Equals({320,40}));
+	TestTrue(TEXT("Lock formation once"),M.ConfirmDeployment() && !M.ConfirmDeployment() && !M.PlaceUnit(7,{100,10}) &&
+		Deployed.Units[0].At().Equals({320,40}));
 	TestTrue(TEXT("Only chosen hero fights, even when away"),M.Defense.Sent()==23 && M.Defense.Battle.SlotSize[7]==23 && M.Cast(0));
 	M.Tick(61);
 	TestTrue(TEXT("First night survives, casualties return to original slots"),M.Defense.Won && M.Guard(0)==23 &&
@@ -928,7 +948,7 @@ bool FEWFrontierRealmTest::RunTest(const FString& Parameters)
 	for (int Day=0;Day<2;++Day)
 	{
 		M.Defense.Threat=10;
-		M.StartBattle(); M.Tick(3); M.Cast(0); M.Tick(61);
+		M.StartBattle(); M.Tick(3); M.ConfirmDeployment(); M.Cast(0); M.Tick(61);
 		M.NextWave(); M.Tick(2);
 		TestTrue(TEXT("One turn of construction per dawn"),M.Works[0].BuildLeft==1-Day);
 	}
@@ -938,7 +958,7 @@ bool FEWFrontierRealmTest::RunTest(const FString& Parameters)
 	for (int Day=0;Day<3;++Day)
 	{
 		M.Defense.Threat=10;
-		M.StartBattle(); M.Tick(3); M.Cast(0); M.Tick(61);
+		M.StartBattle(); M.Tick(3); M.ConfirmDeployment(); M.Cast(0); M.Tick(61);
 		M.NextWave(); M.Tick(2);
 	}
 	TestTrue(TEXT("New recruits keep a separate rank"),M.Cities[0].Population==5 && M.Recruit(0,1) &&
@@ -959,6 +979,7 @@ bool FEWFrontierRealmTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Conquest still needs the last defense"),M.Ending==ERealmEnding::None);
 	M.StartBattle();
 	M.Tick(3);
+	M.ConfirmDeployment();
 	M.Cast(0);
 	M.Tick(61);
 	M.NextWave();
@@ -1021,13 +1042,15 @@ bool FEWFrontierRealmTest::RunTest(const FString& Parameters)
 	const double TimeLeft=M.Leaders[0].Movement;
 	TestTrue(TEXT("Only arrival starts the offensive sweep"),!M.Siege && M.Transition.Attacker==0 && M.Transition.City==1 && !M.Transition.Returning);
 	M.Tick(.7f);
-	if (!TestTrue(TEXT("Siege deployed behind cover"),M.Siege.IsSet() && M.Phase==ERoundStage::Fight)) return false;
+	if (!TestTrue(TEXT("Siege deployed behind cover"),M.Siege.IsSet() && M.Phase==ERoundStage::Draft)) return false;
 	TestTrue(TEXT("No spell before reveal"),!M.Cast(0));
 	M.Tick(2);
 	TestTrue(TEXT("Siege opens on frame zero"),!M.Transition.Active() && !M.Siege->Battle.FightSeconds && M.Leaders[0].Movement==TimeLeft);
 	TestTrue(TEXT("Exactly this party and garrison"),M.Siege->Leader==0 && M.Siege->Sent()==27 &&
 		M.Siege->Survivors(false)==14 && M.Siege->Battle.SlotSize[3]==12 && M.Siege->Battle.SlotSize[7]==15 &&
 		M.Siege->Battle.SlotSize[0]==0 && M.Guard(0)==19 && M.Guard(2)==32 && !M.Defense.Sent());
+	TestTrue(TEXT("Siege deployment rejects overlap"),!M.PlaceUnit(3,M.Siege->Battle.Units[1].At()) &&
+		M.PlaceUnit(3,{360,-100}) && M.ConfirmDeployment());
 	TestTrue(TEXT("Independent hero spell"),M.Interact({Obj::Actor(0),Obj::Front()},Intent::Invoke)==Effect::Done && !M.Cast(0) && !M.Defense.SpellUsed);
 	M.Tick(65);
 	TestTrue(TEXT("Capture preserves commander survivors and pauses wave"),M.Phase==ERoundStage::Report && M.Cities[1].Friendly &&
@@ -1044,6 +1067,7 @@ bool FEWFrontierRealmTest::RunTest(const FString& Parameters)
 	M.Leaders[0].At=Cities[1].At+FVector2D(0,-580);
 	M.Interact(Raid,Intent::Siege);
 	M.Tick(3);
+	M.ConfirmDeployment();
 	M.Tick(65);
 	TestTrue(TEXT("Defeat keeps survivors in enemy city"),M.Phase==ERoundStage::Report && !M.Cities[1].Friendly &&
 		M.Guard(1)>0 && M.Guard(1)==M.Works[1].Garrison[0].Count && !M.Leaders[0].Total());
@@ -1106,11 +1130,11 @@ bool FEWFrontierRealmTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Repeated orders do not restart the curtain"),M.Transition.Elapsed>.1f &&
 		M.Interact(Visit,Intent::Command)==Effect::None);
 	M.Tick(1.5f);
-	TestTrue(TEXT("Wave waits while the city is announced"),M.Phase==ERoundStage::Fight && M.Transition.Active() &&
+	TestTrue(TEXT("Wave waits while the city is announced"),M.Phase==ERoundStage::Draft && M.Transition.Active() && !M.ConfirmDeployment() &&
 		!M.Defense.Battle.FightSeconds && !M.Cast(0));
 	M.Tick(1);
 	TestTrue(TEXT("Wave opens with no time lost"),!M.Transition.Active() && !M.Defense.Battle.FightSeconds);
-	TestTrue(TEXT("No automatic garrison draft"),M.Defense.Leader==1 && !M.Defense.Sent());
+	TestTrue(TEXT("No automatic garrison draft"),M.Defense.Leader==1 && !M.Defense.Sent() && M.ConfirmDeployment());
 	M.Tick(65);
 	TestTrue(TEXT("Loss flips target and keeps tier and troops"),!M.Defense.Won && !M.Cities[0].Friendly &&
 		M.Guard(0)==46 && M.Cities[0].Population==4 && M.Cities[2].Friendly && M.Ending==ERealmEnding::None);

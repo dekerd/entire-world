@@ -7,7 +7,6 @@ namespace
 {
 constexpr float TickTime=.05f;
 constexpr double CombatSpacing=79.;
-constexpr double RockClearance=88.;
 
 }
 
@@ -229,7 +228,7 @@ EPhase FBattlefront::Tick()
 			{
 				const auto D=P-Orders[J].At;
 				// Friendly formations keep room for the rank behind them.
-				const double Separation=Units[I].Friendly()==Units[J].Friendly() ? 108. : CombatSpacing;
+				const double Separation=Units[I].Friendly()==Units[J].Friendly() ? FriendlySpacing : CombatSpacing;
 				if (D.SizeSquared()>=Separation*Separation) continue;
 				const auto Shift=D.GetSafeNormal()*(Separation-D.Size())*.5;
 				P+=Shift;

@@ -14,6 +14,11 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 	auto& M=Board->Realm.GetValue();
 	using namespace EW::Frontier::HUD;
 	if (M.Transition.Active() || RealmSystemInput(Key,Pointer)) return;
+	if (M.Phase==ERoundStage::Draft && Key!=EKeys::LeftMouseButton)
+	{
+		if (Key==EKeys::Escape || Key==EKeys::RightMouseButton) RealmUI.DeploySlot=INDEX_NONE;
+		return;
+	}
 	const bool Field=M.Phase==ERoundStage::Manage && RealmUI.Page==RP::Map;
 	auto& Split=RealmUI.Split;
 	if (Split.Active() && (Key==EKeys::Escape || (!Split.Picked && Key==EKeys::RightMouseButton)))
@@ -175,6 +180,22 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 		return;
 	}
 	const auto Hit=RealmUI.Targets[Index];
+	if (M.Phase==ERoundStage::Draft)
+	{
+		RealmUI.DeploySlot=INDEX_NONE;
+		if (Hit.Action==RA::BeginFight) M.ConfirmDeployment();
+		else if (Hit.Action==RA::Position)
+		{
+			for (const auto& U:M.Engagement().Battle.Units)
+				if (U.Friendly() && U.Slot==Hit.A)
+				{
+					RealmUI.DeploySlot=U.Slot;
+					RealmUI.GrabOffset=Hit.B ? FRealmField::Project(U.At())-Mouse : FVector2D::ZeroVector;
+					break;
+				}
+		}
+		return;
+	}
 	if (Hit.Action!=RA::GarrisonCard && Hit.Action!=RA::ArmySlot) RealmUI.Targets.Reset();
 	const int A=Hit.A;
 	M.Started=true;
@@ -432,13 +453,33 @@ void AEWFrontierHUD::RealmChecks()
 		break;
 	case 38:
 		M.Leaders[0].At=M.Cities[0].At;
-		M.Interact({Ref::Town(0),Ref::Actor(0)},ERealmIntent::MoveStack,30,0,0);
+		M.Interact({Ref::Town(0),Ref::Actor(0)},ERealmIntent::MoveStack,18,0,0);
+		M.Interact({Ref::Town(0),Ref::Actor(0)},ERealmIntent::MoveStack,12,0,1);
 		Hit(RA::Plan); break;
 	case 39: Hit(RA::Assign,1); break;
 	case 40: ensure(M.Defender==1); Hit(RA::Assign,0); break;
 	case 41: Capture(TEXT("RealmPlan.png")); Hit(RA::Assign,0); break;
 	case 42: M.Tick(7); Hit(RA::Fight); break;
-	case 44: ensure(M.Phase==ERoundStage::Fight && M.Defense.Leader==0); Hit(RA::Cast); break;
+	case 43:
+		ensure(M.Phase==ERoundStage::Draft && M.Defense.Sent()==30);
+		M.Tick(120);
+		ensure(!M.Defense.Battle.FightSeconds && !M.Cast(0));
+		Hit(RA::Position,0);
+		Release(550,417);
+		ensure(M.Defense.Battle.Units[0].At().Equals(EW::Frontier::HUD::FRealmField::Unproject({550,449}),.1));
+		break;
+	case 44:
+		Capture(TEXT("RealmDeploy.png"));
+		Click(590,825);
+		RealmInput(EKeys::RightMouseButton);
+		Release(320,580);
+		ensure(M.Defense.Battle.Units[1].At().Equals(FBattlefront::Formation(1,2,true,false),.1));
+		Click(590,825);
+		Release(320,580);
+		ensure(M.Defense.Battle.Units[1].At().Equals(EW::Frontier::HUD::FRealmField::Unproject({320,580}),.1));
+		Hit(RA::BeginFight);
+		break;
+	case 45: ensure(M.Phase==ERoundStage::Fight && M.Defense.Leader==0); Hit(RA::Cast); break;
 	case 46: ensure(M.Defense.SpellUsed && !M.Cast(0)); if (!Record) M.Tick(3.1f); break;
 	case 48: if (!Record) Capture(TEXT("RealmFight.png")); break;
 	case 50: M.Tick(65); break;
@@ -574,6 +615,11 @@ void AEWFrontierHUD::RealmChecks()
 		Hit(RA::Assault);
 		break;
 	case 172: ensure(M.Leaders[0].Assault==1); M.Tick(8); break;
+	case 173:
+		ensure(M.Siege && M.Phase==ERoundStage::Draft);
+		Capture(TEXT("RealmSiegeDeploy.png"));
+		Hit(RA::BeginFight);
+		break;
 	case 175:
 		ensure(M.Siege && M.Phase==ERoundStage::Fight && M.AtCity(1,M.Leaders[0].At));
 		Hit(RA::Cast);
@@ -635,13 +681,13 @@ void AEWFrontierHUD::RealmChecks()
 		M.Liberate(1); M.Liberate(2);
 		M.Leaders[0].At=M.Cities[0].At;
 		M.Interact({Ref::Town(0),Ref::Actor(0)},ERealmIntent::MoveStack,23,0,0);
-		M.StartBattle(); M.Tick(3); M.Cast(0); M.Tick(61); break;
+		M.StartBattle(); M.Tick(3); M.ConfirmDeployment(); M.Cast(0); M.Tick(61); break;
 	case 248: ensure(M.Ending==ERealmEnding::Victory && M.Defense.Won); Hit(RA::Finish); break;
 	case 251: ensure(bRealmFinish); Capture(TEXT("RealmVictory.png")); Hit(RA::Title); break;
 	case 254: Hit(RA::NewRun); break;
 	case 257:
 		ensure(M.Guard(0)==46);
-		M.StartBattle(); M.Tick(3); M.Cast(0); M.Tick(61); break;
+		M.StartBattle(); M.Tick(3); M.ConfirmDeployment(); M.Cast(0); M.Tick(61); break;
 	case 260:
 		ensure(M.Ending==ERealmEnding::Defeat && !M.Defense.Won && M.Defense.CityLost);
 		Capture(TEXT("RealmCityLost.png")); Hit(RA::Finish); break;
@@ -656,7 +702,7 @@ void AEWFrontierHUD::RealmChecks()
 		Capture(TEXT("RealmReach.png"));
 		M.Visit(0,0); M.Tick(12);
 		M.Interact({Ref::Town(0),Ref::Actor(0)},ERealmIntent::MoveStack,23,0,0);
-		M.StartBattle(); M.Tick(3); M.Cast(0); M.Tick(61); break;
+		M.StartBattle(); M.Tick(3); M.ConfirmDeployment(); M.Cast(0); M.Tick(61); break;
 	case 272:
 		ensure(M.Phase==ERoundStage::Report && M.Defense.Won && M.Guard(0)==23);
 		Hit(RA::Next); break;

@@ -90,6 +90,12 @@ void AEWFrontierHUD::RealmRelease(FVector2D Pixel)
 {
 	auto& D=RealmUI.Split;
 	Mouse=(Pixel-FVector2D(Left,Top))/Scale;
+	if (RealmUI.DeploySlot>=0)
+	{
+		Board->Realm->PlaceUnit(RealmUI.DeploySlot,EW::Frontier::HUD::FRealmField::Unproject(Mouse+RealmUI.GrabOffset));
+		RealmUI.DeploySlot=INDEX_NONE;
+		return;
+	}
 	if (D.Adjusting) { RealmSplitAmount(Mouse.X); D.Adjusting=false; return; }
 	if (!D.Dragging()) return;
 	const auto& M=Board->Realm.GetValue();

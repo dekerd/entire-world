@@ -155,6 +155,13 @@ struct FRealmRoad
 	bool Connects(int From,int To) const { return (From==A && To==B) || (From==B && To==A); }
 };
 
+struct FInvasion
+{
+	struct FDraft { int City, Slot, Count; };
+	FBattlefront Force;
+	TArray<FDraft,TInlineAllocator<FBattlefront::Slots>> Drafts;
+};
+
 struct FRealm
 {
 	FRealm(TConstArrayView<FCity> Towns,TConstArrayView<FSite> Camps,ERealmStart Start=ERealmStart::NewGame,int32 Seed=0);
@@ -231,7 +238,12 @@ struct FRealm
 	bool Offer(int Hero);
 	bool Attack(int From,int Target,int Count);
 	bool Cast(int Front);
+	FInvasion PreviewInvasion() const;
 	void StartBattle();
+	static FBox2D DeploymentArea() { return {{75,-FBattlefront::HalfDepth},{600,FBattlefront::HalfDepth}}; }
+	bool CanPlace(int Slot,FVector2D At) const;
+	bool PlaceUnit(int Slot,FVector2D At);
+	bool ConfirmDeployment();
 	void Tick(float Seconds);
 	void Notify(FString Text);
 private:
@@ -262,7 +274,7 @@ enum class ERealmAction : uint8
 {
 	Map, Object, OpenCity, Plan, Offer, Stock, Back, Recruit, Quantity, Slider, Order,
 	Tech, Node, School, Build, Status, Exchange, GarrisonCard, ArmySlot, SplitBar, SplitAdjust, SplitCancel, Transfer, Magic, Learn, Next,
-	Assign, Deliver, Count, Attack, Assault, Fight, Cast, Restart,
+	Assign, Deliver, Count, Attack, Assault, Fight, Position, BeginFight, Cast, Restart,
 	NewRun, Title, Settings, Controls, Volume, Resolution, Sensitivity, Quit, Confirm, Cancel, Finish,
 	Character, Item, InspectUnit, Engage, Withdraw, March, Spell, Front, Origin, Reward, PickVisitor
 };
@@ -290,8 +302,15 @@ struct FSlotTransfer
 		return M.PreviewMove(Pair,From,To);
 	}
 };
+struct FRealmField
+{
+	static FVector2D Project(FVector2D P) { return {800+(P.X-692)*.95,441+P.Y*.85}; }
+	static FVector2D Unproject(FVector2D P) { return {692+(P.X-800)/.95,(P.Y-441)/.85}; }
+};
 struct FRealmPanel
 {
+	int DeploySlot=INDEX_NONE;
+	FVector2D GrabOffset=FVector2D::ZeroVector;
 	ERealmPage Page=ERealmPage::Map;
 	int City=0, Hero=-1, ActiveHero=0, Site=-1, Troops=12;
 	int Quantity=1, RecruitAt=INDEX_NONE, Node=7, School=1, Visitor=-1;

@@ -274,53 +274,101 @@ void FRealm::StartBattle()
 	Transition={Defense.Gate};
 }
 
+FInvasion FRealm::PreviewInvasion() const
+{
+	FInvasion Plan;
+	auto& B=Plan.Force;
+	B.EnemyTotal=Defense.Threat;
+	B.Breakers=FMath::Min(Round,4);
+	B.SpawnEnemies();
+	// Each hostile city can replace one stack without increasing wave size.
+	for (const auto& EnemyCity:Cities)
+	{
+		if (EnemyCity.Friendly) continue;
+		for (auto& U:B.Units)
+		{
+			if (U.Friendly() || U.EnemyFamily>=0 || U.Kind!=ERaidKind::Infantry) continue;
+			const auto& Army=Works[EnemyCity.Family].Garrison;
+			int Slot=INDEX_NONE;
+			for (int K=0;K<FRealmArmy::Size;++K)
+				if (Army[K].Count>=U.Initial && (Slot<0 || Army[K].Tier>Army[Slot].Tier)) Slot=K;
+			if (Slot<0) continue;
+			const auto& Group=Army[Slot];
+			Plan.Drafts.Add({EnemyCity.Family,Slot,U.Initial});
+			const auto& Origin=Cities[Group.City];
+			U.EnemyFamily=Group.City;
+			U.Tier=Group.Tier;
+			U.Stats=Origin.Profile(U.Tier,U.Tier>=3 ? Origin.School : -1,1);
+			U.HP=U.Stats.Health*U.Initial;
+			U.X+=120;
+			break;
+		}
+	}
+	for (auto& U : B.Units)
+	{
+		if (!U.Friendly() && U.EnemyFamily<0)
+		{
+			// The night army is now limited to one hero's leadership.
+			const float Strength=1.f+.1f*FMath::Min(10,Round-1);
+			U.Stats.Health=FMath::RoundToInt(U.Stats.Health*Strength);
+			U.Stats.Attack=FMath::RoundToInt(U.Stats.Attack*Strength);
+			U.HP=U.Stats.Health*U.Initial;
+		}
+	}
+	B.Stage=ERoundStage::Draft;
+	return Plan;
+}
+
 void FRealm::DeployDefense()
 {
 	FinalWave=Owned()==Cities.Num();
-	Phase=ERoundStage::Fight;
 	NoticeTime=0;
+	auto Plan=PreviewInvasion();
+	for (const auto& D:Plan.Drafts) Works[D.City].Garrison.Take(D.Slot,D.Count);
+	auto& B=Defense.Battle;
+	B.Stage=Phase=ERoundStage::Draft;
+	B.EnemyTotal=Plan.Force.EnemyTotal;
+	B.Breakers=Plan.Force.Breakers;
+	DeployParty(Defense);
+	B.Units.Append(MoveTemp(Plan.Force.Units));
+	ApplyCommander(Defense);
+}
+
+bool FRealm::CanPlace(int Slot,FVector2D At) const
+{
+	if (Phase!=ERoundStage::Draft || Transition.Active() || At.ContainsNaN() || !DeploymentArea().IsInsideOrOn(At)) return false;
+	for (int Side:{-1,1})
+		if ((At-FBattlefront::Boulder(Side)).SizeSquared()<FMath::Square(FBattlefront::RockClearance)) return false;
+	bool Found=false;
+	for (const auto& U:Engagement().Battle.Units)
 	{
-		auto& L=Defense;
-		auto& B=L.Battle;
-		B.EnemyTotal=L.Threat;
-		B.Breakers=FMath::Min(Round,4);
-		DeployParty(L);
-		B.SpawnEnemies();
-		// Each hostile city can replace one stack without increasing wave size.
-		for (const auto& EnemyCity:Cities)
-		{
-			if (EnemyCity.Friendly) continue;
-			for (auto& U:B.Units)
-			{
-				if (U.Friendly() || U.EnemyFamily>=0 || U.Kind!=ERaidKind::Infantry) continue;
-				auto& Army=Works[EnemyCity.Family].Garrison;
-				int Slot=INDEX_NONE;
-				for (int K=0;K<FRealmArmy::Size;++K)
-					if (Army[K].Count>=U.Initial && (Slot<0 || Army[K].Tier>Army[Slot].Tier)) Slot=K;
-				if (Slot<0) continue;
-				const auto Group=Army.Take(Slot,U.Initial);
-				const auto& Origin=Cities[Group.City];
-				U.EnemyFamily=Group.City;
-				U.Tier=Group.Tier;
-				U.Stats=Origin.Profile(U.Tier,U.Tier>=3 ? Origin.School : -1,1);
-				U.HP=U.Stats.Health*U.Initial;
-				U.X+=120;
-				break;
-			}
-		}
-		for (auto& U : B.Units)
-		{
-			if (!U.Friendly() && U.EnemyFamily<0)
-			{
-				// The night army is now limited to one hero's leadership.
-				const float Strength=1.f+.1f*FMath::Min(10,Round-1);
-				U.Stats.Health=FMath::RoundToInt(U.Stats.Health*Strength);
-				U.Stats.Attack=FMath::RoundToInt(U.Stats.Attack*Strength);
-				U.HP=U.Stats.Health*U.Initial;
-			}
-		}
-		ApplyCommander(L);
+		if (!U.Friendly()) continue;
+		if (U.Slot==Slot) Found=true;
+		else if ((At-U.At()).SizeSquared()<FMath::Square(FBattlefront::FriendlySpacing)) return false;
 	}
+	return Found;
+}
+
+bool FRealm::PlaceUnit(int Slot,FVector2D At)
+{
+	if (!CanPlace(Slot,At)) return false;
+	auto& B=Siege ? Siege->Battle : Defense.Battle;
+	for (auto& U:B.Units)
+		if (U.Friendly() && U.Slot==Slot)
+		{
+			U.X=At.X;
+			U.Y=At.Y;
+			return true;
+		}
+	return false;
+}
+
+bool FRealm::ConfirmDeployment()
+{
+	if (Phase!=ERoundStage::Draft || Transition.Active()) return false;
+	auto& B=Siege ? Siege->Battle : Defense.Battle;
+	B.Stage=Phase=ERoundStage::Fight;
+	return true;
 }
 
 void FRealm::ApplyCommander(FDefense& Encounter)
@@ -437,7 +485,7 @@ void FRealm::Tick(float Seconds)
 		if (Transition.Elapsed>=Transition.Duration()) Transition={};
 		return;
 	}
-	if (!Started || Phase==ERoundStage::Report) return;
+	if (!Started || Phase==ERoundStage::Draft || Phase==ERoundStage::Report) return;
 	NoticeTime-=Seconds;
 	RewardTime=FMath::Max(0.f,RewardTime-Seconds);
 	if (Phase==ERoundStage::Fight)
