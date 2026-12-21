@@ -11,7 +11,7 @@ bool FRealm::Contested(int City) const
 
 bool FRealm::CanAssault(int Hero,int City) const
 {
-	return Phase==ERoundStage::Manage && Hero>=0 && Hero<int(UE_ARRAY_COUNT(Leaders)) &&
+	return Phase==ERoundStage::Manage && HasHero(Hero) &&
 		Cities.IsValidIndex(City) && !Cities[City].Friendly && Territory.Known(Cities[City].At) &&
 		!Contested(City) && Leaders[Hero].Total()>0;
 }
@@ -43,11 +43,30 @@ void FRealm::BeginSiege(int Hero)
 	B.Stage=Phase=ERoundStage::Fight;
 	NoticeTime=0;
 
+	DeployParty(L);
+	int Enemies=0;
+	for (int Count:Works[City].Garrison) if (Count) ++Enemies;
+	int Rank=0;
+	for (int Tier=1;Tier<=FCity::Tiers;++Tier)
+	{
+		const int Count=Works[City].Garrison[Tier-1];
+		if (!Count) continue;
+		const auto Stats=C.Profile(Tier,Tier>=3 ? C.School : -1,1);
+		const auto P=FBattlefront::Formation(Rank,Enemies,false,Stats.Range>150);
+		B.Units.Add({INDEX_NONE,Tier,Rank++,ERaidKind::Infantry,Stats,float(P.X),Count*Stats.Health,float(P.Y),Count});
+		B.Units.Last().EnemyFamily=City;
+	}
+	ApplyCommander(L);
+}
+
+void FRealm::DeployParty(FDefense& Encounter)
+{
+	const auto& H=Leaders[Encounter.Leader];
+	auto& B=Encounter.Battle;
 	// Formation positions are dense. Casualties always return to the original slot.
 	static_assert(FCommander::Slots==FBattlefront::Slots);
-	int Allies=0,Enemies=0;
+	int Allies=0;
 	for (const auto& Stack:H.Army) if (Stack.Count) ++Allies;
-	for (int Count:Works[City].Garrison) if (Count) ++Enemies;
 	int Rank=0;
 	for (int Slot=0;Slot<FCommander::Slots;++Slot)
 	{
@@ -63,17 +82,6 @@ void FRealm::BeginSiege(int Hero)
 		B.SlotSize[Slot]=Stack.Count;
 		B.Units.Add({Stack.City,Stack.Tier,Slot,ERaidKind::Unknown,Stats,float(P.X),Stack.Count*Stats.Health,float(P.Y),Stack.Count});
 	}
-	Rank=0;
-	for (int Tier=1;Tier<=FCity::Tiers;++Tier)
-	{
-		const int Count=Works[City].Garrison[Tier-1];
-		if (!Count) continue;
-		const auto Stats=C.Profile(Tier,Tier>=3 ? C.School : -1,1);
-		const auto P=FBattlefront::Formation(Rank,Enemies,false,Stats.Range>150);
-		B.Units.Add({INDEX_NONE,Tier,Rank++,ERaidKind::Infantry,Stats,float(P.X),Count*Stats.Health,float(P.Y),Count});
-		B.Units.Last().EnemyFamily=City;
-	}
-	ApplyCommander(L);
 }
 
 void FRealm::ResolveSiege()
@@ -91,8 +99,8 @@ void FRealm::ResolveSiege()
 	L.Held=H.Total()>0 && C.Guard==0;
 	if (L.Held)
 	{
-		C.Friendly=true;
-		Territory.Reveal(C.At,3300);
+		Liberate(L.Gate);
+		H.Gain(2);
 	}
 	Phase=ERoundStage::Report;
 }

@@ -194,13 +194,13 @@ int FRealm::Visitor(int City,int Preferred) const
 {
 	if (!Cities.IsValidIndex(City) || !Cities[City].Friendly) return -1;
 	for (int I:{Preferred,1-Preferred})
-		if (I>=0 && I<2 && !Leaders[I].Remaining && AtCity(City,Leaders[I].At)) return I;
+		if (HasHero(I) && !Leaders[I].Remaining && AtCity(City,Leaders[I].At)) return I;
 	return -1;
 }
 
 int FRealm::MaxPickup(int City,int Hero) const
 {
-	if (Phase!=ERoundStage::Manage || !Cities.IsValidIndex(City) || !Cities[City].Friendly || Hero<0 || Hero>=2) return 0;
+	if (Phase!=ERoundStage::Manage || !Cities.IsValidIndex(City) || !Cities[City].Friendly || !HasHero(Hero)) return 0;
 	const auto& H=Leaders[Hero];
 	int Free=0, Possible=0;
 	bool Present[FCity::Tiers]{};
@@ -222,7 +222,7 @@ int FRealm::MaxPickup(int City,int Hero) const
 
 int FRealm::SlotLimit(int City,int Hero,int Tier,int Slot) const
 {
-	if (Phase!=ERoundStage::Manage || Hero<0 || Hero>=2 || Slot<0 || Slot>=FCommander::Slots ||
+	if (Phase!=ERoundStage::Manage || !HasHero(Hero) || Slot<0 || Slot>=FCommander::Slots ||
 		Tier<1 || Tier>FCity::Tiers || Visitor(City,Hero)!=Hero) return 0;
 	const auto& H=Leaders[Hero];
 	if (!H.Army[Slot].Fits(City,Tier)) return 0;
@@ -231,7 +231,7 @@ int FRealm::SlotLimit(int City,int Hero,int Tier,int Slot) const
 
 bool FRealm::Transfer(int City,int Hero,int Tier,int Slot,int Count)
 {
-	if (Phase!=ERoundStage::Manage || Hero<0 || Hero>=2 || Slot<0 || Slot>=FCommander::Slots ||
+	if (Phase!=ERoundStage::Manage || !HasHero(Hero) || Slot<0 || Slot>=FCommander::Slots ||
 		Tier<1 || Tier>FCity::Tiers || Visitor(City,Hero)!=Hero || !Count) return false;
 	auto& Stack=Leaders[Hero].Army[Slot];
 	if (!Stack.Fits(City,Tier) || Count < -Stack.Count || Count>SlotLimit(City,Hero,Tier,Slot)) return false;
@@ -242,12 +242,12 @@ bool FRealm::Transfer(int City,int Hero,int Tier,int Slot,int Count)
 	return true;
 }
 
-bool FRealm::Learn(int City,int Hero)
+bool FRealm::Learn(int City,int Hero,int Spell)
 {
-	if (Phase!=ERoundStage::Manage || Hero<0 || Hero>1 || Visitor(City,Hero)!=Hero ||
-		Wealth<30 || (Leaders[Hero].Spells & (1<<City))) return false;
+	if (Spell<0) Spell=City;
+	if (!CanStudy(City,Hero,Spell) || Wealth<30) return false;
 	Wealth-=30;
-	Leaders[Hero].Spells|=1<<City;
+	Leaders[Hero].Spells|=1<<Spell;
 	return true;
 }
 }

@@ -57,7 +57,7 @@ void AEWFrontierHUD::SetTownMusic(int32 Family)
 	PlayingTown=Family;
 	if (!TownTracks.IsValidIndex(Family) || !TownTracks[Family]) return;
 	TownPlayer=UGameplayStatics::CreateSound2D(this,TownTracks[Family]);
-	if (TownPlayer) TownPlayer->FadeIn(.7f,.48f);
+	if (TownPlayer) TownPlayer->FadeIn(.7f,.48f*RealmVolume*.125f);
 }
 
 void AEWFrontierHUD::DrawSelection(const FSession& Session)

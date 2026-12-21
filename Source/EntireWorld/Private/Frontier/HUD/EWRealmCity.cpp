@@ -68,7 +68,16 @@ void AEWFrontierHUD::RealmMenu()
 	const float Start=800-(N-1)*54-(Guest>=0 ? 46 : 0);
 	const RA Actions[]={RA::Status,RA::Unit,RA::Tech,RA::Exchange,RA::Magic,RA::Offer};
 	const TCHAR* const Titles[]={TEXT("도시 상태"),TEXT("유닛 상세"),TEXT("테크트리"),TEXT("병력 교환"),TEXT("마법 학습"),TEXT("성물 봉헌")};
-	if (Guest>=0) Portrait(Guest,Start+316,817,31,Ally);
+	if (Guest>=0)
+	{
+		Portrait(Guest,Start+316,817,31,Ally);
+		const int Other=1-Guest;
+		if (M.HasHero(Other) && M.Visitor(RealmUI.City,Other)==Other)
+		{
+			Portrait(Other,Start+336,842,16,Border);
+			RealmButton(Start+276,779,84,80,{},RA::PickVisitor,Other);
+		}
+	}
 	for (int I=0;I<N;++I)
 	{
 		const float X=Start+108*I+(I>=3 ? 92 : 0), Y=817;
@@ -195,7 +204,10 @@ void AEWFrontierHUD::RealmTech()
 	Label(133,737,Effects[Selected],19,Ally);
 	if (W.Building>=0) Label(609,736,TEXT("완공까지   ")+Num(FMath::CeilToInt(W.BuildLeft))+TEXT("초"),18,Gold);
 	else if (!W.Queue.IsEmpty() && Block.IsEmpty()) Label(609,736,Num(W.Pending())+TEXT("명 훈련   ")+Num(P.Seconds)+TEXT("초 정지"),19,Enemy);
-	RealmButton(1107,667,339,72,Block.IsEmpty() ? TEXT("건설 시작") : Block,RA::Build,Selected,Path,0,Block.IsEmpty(),true);
+	const int Guest=M.Visitor(Id,RealmUI.ActiveHero);
+	if (Selected==8 && Id==0 && Guest>=0 && M.CanOffer(Guest))
+		RealmButton(1107,667,339,72,TEXT("성물 봉헌"),RA::Offer,0,0,0,true,true);
+	else RealmButton(1107,667,339,72,Block.IsEmpty() ? TEXT("건설 시작") : Block,RA::Build,Selected,Path,0,Block.IsEmpty(),true);
 }
 
 void AEWFrontierHUD::RealmTownPage()
@@ -230,13 +242,21 @@ void AEWFrontierHUD::RealmTownPage()
 	}
 	if (V<0 || M.Visitor(Id,V)!=V) { RealmUI.Page=RP::City; return; }
 	const auto& H=M.Leaders[V];
-	Portrait(V,519,443,70,Ally);
-	Label(519,560,H.Name,24,Paper,1);
+	Portrait(V,428,399,40,Ally);
+	Label(494,399,H.Name,23,Paper);
+	const int Picked=RealmUI.Spell;
+	for (int J=0;J<2;++J)
 	{
-		const bool Known=H.Spells & (1<<Id);
-		Icon(4+Id,779,422,65);
-		Label(955,421,Id==0 ? TEXT("수호의 빛") : Id==1 ? TEXT("달의 칼날") : TEXT("진군"),27,Paper,1);
-		Label(925,483,Id==0 ? TEXT("방어전 지휘 시 아군 체력 +10%") : Id==1 ? TEXT("방어전 지휘 시 공격력 +2") : TEXT("방어전 지휘 시 공격 간격 -10%"),18,Muted,1);
-		RealmButton(742,532,359,58,Known ? TEXT("습득함") : TEXT("배우기     30 G"),RA::Learn,0,0,0,!Known && M.Wealth>=30,true);
+		const int Spell=(Id+J)%M.Cities.Num();
+		const bool Known=H.Spells & (1<<Spell);
+		const auto Caption=FRealm::SpellName(Spell)+(Known ? TEXT("   ·   습득") : J && C.Population<4 ? TEXT("   ·   4단계") : TEXT(""));
+		RealmButton(390,468+J*70,314,56,Caption,RA::Spell,Spell,0,0,true,Picked==Spell);
 	}
+	Rect(750,359,1,248,Rule);
+	Icon(4+Picked,836,407,67);
+	Label(900,407,FRealm::SpellName(Picked),25,Paper);
+	Label(979,482,FRealm::SpellEffect(Picked),18,Muted,1);
+	const bool Known=H.Spells & (1<<Picked);
+	const bool Allowed=M.CanStudy(Id,V,Picked);
+	RealmButton(801,533,362,56,Known ? TEXT("습득함") : Allowed ? TEXT("배우기     30 G") : TEXT("도시 4단계 필요"),RA::Learn,0,0,0,Allowed && M.Wealth>=30,true);
 }

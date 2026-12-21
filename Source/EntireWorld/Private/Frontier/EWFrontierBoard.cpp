@@ -199,7 +199,9 @@ void AEWFrontierBoard::BeginPlay()
 void AEWFrontierBoard::StartRealm()
 {
 	const auto& Match=Session.View();
-	Realm.Emplace(Match.Towns(),Match.Camps());
+	const bool Fixture=FParse::Param(FCommandLine::Get(),TEXT("EWRealmChecks")) && (!Realm || !Realm->Title);
+	Realm.Emplace(Match.Towns(),Match.Camps(),Fixture ? EW::Frontier::ERealmStart::Developed : EW::Frontier::ERealmStart::NewGame);
+	Realm->Title=!Fixture;
 	Meridian=Realm->Cities[0].At.X;
 	CenterY=Realm->Cities[0].At.Y;
 	++Generation;
@@ -283,7 +285,7 @@ void AEWFrontierBoard::Tick(float DeltaSeconds)
 		Realm->Tick(DeltaSeconds);
 		if (Realm->Phase!=EW::Frontier::ERoundStage::Manage) return;
 		UpdateCapital();
-		for (int I=0;I<2;++I)
+		for (int I=0;I<Realm->HeroCount;++I)
 		{
 			const auto& Leader=Realm->Leaders[I];
 			Piece(-I,Leader.At,FGlobe::Heading(Leader.At,Leader.Goal()),Leader.Remaining>0 ? 1 : 0);
@@ -291,7 +293,7 @@ void AEWFrontierBoard::Tick(float DeltaSeconds)
 		if (Realm->Expedition)
 		{
 			const auto Destination=Realm->Cities[Realm->Destination].At;
-			const auto Point=FGlobe::Along(Realm->Cities[Realm->Source].At,Destination,1.-Realm->March/12.);
+			const auto Point=Realm->MarchPoint();
 			Piece(1,Point,FGlobe::Heading(Point,Destination),2);
 			Realm->Territory.Reveal(Point,1100);
 		}
@@ -392,7 +394,7 @@ void AEWFrontierController::Command(FKey Key)
 		float X,Y;
 		if (Board.IsValid() && Board->Realm)
 		{
-			if (Key==EKeys::LeftMouseButton && Hud->RealmUI.Page==EW::Frontier::HUD::ERealmPage::Map &&
+			if (Key==EKeys::LeftMouseButton && !Board->Realm->Title && !Hud->bRealmSettings && Hud->RealmUI.Page==EW::Frontier::HUD::ERealmPage::Map &&
 				Board->Realm->Phase==EW::Frontier::ERoundStage::Manage && GetMousePosition(X,Y) && Hud->BeginMapPress({X,Y})) return;
 			Hud->RealmInput(Key);
 			return;
@@ -428,7 +430,7 @@ void AEWFrontierController::PlayerTick(float DeltaSeconds)
 	const bool bSelection = Hud && (Hud->SelectionOpen() || (Board.IsValid() && Board->Realm));
 	auto* Camera = Cast<ACameraActor>(GetViewTarget());
 	if (Size.Y<=0 || !PlayerCameraManager || !Camera || !Board.IsValid()) return;
-	if (Board->Realm && (Board->Realm->Phase!=EW::Frontier::ERoundStage::Manage ||
+	if (Board->Realm && (Board->Realm->Title || (Hud && Hud->bRealmSettings) || Board->Realm->Phase!=EW::Frontier::ERoundStage::Manage ||
 		(Hud && Hud->RealmUI.Page!=EW::Frontier::HUD::ERealmPage::Map)))
 	{
 		bDragging=false;
@@ -506,11 +508,12 @@ void AEWFrontierController::PlayerTick(float DeltaSeconds)
 	if (!Direction.IsZero() || Drag || !LeftPan.IsZero())
 	{
 		bFollow = false;
-		Center += Direction.GetSafeNormal()*DeltaSeconds*4000.;
+		const double Sensitivity=Board->Realm && Hud ? Hud->RealmSensitivity*.1 : 1.;
+		Center += Direction.GetSafeNormal()*DeltaSeconds*4000.*Sensitivity;
 		if ((Drag && bDragging) || !LeftPan.IsZero())
 		{
 			const FVector2D Delta = !LeftPan.IsZero() ? LeftPan : LastMouse-Mouse;
-			Center += FVector2D(Delta.X,Delta.Y/.829)*Span/FMath::Max(1.f,FMath::Min(float(Size.X),Size.Y*16.f/9));
+			Center += FVector2D(Delta.X,Delta.Y/.829)*Span*Sensitivity/FMath::Max(1.f,FMath::Min(float(Size.X),Size.Y*16.f/9));
 		}
 	}
 	LastMouse = Mouse;

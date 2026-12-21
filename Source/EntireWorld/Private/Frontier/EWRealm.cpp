@@ -2,7 +2,7 @@
 
 namespace EW::Frontier
 {
-FRealm::FRealm(TConstArrayView<FCity> Towns,TConstArrayView<FSite> Camps)
+FRealm::FRealm(TConstArrayView<FCity> Towns,TConstArrayView<FSite> Camps,ERealmStart Start)
 {
 	check(Towns.Num()>=3 && Camps.Num()>=4);
 	auto Add=[this,Towns](FString Name,int Tier,int Guard,float PeriodSeconds,bool Friendly)
@@ -23,19 +23,23 @@ FRealm::FRealm(TConstArrayView<FCity> Towns,TConstArrayView<FSite> Camps)
 		City.Health=City.MaxHealth();
 		Cities.Add(City);
 	};
-	Add(TEXT("브랜포드"),4,46,5,true);
+	Add(TEXT("브랜포드"),Start==ERealmStart::Developed ? 4 : 1,46,5,true);
 	Add(TEXT("달샘"),2,14,7,false);
-	Add(TEXT("돌마루"),3,32,6,true);
+	const bool Developed=Start==ERealmStart::Developed;
+	Add(TEXT("돌마루"),3,Developed ? 32 : 18,6,Developed);
+	HeroCount=Developed ? 2 : 1;
+	Round=Developed ? 4 : 1;
 	Leaders[0]={TEXT("레온"),FGlobe::Canonical(Cities[0].At+FVector2D(FMatch::HeroOffset,0)),{},{},8};
 	Leaders[1]={TEXT("세린"),FGlobe::Canonical(Cities[2].At+FVector2D(-FMatch::HeroOffset,0)),{},{},6};
+	if (!Developed) Leaders[0].Level=Leaders[1].Level=1;
 	Leaders[1].Power=FCommander::EPower::Haste;
 	Sites[0]={TEXT("제재소"),TEXT("건설 비용 20% 감소"),Camps[1].At};
 	Sites[1]={TEXT("채석장"),TEXT("건설 시간 20% 감소"),Camps[2].At};
 	Sites[2]={TEXT("별빛 성소"),TEXT("태양의 성배  ·  유물 +1"),Camps[0].At};
-	Sites[3]={TEXT("늑대 소굴"),TEXT("늑대 처치  ·  레벨 +1  ·  부적 +1"),Camps[3].At};
+	Sites[3]={TEXT("늑대 소굴"),TEXT("중립 몬스터"),Camps[3].At};
 	Defense.Name=Cities[0].Name+TEXT(" 방어전");
-	Defense.Threat=25;
-	Allocate(0,0,19);
+	Defense.Threat=FBattlefront::Threat(Round);
+	Allocate(0,0,Developed ? 19 : 12);
 	Allocate(2,0,6);
 	RevealField();
 }
@@ -97,8 +101,7 @@ void FRealm::CompleteMarch()
 		const int Left=Expedition-C.Guard;
 		ChangeGuard(Destination,-C.Guard);
 		ChangeGuard(Destination,Left);
-		C.Friendly=true;
-		Territory.Reveal(C.At,3300);
+		Liberate(Destination);
 		Notify(C.Name+TEXT(" 해방"));
 	}
 	else
@@ -143,7 +146,7 @@ int FRealm::ApproachSeconds(int City,FVector2D From) const
 void FRealm::RevealField()
 {
 	for (const auto& C : Cities) if (C.Friendly) Territory.Reveal(C.At,3300);
-	for (const auto& H : Leaders) Territory.Reveal(H.At,2200);
+	for (int I=0;I<HeroCount;++I) Territory.Reveal(Leaders[I].At,2200);
 }
 
 int FRealm::ExploreTime(int Hero,int Site) const
@@ -153,7 +156,7 @@ int FRealm::ExploreTime(int Hero,int Site) const
 
 bool FRealm::Travel(int Hero,FVector2D Point)
 {
-	if (Phase!=ERoundStage::Manage || Hero<0 || Hero>1 || Point.ContainsNaN()) return false;
+	if (Phase!=ERoundStage::Manage || !HasHero(Hero) || EncounterHero==Hero || Point.ContainsNaN()) return false;
 	auto& H=Leaders[Hero];
 	Point=FGlobe::Canonical(Point);
 	H.Site=H.Front=H.Assault=-1;
@@ -172,26 +175,27 @@ int FRealm::ETA(int Hero,int Front) const
 
 bool FRealm::Available(int Site) const
 {
-	return Site>=0 && Site<4 && !Sites[Site].Taken && Leaders[0].Site!=Site && Leaders[1].Site!=Site;
+	return Site>=0 && Site<4 && !Sites[Site].Taken && (Site!=Den || EncounterHero<0) && Leaders[0].Site!=Site && Leaders[1].Site!=Site;
 }
 
 bool FRealm::Explore(int Hero,int Site)
 {
-	if (Phase!=ERoundStage::Manage || Hero<0 || Hero>1 || !Available(Site)) return false;
+	if (Phase!=ERoundStage::Manage || !HasHero(Hero) || !Available(Site)) return false;
 	auto& H=Leaders[Hero];
-	if (H.Site>=0 || H.Delivering) return false;
+	if (H.Site>=0 || H.Delivering || EncounterHero==Hero) return false;
 	H.Assault=-1;
 	H.Site=Site;
+	Started=true;
 	H.Move(Sites[Site].At,ExploreTime(Hero,Site));
 	return true;
 }
 
 bool FRealm::Assign(int Hero,int Front)
 {
-	if (Phase!=ERoundStage::Manage || Hero<0 || Hero>1 || Front!=0) return false;
+	if (Phase!=ERoundStage::Manage || !HasHero(Hero) || Front!=0) return false;
 	auto& H=Leaders[Hero];
 	if (Leaders[1-Hero].Front==Front) return false;
-	if (H.Delivering) return false;
+	if (H.Delivering || EncounterHero==Hero) return false;
 	H.Assault=-1;
 	H.Front=H.Front==Front ? -1 : Front;
 	if (H.Site<0)
@@ -213,7 +217,7 @@ bool FRealm::CanOffer(int Hero) const
 
 bool FRealm::Offer(int Hero)
 {
-	if (Phase!=ERoundStage::Manage || Hero<0 || Hero>1) return false;
+	if (Phase!=ERoundStage::Manage || !HasHero(Hero)) return false;
 	auto& H=Leaders[Hero];
 	if (!Cities[0].Friendly || Works[0].Offered || !H.Chalice || H.Site>=0 || H.Delivering) return false;
 	if (CanOffer(Hero))
@@ -244,12 +248,18 @@ void FRealm::UpdateHero(int Hero,float Seconds)
 	H.At=H.To;
 	if (H.Site>=0)
 	{
-		auto& S=Sites[H.Site];
-		S.Taken=true;
-		if (H.Site==2) { H.Chalice=true; ++Tokens[3]; }
-		if (H.Site==3) { ++H.Level; ++Tokens[2]; }
-		Notify(S.Name+TEXT("  ·  ")+S.Benefit);
+		const int Visited=H.Site;
 		H.Site=-1;
+		auto& S=Sites[Visited];
+		if (Visited==Den)
+		{
+			H.Front=-1;
+			EncounterHero=Hero;
+			return;
+		}
+		S.Taken=true;
+		if (Visited==2) { H.Chalice=true; ++Tokens[3]; }
+		Award(Hero,Visited==2 ? 0 : 10+Visited,1,S.Name+TEXT("   ·   ")+S.Benefit);
 	}
 	if (H.Delivering) Notify(H.Name+TEXT("  ·  브랜포드 도착, 성배 봉헌 가능"));
 	H.Delivering=false;
@@ -272,6 +282,8 @@ void FRealm::Notify(FString Text)
 void FRealm::StartBattle()
 {
 	if (Phase!=ERoundStage::Manage) return;
+	EncounterHero=-1;
+	FinalWave=Owned()==Cities.Num();
 	// A voluntary early start recalls troops that have not reached the siege.
 	MoveTroops(Source,-Expedition,Marching);
 	Expedition=0;
@@ -281,7 +293,7 @@ void FRealm::StartBattle()
 		constexpr int I=0;
 		auto& L=Defense;
 		auto& B=L.Battle;
-		for (int H=0;H<2;++H)
+		for (int H=0;H<HeroCount;++H)
 			if (Leaders[H].Front==I && !ETA(H,I)) L.Leader=H;
 
 		B.EnemyTotal=L.Threat;
@@ -354,7 +366,7 @@ void FRealm::ApplyCommander(FDefense& Encounter)
 	for (auto& U:Encounter.Battle.Units)
 	{
 		if (!U.Friendly()) continue;
-		U.Stats.Attack+=Leader.Level/3;
+		U.Stats.Attack+=Leader.Level/3+(Leader.Fang ? 1 : 0);
 		if (Leader.Spells & 2) U.Stats.Attack+=2;
 		if (Leader.Spells & 4) U.Stats.Interval*=.9f;
 		if (Leader.Spells & 1)
@@ -405,12 +417,15 @@ void FRealm::Settle()
 		if (L.Breached) MarkLost(L.Gate);
 		ChangeGuard(L.Gate,FMath::Abs(C.Guard-Pressure)-C.Guard);
 	}
+	if (!Owned()) Ending=ERealmEnding::Defeat;
+	else if (FinalWave && L.Held && Owned()==Cities.Num()) Ending=ERealmEnding::Victory;
+	if (L.Leader>=0 && L.Held) Leaders[L.Leader].Gain(1);
 	Phase=ERoundStage::Report;
 }
 
 void FRealm::NextWave()
 {
-	if (Phase!=ERoundStage::Report || Siege || !Owned()) return;
+	if (Phase!=ERoundStage::Report || Siege || Ending!=ERealmEnding::None || !Owned()) return;
 	const int Old=Defense.Gate;
 	const auto Previous=MoveTemp(Defense.Battle);
 	Defense=FDefense{};
@@ -429,8 +444,9 @@ void FRealm::NextWave()
 
 void FRealm::Tick(float Seconds)
 {
-	if (!Started || Seconds<=0 || Phase==ERoundStage::Report) return;
+	if (Title || !Started || Seconds<=0 || Phase==ERoundStage::Report) return;
 	NoticeTime-=Seconds;
+	RewardTime=FMath::Max(0.f,RewardTime-Seconds);
 	if (Phase==ERoundStage::Fight)
 	{
 		auto& L=Siege ? Siege.GetValue() : Defense;
@@ -451,9 +467,9 @@ void FRealm::Tick(float Seconds)
 	const int Paid=FMath::FloorToInt(Taxes);
 	Wealth+=Paid;
 	Taxes-=Paid;
-	for (int I=0;I<2;++I) UpdateHero(I,Seconds);
+	for (int I=0;I<HeroCount;++I) UpdateHero(I,Seconds);
 	if (Expedition && (March-=Seconds)<=0) CompleteMarch();
-	for (int I=0;I<int(UE_ARRAY_COUNT(Leaders));++I)
+	for (int I=0;I<HeroCount;++I)
 	{
 		if (Leaders[I].Assault<0 || Leaders[I].Remaining>0) continue;
 		BeginSiege(I);

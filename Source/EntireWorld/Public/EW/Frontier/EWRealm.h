@@ -26,6 +26,14 @@ struct FCommander
 	static constexpr int Slots=8;
 	FCommanderStack Army[Slots];
 	int Spells=0;
+	int Experience=0;
+	bool Fang=false;
+	void Gain(int Value)
+	{
+		Experience+=Value;
+		Level+=Experience/3;
+		Experience%=3;
+	}
 	enum class EPower : uint8 { Delay, Haste };
 	EPower Power=EPower::Delay;
 	FString PowerName() const { return Power==EPower::Delay ? TEXT("위압") : TEXT("가속"); }
@@ -82,7 +90,7 @@ struct FProject
 	int Gold, Seconds, School;
 };
 
-enum class ERealmIntent : uint8 { Select, Command, Exchange, Learn, Offer, Appoint, Reinforce, Invoke, Siege, MoveStack };
+enum class ERealmIntent : uint8 { Select, Command, Exchange, Learn, Offer, Appoint, Reinforce, Invoke, Siege, MoveStack, Engage, Withdraw };
 enum class ERealmEffect : uint8 { None, Focus, Inspect, SelectTown, Enter, Scout, Preview, AssaultPreview, Moving, Visiting, Done };
 
 class FRealmObject
@@ -108,9 +116,12 @@ struct FRealmPair
 	FRealmObject From, To;
 };
 
+enum class ERealmStart : uint8 { NewGame, Developed };
+enum class ERealmEnding : uint8 { None, Victory, Defeat };
+
 struct FRealm
 {
-	FRealm(TConstArrayView<FCity> Towns,TConstArrayView<FSite> Camps);
+	FRealm(TConstArrayView<FCity> Towns,TConstArrayView<FSite> Camps,ERealmStart Start=ERealmStart::NewGame);
 	FExploration Territory;
 	static constexpr double CityReach=610.;
 	bool AtCity(int City,FVector2D Point) const;
@@ -129,7 +140,23 @@ struct FRealm
 	FDefense Defense;
 	TOptional<FDefense> Siege;
 	FCityWorks Works[3];
-	int Round=4;
+	int Round=1, HeroCount=1;
+	bool HasHero(int I) const { return I>=0 && I<HeroCount; }
+	bool Title=false, FinalWave=false;
+	ERealmEnding Ending=ERealmEnding::None;
+	int EncounterHero=-1, Wolves=6;
+	static constexpr int Den=3;
+	static constexpr FUnitProfile Wolf{18,4,75,1.1f};
+	bool ResolveDen(int Hero,bool Fight);
+	int RewardHero=-1, RewardIcon=0;
+	float RewardTime=0;
+	FString Reward;
+	FVector2D MarchPoint() const { return FGlobe::Along(Cities[Source].At,Cities[Destination].At,1.-March/12.); }
+	void Liberate(int City);
+	void Award(int Hero,int Icon,int XP,FString Text);
+	static FString SpellName(int Index);
+	static FString SpellEffect(int Index);
+	bool CanStudy(int City,int Hero,int Spell) const;
 
 	int Wealth=162, Tokens[4]={2,1,0,3};
 	int Expedition=0, Source=2, Destination=1;
@@ -152,7 +179,7 @@ struct FRealm
 	int MaxPickup(int City,int Hero) const;
 	int SlotLimit(int City,int Hero,int Tier,int Slot) const;
 	bool Transfer(int City,int Hero,int Tier,int Slot,int Count);
-	bool Learn(int City,int Hero);
+	bool Learn(int City,int Hero,int Spell=-1);
 	bool CanTrain(int City) const;
 	int Reserve(int City) const;
 	float Period(int City) const;
@@ -179,6 +206,7 @@ private:
 	bool StartAssault(int Hero,int City);
 	void BeginSiege(int Hero);
 	void ResolveSiege();
+	void DeployParty(FDefense& Encounter);
 	void ApplyCommander(FDefense& Encounter);
 	void UpdateHero(int Hero,float Seconds);
 	void Settle();
@@ -186,12 +214,14 @@ private:
 
 namespace HUD
 {
-enum class ERealmPage : uint8 { Map, City, Plan, Offer, Siege, Assault, Stock, Exchange, Recruit, Tech, Unit, Status, Magic };
+enum class ERealmPage : uint8 { Map, City, Plan, Offer, Siege, Assault, Stock, Exchange, Character, Encounter, InspectUnit, Recruit, Tech, Unit, Status, Magic };
 enum class ERealmAction : uint8
 {
 	Map, Object, OpenCity, Plan, Offer, Stock, Back, Recruit, Quantity, Slider, Order,
 	Tech, Node, School, Build, Unit, Status, Exchange, GarrisonCard, ArmySlot, SplitBar, SplitAdjust, SplitCancel, Transfer, Magic, Learn, Next,
-	Levy, Assign, Deliver, Count, Attack, Assault, Fight, Cast, Restart
+	Levy, Assign, Deliver, Count, Attack, Assault, Fight, Cast, Restart,
+	NewRun, Title, Settings, Controls, Volume, Resolution, Sensitivity, Quit, Confirm, Cancel, Finish,
+	Character, Item, InspectUnit, Engage, Withdraw, March, Commander, Spell, Front, Origin, Reward, PickVisitor
 };
 struct FRealmHit
 {
@@ -203,14 +233,17 @@ struct FRealmHit
 struct FSlotTransfer
 {
 	int Tier=0, Slot=INDEX_NONE, Amount=0;
-	bool Returning=false, Adjusting=false;
-	bool Dragging() const { return Tier && !Amount; }
+	bool Returning=false, Adjusting=false, Picked=false;
+	bool Dragging() const { return Tier && !Amount && !Picked; }
 };
 struct FRealmPanel
 {
 	ERealmPage Page=ERealmPage::Map;
 	int City=0, Hero=-1, ActiveHero=0, Site=-1, Troops=12;
 	int Quantity=1, Node=7, School=1, Visitor=-1;
+	bool FocusTown=false, MarchSelected=false, PickingCommander=false;
+	int Item=-1, Spell=0, UnitCity=0, UnitTier=1;
+	ERealmPage Previous=ERealmPage::Map;
 	int ExpeditionTarget=INDEX_NONE;
 	int VisitCity=INDEX_NONE, VisitHero=INDEX_NONE;
 	FSlotTransfer Split;
@@ -218,13 +251,14 @@ struct FRealmPanel
 	{
 		if (Hero>=0) return FRealmObject::Actor(Hero);
 		if (Site>=0) return FRealmObject::Site(Site);
-		return FRealmObject::Town(City);
+		return FocusTown ? FRealmObject::Town(City) : FRealmObject{};
 	}
 	FRealmPair VisitPair() const { return {FRealmObject::Actor(Visitor),FRealmObject::Town(City)}; }
 	bool Sliding=false;
 	ERealmPage ReturnTo=ERealmPage::Map;
 	ERealmPage ParentPage() const
 	{
+		if (Page==ERealmPage::InspectUnit) return Previous;
 		if (Page==ERealmPage::Exchange || Page==ERealmPage::Stock || Page==ERealmPage::Offer) return ReturnTo;
 		return Page>=ERealmPage::Recruit ? ERealmPage::City : ERealmPage::Map;
 	}

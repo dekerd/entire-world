@@ -830,6 +830,49 @@ bool FEWFrontierRealmTest::RunTest(const FString& Parameters)
 	Cities[2].At={8300,800};
 	TArray<FSite> Camps={{{4000,0},0,0},{{1200,900},0,0},{{6300,600},0,0},{{6000,2000},0,0}};
 	FRealm M(Cities,Camps);
+	TestTrue(TEXT("Only the capital and one hero explore on a new map"),M.Round==1 && M.Owned()==1 &&
+		M.HeroCount==1 && !M.Territory.Known(Cities[2].At) && !M.Travel(1,{0,0}) && !M.Assign(1,0));
+	M.Leaders[0].At=Cities[0].At;
+	TestTrue(TEXT("First tier, locked second spell"),M.Cities[0].Population==1 && M.Learn(0,0) &&
+		!M.Learn(0,0,1) && !M.Learn(0,0) && M.Wealth==132);
+	TestTrue(TEXT("Take troops before exploring"),M.Transfer(0,0,1,6,20) && M.Explore(0,FRealm::Den));
+	M.Tick(18);
+	TestTrue(TEXT("No loot on arrival or withdrawal"),M.EncounterHero==0 && !M.Leaders[0].Fang &&
+		!M.Sites[3].Taken && !M.ResolveDen(1,true) && M.ResolveDen(0,false) && M.Wolves==6 && M.Explore(0,3));
+	M.Tick(1);
+	TestTrue(TEXT("Win once with the selected party"),M.ResolveDen(0,true) && M.Wolves==0 && M.Sites[3].Taken &&
+		M.Leaders[0].Fang && M.Leaders[0].Level==2 && M.Leaders[0].Army[6].Count>0 && M.Tokens[2]==1 &&
+		!M.ResolveDen(0,true) && !M.Explore(0,3));
+	M=FRealm(Cities,Camps);
+	M.Started=true;
+	M.Territory.Reveal(Cities[1].At,1100);
+	TestTrue(TEXT("Dispatch from the capital"),M.Attack(0,1,16));
+	M.Tick(6);
+	TestTrue(TEXT("March advances on the world"),M.Owned()==1 && FGlobe::Distance(M.MarchPoint(),Cities[1].At)>3000);
+	M.Tick(6);
+	TestTrue(TEXT("First liberation recruits a second commander"),M.HeroCount==2 && M.Cities[1].Friendly && M.Owned()==2 && M.Visitor(1,1)==1);
+	M=FRealm(Cities,Camps);
+	M.Started=true;
+	M.Leaders[0].At=Cities[0].At;
+	M.Allocate(0,0,0);
+	M.Transfer(0,0,1,0,20);
+	M.Transfer(0,0,1,1,3);
+	M.Works[0].Garrison[0]=M.Cities[0].Guard=0;
+	M.StartBattle();
+	M.Tick(61);
+	TestTrue(TEXT("Losing the last city ends play"),M.Ending==ERealmEnding::Defeat && !M.Owned());
+	M=FRealm(Cities,Camps,ERealmStart::Developed);
+	M.Started=true;
+	M.Liberate(1);
+	M.Allocate(0,0,46);
+	M.Allocate(1,0,14);
+	M.Allocate(2,0,32);
+	TestTrue(TEXT("Conquest still needs the last defense"),M.Ending==ERealmEnding::None);
+	M.StartBattle();
+	M.Tick(61);
+	M.NextWave();
+	TestTrue(TEXT("Final victory cannot resume a wave"),M.Ending==ERealmEnding::Victory && M.Phase==ERoundStage::Report);
+	M=FRealm(Cities,Camps,ERealmStart::Developed);
 	TestTrue(TEXT("Population cap, enemy and invalid orders"),M.MaxOrder(0)==20 && !M.Recruit(0,21) &&
 		!M.Recruit(1,1) && !M.Recruit(0,0) && M.Wealth==162);
 	TestTrue(TEXT("Prepay six, no immediate units"),M.Recruit(0,6) && M.Wealth==126 &&
@@ -843,7 +886,7 @@ bool FEWFrontierRealmTest::RunTest(const FString& Parameters)
 		M.Works[0].Rate()==12 && M.Works[0].Residents==118);
 	M.Tick(19);
 	TestTrue(TEXT("Resumes remaining four and stops other queue"),M.Cities[0].Guard==51 && M.Cities[2].Guard==36);
-	M=FRealm(Cities,Camps);
+	M=FRealm(Cities,Camps,ERealmStart::Developed);
 	TestTrue(TEXT("Same-city FIFO"),M.Recruit(0,1) && M.Recruit(0,2) && M.Works[0].Pending()==3);
 	M.Tick(3);
 	M.Construct(0,7,1);
@@ -853,10 +896,10 @@ bool FEWFrontierRealmTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Exact completion"),M.Cities[0].Guard==47 && M.Works[0].Pending()==2);
 	M.Tick(14);
 	TestTrue(TEXT("No endless recruits"),M.Cities[0].Guard==49 && M.Works[0].Queue.IsEmpty() && M.Cities[2].Guard==32);
-	M=FRealm(Cities,Camps);
+	M=FRealm(Cities,Camps,ERealmStart::Developed);
 	M.Wealth=11;
 	TestTrue(TEXT("Shared gold cap rechecked"),M.MaxOrder(0)==1 && M.Recruit(2,1) && !M.Recruit(0,1) && M.Wealth==5);
-	M=FRealm(Cities,Camps);
+	M=FRealm(Cities,Camps,ERealmStart::Developed);
 	TestTrue(TEXT("Pickup preview excludes levy and rejects enemy"),M.MaxPickup(0,0)==27 && M.MaxPickup(1,0)==0 && M.MaxPickup(2,1)==26);
 	TestTrue(TEXT("No remote pickup"),!M.Transfer(0,0,4,0,27) && M.Cities[0].Guard==46 && !M.Leaders[0].Total());
 	M.Leaders[1].At=M.Approach(0,M.Leaders[1].At);
@@ -868,7 +911,7 @@ bool FEWFrontierRealmTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Receive exactly the available units"),M.Transfer(0,0,4,0,21) && !M.MaxPickup(0,0) && M.Cities[0].Guard==25 && M.Leaders[0].Total()==21 && !M.Leaders[1].Total());
 	TestTrue(TEXT("Remaining leadership is shared across towns"),M.MaxPickup(2,0)==9 && M.Allocate(0,0,0) && !M.Transfer(0,0,4,0,10) && M.Transfer(0,0,4,0,9) && !M.MaxPickup(0,0));
 	TestTrue(TEXT("Returning restores both capacities"),M.Transfer(0,0,4,0,-30) && M.Cities[0].Guard==46 && M.MaxPickup(0,0)==30);
-	M=FRealm(Cities,Camps);
+	M=FRealm(Cities,Camps,ERealmStart::Developed);
 	using Obj=FRealmObject;
 	using Intent=ERealmIntent;
 	using Effect=ERealmEffect;
@@ -886,7 +929,7 @@ bool FEWFrontierRealmTest::RunTest(const FString& Parameters)
 	M.Cities[0].At={19700,1400};
 	const auto Across=M.Approach(0,{-18300,1400});
 	TestTrue(TEXT("Seam approach"),M.AtCity(0,Across) && Across.X<0 && FGlobe::Distance(Across,{-18300,1400})<1000);
-	M=FRealm(Cities,Camps);
+	M=FRealm(Cities,Camps,ERealmStart::Developed);
 	M.Territory.Reveal(Cities[1].At,1100);
 	TestTrue(TEXT("Empty party previews, never attacks"),M.Interact(Raid,Intent::Command)==Effect::AssaultPreview && !M.Leaders[0].Remaining);
 	M.Leaders[0].At={0,-600};
@@ -908,7 +951,7 @@ bool FEWFrontierRealmTest::RunTest(const FString& Parameters)
 		M.Leaders[0].Army[3].Count+M.Leaders[0].Army[7].Count==M.Leaders[0].Total());
 	M.ResumeSiege();
 	TestTrue(TEXT("Resume same wave as visitor"),!M.Siege && M.Phase==ERoundStage::Manage && M.Round==4 && M.Visitor(1,0)==0 && M.Defense.Sent()==25);
-	M=FRealm(Cities,Camps);
+	M=FRealm(Cities,Camps,ERealmStart::Developed);
 	M.Territory.Reveal(Cities[1].At,1100);
 	M.Leaders[0].Army[4]={0,1,1};
 	M.Leaders[0].At=Cities[1].At+FVector2D(0,-580);
@@ -916,7 +959,7 @@ bool FEWFrontierRealmTest::RunTest(const FString& Parameters)
 	M.Tick(65);
 	TestTrue(TEXT("Defeat keeps survivors in enemy city"),M.Phase==ERoundStage::Report && !M.Cities[1].Friendly &&
 		M.Cities[1].Guard>0 && M.Cities[1].Guard==M.Works[1].Garrison[1] && !M.Leaders[0].Total());
-	M=FRealm(Cities,Camps);
+	M=FRealm(Cities,Camps,ERealmStart::Developed);
 	const FRealmPair Visit{Obj::Actor(1),Obj::Town(2)};
 	TestTrue(TEXT("No actor means no dispatch"),M.Interact({Obj::Site(0),Obj::Town(2)},Intent::Command)==Effect::None);
 	TestTrue(TEXT("Unknown targets unavailable"),M.Interact({Obj::Actor(1),Obj::Town(1)},Intent::Select)==Effect::None);
@@ -935,7 +978,7 @@ bool FEWFrontierRealmTest::RunTest(const FString& Parameters)
 	M.Tick(30);
 	TestTrue(TEXT("Secured site only inspects"),M.Sites[0].Taken && M.Interact(SitePair,Intent::Command)==Effect::None &&
 		M.Interact(SitePair,Intent::Select)==Effect::Inspect);
-	M=FRealm(Cities,Camps);
+	M=FRealm(Cities,Camps,ERealmStart::Developed);
 	const auto Start=M.Leaders[0].At;
 	TestTrue(TEXT("Free movement begins"),M.Travel(0,{3500,0}));
 	M.Tick(1);
@@ -944,14 +987,14 @@ bool FEWFrontierRealmTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Redirect in flight"),M.Travel(0,{-1200,1000}));
 	M.Tick(8);
 	TestTrue(TEXT("Arrive at redirected goal"),M.Leaders[0].At.Equals({-1200,1000},1.));
-	M=FRealm(Cities,Camps);
+	M=FRealm(Cities,Camps,ERealmStart::Developed);
 	M.Started=true;
 	TestTrue(TEXT("One explorer per shrine"),M.Explore(0,2) && !M.Explore(1,2));
 	M.Tick(18);
 	TestTrue(TEXT("Carry the chalice before offering"),M.Leaders[0].Chalice && M.Offer(0) && !M.CanOffer(0));
 	M.Tick(30);
 	TestTrue(TEXT("Consume once at Branford"),M.CanOffer(0) && M.Offer(0) && M.Works[0].Offered && M.Cities[0].Population==4 && !M.Offer(0));
-	M=FRealm(Cities,Camps);
+	M=FRealm(Cities,Camps,ERealmStart::Developed);
 	M.Started=true;
 	TestTrue(TEXT("Send two explorers"),M.Explore(0,0) && M.Explore(1,1));
 	M.Tick(12);
@@ -968,7 +1011,7 @@ bool FEWFrontierRealmTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Moonwell sends allies only"),M.Defense.Battle.Units.ContainsByPredicate(
 		[](const auto& U){return U.Friendly() && U.Origin==1 && U.Initial==2;}) &&
 		!M.Defense.Battle.Units.ContainsByPredicate([](const auto& U){return U.EnemyFamily==1;}));
-	M=FRealm(Cities,Camps);
+	M=FRealm(Cities,Camps,ERealmStart::Developed);
 	M.Started=true;
 	for (int I : {0,2}) M.Allocate(I,0,0);
 	M.Cities[0].Guard=M.Works[0].Garrison[3]=2;
@@ -980,7 +1023,7 @@ bool FEWFrontierRealmTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Reclaim fallen city from friendly source"),M.Attack(2,0,31) && M.Source==2 && M.Destination==0);
 	M.Tick(12);
 	TestTrue(TEXT("Reclaimed city keeps tier"),M.Cities[0].Friendly && M.Cities[0].Population==4);
-	M=FRealm(Cities,Camps);
+	M=FRealm(Cities,Camps,ERealmStart::Developed);
 	M.Wealth=500;
 	M.Works[0].Offered=true;
 	M.Remaining=180;

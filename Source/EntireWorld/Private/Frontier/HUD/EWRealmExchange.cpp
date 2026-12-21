@@ -31,7 +31,7 @@ void AEWFrontierHUD::RealmRoster(int Hero,float X,float Y,float Width,bool Edita
 		const auto& Stack=H.Army[I];
 		const float L=X+Pitch*I+4,W=Pitch-8,CX=L+W/2;
 		const bool Hover=Editable && FBox2D({L,Y},{L+W,Y+Height}).IsInside(Mouse);
-		const bool Valid=Editable && D.Dragging() && !D.Returning && M.SlotLimit(RealmUI.City,Hero,D.Tier,I)>0;
+		const bool Valid=Editable && (D.Dragging() || D.Picked) && !D.Returning && M.SlotLimit(RealmUI.City,Hero,D.Tier,I)>0;
 		const bool Chosen=Editable && D.Slot==I;
 		Plate(L,Y,W,Height,Valid && Hover ? Teal : Well,Chosen || (Valid && Hover) ? Gold : Valid ? Ally : Rule,4);
 		if (Stack.Count)
@@ -41,6 +41,7 @@ void AEWFrontierHUD::RealmRoster(int Hero,float X,float Y,float Width,bool Edita
 		}
 		else Label(CX,Y+Height*.5f,Valid ? TEXT("+") : Num(I+1),Valid ? 30 : 16,Valid ? Ally : Muted,1);
 		if (Editable) RealmButton(L,Y,W,Height,{},RA::ArmySlot,I);
+		else if (Stack.Count) RealmButton(L,Y,W,Height,{},RA::InspectUnit,Stack.City,Stack.Tier);
 	}
 }
 
@@ -58,7 +59,7 @@ void AEWFrontierHUD::RealmExchange()
 	Label(254,188,TEXT("병력 교체"),28,Gold);
 	RealmButton(1292,163,53,47,TEXT("×"),RA::Back);
 	Rect(251,225,1098,1,Rule);
-	Plate(248,240,1104,215,Well,D.Returning && D.Dragging() ? (GarrisonArea.IsInside(Mouse) ? Gold : Ally) : Rule,4);
+	Plate(248,240,1104,215,Well,D.Returning && (D.Dragging() || D.Picked) ? (GarrisonArea.IsInside(Mouse) ? Gold : Ally) : Rule,4);
 	CastleView(Id,279,266,169,102);
 	Label(364,407,C.Name,23,Paper,1);
 	Label(484,285,TEXT("주둔군"),17,Muted);
@@ -83,7 +84,7 @@ void AEWFrontierHUD::RealmExchange()
 		UnitCard(UnitArt(Id,T),X,315,104,Hover ? Ally : Border);
 		Label(X,389,C.Unit(T).Name,15,Paper,1);
 		Label(X,421,Num(N)+TEXT("명"),18,CanDrag ? Ally : Muted,1);
-		if (CanDrag) RealmButton(X-54,254,108,190,{},RA::GarrisonCard,T);
+		RealmButton(X-54,254,108,190,{},CanDrag ? RA::GarrisonCard : RA::InspectUnit,CanDrag ? T : Id,T);
 		X+=114;
 	}
 	Portrait(V,301,526,42,Ally);
@@ -101,6 +102,13 @@ void AEWFrontierHUD::RealmRelease(FVector2D Pixel)
 	Mouse=(Pixel-FVector2D(Left,Top))/Scale;
 	if (D.Adjusting) { RealmSplitAmount(Mouse.X); D.Adjusting=false; return; }
 	if (!D.Dragging()) return;
+	for (const auto& T:RealmUI.Targets)
+		if (T.Bounds.IsInside(Mouse) && ((D.Returning && T.Action==RA::ArmySlot && T.A==D.Slot) ||
+			(!D.Returning && T.Action==RA::GarrisonCard && T.A==D.Tier)))
+		{
+			D.Picked=true;
+			return;
+		}
 	if (!D.Returning)
 	{
 		for (const auto& T:RealmUI.Targets)

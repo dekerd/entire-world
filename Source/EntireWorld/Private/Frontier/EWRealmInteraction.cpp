@@ -10,7 +10,7 @@ ERealmEffect FRealm::Interact(FRealmPair Pair,ERealmIntent Intent,int Amount,int
 	const auto& A=Pair.From;
 	const auto& B=Pair.To;
 	const int I=A.Id,J=B.Id;
-	const bool Actor=A.Kind==Kind::Actor && I>=0 && I<int(UE_ARRAY_COUNT(Leaders));
+	const bool Actor=A.Kind==Kind::Actor && I>=0 && I<HeroCount;
 	const bool Click=Intent==Action::Select;
 	const bool Command=Intent==Action::Command;
 	auto Apply=[](bool Ok){return Ok ? Result::Done : Result::None;};
@@ -21,14 +21,16 @@ ERealmEffect FRealm::Interact(FRealmPair Pair,ERealmIntent Intent,int Amount,int
 		if (Intent==Action::Reinforce && A.Kind==Kind::Town && Cities.IsValidIndex(I))
 			return Apply(Allocate(I,J,Defense.Battle.Levy[I]+Amount));
 		if (!Actor || Intent!=Action::Appoint || Leaders[I].Delivering) return Result::None;
-		for (int K=0;K<int(UE_ARRAY_COUNT(Leaders));++K)
+		for (int K=0;K<HeroCount;++K)
 			if (K!=I && Leaders[K].Front==J) Assign(K,J);
 		return Apply(Assign(I,J));
 	}
-	if (B.Kind==Kind::Actor && Click && J>=0 && J<int(UE_ARRAY_COUNT(Leaders))) return Result::Focus;
+	if (B.Kind==Kind::Actor && Click && J>=0 && J<HeroCount) return Result::Focus;
 	if (B.Kind==Kind::Field && Command && Actor && Travel(I,B.At)) return Result::Moving;
 	if (B.Kind==Kind::Site && J>=0 && J<int(UE_ARRAY_COUNT(Sites)) && Territory.Known(Sites[J].At))
 	{
+		if (Actor && J==Den && (Intent==Action::Engage || Intent==Action::Withdraw))
+			return Apply(ResolveDen(I,Intent==Action::Engage));
 		if (Actor && Command && Available(J) && Explore(I,J)) return Result::Moving;
 		return Click ? Result::Inspect : Result::None;
 	}
@@ -58,7 +60,7 @@ ERealmEffect FRealm::Interact(FRealmPair Pair,ERealmIntent Intent,int Amount,int
 	if (Visitor(J,I)!=I) return Result::None;
 	if (Intent==Action::Exchange) return Result::Preview;
 	if (Intent==Action::MoveStack) return Apply(Transfer(J,I,Tier,Slot,Amount));
-	if (Intent==Action::Learn) return Apply(Learn(J,I));
+	if (Intent==Action::Learn) return Apply(Learn(J,I,Tier-1));
 	return Result::None;
 }
 }
