@@ -79,7 +79,8 @@ void AEWFrontierHUD::DrawRealm()
 			else if (M.Visitor(J,I)==I) RealmUI.OpenExchange(I,J);
 		}
 		if (!Managing || RealmUI.Page!=RP::Exchange) RealmUI.Split={};
-		const bool InTown=Managing && (RealmUI.Page==RP::City || (RealmUI.Page==RP::Exchange && RealmUI.ReturnTo==RP::City) || RealmUI.Page>=RP::Recruit);
+		const bool TownUnit=RealmUI.Page==RP::InspectUnit && RealmUI.Previous==RP::City;
+		const bool InTown=Managing && (TownUnit || RealmUI.Page==RP::City || (RealmUI.Page==RP::Exchange && RealmUI.ReturnTo==RP::City) || RealmUI.Page>=RP::Recruit);
 		SetTownMusic(InTown ? RealmUI.City : -1);
 		if (!Managing) RealmBattle();
 		else
@@ -271,15 +272,12 @@ void AEWFrontierHUD::RealmMap()
 
 	UnitCard(UnitArt(Id,C.Population),882,788,115,Border);
 	RealmButton(835,721,258,143,{},RA::InspectUnit,Id,C.Population);
-	Label(940,749,TEXT("생산 유닛"),16,Muted);
+	Label(940,749,TEXT("모집 유닛"),16,Muted);
 	Label(940,783,C.RecruitName(),21,Paper);
 	Label(940,821,Num(C.Population)+TEXT("단계"),16,Muted);
 	for (int X : {826,1100,1336}) Rect(X,713,1,145,Rule);
 	Label(1218,743,C.Friendly ? TEXT("주둔군") : TEXT("수비대"),18,Muted,1);
 	Label(1218,788,Soldiers(C.Guard),36,C.Friendly ? Ally : Enemy,1);
-	const auto& Work=M.Works[Id];
-	if (C.Friendly && !Work.Queue.IsEmpty())
-		Meter(1122,825,190,6,Work.Trained/Work.Queue[0].Duration,Work.Building<0 ? Ally : Muted);
 	if (C.Friendly) RealmButton(1359,757,192,54,TEXT("도시 열기"),RA::OpenCity,0,0,0,true,true);
 }
 

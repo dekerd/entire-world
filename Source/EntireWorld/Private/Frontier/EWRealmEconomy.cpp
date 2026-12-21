@@ -24,13 +24,6 @@ void FRealm::MoveTroops(int City,int Count,FRealmTroops& Army)
 	check(!Count);
 }
 
-int FCityWorks::Pending() const
-{
-	int N=0;
-	for (const auto& Order:Queue) N+=Order.Left;
-	return N;
-}
-
 int FCityWorks::ReadyTier() const
 {
 	for (int I=FCity::Tiers-1;I>=0;--I) if (Garrison[I]) return I+1;
@@ -69,19 +62,10 @@ double FRealm::Income() const
 	return Rate;
 }
 
-float FRealm::Period(int City) const
-{
-	return Cities[City].BasePeriod*(Cities[City].School==3 ? .75f : 1.f);
-}
-
-bool FRealm::CanTrain(int City) const
-{
-	return Phase==ERoundStage::Manage && Cities.IsValidIndex(City) && Cities[City].Friendly && Works[City].Building<0;
-}
-
 int FRealm::MaxOrder(int City) const
 {
-	if (!CanTrain(City)) return 0;
+	if (Phase!=ERoundStage::Manage || Transition.Active() || Title || !Cities.IsValidIndex(City) ||
+		!Cities[City].Friendly || Works[City].Building>=0) return 0;
 	return FMath::Clamp(Works[City].Residents-FCityWorks::CivilianFloor,0,Wealth/FCityWorks::RecruitGold);
 }
 
@@ -89,7 +73,8 @@ bool FRealm::Recruit(int City,int Count)
 {
 	if (Count<=0 || Count>MaxOrder(City)) return false;
 	auto& W=Works[City];
-	W.Queue.Add({Cities[City].Population,Count,Count,Period(City)});
+	ChangeGuard(City,Count);
+	W.Flash=.3f;
 	W.Residents-=Count;
 	Wealth-=Count*FCityWorks::RecruitGold;
 	Started=true;
@@ -147,8 +132,7 @@ bool FRealm::Construct(int City,int Node,int School)
 	return true;
 }
 
-// Split at building completion and population changes so a long frame cannot
-// train through construction, lose the remainder, or tax a future resident.
+// Split at completions and births so tax and growth use the correct rates.
 void FRealm::AdvanceCity(int City,double Seconds)
 {
 	auto& W=Works[City];
@@ -174,19 +158,7 @@ void FRealm::AdvanceCity(int City,double Seconds)
 				W.BuildLeft=0;
 				if (C.Population<FCity::Tiers && W.Has(C.Population*2-1) && W.Has(C.Population*2)) ++C.Population;
 			}
-			continue;
 		}
-		if (W.Queue.IsEmpty()) continue;
-		W.Trained+=Step;
-		while (!W.Queue.IsEmpty() && W.Trained+1.e-6>=W.Queue[0].Duration)
-		{
-			auto& Order=W.Queue[0];
-			W.Trained=FMath::Max(0.,W.Trained-Order.Duration);
-			ChangeGuard(City,1,Order.Tier);
-			W.Flash=.3f;
-			if (!--Order.Left) W.Queue.RemoveAt(0);
-		}
-		if (W.Queue.IsEmpty()) W.Trained=0;
 	}
 }
 

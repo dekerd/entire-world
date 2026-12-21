@@ -18,7 +18,8 @@ void AEWFrontierHUD::RealmCity()
 	if (View!=RP::City)
 	{
 		Rect(0,77,1600,823,Ink(0x060f19,.58f));
-		if (View==RP::Exchange) RealmExchange();
+		if (View==RP::InspectUnit) RealmUnitInfo();
+		else if (View==RP::Exchange) RealmExchange();
 		else if (View==RP::Recruit) RealmRecruit();
 		else if (View==RP::Tech) RealmTech();
 		else RealmTownPage();
@@ -32,29 +33,35 @@ void AEWFrontierHUD::RealmCity()
 	if (Building)
 	{
 		const auto P=M.Project(Id,Work.Building,FMath::Max(0,C.School));
-		Plate(604,489,392,62,Base,Border,9);
-		Label(629,514,P.Name,20,Paper);
-		Label(920,514,Num(FMath::CeilToInt(Work.BuildLeft))+TEXT("초"),19,Gold,1);
-		Meter(628,537,344,4,1.-Work.BuildLeft/P.Seconds,Gold);
-		RealmButton(604,489,392,62,{},RA::Tech);
+		Plate(604,471,392,62,Base,Border,9);
+		Label(629,496,P.Name,20,Paper);
+		Label(920,496,Num(FMath::CeilToInt(Work.BuildLeft))+TEXT("초"),19,Gold,1);
+		Meter(628,519,344,4,1.-Work.BuildLeft/P.Seconds,Gold);
+		RealmButton(604,471,392,62,{},RA::Tech);
 	}
-	Sheet(298,574,1004,166,Gold);
-	UnitCard(UnitArt(Id,C.Population),380,657,126,Border);
-	Label(463,643,C.RecruitName(),23,Paper);
-	Label(463,682,TEXT("T")+Num(C.Population),17,Gold);
-	RealmButton(308,583,278,147,{},RA::Unit);
-	for (float X:{603.f,997.f}) Rect(X,603,1,107,Rule);
-	Label(800,603,TEXT("주둔군"),18,Muted,1);
-	const float Pulse=FMath::Sin(PI*Work.Flash/.3f);
-	Label(800,659,Num(C.Guard)+TEXT("명"),58+6*Pulse,FMath::Lerp(Ally,Paper,Pulse),1);
-	if (!Work.Queue.IsEmpty())
+	Sheet(288,550,1024,202,Gold);
+	Label(435,610,TEXT("주둔군"),21,Muted,1);
+	Label(435,671,Num(C.Guard)+TEXT("명"),49,Ally,1);
+	Rect(566,579,1,144,Rule);
+	for (int Tier=1;Tier<=FCity::Tiers;++Tier)
 	{
-		const float Ratio=FMath::Clamp(float(Work.Trained/Work.Queue[0].Duration),0.f,1.f);
-		Meter(664,711,272,6,Ratio,Building ? Muted : Ally);
-		if (Building) { Rect(644,706,4,15,Muted); Rect(652,706,4,15,Muted); }
-		else Gem(664+272*Ratio,714,7,Gold);
+		const int Count=Work.Garrison[Tier-1];
+		const float X=652+(Tier-1)*139;
+		if (!Count)
+		{
+			Box(X-62,568,124,166,Dark,Rule);
+			Label(X,651,TEXT("T")+Num(Tier),20,Muted,1);
+			continue;
+		}
+		const bool Hover=FBox2D({X-62,568},{X+62,734}).IsInside(Mouse);
+		const float Pulse=Tier==C.Population ? Work.Flash/.3f : 0;
+		const auto Edge=Hover ? Paper : FMath::Lerp(Border,Gold,Pulse);
+		Box(X-62,568,124,166,FMath::Lerp(Dark,Teal,Pulse),Edge);
+		UnitCard(UnitArt(Id,Tier),X,621,94,Edge);
+		Label(X,683,C.Unit(Tier).Name,16,Paper,1);
+		Label(X,714,Num(Count)+TEXT("명"),22+4*Pulse,FMath::Lerp(Ally,Paper,Pulse),1);
+		RealmButton(X-62,568,124,166,{},RA::InspectUnit,Id,Tier);
 	}
-	RealmButton(1042,624,211,65,Work.Queue.IsEmpty() ? TEXT("모집") : TEXT("추가 모집"),RA::Recruit,0,0,0,!Building,true);
 	RealmMenu();
 }
 
@@ -64,29 +71,29 @@ void AEWFrontierHUD::RealmMenu()
 	auto& M=Board->Realm.GetValue();
 	const int Guest=M.Visitor(RealmUI.City,RealmUI.ActiveHero);
 	const bool Offering=Guest>=0 && RealmUI.City==0 && M.CanOffer(Guest);
-	const int N=Guest<0 ? 3 : Offering ? 6 : 5;
+	const int N=Guest<0 ? 4 : Offering ? 7 : 6;
 	const float Start=800-(N-1)*54-(Guest>=0 ? 46 : 0);
-	const RA Actions[]={RA::Status,RA::Unit,RA::Tech,RA::Exchange,RA::Magic,RA::Offer};
-	const TCHAR* const Titles[]={TEXT("도시 상태"),TEXT("유닛 상세"),TEXT("테크트리"),TEXT("병력 교환"),TEXT("마법 학습"),TEXT("성물 봉헌")};
+	const RA Actions[]={RA::Status,RA::Recruit,RA::Unit,RA::Tech,RA::Exchange,RA::Magic,RA::Offer};
+	const TCHAR* const Titles[]={TEXT("도시 상태"),TEXT("병력 모집"),TEXT("유닛 상세"),TEXT("테크트리"),TEXT("병력 교환"),TEXT("마법 학습"),TEXT("성물 봉헌")};
 	if (Guest>=0)
 	{
-		Portrait(Guest,Start+316,817,31,Ally);
+		Portrait(Guest,Start+424,817,31,Ally);
 		const int Other=1-Guest;
 		if (M.HasHero(Other) && M.Visitor(RealmUI.City,Other)==Other)
 		{
-			Portrait(Other,Start+336,842,16,Border);
-			RealmButton(Start+276,779,84,80,{},RA::PickVisitor,Other);
+			Portrait(Other,Start+444,842,16,Border);
+			RealmButton(Start+384,779,84,80,{},RA::PickVisitor,Other);
 		}
 	}
 	for (int I=0;I<N;++I)
 	{
-		const float X=Start+108*I+(I>=3 ? 92 : 0), Y=817;
+		const float X=Start+108*I+(I>=4 ? 92 : 0), Y=817;
 		const bool Hover=FVector2D::Distance(Mouse,{X,Y})<=45;
-		const auto Edge=Hover ? Paper : I>=3 ? Ally : Gold;
+		const auto Edge=Hover ? Paper : I>=4 ? Ally : Gold;
 		Disc(X,Y,47,Dark);
 		Disc(X,Y,44,Edge);
 		Disc(X,Y,41,Hover ? Teal : Base);
-		if (I==2)
+		if (Actions[I]==RA::Tech)
 		{
 			Line(X,Y-17,X,Y+16,Edge,3);
 			Line(X-19,Y-4,X+19,Y-4,Edge,3);
@@ -94,7 +101,7 @@ void AEWFrontierHUD::RealmMenu()
 			Gem(X,Y+15,8,Edge);
 			Gem(X,Y-17,6,Edge);
 		}
-		else if (I==3)
+		else if (Actions[I]==RA::Exchange)
 		{
 			for (int D:{-1,1})
 			{
@@ -102,7 +109,16 @@ void AEWFrontierHUD::RealmMenu()
 				for (int J:{-1,1}) Line(X+22*D,Y-9*D,X+12*D,Y-9*D+9*J,Edge,3);
 			}
 		}
-		else Icon(I==0 ? 10 : I==1 ? 14 : I==4 ? 4 : 0,X,Y,53);
+		else if (Actions[I]==RA::Recruit)
+		{
+			const int Id=RealmUI.City;
+			UnitCard(UnitArt(Id,M.Cities[Id].Population),X-4,Y,56,Border);
+			Disc(X+20,Y+16,15,Dark);
+			Disc(X+20,Y+16,12,Ally);
+			Rect(X+13,Y+14,14,4,Dark);
+			Rect(X+18,Y+9,4,14,Dark);
+		}
+		else Icon(Actions[I]==RA::Status ? 10 : Actions[I]==RA::Unit ? 14 : Actions[I]==RA::Magic ? 4 : 0,X,Y,53);
 		if (Hover)
 		{
 			Plate(X-74,Y-89,148,36,Base,Edge,6);
@@ -121,42 +137,46 @@ void AEWFrontierHUD::RealmRecruit()
 	const auto& W=M.Works[Id];
 	const int Limit=M.MaxOrder(Id);
 	if (!PlayerOwner->IsInputKeyDown(EKeys::LeftMouseButton)) RealmUI.Sliding=false;
-	if (RealmUI.Sliding)
-		RealmUI.Quantity=FMath::RoundToInt((Mouse.X-335)/930*Limit);
+	constexpr int BarX=FRealmPanel::RecruitBarLeft, BarWidth=FRealmPanel::RecruitBarWidth;
+	if (RealmUI.Sliding) RealmUI.Quantity=FRealmPanel::SliderCount(Mouse.X,Limit);
 	RealmUI.Quantity=Limit ? FMath::Clamp(RealmUI.Quantity,1,Limit) : 0;
 	const int Q=RealmUI.Quantity, Cost=Q*FCityWorks::RecruitGold;
-	Sheet(258,151,1084,608,Gold);
-	Label(312,206,C.Name+TEXT("   /   ")+(W.Queue.IsEmpty()?TEXT("모집"):TEXT("추가 모집")),29,Gold);
-	RealmButton(1248,178,54,47,TEXT("×"),RA::Back);
-	Rect(308,250,984,1,Rule);
-	UnitCard(UnitArt(Id,C.Population),383,344,128,Border);
-	Label(481,310,C.RecruitName(),26,Paper);
-	Label(481,354,FString::Printf(TEXT("인구 1    ·    %d G    ·    %.1f초"),FCityWorks::RecruitGold,M.Period(Id)),18,Muted);
-	if (!W.Queue.IsEmpty())
+	Sheet(256,144,1088,628,Gold);
+	Label(314,201,C.Name+TEXT("   /   병력 모집"),28,Gold);
+	RealmButton(1246,177,54,47,TEXT("×"),RA::Back);
+	Rect(308,248,984,1,Rule);
+	Label(476,287,TEXT("현재 모집 가능한 유닛"),20,Muted,1);
+	UnitCard(UnitArt(Id,C.Population),476,459,282,Gold);
+	Label(476,647,C.RecruitName(),36,Paper,1);
+	Label(476,697,TEXT("T")+Num(C.Population),20,Gold,1);
+	Rect(651,282,1,437,Rule);
+
+	Label(710,308,TEXT("총 모집 가능"),23,Muted);
+	Label(1139,308,Num(Limit)+TEXT("명"),43,Limit ? Ally : Enemy,1);
+	Rect(706,358,565,1,Rule);
+	Label(710,418,TEXT("모집 인원"),23,Paper);
+	RealmButton(927,389,61,58,TEXT("−"),RA::Quantity,-1,0,0,Q>1);
+	Label(1099,417,Num(Q)+TEXT("명"),42,Paper,1);
+	RealmButton(1210,389,61,58,TEXT("+"),RA::Quantity,1,0,0,Q<Limit);
+	const float Ratio=Limit>1 ? float(Q-1)/(Limit-1) : float(Limit);
+	Meter(BarX,505,BarWidth,8,Ratio,Ally);
+	Disc(BarX+BarWidth*Ratio,509,13,Limit ? Gold : Border);
+	RealmButton(BarX-13,485,BarWidth+26,48,{},RA::Slider,0,0,0,Limit>1);
+	RealmButton(1198,485,74,48,TEXT("최대"),RA::Quantity,0,0,0,Q<Limit);
+	if (Limit)
 	{
-		const auto& Head=W.Queue[0];
-		Label(481,399,Num(Head.Total-Head.Left)+TEXT(" / ")+Num(Head.Total)+TEXT("명 완료    ·    ")+Num(W.Pending())+TEXT("명 남음"),17,Ally);
+		Icon(10,730,589,34);
+		Label(760,589,Num(W.Residents)+TEXT("  →  ")+Num(W.Residents-Q),21,Muted);
+		Icon(8,1018,589,34);
+		Label(1049,589,Num(M.Wealth)+TEXT("  →  ")+Num(M.Wealth-Cost),21,Muted);
 	}
-	RealmButton(841,305,63,57,TEXT("-"),RA::Quantity,-1,0,0,Q>1);
-	RealmButton(1192,305,63,57,TEXT("+"),RA::Quantity,1,0,0,Q<Limit);
-	Label(1048,333,Num(Q)+TEXT("명"),39,Paper,1);
-	Label(1048,397,TEXT("추가 모집 가능   ")+Num(Limit)+TEXT("명"),19,Limit ? Ally : Enemy,1);
-	const float Ratio=Limit ? float(Q)/Limit : 0;
-	Meter(335,491,930,8,Ratio,Ally);
-	Disc(335+930*Ratio,495,13,Gold);
-	RealmButton(335,474,930,45,{},RA::Slider);
-	const TCHAR* const Keys[]={TEXT("인구"),TEXT("골드"),TEXT("완료 후 주둔군")};
-	const int Current[]={W.Residents,M.Wealth,C.Guard};
-	const int After[]={W.Residents-Q,M.Wealth-Cost,C.Guard+W.Pending()+Q};
-	for (int I=0;I<3;++I)
+	else
 	{
-		const float X=482+318*I;
-		Label(X,552,Keys[I],17,Muted,1);
-		Label(X,595,Num(Current[I])+TEXT("   →   ")+Num(After[I]),24,I==2 ? Ally : Paper,1);
+		const FString Why=W.Building>=0 ? TEXT("건설 중   ·   ")+Num(FMath::CeilToInt(W.BuildLeft))+TEXT("초") :
+			W.Residents<=FCityWorks::CivilianFloor ? TEXT("주민 ")+Num(FCityWorks::CivilianFloor)+TEXT("명 유지") : TEXT("골드 부족");
+		Label(990,589,Why,21,Enemy,1);
 	}
-	Label(333,682,Q ? FString::Printf(TEXT("훈련  %.1f초"),M.Period(Id)*Q) :
-		W.Residents<=FCityWorks::CivilianFloor ? TEXT("인구 부족") : TEXT("골드 부족"),21,Q ? Paper : Enemy);
-	RealmButton(776,649,494,64,Num(Q)+TEXT("명 모집      ")+Num(Cost)+TEXT(" G"),RA::Order,Q,0,0,Q>0,true);
+	RealmButton(705,648,567,70,Q ? Num(Q)+TEXT("명 모집     ·     ")+Num(Cost)+TEXT(" G") : TEXT("모집 불가"),RA::Order,Q,0,0,Q>0,true);
 }
 
 void AEWFrontierHUD::RealmTech()
@@ -203,7 +223,7 @@ void AEWFrontierHUD::RealmTech()
 	const TCHAR* const Effects[]={TEXT("도시 설립"),TEXT("인구 증가"),TEXT("경비병 훈련"),TEXT("시장 개설"),TEXT("사상 채택"),TEXT("상단 설립"),TEXT("4단계 유닛 해금"),TEXT("인구 증가량   +6 → +12명 / 분"),TEXT("전설 유닛 해금")};
 	Label(133,737,Effects[Selected],19,Ally);
 	if (W.Building>=0) Label(609,736,TEXT("완공까지   ")+Num(FMath::CeilToInt(W.BuildLeft))+TEXT("초"),18,Gold);
-	else if (!W.Queue.IsEmpty() && Block.IsEmpty()) Label(609,736,Num(W.Pending())+TEXT("명 훈련   ")+Num(P.Seconds)+TEXT("초 정지"),19,Enemy);
+	else if (Block.IsEmpty()) Label(609,736,TEXT("건설 중 모집 불가"),18,Muted);
 	const int Guest=M.Visitor(Id,RealmUI.ActiveHero);
 	if (Selected==8 && Id==0 && Guest>=0 && M.CanOffer(Guest))
 		RealmButton(1107,667,339,72,TEXT("성물 봉헌"),RA::Offer,0,0,0,true,true);

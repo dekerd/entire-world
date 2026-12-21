@@ -5,7 +5,7 @@ namespace EW::Frontier
 FRealm::FRealm(TConstArrayView<FCity> Towns,TConstArrayView<FSite> Camps,ERealmStart Start)
 {
 	check(Towns.Num()>=3 && Camps.Num()>=4);
-	auto Add=[this,Towns](FString Name,int Tier,int Guard,float PeriodSeconds,bool Friendly)
+	auto Add=[this,Towns](FString Name,int Tier,int Guard,bool Friendly)
 	{
 		FCity City;
 		City.Name=Name;
@@ -17,16 +17,15 @@ FRealm::FRealm(TConstArrayView<FCity> Towns,TConstArrayView<FSite> Camps,ERealmS
 		Work.Add(Tier,Guard);
 		City.School=Tier<3 ? -1 : City.Family==0 ? 1 : 0;
 		City.Guard=Guard;
-		City.BasePeriod=PeriodSeconds;
 		City.Friendly=Friendly;
 		City.Fort=0;
 		City.Health=City.MaxHealth();
 		Cities.Add(City);
 	};
-	Add(TEXT("브랜포드"),Start==ERealmStart::Developed ? 4 : 1,46,5,true);
-	Add(TEXT("달샘"),2,14,7,false);
+	Add(TEXT("브랜포드"),Start==ERealmStart::Developed ? 4 : 1,46,true);
+	Add(TEXT("달샘"),2,14,false);
 	const bool Developed=Start==ERealmStart::Developed;
-	Add(TEXT("돌마루"),3,Developed ? 32 : 18,6,Developed);
+	Add(TEXT("돌마루"),3,Developed ? 32 : 18,Developed);
 	HeroCount=Developed ? 2 : 1;
 	Round=Developed ? 4 : 1;
 	Leaders[0]={TEXT("레온"),FGlobe::Canonical(Cities[0].At+FVector2D(FMatch::HeroOffset,0)),{},{},8};
@@ -402,8 +401,7 @@ bool FRealm::Cast(int Front)
 void FRealm::MarkLost(int City)
 {
 	auto& W=Works[City];
-	W.Queue.Reset();
-	W.Trained=W.BuildLeft=0;
+	W.BuildLeft=0;
 	W.Building=-1;
 	W.Flash=0;
 	Cities[City].Friendly=false;

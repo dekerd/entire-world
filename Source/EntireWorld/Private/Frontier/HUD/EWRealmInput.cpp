@@ -141,7 +141,14 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 		}
 		if (!Field)
 		{
-			if (RealmUI.Page==RP::City && Index>=0 && RealmUI.Targets[Index].Action==RA::Unit) RealmUI.Page=RP::Unit;
+			if (RealmUI.Page==RP::City && TargetAction==RA::InspectUnit)
+			{
+				RealmUI.Previous=RP::City;
+				RealmUI.UnitCity=RealmUI.City;
+				RealmUI.UnitTier=RealmUI.Targets[Index].B;
+				RealmUI.Page=RP::InspectUnit;
+			}
+			else if (RealmUI.Page==RP::City && TargetAction==RA::Unit) RealmUI.Page=RP::Unit;
 			else RealmUI.Page=RealmUI.ParentPage();
 			RealmUI.Targets.Reset();
 			return;
@@ -239,8 +246,8 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 	case RA::Stock: RealmUI.ReturnTo=RealmUI.Page; RealmUI.Page=RP::Stock; break;
 	case RA::Back: RealmUI.Page=RealmUI.ParentPage(); break;
 	case RA::Recruit: RealmUI.Sliding=false; RealmUI.Page=RP::Recruit; RealmUI.Quantity=1; break;
-	case RA::Quantity: RealmUI.Quantity+=A; break;
-	case RA::Slider: RealmUI.Sliding=true; RealmUI.Quantity=FMath::RoundToInt((Mouse.X-335)/930*M.MaxOrder(RealmUI.City)); break;
+	case RA::Quantity: RealmUI.Quantity=A ? RealmUI.Quantity+A : M.MaxOrder(RealmUI.City); break;
+	case RA::Slider: RealmUI.Sliding=true; RealmUI.Quantity=FRealmPanel::SliderCount(Mouse.X,M.MaxOrder(RealmUI.City)); break;
 	case RA::Order:
 		if (M.Recruit(RealmUI.City,A)) RealmUI.Page=RP::City;
 		break;
@@ -379,15 +386,21 @@ void AEWFrontierHUD::RealmChecks()
 	case 7: Object(Ref::Town(0)); break;
 	case 8: Hit(RA::OpenCity); break;
 	case 11: ensure(RealmUI.Page==RP::City && M.Started); Capture(TEXT("RealmCity.png")); Hit(RA::Recruit); break;
-	case 13: Click(614,495); break;
+	case 13: Click(831,509); break;
 	case 15: ensure(RealmUI.Quantity==6); Capture(TEXT("RealmRecruit.png")); Hit(RA::Order); break;
-	case 17: ensure(M.Works[0].Pending()==6); M.Tick(12); break;
-	case 20: ensure(M.Cities[0].Guard==48); Capture(TEXT("RealmQueue.png")); Hit(RA::Recruit); break;
-	case 23: Capture(TEXT("RealmExtra.png")); Hit(RA::Back); break;
+	case 17:
+		ensure(RealmUI.Page==RP::City && M.Cities[0].Guard==52 && M.Works[0].Garrison[3]==52);
+		Capture(TEXT("RealmGarrison.png"));
+		Hit(RA::InspectUnit);
+		break;
+	case 18: ensure(RealmUI.UnitTier==4 && RealmUI.Page==RP::InspectUnit); Hit(RA::Back); break;
+	case 20: ensure(RealmUI.Page==RP::City); Hit(RA::Recruit); break;
+	case 21: Hit(RA::Quantity,0); break;
+	case 23: ensure(RealmUI.Quantity==M.MaxOrder(0)); Capture(TEXT("RealmExtra.png")); Hit(RA::Back); break;
 	case 25: Hit(RA::Tech); break;
 	case 28: Capture(TEXT("RealmTech.png")); Hit(RA::Build); break;
 	case 30: M.Tick(12); break;
-	case 32: ensure(M.Works[0].Building==7 && M.Cities[0].Guard==48); Capture(TEXT("RealmBuilding.png")); Hit(RA::Status); break;
+	case 32: ensure(M.Works[0].Building==7 && M.Cities[0].Guard==52); Capture(TEXT("RealmBuilding.png")); Hit(RA::Status); break;
 	case 34: Capture(TEXT("RealmStatus.png")); Hit(RA::Back); break;
 	case 36: Hit(RA::Map); break;
 	case 38: Hit(RA::Plan); break;
@@ -560,7 +573,7 @@ void AEWFrontierHUD::RealmChecks()
 		ensure(!M.Title && M.Started && M.Owned()==1 && M.HeroCount==1 && M.Round==1 && !RealmUI.FocusTown);
 		Capture(TEXT("RealmNewGame.png")); Object(Ref::Town(0)); break;
 	case 233: Capture(TEXT("RealmCitySelected.png")); Object(Ref::Town(0),EKeys::RightMouseButton); break;
-	case 235: ensure(RealmUI.Page==RP::City); Hit(RA::Stock); break;
+	case 235: ensure(RealmUI.Page==RP::City); Capture(TEXT("RealmMilitia.png")); Hit(RA::Stock); break;
 	case 237: ensure(RealmUI.Page==RP::Stock); Capture(TEXT("RealmVault.png")); Hit(RA::Back); break;
 	case 239: ensure(RealmUI.Page==RP::City); Hit(RA::Unit); break;
 	case 241: ensure(RealmUI.Page==RP::Unit); Hit(RA::Back); break;

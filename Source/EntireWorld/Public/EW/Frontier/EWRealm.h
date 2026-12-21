@@ -60,27 +60,19 @@ struct FDefense
 	int Survivors(bool Friendly) const;
 };
 
-struct FRecruitOrder
-{
-	int Tier, Total, Left;
-	float Duration;
-};
-
 struct FCityWorks
 {
 	static constexpr int CivilianFloor=100;
 	static constexpr int RecruitGold=6;
 	int Residents=120;
-	double Growth=0, Trained=0;
+	double Growth=0;
 	float Flash=0;
-	TArray<FRecruitOrder> Queue;
 	int Built=1, Building=-1;
 	double BuildLeft=0;
 	bool Offered=false;
 	int Garrison[FCity::Tiers]{};
 	bool Has(int Node) const { return (Built & (1<<Node))!=0; }
 	int Rate() const { return Has(7) ? 12 : Has(1) ? 6 : 3; }
-	int Pending() const;
 	int ReadyTier() const;
 	void Add(int Tier,int Count);
 };
@@ -195,9 +187,7 @@ struct FRealm
 	int SlotLimit(int City,int Hero,int Tier,int Slot) const;
 	bool Transfer(int City,int Hero,int Tier,int Slot,int Count);
 	bool Learn(int City,int Hero,int Spell=-1);
-	bool CanTrain(int City) const;
 	int Reserve(int City) const;
-	float Period(int City) const;
 
 	int ETA(int Hero,int Front) const;
 	bool Available(int Site) const;
@@ -272,6 +262,12 @@ struct FRealmPanel
 		return FocusTown ? FRealmObject::Town(City) : FRealmObject{};
 	}
 	FRealmPair VisitPair() const { return {FRealmObject::Actor(Visitor),FRealmObject::Town(City)}; }
+	static constexpr int RecruitBarLeft=711, RecruitBarWidth=455;
+	static int SliderCount(double X,int Limit)
+	{
+		if (Limit<=1) return Limit;
+		return 1+FMath::RoundToInt(FMath::Clamp((X-RecruitBarLeft)/RecruitBarWidth,0.,1.)*(Limit-1));
+	}
 	bool Sliding=false;
 	ERealmPage ReturnTo=ERealmPage::Map;
 	ERealmPage ParentPage() const

@@ -877,27 +877,25 @@ bool FEWFrontierRealmTest::RunTest(const FString& Parameters)
 	M=FRealm(Cities,Camps,ERealmStart::Developed);
 	TestTrue(TEXT("Population cap, enemy and invalid orders"),M.MaxOrder(0)==20 && !M.Recruit(0,21) &&
 		!M.Recruit(1,1) && !M.Recruit(0,0) && M.Wealth==162);
-	TestTrue(TEXT("Prepay six, no immediate units"),M.Recruit(0,6) && M.Wealth==126 &&
-		M.Works[0].Residents==114 && M.Cities[0].Guard==46);
-	TestTrue(TEXT("Independent town order"),M.Recruit(2,4) && M.Wealth==102);
+	TestTrue(TEXT("Six immediately join their tier without changing the levy"),M.Recruit(0,6) && M.Wealth==126 &&
+		M.Works[0].Residents==114 && M.Cities[0].Guard==52 && M.Works[0].Garrison[3]==52 && M.Reserve(0)==33);
+	TestTrue(TEXT("Other city credits its own garrison"),M.Recruit(2,4) && M.Wealth==102 &&
+		M.Cities[2].Guard==36 && M.Works[2].Garrison[2]==36 && M.Cities[0].Guard==52);
 	M.Tick(10);
-	TestTrue(TEXT("One at a time"),M.Cities[0].Guard==48 && M.Cities[2].Guard==33 && M.Works[0].Residents==115);
-	TestTrue(TEXT("Aqueduct started"),M.Construct(0,7,1) && !M.Construct(0,8,1) && !M.Recruit(0,1));
+	TestTrue(TEXT("Growth adds residents only"),M.Cities[0].Guard==52 && M.Cities[2].Guard==36 && M.Works[0].Residents==115);
+	TestTrue(TEXT("Aqueduct blocks recruitment locally"),M.Construct(0,7,1) && !M.Construct(0,8,1) &&
+		!M.Recruit(0,1) && !M.MaxOrder(0) && M.MaxOrder(2)>0);
 	M.Tick(30);
-	TestTrue(TEXT("Only this city paused"),M.Cities[0].Guard==48 && M.Cities[2].Guard==36 &&
-		M.Works[0].Rate()==12 && M.Works[0].Residents==118);
-	M.Tick(19);
-	TestTrue(TEXT("Resumes remaining four and stops other queue"),M.Cities[0].Guard==51 && M.Cities[2].Guard==36);
+	TestTrue(TEXT("Completion unlocks recruiting without extra troops"),M.Cities[0].Guard==52 && M.Cities[2].Guard==36 &&
+		M.Works[0].Rate()==12 && M.Works[0].Residents==118 && M.Recruit(0,1) && M.Cities[0].Guard==53);
 	M=FRealm(Cities,Camps,ERealmStart::Developed);
-	TestTrue(TEXT("Same-city FIFO"),M.Recruit(0,1) && M.Recruit(0,2) && M.Works[0].Pending()==3);
-	M.Tick(3);
-	M.Construct(0,7,1);
-	M.Tick(31);
-	TestTrue(TEXT("Partial progress preserved"),M.Cities[0].Guard==46 && FMath::IsNearlyEqual(M.Works[0].Trained,4.));
-	M.Tick(1);
-	TestTrue(TEXT("Exact completion"),M.Cities[0].Guard==47 && M.Works[0].Pending()==2);
-	M.Tick(14);
-	TestTrue(TEXT("No endless recruits"),M.Cities[0].Guard==49 && M.Works[0].Queue.IsEmpty() && M.Cities[2].Guard==32);
+	TestTrue(TEXT("All recruits merge in same tier and respect civilian floor"),M.Recruit(0,2) && M.Recruit(0,M.MaxOrder(0)) &&
+		M.Works[0].Garrison[3]==66 && M.Cities[0].Guard==66 && M.Works[0].Residents==FCityWorks::CivilianFloor &&
+		M.Wealth==42 && !M.MaxOrder(0) && !M.Recruit(0,1));
+	M.Tick(10);
+	TestTrue(TEXT("A new resident enables exactly one more recruit"),M.MaxOrder(0)==1 && M.Cities[0].Guard==66);
+	M.StartBattle();
+	TestTrue(TEXT("No recruit during incoming battle"),!M.Recruit(0,1));
 	M=FRealm(Cities,Camps,ERealmStart::Developed);
 	M.Wealth=11;
 	TestTrue(TEXT("Shared gold cap rechecked"),M.MaxOrder(0)==1 && M.Recruit(2,1) && !M.Recruit(0,1) && M.Wealth==5);
@@ -1065,8 +1063,7 @@ bool FEWFrontierRealmTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Order before promotion"),M.Cities[0].Population==4 && M.Recruit(0,1) && M.Construct(0,8,1));
 	M.Tick(45);
 	TestTrue(TEXT("Promoted after both prerequisites"),M.Cities[0].Population==5 && M.Recruit(0,1));
-	M.Tick(10);
-	TestTrue(TEXT("Old and new orders retain tiers"),M.Works[0].Garrison[3]==47 && M.Works[0].Garrison[4]==1);
+	TestTrue(TEXT("Old and new garrisons retain tiers immediately"),M.Works[0].Garrison[3]==47 && M.Works[0].Garrison[4]==1);
 	M.StartBattle();
 	M.Tick(3);
 	TestTrue(TEXT("Mixed tiers deploy independently"),M.Defense.Battle.Units.ContainsByPredicate(
