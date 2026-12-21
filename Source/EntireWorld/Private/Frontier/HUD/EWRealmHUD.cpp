@@ -446,14 +446,19 @@ void AEWFrontierHUD::RealmBattle()
 		CastleView(L.Gate,642,217,316,190);
 		if (M.Siege)
 		{
-			Label(800,460,M.Cities[L.Gate].Name+(L.Held ? TEXT(" 점령") : TEXT(" 공성 실패")),35,L.Held ? Ally : Enemy,1);
+			Label(800,460,M.Cities[L.Gate].Name+(L.Won ? TEXT(" 점령") : TEXT(" 공성 실패")),35,L.Won ? Ally : Enemy,1);
 			Label(800,531,M.Leaders[L.Leader].Name+TEXT("   ·   생존 ")+Soldiers(L.Survivors(true))+TEXT("    전사 ")+Soldiers(L.Battle.AlliedLosses)+TEXT("    적 처치 ")+Soldiers(L.Battle.EnemyLosses),21,Paper,1);
 			RealmButton(598,610,404,60,TEXT("세계 지도로"),RA::Next,0,0,0,true,true);
 			return;
 		}
-		RealmMark(800,211,20,false,L.Breached ? Enemy : Ally);
-		Label(800,460,M.Cities[L.Gate].Name+(L.Breached ? TEXT(" 함락") : TEXT(" 수비 성공")),35,L.Breached ? Enemy : Ally,1);
-		Label(800,532,TEXT("참전  ")+Soldiers(L.Sent())+TEXT("      전사  ")+Soldiers(L.Battle.AlliedLosses)+TEXT("      귀환  ")+Soldiers(L.Survivors(true)),22,Paper,1);
+		const auto& Target=M.Cities[L.Gate];
+		const auto ResultColor=L.Won ? Ally : Enemy;
+		RealmMark(800,211,20,false,ResultColor);
+		Label(800,448,L.Won ? TEXT("방어전 승리") : TEXT("방어전 패배"),35,ResultColor,1);
+		const FString CityResult=L.CityLost ? Target.Name+TEXT(" 함락") :
+			Target.Name+(L.Won ? TEXT("   ·   주둔군 ") : TEXT(" 유지   ·   주둔군 "))+Soldiers(Target.Guard);
+		Label(800,504,CityResult,23,L.CityLost ? Enemy : Paper,1);
+		Label(800,557,TEXT("참전  ")+Soldiers(L.Sent())+TEXT("      전사  ")+Soldiers(L.Battle.AlliedLosses)+TEXT("      귀환  ")+Soldiers(L.Survivors(true)),20,Muted,1);
 		const bool Over=M.Ending!=ERealmEnding::None;
 		RealmButton(598,610,404,60,Over ? TEXT("최종 결과") : TEXT("다음 라운드"),Over ? RA::Finish : RA::Next,0,0,0,true,true);
 		return;

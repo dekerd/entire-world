@@ -261,8 +261,9 @@ EPhase FBattlefront::Tick()
 		else { HaveEnemies=true; Right=FMath::Min(Right,double(U.X)); }
 	}
 	Units.RemoveAll([](const auto& U){return U.HP<=0;});
-	if (!HaveEnemies) { Position=100; return EPhase::Won; }
+	// Damage is simultaneous. Victory requires at least one surviving ally.
 	if (!HaveAllies) { Position=0; return EPhase::Lost; }
+	if (!HaveEnemies) { Position=100; return EPhase::Won; }
 	Position=50.*(Left+Right)/Length;
 	return EPhase::Playing;
 }

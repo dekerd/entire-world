@@ -55,7 +55,8 @@ struct FDefense
 	int Gate=0, Threat=0;
 	FBattlefront Battle;
 	int Leader=-1;
-	bool Held=false, Breached=false, SpellUsed=false;
+	// Defeated reinforcements may still have a garrison behind them.
+	bool Won=false, CityLost=false, SpellUsed=false;
 	int Sent() const;
 	int Survivors(bool Friendly) const;
 };
@@ -168,7 +169,8 @@ struct FRealm
 	int Wealth=162, Tokens[4]={2,1,0,3};
 	int Expedition=0, Source=2, Destination=1;
 	FRealmTroops Marching;
-	float March=0, Remaining=60, NoticeTime=0;
+	static constexpr float ManagementSeconds=180.f;
+	float March=0, Remaining=ManagementSeconds, NoticeTime=0;
 	double Taxes=0;
 	FString Notice;
 	bool Started=false;

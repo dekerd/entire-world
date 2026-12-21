@@ -861,7 +861,30 @@ bool FEWFrontierRealmTest::RunTest(const FString& Parameters)
 	M.StartBattle();
 	M.Tick(3);
 	M.Tick(61);
-	TestTrue(TEXT("Losing the last city ends play"),M.Ending==ERealmEnding::Defeat && !M.Owned());
+	TestTrue(TEXT("Losing the last city ends play"),M.Ending==ERealmEnding::Defeat && !M.Owned() &&
+		!M.Defense.Won && M.Defense.CityLost);
+	M=FRealm(Cities,Camps);
+	M.Started=true;
+	M.Allocate(0,0,1);
+	M.Tick(179);
+	TestTrue(TEXT("First preparation lasts three minutes"),!M.Transition.Active() && M.Remaining==1);
+	M.Tick(1);
+	TestTrue(TEXT("First wave begins at 180 seconds"),M.Transition.Active() && !M.Remaining);
+	M.Tick(3);
+	M.Tick(61);
+	TestTrue(TEXT("Defeated reinforcement does not win when reserves hold"),M.Phase==ERoundStage::Report &&
+		!M.Defense.Won && !M.Defense.CityLost && M.Defense.Battle.AlliedLosses==1 &&
+		M.Cities[0].Friendly && M.Cities[0].Guard==45-M.Defense.Survivors(false) && M.Ending==ERealmEnding::None);
+	M.NextWave();
+	TestTrue(TEXT("Defeat return follows battle result"),M.Transition.Lost && M.Transition.Returning);
+	M.Tick(1);
+	TestTrue(TEXT("Next defense restores the whole preparation period"),M.Round==2 && M.Remaining==180);
+
+	FBattlefront Mutual;
+	Mutual.Units.Add({0,1,0,ERaidKind::Unknown,{1,1,150,1.f},600,1});
+	Mutual.Units.Add({INDEX_NONE,1,0,ERaidKind::Infantry,{1,1,150,1.f},700,1});
+	TestTrue(TEXT("Mutual elimination is not a victory"),Mutual.Step(.1f)==EPhase::Lost &&
+		Mutual.Units.IsEmpty() && Mutual.AlliedLosses==1 && Mutual.EnemyLosses==1);
 	M=FRealm(Cities,Camps,ERealmStart::Developed);
 	M.Started=true;
 	M.Liberate(1);
@@ -873,7 +896,7 @@ bool FEWFrontierRealmTest::RunTest(const FString& Parameters)
 	M.Tick(3);
 	M.Tick(61);
 	M.NextWave();
-	TestTrue(TEXT("Final victory cannot resume a wave"),M.Ending==ERealmEnding::Victory && M.Phase==ERoundStage::Report);
+	TestTrue(TEXT("Final victory cannot resume a wave"),M.Ending==ERealmEnding::Victory && M.Phase==ERoundStage::Report && M.Defense.Won && !M.Defense.CityLost);
 	M=FRealm(Cities,Camps,ERealmStart::Developed);
 	TestTrue(TEXT("Population cap, enemy and invalid orders"),M.MaxOrder(0)==20 && !M.Recruit(0,21) &&
 		!M.Recruit(1,1) && !M.Recruit(0,0) && M.Wealth==162);
@@ -1021,7 +1044,9 @@ bool FEWFrontierRealmTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Reassign to siege"),M.Allocate(2,0,0) && M.Attack(2,1,23) && M.Source==2);
 	M.Tick(12);
 	TestTrue(TEXT("Liberation"),M.Cities[1].Friendly && M.Allocate(1,0,2));
-	M.Tick(36);
+	M.Tick(155);
+	TestTrue(TEXT("No wave at 179 seconds"),!M.Transition.Active() && M.Remaining==1);
+	M.Tick(1);
 	TestTrue(TEXT("Timeout signals the actual target"),M.Transition.Active() && !M.Transition.Returning &&
 		M.Transition.City==M.Defense.Gate && M.Phase==ERoundStage::Manage);
 	M.Tick(.15f);
@@ -1048,16 +1073,15 @@ bool FEWFrontierRealmTest::RunTest(const FString& Parameters)
 	M.NextWave();
 	M.Tick(.5f);
 	TestTrue(TEXT("Return keeps the old target and holds the new round"),M.Transition.Returning && M.Transition.Lost &&
-		M.Transition.City==0 && M.Defense.Gate==2 && M.Remaining==60 && M.Round==5);
+		M.Transition.City==0 && M.Defense.Gate==2 && M.Remaining==180 && M.Round==5);
 	M.Tick(.4f);
-	TestTrue(TEXT("New round starts only after reveal"),!M.Transition.Active() && M.Remaining==60 && M.Round==5);
+	TestTrue(TEXT("New round starts only after reveal"),!M.Transition.Active() && M.Remaining==180 && M.Round==5);
 	TestTrue(TEXT("Reclaim fallen city from friendly source"),M.Attack(2,0,31) && M.Source==2 && M.Destination==0);
 	M.Tick(12);
 	TestTrue(TEXT("Reclaimed city keeps tier"),M.Cities[0].Friendly && M.Cities[0].Population==4);
 	M=FRealm(Cities,Camps,ERealmStart::Developed);
 	M.Wealth=500;
 	M.Works[0].Offered=true;
-	M.Remaining=180;
 	TestTrue(TEXT("One building cannot promote"),M.Construct(0,7,1));
 	M.Tick(30);
 	TestTrue(TEXT("Order before promotion"),M.Cities[0].Population==4 && M.Recruit(0,1) && M.Construct(0,8,1));

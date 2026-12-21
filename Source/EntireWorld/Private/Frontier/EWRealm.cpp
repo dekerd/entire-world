@@ -412,24 +412,24 @@ void FRealm::Settle()
 	auto& L=Defense;
 	for (const auto& U:L.Battle.Units)
 		if (U.Friendly()) ChangeGuard(U.Origin,U.Count(),U.Tier);
-	if (!L.Held)
+	if (!L.Won)
 	{
 		auto& C=Cities[L.Gate];
 		const int Pressure=L.Survivors(false);
-		L.Breached=Pressure>C.Guard;
-		if (L.Breached) MarkLost(L.Gate);
+		L.CityLost=Pressure>C.Guard;
+		if (L.CityLost) MarkLost(L.Gate);
 		ChangeGuard(L.Gate,FMath::Abs(C.Guard-Pressure)-C.Guard);
 	}
 	if (!Owned()) Ending=ERealmEnding::Defeat;
-	else if (FinalWave && L.Held && Owned()==Cities.Num()) Ending=ERealmEnding::Victory;
-	if (L.Leader>=0 && L.Held) Leaders[L.Leader].Gain(1);
+	else if (FinalWave && L.Won && Owned()==Cities.Num()) Ending=ERealmEnding::Victory;
+	if (L.Leader>=0 && L.Won) Leaders[L.Leader].Gain(1);
 	Phase=ERoundStage::Report;
 }
 
 void FRealm::NextWave()
 {
 	if (Phase!=ERoundStage::Report || Siege || Ending!=ERealmEnding::None || !Owned() || Transition.Active()) return;
-	Transition={Defense.Gate,true,Defense.Breached};
+	Transition={Defense.Gate,true,!Defense.Won};
 }
 
 void FRealm::ResumeManagement()
@@ -444,7 +444,7 @@ void FRealm::ResumeManagement()
 	}
 	Defense.Name=Cities[Defense.Gate].Name+TEXT(" 방어전");
 	Defense.Threat=FBattlefront::Threat(++Round);
-	Remaining=60;
+	Remaining=ManagementSeconds;
 	Phase=ERoundStage::Manage;
 	for (auto& Leader:Leaders) Leader.Front=-1;
 	for (int I=0;I<Cities.Num();++I) Allocate(I,0,FMath::Min(Cities[I].Guard,Previous.Levy[I]));
@@ -483,7 +483,7 @@ void FRealm::Tick(float Seconds)
 		auto& L=Siege ? Siege.GetValue() : Defense;
 		const auto Result=L.Battle.Step(Seconds);
 		if (Result==EPhase::Playing && L.Battle.FightSeconds<60) return;
-		L.Held=Result==EPhase::Won;
+		L.Won=Result==EPhase::Won;
 		L.Battle.Stage=ERoundStage::Report;
 		if (Siege) ResolveSiege();
 		else Settle();

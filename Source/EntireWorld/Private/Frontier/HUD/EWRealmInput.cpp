@@ -382,7 +382,7 @@ void AEWFrontierHUD::RealmChecks()
 	}
 	switch (++Frame)
 	{
-	case 6: ensure(!M.Started && M.Remaining==60 && Board->TerrainAtlas() && FieldArt); Capture(TEXT("RealmMap.png")); break;
+	case 6: ensure(!M.Started && M.Remaining==FRealm::ManagementSeconds && Board->TerrainAtlas() && FieldArt); Capture(TEXT("RealmMap.png")); break;
 	case 7: Object(Ref::Town(0)); break;
 	case 8: Hit(RA::OpenCity); break;
 	case 11: ensure(RealmUI.Page==RP::City && M.Started); Capture(TEXT("RealmCity.png")); Hit(RA::Recruit); break;
@@ -416,7 +416,7 @@ void AEWFrontierHUD::RealmChecks()
 		if (!Record) Capture(TEXT("RealmReport.png"));
 		Hit(RA::Next); break;
 	case 55: ensure(M.Round==5); Hit(RA::Restart); break;
-	case 57: ensure(!M.Started && M.Remaining==60 && M.Wealth==162); Object(Ref::Actor(0)); break;
+	case 57: ensure(!M.Started && M.Remaining==FRealm::ManagementSeconds && M.Wealth==162); Object(Ref::Actor(0)); break;
 	case 59: ensure(RealmUI.Hero==0); Capture(TEXT("RealmHero.png")); M.Explore(0,2); M.Tick(18); break;
 	case 60: ensure(M.Offer(0)); break;
 	case 61: ensure(M.Leaders[0].Delivering); M.Tick(20); RealmUI.Hero=-1; RealmUI.Page=RP::City; break;
@@ -585,15 +585,30 @@ void AEWFrontierHUD::RealmChecks()
 		M.Liberate(1); M.Liberate(2);
 		for (int Id=0;Id<M.Cities.Num();++Id) M.Allocate(Id,0,M.Cities[Id].Guard);
 		M.StartBattle(); M.Tick(3); M.Tick(61); break;
-	case 248: ensure(M.Ending==ERealmEnding::Victory); Hit(RA::Finish); break;
+	case 248: ensure(M.Ending==ERealmEnding::Victory && M.Defense.Won); Hit(RA::Finish); break;
 	case 251: ensure(bRealmFinish); Capture(TEXT("RealmVictory.png")); Hit(RA::Title); break;
 	case 254: Hit(RA::NewRun); break;
 	case 257:
 		M.Allocate(0,0,0); M.Works[0].Garrison[0]=M.Cities[0].Guard=0;
 		M.StartBattle(); M.Tick(3); M.Tick(61); break;
-	case 260: ensure(M.Ending==ERealmEnding::Defeat); Hit(RA::Finish); break;
+	case 260:
+		ensure(M.Ending==ERealmEnding::Defeat && !M.Defense.Won && M.Defense.CityLost);
+		Capture(TEXT("RealmCityLost.png")); Hit(RA::Finish); break;
 	case 263:
-		ensure(bRealmFinish); Capture(TEXT("RealmDefeat.png"));
+		ensure(bRealmFinish); Capture(TEXT("RealmDefeat.png")); Hit(RA::Title); break;
+	case 266: Hit(RA::NewRun); break;
+	case 269:
+		ensure(M.Remaining>179 && M.Remaining<=180);
+		Capture(TEXT("RealmThreeMinutes.png"));
+		M.Allocate(0,0,1);
+		M.StartBattle(); M.Tick(3); M.Tick(61); break;
+	case 272:
+		ensure(M.Phase==ERoundStage::Report && !M.Defense.Won && !M.Defense.CityLost && M.Cities[0].Friendly);
+		Capture(TEXT("RealmDefeatRetained.png"));
+		Hit(RA::Next); break;
+	case 275:
+		ensure(M.Round==2 && M.Remaining>179 && M.Remaining<=180);
+		Capture(TEXT("RealmWaveReset.png"));
 		UE_LOG(LogTemp,Display,TEXT("Realm adventure, equipment, settings, new run, vault, victory and defeat checks complete"));
 		break;
 	case 185:

@@ -101,8 +101,7 @@ void FRealm::ResolveSiege()
 		if (U.Friendly()) H.Army[U.Slot]={U.Origin,U.Tier,U.Count()};
 		else ChangeGuard(L.Gate,U.Count(),U.Tier);
 	}
-	L.Held=H.Total()>0 && C.Guard==0;
-	if (L.Held)
+	if (L.Won)
 	{
 		Liberate(L.Gate);
 		H.Gain(2);
@@ -113,6 +112,6 @@ void FRealm::ResolveSiege()
 void FRealm::ResumeSiege()
 {
 	if (!Siege || Phase!=ERoundStage::Report || Transition.Active()) return;
-	Transition={Siege->Gate,true,!Siege->Held,Siege->Leader};
+	Transition={Siege->Gate,true,!Siege->Won,Siege->Leader};
 }
 }
