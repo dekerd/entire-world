@@ -857,6 +857,18 @@ bool FEWFrontierRealmTest::RunTest(const FString& Parameters)
 	M.Wealth=11;
 	TestTrue(TEXT("Shared gold cap rechecked"),M.MaxOrder(0)==1 && M.Recruit(2,1) && !M.Recruit(0,1) && M.Wealth==5);
 	M=FRealm(Cities,Camps);
+	TestTrue(TEXT("Pickup preview excludes levy and rejects enemy"),M.MaxPickup(0,0)==27 && M.MaxPickup(1,0)==0 && M.MaxPickup(2,1)==26);
+	TestTrue(TEXT("No remote pickup"),!M.Transfer(0,0,27) && M.Cities[0].Guard==46 && !M.Leaders[0].Total());
+	M.Leaders[1].At=M.Gate(0);
+	TestTrue(TEXT("A different visitor cannot collect"),M.Visitor(0,0)==1 && !M.Transfer(0,0,27));
+	TestTrue(TEXT("Hero travels without transferring"),M.Travel(0,M.Gate(0)) && !M.Transfer(0,0,1));
+	M.Tick(10);
+	TestTrue(TEXT("Selection stays with requested hero"),M.Visitor(0,0)==0 && M.Visitor(0,1)==1);
+	TestTrue(TEXT("Changing reservations revalidates the preview"),M.Allocate(0,0,25) && M.MaxPickup(0,0)==21 && !M.Transfer(0,0,27));
+	TestTrue(TEXT("Receive exactly the available units"),M.Transfer(0,0,21) && !M.MaxPickup(0,0) && M.Cities[0].Guard==25 && M.Leaders[0].Total()==21 && !M.Leaders[1].Total());
+	TestTrue(TEXT("Remaining leadership is shared across towns"),M.MaxPickup(2,0)==9 && M.Allocate(0,0,0) && !M.Transfer(0,0,10) && M.Transfer(0,0,9) && !M.MaxPickup(0,0));
+	TestTrue(TEXT("Returning restores both capacities"),M.Transfer(0,0,-30) && M.Cities[0].Guard==46 && M.MaxPickup(0,0)==30);
+	M=FRealm(Cities,Camps);
 	const auto Start=M.Leaders[0].At;
 	TestTrue(TEXT("Free movement begins"),M.Travel(0,{3500,0}));
 	M.Tick(1);

@@ -106,6 +106,7 @@ struct FRealm
 	bool Construct(int City,int Node,int School);
 	void NextWave();
 	int Visitor(int City,int Preferred) const;
+	int MaxPickup(int City,int Hero) const;
 	bool Transfer(int City,int Hero,int Count);
 	bool Learn(int City,int Hero);
 	bool CanTrain(int City) const;
@@ -138,11 +139,11 @@ private:
 
 namespace HUD
 {
-enum class ERealmPage : uint8 { Map, City, Plan, Offer, Siege, Stock, Recruit, Tech, Unit, Status, Exchange, Magic };
+enum class ERealmPage : uint8 { Map, City, Plan, Offer, Siege, Stock, Exchange, Recruit, Tech, Unit, Status, Magic };
 enum class ERealmAction : uint8
 {
 	Map, SelectCity, OpenCity, Hero, Site, Inspect, Plan, Offer, Siege, Stock, Back, Recruit, Quantity, Slider, Order,
-	Tech, Node, School, Build, Unit, Status, Exchange, Transfer, Magic, Learn, Next,
+	Tech, Node, School, Build, Unit, Status, Exchange, Visit, Transfer, Magic, Learn, Next,
 	Levy, Assign, Deliver, Count, Attack, Fight, Cast, Restart
 };
 struct FRealmHit
@@ -158,6 +159,18 @@ struct FRealmPanel
 	int Quantity=1, Node=7, School=1, Visitor=-1;
 	bool Sliding=false;
 	ERealmPage ReturnTo=ERealmPage::Map;
+	ERealmPage ParentPage() const
+	{
+		if (Page==ERealmPage::Exchange || Page==ERealmPage::Stock || Page==ERealmPage::Offer) return ReturnTo;
+		return Page>=ERealmPage::Recruit ? ERealmPage::City : ERealmPage::Map;
+	}
+	void OpenExchange(int SelectedHero,int SelectedCity)
+	{
+		ReturnTo=Page;
+		City=SelectedCity;
+		Visitor=SelectedHero;
+		Page=ERealmPage::Exchange;
+	}
 	TArray<FRealmHit> Targets;
 };
 }

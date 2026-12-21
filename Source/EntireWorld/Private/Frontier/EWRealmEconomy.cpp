@@ -204,11 +204,18 @@ int FRealm::Visitor(int City,int Preferred) const
 	return -1;
 }
 
+int FRealm::MaxPickup(int City,int Hero) const
+{
+	if (Phase!=ERoundStage::Manage || !Cities.IsValidIndex(City) || !Cities[City].Friendly || Hero<0 || Hero>=2) return 0;
+	const auto& H=Leaders[Hero];
+	return FMath::Max(0,FMath::Min(Reserve(City),H.Capacity()-H.Total()));
+}
+
 bool FRealm::Transfer(int City,int Hero,int Count)
 {
 	if (Phase!=ERoundStage::Manage || Hero<0 || Hero>1 || Visitor(City,Hero)!=Hero || !Count) return false;
 	auto& H=Leaders[Hero];
-	if (Count>Reserve(City) || Count>H.Capacity()-H.Total() || Count < -H.Retinue[City].Count()) return false;
+	if (Count>MaxPickup(City,Hero) || Count < -H.Retinue[City].Count()) return false;
 	MoveTroops(City,Count,H.Retinue[City]);
 	return true;
 }

@@ -16,7 +16,7 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 	const bool Field=M.Phase==ERoundStage::Manage && RealmUI.Page==RP::Map;
 	if (Key==EKeys::Escape)
 	{
-		RealmUI.Page=RealmUI.Page>=RP::Recruit ? RP::City : RealmUI.Page==RP::Stock || RealmUI.Page==RP::Offer ? RealmUI.ReturnTo : RP::Map;
+		RealmUI.Page=RealmUI.ParentPage();
 		RealmUI.Targets.Reset();
 		return;
 	}
@@ -42,7 +42,7 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 		if (!Field)
 		{
 			if (RealmUI.Page==RP::City && Index>=0 && RealmUI.Targets[Index].Action==RA::Unit) RealmUI.Page=RP::Unit;
-			else RealmUI.Page=RealmUI.Page>=RP::Recruit ? RP::City : RealmUI.Page==RP::Stock || RealmUI.Page==RP::Offer ? RealmUI.ReturnTo : RP::Map;
+			else RealmUI.Page=RealmUI.ParentPage();
 			RealmUI.Targets.Reset();
 			return;
 		}
@@ -96,11 +96,16 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 	{
 	case RA::Map: RealmUI.Page=RP::Map; break;
 	case RA::SelectCity:
+		if (RealmUI.Hero>=0 && M.Cities[A].Friendly)
+		{
+			RealmUI.OpenExchange(RealmUI.Hero,A);
+			break;
+		}
 		if (RealmUI.City==A && RealmUI.Hero<0 && RealmUI.Site<0) RealmUI.Page=M.Cities[A].Friendly ? RP::City : RP::Siege;
 		RealmUI.City=A;
 		RealmUI.Hero=RealmUI.Site=-1;
 		break;
-	case RA::OpenCity: RealmUI.Page=RP::City; break;
+	case RA::OpenCity: RealmUI.Hero=-1; RealmUI.Page=RP::City; break;
 	case RA::Hero:
 		RealmUI.ActiveHero=RealmUI.Hero=A;
 		RealmUI.Site=-1;
@@ -119,7 +124,7 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 		break;
 	case RA::Siege: RealmUI.Page=RP::Siege; break;
 	case RA::Stock: RealmUI.ReturnTo=RealmUI.Page; RealmUI.Page=RP::Stock; break;
-	case RA::Back: RealmUI.Page=RP::City; break;
+	case RA::Back: RealmUI.Page=RealmUI.ParentPage(); break;
 	case RA::Recruit: RealmUI.Sliding=false; RealmUI.Page=RP::Recruit; RealmUI.Quantity=1; break;
 	case RA::Quantity: RealmUI.Quantity+=A; break;
 	case RA::Slider: RealmUI.Sliding=true; RealmUI.Quantity=FMath::RoundToInt((Mouse.X-335)/930*M.MaxOrder(RealmUI.City)); break;
@@ -146,9 +151,12 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 	case RA::Exchange:
 		if (A>=0 && M.Visitor(RealmUI.City,A)==A)
 		{
-			RealmUI.Visitor=A;
-			RealmUI.Page=Hit.Action==RA::Magic ? RP::Magic : RP::Exchange;
+			if (Hit.Action==RA::Exchange) RealmUI.OpenExchange(A,RealmUI.City);
+			else { RealmUI.Visitor=A; RealmUI.Page=RP::Magic; }
 		}
+		break;
+	case RA::Visit:
+		if (M.Cities[RealmUI.City].Friendly) M.Travel(RealmUI.Visitor,M.Gate(RealmUI.City));
 		break;
 	case RA::Transfer: M.Transfer(RealmUI.City,RealmUI.Visitor,A); break;
 	case RA::Learn: M.Learn(RealmUI.City,RealmUI.Visitor); break;
@@ -268,7 +276,29 @@ void AEWFrontierHUD::RealmChecks()
 	case 104:
 		ensure(RealmUI.ActiveHero==1 && FGlobe::Distance({Board->Meridian,Board->CenterY},M.Leaders[1].At)<50);
 		Capture(TEXT("RealmDeputy.png"));
+		Hit(RA::Restart);
+		break;
+	case 108: Hit(RA::Hero,0); break;
+	case 111: Hit(RA::SelectCity,0); break;
+	case 114:
+		ensure(RealmUI.Page==RP::Exchange && RealmUI.Visitor==0 && RealmUI.City==0 && M.MaxPickup(0,0)==27);
+		Capture(TEXT("RealmPickup.png"));
+		Hit(RA::Visit);
+		break;
+	case 115: ensure(M.Leaders[0].Remaining>0 && !M.Leaders[0].Total()); M.Tick(10); break;
+	case 118: Capture(TEXT("RealmPickupReady.png")); Hit(RA::Transfer,27); break;
+	case 121:
+		ensure(M.Leaders[0].Total()==27 && M.Cities[0].Guard==19 && !M.MaxPickup(0,0));
+		Capture(TEXT("RealmPickupDone.png"));
+		Hit(RA::Transfer,-27);
+		break;
+	case 123: ensure(!M.Leaders[0].Total() && M.Cities[0].Guard==46); RealmInput(EKeys::Escape); break;
+	case 125: ensure(RealmUI.Page==RP::Map && RealmUI.Hero==0); Hit(RA::SelectCity,0); break;
+	case 127: Hit(RA::OpenCity); break;
+	case 129:
+		ensure(RealmUI.Page==RP::City && RealmUI.Hero<0);
 		UE_LOG(LogTemp,Display,TEXT("Realm live field, drag, hero travel and focus, exploration, siege, production, construction, single defense, report and restart verified"));
+		UE_LOG(LogTemp,Display,TEXT("Realm pickup preview, travel, transfer, return and city access verified"));
 		break;
 	}
 }

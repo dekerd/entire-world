@@ -137,6 +137,7 @@ public:
 	void RealmMap();
 	void RealmCity();
 	void RealmTownPage();
+	void RealmExchange();
 	void RealmTech();
 	void RealmRecruit();
 	void RealmMenu();

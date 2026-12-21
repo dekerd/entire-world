@@ -46,7 +46,7 @@ void AEWFrontierHUD::DrawRealm()
 	RealmUI.Targets.Reset();
 	if (M.Phase!=ERoundStage::Manage) Rect(0,0,1600,900,Dark);
 	const bool Managing=M.Phase==ERoundStage::Manage;
-	const bool InTown=Managing && (RealmUI.Page==RP::City || RealmUI.Page>=RP::Recruit);
+	const bool InTown=Managing && (RealmUI.Page==RP::City || (RealmUI.Page==RP::Exchange && RealmUI.ReturnTo==RP::City) || RealmUI.Page>=RP::Recruit);
 	SetTownMusic(InTown ? RealmUI.City : -1);
 	if (!Managing) RealmBattle();
 	else
@@ -58,6 +58,7 @@ void AEWFrontierHUD::DrawRealm()
 			DrawFog(M.Territory);
 			Rect(0,0,1600,900,Ink(0x050e18,.78f));
 			if (RealmUI.Page==RP::Plan) RealmPlan();
+			else if (RealmUI.Page==RP::Exchange) RealmExchange();
 			else RealmDialog();
 		}
 		Rect(0,0,1600,77,Ink(0x0c1c27,.98f));
@@ -79,6 +80,7 @@ void AEWFrontierHUD::DrawRealm()
 			Label(1181,38,M.Cities[M.Defense.Gate].Name,19,Paper);
 			Label(1362,38,Clock(FMath::CeilToInt(M.Remaining)),26,M.Remaining<=10 ? Enemy : Gold,1);
 		}
+		else if (RealmUI.Page==RP::Exchange && !InTown) RealmButton(1245,14,167,47,TEXT("도시 열기"),RA::OpenCity);
 		else RealmButton(1245,14,167,47,InTown && RealmUI.Page!=RP::City ? TEXT("도시로") : TEXT("세계 지도"),
 			InTown && RealmUI.Page!=RP::City ? RA::Back : RA::Map);
 		RealmButton(1424,14,138,47,TEXT("다시 시작"),RA::Restart);
