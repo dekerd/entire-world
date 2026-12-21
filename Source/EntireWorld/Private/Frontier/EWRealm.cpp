@@ -461,7 +461,16 @@ void FRealm::Tick(float Seconds)
 		Transition.Elapsed+=Seconds;
 		if (Before<FRealmTransition::Cover && Transition.Elapsed>=FRealmTransition::Cover)
 		{
-			if (Transition.Returning) ResumeManagement();
+			if (Transition.Offensive())
+			{
+				if (Transition.Returning)
+				{
+					Siege.Reset();
+					Phase=ERoundStage::Manage;
+				}
+				else DeploySiege(Transition.Attacker,Transition.City);
+			}
+			else if (Transition.Returning) ResumeManagement();
 			else DeployDefense();
 		}
 		// Never spend a reveal frame on combat or on the following countdown.
@@ -497,7 +506,7 @@ void FRealm::Tick(float Seconds)
 	{
 		if (Leaders[I].Assault<0 || Leaders[I].Remaining>0) continue;
 		BeginSiege(I);
-		if (Siege) return;
+		if (Transition.Active()) return;
 	}
 	if (Remaining<=0) StartBattle();
 }

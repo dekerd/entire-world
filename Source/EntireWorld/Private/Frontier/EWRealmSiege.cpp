@@ -32,6 +32,11 @@ void FRealm::BeginSiege(int Hero)
 	const int City=H.Assault;
 	H.Assault=-1;
 	if (!CanAssault(Hero,City) || !AtCity(City,H.At)) return;
+	Transition={City,false,false,Hero};
+}
+
+void FRealm::DeploySiege(int Hero,int City)
+{
 	const auto& C=Cities[City];
 	auto& L=Siege.Emplace();
 	L.Gate=City;
@@ -107,9 +112,7 @@ void FRealm::ResolveSiege()
 
 void FRealm::ResumeSiege()
 {
-	if (!Siege || Phase!=ERoundStage::Report) return;
-	Siege.Reset();
-	Phase=ERoundStage::Manage;
-	if (Remaining<=0) StartBattle();
+	if (!Siege || Phase!=ERoundStage::Report || Transition.Active()) return;
+	Transition={Siege->Gate,true,!Siege->Held,Siege->Leader};
 }
 }

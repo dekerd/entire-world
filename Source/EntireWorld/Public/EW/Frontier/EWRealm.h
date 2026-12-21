@@ -125,9 +125,11 @@ struct FRealmTransition
 	static constexpr float Cover=.30f;
 	int City=INDEX_NONE;
 	bool Returning=false, Lost=false;
+	int Attacker=INDEX_NONE;
+	bool Offensive() const { return Attacker!=INDEX_NONE; }
 	float Elapsed=0;
 	bool Active() const { return City!=INDEX_NONE; }
-	float RevealAt() const { return Returning ? .40f : 2.06f; }
+	float RevealAt() const { return Returning ? .40f : Offensive() ? 1.90f : 2.06f; }
 	float Duration() const { return RevealAt()+(Returning ? .44f : .54f); }
 };
 
@@ -220,6 +222,7 @@ private:
 	void CompleteMarch();
 	bool StartAssault(int Hero,int City);
 	void BeginSiege(int Hero);
+	void DeploySiege(int Hero,int City);
 	void ResolveSiege();
 	void DeployParty(FDefense& Encounter);
 	void ApplyCommander(FDefense& Encounter);

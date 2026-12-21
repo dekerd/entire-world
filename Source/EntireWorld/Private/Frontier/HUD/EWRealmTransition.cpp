@@ -23,8 +23,16 @@ float Ramp(float Time,float Begin,float End)
 	return FMath::SmoothStep(Begin,End,Time);
 }
 
-// One short drum and a filtered rush of air, with a quieter return stroke.
-void PlayStroke(UObject* Owner,bool Impact,bool Returning,float Volume)
+// A short ascending brass call over the attack beat.
+float Horn(float T,float Pitch)
+{
+	if (T<=0) return 0;
+	const float A=2*PI*Pitch*T-.26f*(1-FMath::Exp(-44*T))+.05f*FMath::Sin(32*T);
+	return Ramp(T,0,.055f)*FMath::Exp(-2.35f*T)*
+		(.25f*FMath::Sin(A)+.12f*FMath::Sin(2*A)+.066f*FMath::Sin(3*A)+.035f*FMath::Sin(4*A));
+}
+
+void PlayStroke(UObject* Owner,bool Impact,const FRealmTransition& Cue,float Volume)
 {
 	if (Volume<=0 || !Owner->GetWorld()->AllowAudioPlayback()) return;
 	constexpr int Rate=24000;
@@ -49,6 +57,7 @@ void PlayStroke(UObject* Owner,bool Impact,bool Returning,float Volume)
 			const float Phase=2*PI*(62*T+2.1f*(1-FMath::Exp(-32*T)));
 			Signal=(.52f*FMath::Sin(Phase)+.24f*FMath::Sin(1.51f*Phase))*FMath::Exp(-4.9f*T);
 			Signal+=.24f*Air*FMath::Exp(-19*T)+.09f*FMath::Sin(2*PI*186*T)*FMath::Exp(-2.6f*T);
+			if (Cue.Offensive()) Signal=.65f*Signal+Horn(T,196)+Horn(T-.245f,293.66f);
 		}
 		else
 		{
@@ -58,14 +67,15 @@ void PlayStroke(UObject* Owner,bool Impact,bool Returning,float Volume)
 		Frames[I]=int16(30000*Signal*Ramp(T,0,.004f)*(1-Ramp(T,Duration-.055f,Duration)));
 	}
 #if !UE_BUILD_SHIPPING
-	if (FParse::Param(FCommandLine::Get(),TEXT("EWTransitionShots")))
+	if (FParse::Param(FCommandLine::Get(),Cue.Offensive() ? TEXT("EWSiegeShots") : TEXT("EWTransitionShots")))
 	{
 		const auto PCM=MakeArrayView(reinterpret_cast<const uint8*>(Frames.GetData()),int32(Frames.Num()*sizeof(int16)));
-		FFileHelper::SaveArrayToFile(PCM,*(FPaths::ProjectSavedDir()/(Impact ? TEXT("RealmDrum.pcm") : TEXT("RealmSweep.pcm"))));
+		const TCHAR* Name=Impact ? (Cue.Offensive() ? TEXT("RealmHorn.pcm") : TEXT("RealmDrum.pcm")) : TEXT("RealmSweep.pcm");
+		FFileHelper::SaveArrayToFile(PCM,*(FPaths::ProjectSavedDir()/Name));
 	}
 #endif
 	Wave->QueueAudio(reinterpret_cast<const uint8*>(Frames.GetData()),Frames.Num()*sizeof(int16));
-	if (auto* Audio=UGameplayStatics::SpawnSound2D(Owner,Wave,Volume*(Returning ? .32f : .58f)))
+	if (auto* Audio=UGameplayStatics::SpawnSound2D(Owner,Wave,Volume*(Cue.Returning ? .32f : .58f)))
 		Audio->StopDelayed(Duration);
 }
 
@@ -96,7 +106,7 @@ struct FVeil
 		Tris.Reset();
 	}
 
-	void Wing(int Side,float Gap,float Zoom,const FTexture* Art,FLinearColor Tint)
+	void Wing(int Side,float Gap,float Zoom,const FTexture* Art,FLinearColor Tint,float Pan)
 	{
 		auto Distance=[&](FVector2D P){return Side*(P.X-800+(P.Y-450)*.32)-Gap;};
 		FVector2D Points[6];
@@ -111,7 +121,7 @@ struct FVeil
 		}
 		auto UV=[&](FVector2D P)
 		{
-			return FVector2D(.5+((P.X-800)-Side*Gap*.38)/(1600*Zoom),.5+(P.Y-450)/(900*Zoom));
+			return FVector2D(.5+((P.X-800)-Pan)/(1600*Zoom),.5+(P.Y-450)/(900*Zoom));
 		};
 		for (int I=2;I<N;++I)
 		{
@@ -164,7 +174,7 @@ void AEWFrontierHUD::DrawRealmTransition()
 	const int Stage=T<.24f ? 1 : T<Open-.04f ? 2 : 3;
 	if (Stage!=RealmCueStage)
 	{
-		if (Stage!=2 || !Back) PlayStroke(this,Stage==2,Back,RealmVolume*.1f);
+		if (Stage!=2 || !Back) PlayStroke(this,Stage==2,Cue,RealmVolume*.1f);
 		RealmCueStage=Stage;
 	}
 
@@ -177,12 +187,13 @@ void AEWFrontierHUD::DrawRealmTransition()
 	const auto Lacquer=Danger ? Ink(0x801921) : Ink(0x10655d);
 	auto* Picture=Cue.City ? TownViews[Cue.City-1].Get() : BranfordArt[City.Population-1].Get();
 	auto* Texture=Picture ? Picture->GetResource() : nullptr;
+	if (Cue.Offensive()) return DrawSiegeTransition(Texture);
 	const float Zoom=1.02f+.055f*T+.05f*Leave;
 	const float Opacity=Ramp(T,.28f,.54f)*(1-Ramp(T,Open-.19f,Open));
 	FVeil Veil{Canvas,Left,Top,Scale,{}};
 	const auto Tint=Danger ? FLinearColor(.49f,.23f,.19f) : FLinearColor(.21f,.40f,.42f);
 	for (int Side:{-1,1})
-		Veil.Wing(Side,Gap,Zoom,Texture ? static_cast<const FTexture*>(Texture) : GWhiteTexture,Texture ? Tint : Dark);
+		Veil.Wing(Side,Gap,Zoom,Texture ? static_cast<const FTexture*>(Texture) : GWhiteTexture,Texture ? Tint : Dark,Side*Gap*.38f);
 
 	if (Gap>.01f)
 	{
@@ -254,4 +265,94 @@ void AEWFrontierHUD::DrawRealmTransition()
 		Line(X,Y,X+2,Y-3-I%6,Accent.CopyWithNewOpacity(A),2);
 		Rect(X,Y,2,2,Metal.CopyWithNewOpacity(A));
 	}
+}
+
+// A single advancing edge carries the attacking standard across the field.
+// Swap the clipped half only while the entire viewport is covered.
+void AEWFrontierHUD::DrawSiegeTransition(const FTexture* Panorama)
+{
+	using namespace EW::Frontier::HUD;
+	const auto& M=Board->Realm.GetValue();
+	const auto& Cue=M.Transition;
+	const float T=Cue.Elapsed, Open=Cue.RevealAt();
+	const float Enter=Ramp(T,0,Cue.Cover), Leave=Ramp(T,Open,Cue.Duration());
+	const float Coverage=Enter-Leave;
+	const int Side=T<Open ? -1 : 1;
+	// Leave enough overscan for the complete gold and silk trim at the hold.
+	const float Gap=FMath::Lerp(950.f,-1040.f,Coverage);
+	const float Edge=800+Side*Gap;
+	const auto Metal=Ink(Cue.Lost ? 0xb9bec7 : 0xffdb8a);
+	const auto Silk=Ink(Cue.Lost ? 0x313744 : 0x103562);
+	const auto Thread=Ink(Cue.Lost ? 0x718698 : 0x54e5d7);
+	const auto Tint=Cue.Lost ? FLinearColor(.28f,.30f,.36f) : FLinearColor(.92f,.80f,.64f);
+	FVeil Veil{Canvas,Left,Top,Scale,{}};
+	Veil.Wing(Side,Gap,1.12f+.065f*T,Panorama ? Panorama : GWhiteTexture,Panorama ? Tint : Silk,Side*(1-Coverage)*88);
+	auto Stripe=[&](float Offset,float Width,FLinearColor Color)
+	{
+		const float Mid=Edge+Side*Offset;
+		const float A=FMath::Clamp(450+(Mid-1600)/.32f,0.f,900.f);
+		const float B=FMath::Clamp(450+Mid/.32f,0.f,900.f);
+		if (B>A) Line(Mid+(450-A)*.32f,A,Mid+(450-B)*.32f,B,Color,Width);
+	};
+	Stripe(36,72,Silk);
+	Stripe(11,14,Thread);
+	Stripe(0,6,Metal);
+	Stripe(26,2,Metal);
+	Stripe(70,5,Metal);
+	Stripe(83,2,Thread);
+	Fade(0,0,1600,260,Ink(0x06172d,.68f*Coverage),Mist);
+	Fade(0,490,1600,410,Mist,Ink(0x050e21,.94f*Coverage));
+	if (Cue.Returning) return;
+
+	const float Alpha=Ramp(T,.27f,.48f)*(1-Ramp(T,Open-.16f,Open));
+	if (Alpha<=0) return;
+	const float Shift=-280*(1-Ramp(T,.27f,.60f))+T*21+160*Ramp(T,Open-.19f,Open);
+	const float Y=483;
+	const auto Trim=Metal.CopyWithNewOpacity(Alpha);
+	// Narrow strips let the hems ripple independently of the hero and text.
+	auto Hem=[&](float U,float V)
+	{
+		const float Ripple=FMath::Sin(U*8-T*5)*9+FMath::Sin(U*15-T*8)*3;
+		return FVector2D(-320+U*(1150+Shift+105*(1-FMath::Abs(V))),Y+V*132+Ripple);
+	};
+	auto Band=[&](float A,float B,FLinearColor Color)
+	{
+		for (int I=0;I<32;++I)
+		{
+			const float U=I/32.f, V=(I+1)/32.f;
+			auto Dye=Color*(.88f+.12f*FMath::Cos(U*8-T*5));
+			Dye.A=Color.A*Alpha;
+			Veil.Triangle(Hem(U,A),Hem(V,A),Hem(V,B),Dye);
+			Veil.Triangle(Hem(U,A),Hem(V,B),Hem(U,B),Dye);
+		}
+	};
+	Band(-1,0,Silk);
+	Band(0,1,Ink(0x0a254a));
+	for (int D:{-1,1})
+	{
+		Band(D*.97f,D,Metal);
+		Band(D*.92f,D*.93f,Thread);
+	}
+	Veil.Flush();
+	for (int D:{-1,1})
+	{
+		const auto Tip=Hem(1,0), Tail=Hem(1,D);
+		for (int I:{0,1,2})
+		{
+			const float X=I==2 ? 21.f : -I*20.f;
+			Line(Tip.X+X,Tip.Y,Tail.X+X,Tail.Y,I==1 ? Thread.CopyWithNewOpacity(.62f*Alpha) : Trim,I==0 ? 6:2);
+		}
+		Line(0,Y+D*36,Shift+196,Y+D*36,Trim,2);
+	}
+	for (int I=0;I<43;++I)
+	{
+		const float X=FMath::Fmod(I*433+T*(230+I%10*33),1600.f);
+		const float H=Y+(I%2 ? 1 : -1)*(155+I*83%235)+11*FMath::Sin(I+T*3);
+		const auto Light=Metal.CopyWithNewOpacity(Alpha*(.54f+.38f*FMath::Sin(T*8+I)));
+		Line(X-6-I%14,H+1,X,H,Light,1.6f);
+		Gem(X,H,2+I%3,Light);
+	}
+	if (Alpha>.01f) Portrait(Cue.Attacker,275+Shift,Y,98*FMath::Sqrt(Alpha),Trim);
+	Label(408+Shift,Y-43,M.Leaders[Cue.Attacker].Name+TEXT("의 군단"),34,Thread.CopyWithNewOpacity(Alpha));
+	Label(404+Shift,Y+29,M.Cities[Cue.City].Name+TEXT(" 공성전"),64,Trim);
 }

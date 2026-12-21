@@ -941,8 +941,13 @@ bool FEWFrontierRealmTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Redirect cancels siege"),M.Travel(0,{0,900}) && M.Leaders[0].Assault<0);
 	TestTrue(TEXT("Hero can launch from preview"),M.Interact(Raid,Intent::Siege)==Effect::Moving);
 	M.Tick(30);
-	if (!TestTrue(TEXT("Fights on arrival"),M.Siege.IsSet() && M.Phase==ERoundStage::Fight)) return false;
 	const float TimeLeft=M.Remaining;
+	TestTrue(TEXT("Only arrival starts the offensive sweep"),!M.Siege && M.Transition.Attacker==0 && M.Transition.City==1 && !M.Transition.Returning);
+	M.Tick(.7f);
+	if (!TestTrue(TEXT("Siege deployed behind cover"),M.Siege.IsSet() && M.Phase==ERoundStage::Fight)) return false;
+	TestTrue(TEXT("No spell before reveal"),!M.Cast(0));
+	M.Tick(2);
+	TestTrue(TEXT("Siege opens on frame zero"),!M.Transition.Active() && !M.Siege->Battle.FightSeconds && M.Remaining==TimeLeft);
 	TestTrue(TEXT("Exactly this party and garrison"),M.Siege->Leader==0 && M.Siege->Sent()==27 &&
 		M.Siege->Survivors(false)==14 && M.Siege->Battle.SlotSize[3]==12 && M.Siege->Battle.SlotSize[7]==15 &&
 		M.Siege->Battle.SlotSize[0]==0 && M.Cities[0].Guard==19 && M.Cities[2].Guard==32 && M.Defense.Sent()==25);
@@ -952,15 +957,25 @@ bool FEWFrontierRealmTest::RunTest(const FString& Parameters)
 		M.Cities[1].Guard==0 && M.Leaders[0].Total()+M.Siege->Battle.AlliedLosses==27 && M.Remaining==TimeLeft &&
 		M.Leaders[0].Army[3].Count+M.Leaders[0].Army[7].Count==M.Leaders[0].Total());
 	M.ResumeSiege();
+	TestTrue(TEXT("Return keeps victorious pair"),M.Siege.IsSet() && M.Transition.Attacker==0 && M.Transition.Returning && !M.Transition.Lost);
+	M.Tick(1);
+	TestTrue(TEXT("Wave clock frozen during siege return"),!M.Transition.Active() && M.Remaining==TimeLeft);
 	TestTrue(TEXT("Resume same wave as visitor"),!M.Siege && M.Phase==ERoundStage::Manage && M.Round==4 && M.Visitor(1,0)==0 && M.Defense.Sent()==25);
 	M=FRealm(Cities,Camps,ERealmStart::Developed);
 	M.Territory.Reveal(Cities[1].At,1100);
 	M.Leaders[0].Army[4]={0,1,1};
 	M.Leaders[0].At=Cities[1].At+FVector2D(0,-580);
 	M.Interact(Raid,Intent::Siege);
+	M.Tick(3);
 	M.Tick(65);
 	TestTrue(TEXT("Defeat keeps survivors in enemy city"),M.Phase==ERoundStage::Report && !M.Cities[1].Friendly &&
 		M.Cities[1].Guard>0 && M.Cities[1].Guard==M.Works[1].Garrison[1] && !M.Leaders[0].Total());
+	M.Remaining=0;
+	M.ResumeSiege();
+	TestTrue(TEXT("Return marks failed assault"),M.Transition.Offensive() && M.Transition.Lost && M.Transition.Returning);
+	M.Tick(1);
+	M.Tick(.05f);
+	TestTrue(TEXT("Due defense follows siege reveal"),!M.Siege && M.Transition.Active() && !M.Transition.Offensive() && !M.Transition.Returning);
 	M=FRealm(Cities,Camps,ERealmStart::Developed);
 	const FRealmPair Visit{Obj::Actor(1),Obj::Town(2)};
 	TestTrue(TEXT("No actor means no dispatch"),M.Interact({Obj::Site(0),Obj::Town(2)},Intent::Command)==Effect::None);

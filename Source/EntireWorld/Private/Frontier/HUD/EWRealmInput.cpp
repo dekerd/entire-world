@@ -349,23 +349,27 @@ void AEWFrontierHUD::RealmChecks()
 	auto Release=[&](double X,double Y){ RealmRelease(FVector2D(Left,Top)+FVector2D(X,Y)*Scale); };
 	using Ref=FRealmObject;
 	const bool Record=FParse::Param(FCommandLine::Get(),TEXT("EWTransitionShots"));
-	if (Record && Frame>=41 && Frame<=54)
+	const bool RecordSiege=FParse::Param(FCommandLine::Get(),TEXT("EWSiegeShots"));
+	if ((Record && Frame>=41 && Frame<=54) || (RecordSiege && Frame>=169 && Frame<=182))
 	{
 		// Let the field run for a short, uninterrupted preview at 24 fps.
 		static int Shot=0, Held=0;
-		if ((Frame==41 && Held==16) || (Frame==53 && M.Transition.Elapsed<.05f)) UE_LOG(LogTemp,Display,TEXT("Realm transition cue frame %d"),Shot);
-		Capture(*FString::Printf(TEXT("RealmMotion%04d.png"),Shot++));
-		const int Hold=Frame==41 ? 16 : Frame==45 ? 75 : Frame==52 ? 24 : Frame==54 ? 17 : 0;
+		if (M.Transition.Active() && M.Transition.Elapsed<.05f) UE_LOG(LogTemp,Display,TEXT("Realm transition cue frame %d"),Shot);
+		const TCHAR* Prefix=RecordSiege ? TEXT("RealmCharge") : TEXT("RealmMotion");
+		Capture(*FString::Printf(TEXT("%s%04d.png"),Prefix,Shot++));
+		const int Hold=RecordSiege
+			? (Frame==169 ? 14 : Frame==171 ? 9 : Frame==176 ? 74 : Frame==180 ? 21 : Frame==182 ? 16 : 0)
+			: (Frame==41 ? 16 : Frame==45 ? 75 : Frame==52 ? 24 : Frame==54 ? 17 : 0);
 		if (Held++<Hold) return;
 		Held=0;
 	}
 	if (M.Transition.Active())
 	{
 		const auto& T=M.Transition;
-		if (!Record && T.Elapsed>=.8f && T.Elapsed<1.0f && !T.Returning) Capture(TEXT("RealmInvasion.png"));
-		if (!Record && T.Elapsed>T.RevealAt()+.16f && T.Elapsed<T.RevealAt()+.24f)
+		if (!Record && !T.Offensive() && T.Elapsed>=.8f && T.Elapsed<1.0f && !T.Returning) Capture(TEXT("RealmInvasion.png"));
+		if (!Record && !T.Offensive() && T.Elapsed>T.RevealAt()+.16f && T.Elapsed<T.RevealAt()+.24f)
 			Capture(T.Returning ? TEXT("RealmReturn.png") : TEXT("RealmReveal.png"));
-		ensure(!M.Defense.Battle.FightSeconds || (T.Returning && M.Phase==ERoundStage::Report));
+		ensure(!M.Engagement().Battle.FightSeconds || (T.Returning && M.Phase==ERoundStage::Report));
 		ensure(RealmUI.Targets.IsEmpty());
 		return;
 	}
@@ -510,15 +514,22 @@ void AEWFrontierHUD::RealmChecks()
 	case 167: Object(Ref::Town(1),EKeys::RightMouseButton); break;
 	case 170:
 		ensure(RealmUI.Page==RP::Assault && RealmUI.Hero==0 && RealmUI.City==1);
-		Capture(TEXT("RealmAssault.png"));
+		if (!RecordSiege) Capture(TEXT("RealmAssault.png"));
 		Hit(RA::Assault);
 		break;
 	case 172: ensure(M.Leaders[0].Assault==1); M.Tick(8); break;
-	case 175: ensure(M.Siege && M.Phase==ERoundStage::Fight && M.AtCity(1,M.Leaders[0].At)); Hit(RA::Cast); M.Tick(2.5f); break;
-	case 178: Capture(TEXT("RealmAssaultFight.png")); M.Tick(65); break;
+	case 175:
+		ensure(M.Siege && M.Phase==ERoundStage::Fight && M.AtCity(1,M.Leaders[0].At));
+		Hit(RA::Cast);
+		if (!RecordSiege) M.Tick(2.5f);
+		break;
+	case 178:
+		if (!RecordSiege) Capture(TEXT("RealmAssaultFight.png"));
+		M.Tick(65);
+		break;
 	case 181:
 		ensure(M.Siege && M.Phase==ERoundStage::Report && M.Cities[1].Friendly);
-		Capture(TEXT("RealmAssaultResult.png"));
+		if (!RecordSiege) Capture(TEXT("RealmAssaultResult.png"));
 		Hit(RA::Next);
 		break;
 	case 188: Hit(RA::Character); break;

@@ -8,6 +8,8 @@
 #include "EW/Frontier/EWRealm.h"
 #include "EWFrontierBoard.generated.h"
 
+class FTexture;
+
 namespace EW::Frontier::HUD
 {
 	struct FResourceBar;
@@ -164,6 +166,7 @@ public:
 	void RealmPlan();
 	void RealmBattle();
 	void DrawRealmTransition();
+	void DrawSiegeTransition(const FTexture* Panorama);
 	int RealmCueStage=0;
 	void RealmAssault();
 	void RealmDialog();
