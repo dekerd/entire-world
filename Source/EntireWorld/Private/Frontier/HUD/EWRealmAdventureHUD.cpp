@@ -21,7 +21,7 @@ void AEWFrontierHUD::RealmCharacter()
 	Label(357,675,TEXT("지도력   ")+Num(H.Total())+TEXT(" / ")+Num(H.Capacity()),20,Ally,1);
 	Rect(528,194,1,537,Rule);
 	Label(589,192,TEXT("직속 부대"),22,Gold);
-	RealmRoster(RealmUI.Hero,582,228,764,false);
+	RealmRoster(FRealmObject::Actor(RealmUI.Hero),582,228,764,118,true);
 	Label(589,396,TEXT("장비"),20,Muted);
 	Label(781,396,TEXT("성물"),20,Muted);
 	Label(965,396,TEXT("마법"),20,Muted);
@@ -138,37 +138,6 @@ void AEWFrontierHUD::RealmMarch()
 	Label(1344,765,B.Name,24,Paper,2);
 	Label(1030,758,TEXT("원정대   ")+Num(M.Expedition)+TEXT("명     ·     ")+Num(FMath::CeilToInt(M.March))+TEXT("초"),21,Gold,1);
 	Meter(740,818,603,7,1-M.March/12,Ally);
-}
-
-void AEWFrontierHUD::RealmPlanLeader()
-{
-	using namespace EW::Frontier::HUD;
-	const auto& M=Board->Realm.GetValue();
-	Label(192,659,TEXT("지휘관"),23,Paper);
-	int Current=-1;
-	for (int I=0;I<M.HeroCount;++I) if (M.Leaders[I].Front==0) Current=I;
-	if (RealmUI.PickingCommander)
-	{
-		for (int I=0;I<M.HeroCount;++I)
-		{
-			const float X=362+106*I;
-			Portrait(I,X,657,34,RealmUI.Hero==I ? Ally : Border);
-			RealmObjectHit(X-41,617,82,82,FRealmObject::Actor(I),I);
-			if (Current==I) Gem(X,699,7,Gold);
-		}
-	}
-	else
-	{
-		if (Current>=0) Portrait(Current,362,656,35,Ally);
-		else { Disc(362,656,35,Well); Label(362,656,TEXT("+"),33,Gold,1); }
-		RealmButton(316,611,96,95,{},RA::Commander);
-	}
-	const int Id=RealmUI.PickingCommander ? RealmUI.Hero : Current;
-	if (!M.HasHero(Id)) return;
-	const auto& H=M.Leaders[Id];
-	Label(612,659,H.Name,21,Paper);
-	if (M.ETA(Id,0)>M.Remaining) Label(742,659,TEXT("도착까지 ")+Num(M.ETA(Id,0))+TEXT("초"),17,Enemy);
-	if (RealmUI.PickingCommander) RealmButton(1030,630,339,58,H.Front==0 ? TEXT("지휘 해제") : TEXT("지휘 배정"),RA::Assign,0,0,0,!H.Delivering,true);
 }
 
 void AEWFrontierHUD::RealmMark(float X,float Y,float Radius,bool Target,FLinearColor Team)

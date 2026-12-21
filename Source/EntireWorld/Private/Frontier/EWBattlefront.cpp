@@ -103,6 +103,11 @@ void FBattlefront::Spawn(TConstArrayView<FCity> Cities)
 			Units.Add({I,C.Population,Slot,ERaidKind::Unknown,Stats,float(P.X),Count*Stats.Health,float(P.Y),Count});
 		}
 	}
+	SpawnEnemies();
+}
+
+void FBattlefront::SpawnEnemies()
+{
 	const int Regular=EnemyTotal-Breakers;
 	const int Groups=FMath::Min(Slots-(Breakers>0),FMath::DivideAndRoundUp(Regular,4));
 	const int EnemySlots=Groups+(Breakers>0);

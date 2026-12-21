@@ -21,6 +21,7 @@ bool FRealm::StartAssault(int Hero,int City)
 	if (!CanAssault(Hero,City)) return false;
 	auto& H=Leaders[Hero];
 	if (!Travel(Hero,Approach(City,H.At))) return false;
+	if (!AtCity(City,H.Goal())) return true;
 	H.Assault=City;
 	if (!H.Remaining) BeginSiege(Hero);
 	return true;
@@ -42,46 +43,53 @@ void FRealm::DeploySiege(int Hero,int City)
 	L.Gate=City;
 	L.Leader=Hero;
 	L.Name=C.Name+TEXT(" 공성전");
-	L.Threat=C.Guard;
+	L.Threat=Guard(City);
 	auto& B=L.Battle;
-	B.EnemyTotal=C.Guard;
+	B.EnemyTotal=L.Threat;
 	B.Stage=Phase=ERoundStage::Fight;
 	NoticeTime=0;
 
 	DeployParty(L);
-	int Enemies=0;
-	for (int Count:Works[City].Garrison) if (Count) ++Enemies;
+	const auto& Army=Works[City].Garrison;
+	const int Enemies=Army.Groups();
 	int Rank=0;
-	for (int Tier=1;Tier<=FCity::Tiers;++Tier)
+	for (int Slot=0;Slot<FRealmArmy::Size;++Slot)
 	{
-		const int Count=Works[City].Garrison[Tier-1];
-		if (!Count) continue;
-		const auto Stats=C.Profile(Tier,Tier>=3 ? C.School : -1,1);
-		const auto P=FBattlefront::Formation(Rank,Enemies,false,Stats.Range>150);
-		B.Units.Add({INDEX_NONE,Tier,Rank++,ERaidKind::Infantry,Stats,float(P.X),Count*Stats.Health,float(P.Y),Count});
-		B.Units.Last().EnemyFamily=City;
+		const auto& U=Army[Slot];
+		if (!U.Count) continue;
+		const auto& Origin=Cities[U.City];
+		const auto Stats=Origin.Profile(U.Tier,U.Tier>=3 ? Origin.School : -1,1);
+		const auto P=FBattlefront::Formation(Rank++,Enemies,false,Stats.Range>150);
+		B.Units.Add({INDEX_NONE,U.Tier,Slot,ERaidKind::Infantry,Stats,float(P.X),U.Count*Stats.Health,float(P.Y),U.Count});
+		B.Units.Last().EnemyFamily=U.City;
 	}
 	ApplyCommander(L);
 }
 
 void FRealm::DeployParty(FDefense& Encounter)
 {
-	const auto& H=Leaders[Encounter.Leader];
-	auto& B=Encounter.Battle;
-	// Formation positions are dense. Casualties always return to the original slot.
-	static_assert(FCommander::Slots==FBattlefront::Slots);
-	int Allies=0;
-	for (const auto& Stack:H.Army) if (Stack.Count) ++Allies;
-	int Rank=0;
-	for (int Slot=0;Slot<FCommander::Slots;++Slot)
+	const auto& Army=Leaders[Encounter.Leader].Army;
+	for (const auto& Stack:Army.Stacks)
 	{
-		const auto& Stack=H.Army[Slot];
+		if (!Stack.Count) continue;
+		Encounter.Battle.Levy[Stack.City]+=Stack.Count;
+		++Encounter.Battle.Ranks[Stack.City];
+	}
+	DeployFormation(Encounter,Army);
+}
+
+void FRealm::DeployFormation(FDefense& Encounter,const FRealmArmy& Formation) const
+{
+	auto& B=Encounter.Battle;
+	const int Allies=Formation.Groups();
+	int Rank=0;
+	for (int Slot=0;Slot<FRealmArmy::Size;++Slot)
+	{
+		const auto& Stack=Formation[Slot];
 		if (!Stack.Count) continue;
 		const auto& Origin=Cities[Stack.City];
 		const auto Stats=Origin.Profile(Stack.Tier,Stack.Tier>=3 ? Origin.School : -1,1);
 		const auto P=FBattlefront::Formation(Rank++,Allies,true,Stats.Range>150);
-		B.Levy[Stack.City]+=Stack.Count;
-		++B.Ranks[Stack.City];
 		B.SlotOrigin[Slot]=Stack.City;
 		B.SlotTier[Slot]=Stack.Tier;
 		B.SlotSize[Slot]=Stack.Count;
@@ -93,13 +101,13 @@ void FRealm::ResolveSiege()
 {
 	auto& L=Siege.GetValue();
 	auto& H=Leaders[L.Leader];
-	auto& C=Cities[L.Gate];
-	for (auto& Stack:H.Army) Stack={};
-	ChangeGuard(L.Gate,-C.Guard);
+	H.Army={};
+	auto& Army=Works[L.Gate].Garrison;
+	Army={};
 	for (const auto& U:L.Battle.Units)
 	{
 		if (U.Friendly()) H.Army[U.Slot]={U.Origin,U.Tier,U.Count()};
-		else ChangeGuard(L.Gate,U.Count(),U.Tier);
+		else Army.Put(U.Slot,{U.EnemyFamily,U.Tier,U.Count()});
 	}
 	if (L.Won)
 	{

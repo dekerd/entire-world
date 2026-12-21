@@ -49,7 +49,7 @@ bool FRealm::ResolveDen(int Hero,bool Fight)
 	Battle.Units.Add({INDEX_NONE,1,0,ERaidKind::Raiders,Wolf,float(P.X),Wolves*Wolf.Health,float(P.Y),Wolves});
 	ApplyCommander(Skirmish);
 	const auto Result=Battle.Step(60);
-	for (auto& Stack:H.Army) Stack={};
+	H.Army={};
 	for (const auto& Unit:Battle.Units)
 		if (Unit.Friendly()) H.Army[Unit.Slot]={Unit.Origin,Unit.Tier,Unit.Count()};
 	Wolves=Skirmish.Survivors(false);

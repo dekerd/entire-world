@@ -2,59 +2,6 @@
 
 namespace EW::Frontier
 {
-int FCommander::Total() const
-{
-	int Count=0;
-	for (const auto& Stack:Army) Count+=Stack.Count;
-	return Count;
-}
-
-void FRealm::MoveTroops(int City,int Count,FRealmTroops& Army)
-{
-	// Positive transfers leave the city. Returning soldiers keep their tier.
-	auto& W=Works[City];
-	for (int I=FCity::Tiers-1;I>=0 && Count;--I)
-	{
-		const int N=FMath::Clamp(Count,-Army.ByTier[I],W.Garrison[I]);
-		Army.ByTier[I]+=N;
-		W.Garrison[I]-=N;
-		Cities[City].Guard-=N;
-		Count-=N;
-	}
-	check(!Count);
-}
-
-int FCityWorks::ReadyTier() const
-{
-	for (int I=FCity::Tiers-1;I>=0;--I) if (Garrison[I]) return I+1;
-	return 0;
-}
-
-void FCityWorks::Add(int Tier,int Count)
-{
-	check(Tier>=1 && Tier<=FCity::Tiers && Garrison[Tier-1]+Count>=0);
-	Garrison[Tier-1]+=Count;
-}
-
-void FRealm::ChangeGuard(int City,int Delta,int Tier)
-{
-	auto& C=Cities[City];
-	auto& W=Works[City];
-	if (Delta>=0) W.Add(Tier ? Tier : C.Population,Delta);
-	else
-	{
-		int Left=-Delta;
-		for (int I=FCity::Tiers-1;I>=0 && Left;--I)
-		{
-			const int Take=FMath::Min(W.Garrison[I],Left);
-			W.Garrison[I]-=Take;
-			Left-=Take;
-		}
-		check(!Left);
-	}
-	C.Guard+=Delta;
-}
-
 double FRealm::Income() const
 {
 	double Rate=0;
@@ -62,19 +9,29 @@ double FRealm::Income() const
 	return Rate;
 }
 
-int FRealm::MaxOrder(int City) const
+int FRealm::RecruitSlot(int City,int Preferred) const
 {
-	if (Phase!=ERoundStage::Manage || Transition.Active() || Title || !Cities.IsValidIndex(City) ||
-		!Cities[City].Friendly || Works[City].Building>=0) return 0;
+	if (!Cities.IsValidIndex(City) || !Cities[City].Friendly) return INDEX_NONE;
+	const int Tier=Cities[City].Population;
+	const auto& Army=Works[City].Garrison;
+	if (Preferred==INDEX_NONE) return Army.FindSlot(City,Tier);
+	return Army.Accepts(Preferred,City,Tier) ? Preferred : INDEX_NONE;
+}
+
+int FRealm::MaxOrder(int City,int Preferred) const
+{
+	if (Phase!=ERoundStage::Manage || Transition.Active() || Title ||
+		RecruitSlot(City,Preferred)==INDEX_NONE || Works[City].Building>=0) return 0;
 	return FMath::Clamp(Works[City].Residents-FCityWorks::CivilianFloor,0,Wealth/FCityWorks::RecruitGold);
 }
 
-bool FRealm::Recruit(int City,int Count)
+bool FRealm::Recruit(int City,int Count,int Preferred)
 {
-	if (Count<=0 || Count>MaxOrder(City)) return false;
+	if (Count<=0 || Count>MaxOrder(City,Preferred)) return false;
 	auto& W=Works[City];
-	ChangeGuard(City,Count);
-	W.Flash=.3f;
+	const int Slot=RecruitSlot(City,Preferred);
+	W.Garrison.Put(Slot,{City,Cities[City].Population,Count});
+	FlashSlot(City,Slot);
 	W.Residents-=Count;
 	Wealth-=Count*FCityWorks::RecruitGold;
 	Started=true;
@@ -91,15 +48,15 @@ FProject FRealm::Project(int City,int Node,int School) const
 		{TEXT("제단"),TEXT("접신당"),TEXT("영혼의 숲")},
 		{TEXT("공방"),TEXT("기관 공장"),TEXT("천공 조선소")}};
 	static constexpr int Gold[]={20,20,30,35,40,45,60,60,90};
-	static constexpr int Seconds[]={10,10,15,15,20,20,25,30,45};
+	static constexpr int Turns[]={1,1,1,1,2,2,2,2,3};
 	check(Node>=0 && Node<9 && School>=0 && School<4);
 	return {Common[Node] ? Common[Node] : Paths[School][(Node-4)/2],
-		Gold[Node]*(Sites[0].Taken ? 4 : 5)/5,Seconds[Node]*(Sites[1].Taken ? 4 : 5)/5,Common[Node] ? -1 : School};
+		Gold[Node]*(Sites[0].Taken ? 4 : 5)/5,FMath::Max(1,Turns[Node]-int(Sites[1].Taken)),Common[Node] ? -1 : School};
 }
 
 FString FRealm::BuildBlock(int City,int Node,int School) const
 {
-	if (!Cities.IsValidIndex(City) || !Cities[City].Friendly || Phase!=ERoundStage::Manage ||
+	if (Title || Transition.Active() || !Cities.IsValidIndex(City) || !Cities[City].Friendly || Phase!=ERoundStage::Manage ||
 		Node<0 || Node>8 || School<0 || School>=4) return TEXT("건설 불가");
 	const auto& W=Works[City];
 	const auto& C=Cities[City];
@@ -127,39 +84,20 @@ bool FRealm::Construct(int City,int Node,int School)
 		--Tokens[P.School];
 	}
 	W.Building=Node;
-	W.BuildLeft=P.Seconds;
+	W.BuildLeft=P.Turns;
 	Started=true;
 	return true;
 }
 
-// Split at completions and births so tax and growth use the correct rates.
-void FRealm::AdvanceCity(int City,double Seconds)
+void FRealm::AdvanceCity(int City)
 {
 	auto& W=Works[City];
 	auto& C=Cities[City];
-	W.Flash=FMath::Max(0.f,W.Flash-float(Seconds));
-	while (Seconds>1.e-8)
-	{
-		const bool Building=W.Building>=0;
-		const double Rate=W.Rate()/60.;
-		double Step=FMath::Min(Seconds,(1.-W.Growth)/Rate);
-		if (Building) Step=FMath::Min(Step,W.BuildLeft);
-		Seconds-=Step;
-		Taxes+=Step*W.Residents/600.;
-		W.Growth+=Rate*Step;
-		if (W.Growth>=1.-1.e-8) { ++W.Residents; W.Growth=0; }
-		if (Building)
-		{
-			W.BuildLeft-=Step;
-			if (W.BuildLeft<=1.e-6)
-			{
-				W.Built|=1<<W.Building;
-				W.Building=-1;
-				W.BuildLeft=0;
-				if (C.Population<FCity::Tiers && W.Has(C.Population*2-1) && W.Has(C.Population*2)) ++C.Population;
-			}
-		}
-	}
+	W.Residents+=W.Rate();
+	if (W.Building<0 || --W.BuildLeft>0) return;
+	W.Built|=1<<W.Building;
+	W.Building=-1;
+	if (C.Population<FCity::Tiers && W.Has(C.Population*2-1) && W.Has(C.Population*2)) ++C.Population;
 }
 
 int FRealm::Visitor(int City,int Preferred) const
@@ -168,50 +106,6 @@ int FRealm::Visitor(int City,int Preferred) const
 	for (int I:{Preferred,1-Preferred})
 		if (HasHero(I) && !Leaders[I].Remaining && AtCity(City,Leaders[I].At)) return I;
 	return -1;
-}
-
-int FRealm::MaxPickup(int City,int Hero) const
-{
-	if (Phase!=ERoundStage::Manage || !Cities.IsValidIndex(City) || !Cities[City].Friendly || !HasHero(Hero)) return 0;
-	const auto& H=Leaders[Hero];
-	int Free=0, Possible=0;
-	bool Present[FCity::Tiers]{};
-	for (const auto& Stack:H.Army)
-	{
-		if (!Stack.Count) ++Free;
-		else if (Stack.City==City) Present[Stack.Tier-1]=true;
-	}
-	TArray<int,TInlineAllocator<FCity::Tiers>> NewStacks;
-	for (int I=0;I<FCity::Tiers;++I)
-	{
-		if (Present[I]) Possible+=Works[City].Garrison[I];
-		else if (Works[City].Garrison[I]) NewStacks.Add(Works[City].Garrison[I]);
-	}
-	NewStacks.Sort();
-	while (Free>0 && !NewStacks.IsEmpty()) { Possible+=NewStacks.Pop(); --Free; }
-	return FMath::Max(0,FMath::Min3(Possible,Reserve(City),H.Capacity()-H.Total()));
-}
-
-int FRealm::SlotLimit(int City,int Hero,int Tier,int Slot) const
-{
-	if (Phase!=ERoundStage::Manage || !HasHero(Hero) || Slot<0 || Slot>=FCommander::Slots ||
-		Tier<1 || Tier>FCity::Tiers || Visitor(City,Hero)!=Hero) return 0;
-	const auto& H=Leaders[Hero];
-	if (!H.Army[Slot].Fits(City,Tier)) return 0;
-	return FMath::Min3(Works[City].Garrison[Tier-1],Reserve(City),H.Capacity()-H.Total());
-}
-
-bool FRealm::Transfer(int City,int Hero,int Tier,int Slot,int Count)
-{
-	if (Phase!=ERoundStage::Manage || !HasHero(Hero) || Slot<0 || Slot>=FCommander::Slots ||
-		Tier<1 || Tier>FCity::Tiers || Visitor(City,Hero)!=Hero || !Count) return false;
-	auto& Stack=Leaders[Hero].Army[Slot];
-	if (!Stack.Fits(City,Tier) || Count < -Stack.Count || Count>SlotLimit(City,Hero,Tier,Slot)) return false;
-	Works[City].Add(Tier,-Count);
-	Cities[City].Guard-=Count;
-	Stack={City,Tier,Stack.Count+Count};
-	if (!Stack.Count) Stack={};
-	return true;
 }
 
 bool FRealm::Learn(int City,int Hero,int Spell)

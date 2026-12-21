@@ -411,7 +411,7 @@ void AEWFrontierController::ReleasePrimary()
 	{
 		float X,Y;
 		if (Board.IsValid() && Board->Realm && Board->Realm->Transition.Active()) { Hud->CancelMapPress(); return; }
-		if (Board.IsValid() && Board->Realm && Hud->RealmUI.Page==EW::Frontier::HUD::ERealmPage::Exchange)
+		if (Board.IsValid() && Board->Realm && Hud->RealmUI.EditingArmy())
 		{
 			if (GetMousePosition(X,Y)) Hud->RealmRelease({X,Y});
 			else Hud->RealmUI.Split={};

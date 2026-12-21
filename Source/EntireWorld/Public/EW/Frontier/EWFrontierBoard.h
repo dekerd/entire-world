@@ -146,7 +146,6 @@ public:
 	void RealmBadge(int Index,float X,float Y,float Size);
 	void RealmEnding();
 	void RealmMarch();
-	void RealmPlanLeader();
 	void RealmNewGame(bool ToTitle);
 	bool RealmSystemInput(FKey Key,TOptional<FVector2D> Pointer);
 	bool bRealmSettings=false, bRealmKeys=false, bRealmFinish=false;
@@ -156,7 +155,7 @@ public:
 	void RealmTownPage();
 	void RealmExchange();
 	void RealmObjectHit(float X,float Y,float W,float H,EW::Frontier::FRealmObject Object,int Id);
-	void RealmRoster(int Hero,float X,float Y,float Width,bool Editable);
+	void RealmRoster(EW::Frontier::FRealmObject Owner,float X,float Y,float Width,float Height,bool Editable,bool Hostile=false);
 	void RealmRelease(FVector2D Pixel);
 	void RealmSplitAmount(double X);
 	void RealmSplitDialog();

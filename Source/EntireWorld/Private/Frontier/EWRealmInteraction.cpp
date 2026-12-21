@@ -2,7 +2,7 @@
 
 namespace EW::Frontier
 {
-ERealmEffect FRealm::Interact(FRealmPair Pair,ERealmIntent Intent,int Amount,int Tier,int Slot)
+ERealmEffect FRealm::Interact(FRealmPair Pair,ERealmIntent Intent,int Amount,int Index,int Slot)
 {
 	using Kind=FRealmObject::EKind;
 	using Action=ERealmIntent;
@@ -17,15 +17,8 @@ ERealmEffect FRealm::Interact(FRealmPair Pair,ERealmIntent Intent,int Amount,int
 	auto Apply=[](bool Ok){return Ok ? Result::Done : Result::None;};
 	if (Intent==Action::Invoke && Actor && B.Kind==Kind::Front && Engagement().Leader==I) return Apply(Cast(J));
 	if (Phase!=ERoundStage::Manage) return Result::None;
-	if (B.Kind==Kind::Front)
-	{
-		if (Intent==Action::Reinforce && A.Kind==Kind::Town && Cities.IsValidIndex(I))
-			return Apply(Allocate(I,J,Defense.Battle.Levy[I]+Amount));
-		if (!Actor || Intent!=Action::Appoint || Leaders[I].Delivering) return Result::None;
-		for (int K=0;K<HeroCount;++K)
-			if (K!=I && Leaders[K].Front==J) Assign(K,J);
-		return Apply(Assign(I,J));
-	}
+	if (Intent==Action::MoveStack) return Apply(MoveStack(Pair,Index,Slot,Amount));
+	if (B.Kind==Kind::Front && Actor && Intent==Action::Appoint) return Apply(Assign(I,J));
 	if (B.Kind==Kind::Actor && Click && J>=0 && J<HeroCount) return Result::Focus;
 	if (B.Kind==Kind::Field && Command && Actor && Travel(I,B.At)) return Result::Moving;
 	if (B.Kind==Kind::Site && J>=0 && J<int(UE_ARRAY_COUNT(Sites)) && Territory.Known(Sites[J].At))
@@ -54,14 +47,14 @@ ERealmEffect FRealm::Interact(FRealmPair Pair,ERealmIntent Intent,int Amount,int
 	}
 	if (Command)
 	{
-		if (!Travel(I,Approach(J,Leaders[I].At))) return Result::None;
+		if (!Visit(I,J)) return Result::None;
+		if (!AtCity(J,Leaders[I].Goal())) return Result::Moving;
 		return Result::Visiting;
 	}
 	if (Intent==Action::Offer && J==0) return Apply(Offer(I));
 	if (Visitor(J,I)!=I) return Result::None;
 	if (Intent==Action::Exchange) return Result::Preview;
-	if (Intent==Action::MoveStack) return Apply(Transfer(J,I,Tier,Slot,Amount));
-	if (Intent==Action::Learn) return Apply(Learn(J,I,Tier-1));
+	if (Intent==Action::Learn) return Apply(Learn(J,I,Index-1));
 	return Result::None;
 }
 }

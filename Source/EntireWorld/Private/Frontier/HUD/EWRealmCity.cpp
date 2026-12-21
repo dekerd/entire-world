@@ -35,33 +35,14 @@ void AEWFrontierHUD::RealmCity()
 		const auto P=M.Project(Id,Work.Building,FMath::Max(0,C.School));
 		Plate(604,471,392,62,Base,Border,9);
 		Label(629,496,P.Name,20,Paper);
-		Label(920,496,Num(FMath::CeilToInt(Work.BuildLeft))+TEXT("초"),19,Gold,1);
-		Meter(628,519,344,4,1.-Work.BuildLeft/P.Seconds,Gold);
+		Label(920,496,Num(Work.BuildLeft)+TEXT("턴"),19,Gold,1);
+		Meter(628,519,344,4,1.-double(Work.BuildLeft)/P.Turns,Gold);
 		RealmButton(604,471,392,62,{},RA::Tech);
 	}
-	Sheet(288,550,1024,202,Gold);
-	Label(435,610,TEXT("주둔군"),21,Muted,1);
-	Label(435,671,Num(C.Guard)+TEXT("명"),49,Ally,1);
-	Rect(566,579,1,144,Rule);
-	for (int Tier=1;Tier<=FCity::Tiers;++Tier)
-	{
-		const int Count=Work.Garrison[Tier-1];
-		const float X=652+(Tier-1)*139;
-		if (!Count)
-		{
-			Box(X-62,568,124,166,Dark,Rule);
-			Label(X,651,TEXT("T")+Num(Tier),20,Muted,1);
-			continue;
-		}
-		const bool Hover=FBox2D({X-62,568},{X+62,734}).IsInside(Mouse);
-		const float Pulse=Tier==C.Population ? Work.Flash/.3f : 0;
-		const auto Edge=Hover ? Paper : FMath::Lerp(Border,Gold,Pulse);
-		Box(X-62,568,124,166,FMath::Lerp(Dark,Teal,Pulse),Edge);
-		UnitCard(UnitArt(Id,Tier),X,621,94,Edge);
-		Label(X,683,C.Unit(Tier).Name,16,Paper,1);
-		Label(X,714,Num(Count)+TEXT("명"),22+4*Pulse,FMath::Lerp(Ally,Paper,Pulse),1);
-		RealmButton(X-62,568,124,166,{},RA::InspectUnit,Id,Tier);
-	}
+	Sheet(198,551,1204,201,Gold);
+	Label(242,580,TEXT("성 병력"),21,Gold);
+	Label(357,580,Num(M.Guard(Id))+TEXT("명"),24,Paper);
+	RealmRoster(FRealmObject::Town(Id),220,606,1160,133,true);
 	RealmMenu();
 }
 
@@ -71,25 +52,25 @@ void AEWFrontierHUD::RealmMenu()
 	auto& M=Board->Realm.GetValue();
 	const int Guest=M.Visitor(RealmUI.City,RealmUI.ActiveHero);
 	const bool Offering=Guest>=0 && RealmUI.City==0 && M.CanOffer(Guest);
-	const int N=Guest<0 ? 4 : Offering ? 7 : 6;
+	const int N=Guest<0 ? 3 : Offering ? 6 : 5;
 	const float Start=800-(N-1)*54-(Guest>=0 ? 46 : 0);
-	const RA Actions[]={RA::Status,RA::Recruit,RA::Unit,RA::Tech,RA::Exchange,RA::Magic,RA::Offer};
-	const TCHAR* const Titles[]={TEXT("도시 상태"),TEXT("병력 모집"),TEXT("유닛 상세"),TEXT("테크트리"),TEXT("병력 교환"),TEXT("마법 학습"),TEXT("성물 봉헌")};
+	const RA Actions[]={RA::Status,RA::Recruit,RA::Tech,RA::Exchange,RA::Magic,RA::Offer};
+	const TCHAR* const Titles[]={TEXT("도시 상태"),TEXT("병력 모집"),TEXT("테크트리"),TEXT("병력 교환"),TEXT("마법 학습"),TEXT("성물 봉헌")};
 	if (Guest>=0)
 	{
-		Portrait(Guest,Start+424,817,31,Ally);
+		Portrait(Guest,Start+316,817,31,Ally);
 		const int Other=1-Guest;
 		if (M.HasHero(Other) && M.Visitor(RealmUI.City,Other)==Other)
 		{
-			Portrait(Other,Start+444,842,16,Border);
-			RealmButton(Start+384,779,84,80,{},RA::PickVisitor,Other);
+			Portrait(Other,Start+336,842,16,Border);
+			RealmButton(Start+276,779,84,80,{},RA::PickVisitor,Other);
 		}
 	}
 	for (int I=0;I<N;++I)
 	{
-		const float X=Start+108*I+(I>=4 ? 92 : 0), Y=817;
+		const float X=Start+108*I+(I>=3 ? 92 : 0), Y=817;
 		const bool Hover=FVector2D::Distance(Mouse,{X,Y})<=45;
-		const auto Edge=Hover ? Paper : I>=4 ? Ally : Gold;
+		const auto Edge=Hover ? Paper : I>=3 ? Ally : Gold;
 		Disc(X,Y,47,Dark);
 		Disc(X,Y,44,Edge);
 		Disc(X,Y,41,Hover ? Teal : Base);
@@ -118,7 +99,7 @@ void AEWFrontierHUD::RealmMenu()
 			Rect(X+13,Y+14,14,4,Dark);
 			Rect(X+18,Y+9,4,14,Dark);
 		}
-		else Icon(Actions[I]==RA::Status ? 10 : Actions[I]==RA::Unit ? 14 : Actions[I]==RA::Magic ? 4 : 0,X,Y,53);
+		else Icon(Actions[I]==RA::Status ? 10 : Actions[I]==RA::Magic ? 4 : 0,X,Y,53);
 		if (Hover)
 		{
 			Plate(X-74,Y-89,148,36,Base,Edge,6);
@@ -135,7 +116,8 @@ void AEWFrontierHUD::RealmRecruit()
 	const int Id=RealmUI.City;
 	const auto& C=M.Cities[Id];
 	const auto& W=M.Works[Id];
-	const int Limit=M.MaxOrder(Id);
+	const int Slot=M.RecruitSlot(Id,RealmUI.RecruitAt);
+	const int Limit=M.MaxOrder(Id,RealmUI.RecruitAt);
 	if (!PlayerOwner->IsInputKeyDown(EKeys::LeftMouseButton)) RealmUI.Sliding=false;
 	constexpr int BarX=FRealmPanel::RecruitBarLeft, BarWidth=FRealmPanel::RecruitBarWidth;
 	if (RealmUI.Sliding) RealmUI.Quantity=FRealmPanel::SliderCount(Mouse.X,Limit);
@@ -146,9 +128,12 @@ void AEWFrontierHUD::RealmRecruit()
 	RealmButton(1246,177,54,47,TEXT("×"),RA::Back);
 	Rect(308,248,984,1,Rule);
 	Label(476,287,TEXT("현재 모집 가능한 유닛"),20,Muted,1);
-	UnitCard(UnitArt(Id,C.Population),476,459,282,Gold);
-	Label(476,647,C.RecruitName(),36,Paper,1);
-	Label(476,697,TEXT("T")+Num(C.Population),20,Gold,1);
+	UnitCard(UnitArt(Id,C.Population),476,427,221,Gold);
+	Label(476,579,C.RecruitName(),32,Paper,1);
+	Label(476,621,Num(C.Population)+TEXT("단계"),18,Gold,1);
+	const auto Stats=C.Recruits();
+	Label(476,688,FString::Printf(TEXT("공격 %d     체력 %d     사거리 %d"),Stats.Attack,Stats.Health,Stats.Range),18,Paper,1);
+	if (Slot>=0) Label(1176,201,Num(Slot+1)+TEXT("번 칸"),19,Ally,2);
 	Rect(651,282,1,437,Rule);
 
 	Label(710,308,TEXT("총 모집 가능"),23,Muted);
@@ -172,7 +157,7 @@ void AEWFrontierHUD::RealmRecruit()
 	}
 	else
 	{
-		const FString Why=W.Building>=0 ? TEXT("건설 중   ·   ")+Num(FMath::CeilToInt(W.BuildLeft))+TEXT("초") :
+		const FString Why=Slot<0 ? TEXT("빈칸 없음") : W.Building>=0 ? TEXT("건설 중   ·   ")+Num(W.BuildLeft)+TEXT("턴") :
 			W.Residents<=FCityWorks::CivilianFloor ? TEXT("주민 ")+Num(FCityWorks::CivilianFloor)+TEXT("명 유지") : TEXT("골드 부족");
 		Label(990,589,Why,21,Enemy,1);
 	}
@@ -209,7 +194,7 @@ void AEWFrontierHUD::RealmTech()
 			const bool Highlight=Node==Selected;
 			Plate(X-104,Y-38,208,76,Highlight ? Ink(0x533c26) : Built ? Teal : Well,Highlight ? Gold : Built ? Ally : Border,9);
 			Label(X,Y-9,P.Name,21,Paper,1);
-			Label(X,Y+19,Built ? TEXT("완공") : Node==W.Building ? TEXT("건설 중") : Num(P.Gold)+TEXT(" G    ")+Num(P.Seconds)+TEXT("초"),15,Built ? Ally : Gold,1);
+			Label(X,Y+19,Built ? TEXT("완공") : Node==W.Building ? TEXT("건설 중") : Num(P.Gold)+TEXT(" G    ")+Num(P.Turns)+TEXT("턴"),15,Built ? Ally : Gold,1);
 			RealmButton(X-104,Y-38,208,76,{},RA::Node,Node);
 		}
 		Label(X,575,C.Unit(T+1).Name,19,C.Population==T+1 ? Ally : Muted,1);
@@ -218,11 +203,11 @@ void AEWFrontierHUD::RealmTech()
 	const FString Block=M.BuildBlock(Id,Selected,Path);
 	Rect(105,618,1390,1,Border);
 	Label(133,669,P.Name,26,Paper);
-	Label(396,670,Num(P.Gold)+TEXT(" G    ·    ")+Num(P.Seconds)+TEXT("초"),20,Gold);
+	Label(396,670,Num(P.Gold)+TEXT(" G    ·    ")+Num(P.Turns)+TEXT("턴"),20,Gold);
 	if (P.School>=0) { Icon(4+Path,658,670,36); Label(684,670,TEXT("1"),19,Paper); }
-	const TCHAR* const Effects[]={TEXT("도시 설립"),TEXT("인구 증가"),TEXT("경비병 훈련"),TEXT("시장 개설"),TEXT("사상 채택"),TEXT("상단 설립"),TEXT("4단계 유닛 해금"),TEXT("인구 증가량   +6 → +12명 / 분"),TEXT("전설 유닛 해금")};
+	const TCHAR* const Effects[]={TEXT("도시 설립"),TEXT("인구 증가"),TEXT("경비병 훈련"),TEXT("시장 개설"),TEXT("사상 채택"),TEXT("상단 설립"),TEXT("4단계 유닛 해금"),TEXT("인구 증가량   +6 → +12명 / 턴"),TEXT("전설 유닛 해금")};
 	Label(133,737,Effects[Selected],19,Ally);
-	if (W.Building>=0) Label(609,736,TEXT("완공까지   ")+Num(FMath::CeilToInt(W.BuildLeft))+TEXT("초"),18,Gold);
+	if (W.Building>=0) Label(609,736,TEXT("완공까지   ")+Num(W.BuildLeft)+TEXT("턴"),18,Gold);
 	else if (Block.IsEmpty()) Label(609,736,TEXT("건설 중 모집 불가"),18,Muted);
 	const int Guest=M.Visitor(Id,RealmUI.ActiveHero);
 	if (Selected==8 && Id==0 && Guest>=0 && M.CanOffer(Guest))
@@ -241,22 +226,18 @@ void AEWFrontierHUD::RealmTownPage()
 	Sheet(335,222,930,440,Gold);
 	RealmButton(1171,246,54,47,TEXT("×"),RA::Back);
 	const auto Page=RealmUI.Page;
-	const auto Title=Page==RP::Unit ? TEXT("유닛 상세") : Page==RP::Status ? TEXT("도시 상태") : TEXT("마법 학습");
+	const auto Title=Page==RP::Status ? TEXT("도시 상태") : TEXT("마법 학습");
 	Label(385,275,C.Name+TEXT("   /   ")+Title,27,Gold);
 	Rect(376,325,848,1,Rule);
-	if (Page==RP::Unit || Page==RP::Status)
+	if (Page==RP::Status)
 	{
-		const bool Status=Page==RP::Status;
-		if (Status) CastleView(Id,397,388,270,184);
-		else { UnitCard(UnitArt(Id,C.Population),527,460,167,Border); Label(527,587,C.RecruitName(),24,Paper,1); }
-		const auto Stats=C.Recruits();
-		const TCHAR* const Names[]={TEXT("인구"),TEXT("골드 생산량"),TEXT("인구 증가량"),TEXT("공격력"),TEXT("체력"),TEXT("사거리")};
-		const FString Values[]={Num(W.Residents)+TEXT("명"),FString::Printf(TEXT("+%.1f G / 분"),W.Residents*.1),Num(W.Rate())+TEXT("명 / 분"),Num(Stats.Attack),Num(Stats.Health),Num(Stats.Range)};
+		CastleView(Id,397,388,270,184);
+		const TCHAR* const Names[]={TEXT("인구"),TEXT("골드 생산량"),TEXT("인구 증가량")};
+		const FString Values[]={Num(W.Residents)+TEXT("명"),FString::Printf(TEXT("+%.1f G / 턴"),W.Residents*.1),Num(W.Rate())+TEXT("명 / 턴")};
 		for (int J=0;J<3;++J)
 		{
-			const int I=J+(Status ? 0 : 3);
-			Label(748,397+84*J,Names[I],20,Muted);
-			Label(1079,397+84*J,Values[I],23,Paper,1);
+			Label(748,397+84*J,Names[J],20,Muted);
+			Label(1079,397+84*J,Values[J],23,Paper,1);
 		}
 		return;
 	}
