@@ -28,6 +28,7 @@ FRealm::FRealm(TConstArrayView<FCity> Towns,TConstArrayView<FSite> Camps)
 	Add(TEXT("돌마루"),3,32,6,true);
 	Leaders[0]={TEXT("레온"),FGlobe::Canonical(Cities[0].At+FVector2D(FMatch::HeroOffset,0)),{},{},8};
 	Leaders[1]={TEXT("세린"),FGlobe::Canonical(Cities[2].At+FVector2D(-FMatch::HeroOffset,0)),{},{},6};
+	Leaders[1].Power=FCommander::EPower::Haste;
 	Sites[0]={TEXT("제재소"),TEXT("건설 비용 20% 감소"),Camps[1].At};
 	Sites[1]={TEXT("채석장"),TEXT("건설 시간 20% 감소"),Camps[2].At};
 	Sites[2]={TEXT("별빛 성소"),TEXT("태양의 성배  ·  유물 +1"),Camps[0].At};
@@ -360,12 +361,14 @@ bool FRealm::Cast(int Front)
 	auto& L=Defense;
 	if (L.Battle.Stage!=ERoundStage::Fight || L.Leader<0 || L.SpellUsed) return false;
 	L.SpellUsed=true;
+	const auto& Caster=Leaders[L.Leader];
+	const bool Slow=Caster.Power==FCommander::EPower::Delay;
 	for (auto& U : L.Battle.Units)
 	{
-		if (L.Leader==0 && !U.Friendly()) U.Cooldown+=3;
-		if (L.Leader==1 && U.Friendly()) U.Stats.Interval*=.65f;
+		if (Slow && !U.Friendly()) U.Cooldown+=3;
+		if (!Slow && U.Friendly()) U.Stats.Interval*=.65f;
 	}
-	Notify(L.Leader==0 ? TEXT("레온  ·  적 공격 3초 지연") : TEXT("세린  ·  아군 공격 간격 35% 감소"));
+	Notify(Caster.Name+(Slow ? TEXT("  ·  적 공격 3초 지연") : TEXT("  ·  아군 공격 간격 35% 감소")));
 	return true;
 }
 

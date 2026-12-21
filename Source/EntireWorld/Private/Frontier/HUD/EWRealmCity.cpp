@@ -99,7 +99,7 @@ void AEWFrontierHUD::RealmMenu()
 			Plate(X-74,Y-89,148,36,Base,Edge,6);
 			Label(X,Y-71,Titles[I],17,Paper,1);
 		}
-		RealmButton(X-45,Y-45,90,90,{},Actions[I],Guest);
+		RealmButton(X-45,Y-45,90,90,{},Actions[I]);
 	}
 }
 
@@ -196,64 +196,6 @@ void AEWFrontierHUD::RealmTech()
 	if (W.Building>=0) Label(609,736,TEXT("완공까지   ")+Num(FMath::CeilToInt(W.BuildLeft))+TEXT("초"),18,Gold);
 	else if (!W.Queue.IsEmpty() && Block.IsEmpty()) Label(609,736,Num(W.Pending())+TEXT("명 훈련   ")+Num(P.Seconds)+TEXT("초 정지"),19,Enemy);
 	RealmButton(1107,667,339,72,Block.IsEmpty() ? TEXT("건설 시작") : Block,RA::Build,Selected,Path,0,Block.IsEmpty(),true);
-}
-
-void AEWFrontierHUD::RealmExchange()
-{
-	using namespace EW::Frontier::HUD;
-	const auto& M=Board->Realm.GetValue();
-	const int Id=RealmUI.City, V=RealmUI.Visitor;
-	const auto& C=M.Cities[Id];
-	const auto& H=M.Leaders[V];
-	const int Give=M.MaxPickup(Id,V), Back=H.Retinue[Id].Count();
-	const bool Here=M.Visitor(Id,V)==V;
-	const bool EnRoute=H.Remaining>0 && H.To.Equals(M.Gate(Id),1.);
-	Sheet(262,211,1076,481,Gold);
-	Label(309,261,TEXT("병력 교환"),26,Gold);
-	RealmButton(1245,236,50,47,TEXT("×"),RA::Back);
-	Rect(307,306,986,1,Rule);
-	for (int X:{611,989}) Rect(X,334,1,211,Rule);
-	CastleView(Id,365,335,186,106);
-	Label(458,471,C.Name,25,Paper,1);
-	Label(458,518,TEXT("주둔군 ")+Num(C.Guard)+TEXT("명   ·   원군 예약 ")+Num(M.Defense.Battle.Levy[Id])+TEXT("명"),17,Muted,1);
-	Portrait(V,1142,388,54,Ally);
-	Label(1142,471,H.Name,25,Paper,1);
-	Label(1142,518,TEXT("지도력   ")+Num(H.Total())+TEXT(" / ")+Num(H.Capacity()),19,Ally,1);
-	Label(800,360,TEXT("받을 수 있는 병력"),20,Muted,1);
-	Label(800,424,Num(Give)+TEXT("명"),54,Give ? Ally : Paper,1);
-	if (Give)
-	{
-		const int Tier=M.Works[Id].ReadyTier();
-		if (M.Works[Id].Garrison[Tier-1]>=Give)
-		{
-			UnitCard(UnitArt(Id,Tier),730,511,65,Border);
-			Label(831,511,C.Unit(Tier).Name,19,Paper,1);
-		}
-		else
-		{
-			int LeftToShow=Give;
-			float X=650;
-			for (int I=FCity::Tiers-1;I>=0 && LeftToShow;--I)
-			{
-				const int N=FMath::Min(LeftToShow,M.Works[Id].Garrison[I]);
-				if (!N) continue;
-				UnitCard(UnitArt(Id,I+1),X+30,497,48,Border);
-				Label(X+30,537,Num(N)+TEXT("명"),15,Paper,1);
-				LeftToShow-=N;
-				X+=60;
-			}
-		}
-	}
-	else Label(800,511,H.Total()>=H.Capacity() ? TEXT("지도력 한도 도달") : TEXT("배정 가능한 주둔군 없음"),18,Gold,1);
-	Rect(307,569,986,1,Rule);
-	if (!Here)
-	{
-		const FString Move=EnRoute ? TEXT("이동 중   ")+Num(FMath::CeilToInt(H.Remaining))+TEXT("초") : TEXT("도시로 이동");
-		RealmButton(630,595,340,64,Move,RA::Visit,0,0,0,!EnRoute,true);
-		return;
-	}
-	RealmButton(Back ? 810 : 630,595,340,64,Num(Give)+TEXT("명 받기"),RA::Transfer,Give,0,0,Give>0,true);
-	if (Back) RealmButton(450,595,340,64,Num(Back)+TEXT("명 돌려보내기"),RA::Transfer,-Back);
 }
 
 void AEWFrontierHUD::RealmTownPage()

@@ -407,6 +407,12 @@ void AEWFrontierController::ReleasePrimary()
 	if (auto* Hud=Cast<AEWFrontierHUD>(GetHUD()))
 	{
 		float X,Y;
+		if (Board.IsValid() && Board->Realm && Hud->RealmUI.Page==EW::Frontier::HUD::ERealmPage::Exchange)
+		{
+			if (GetMousePosition(X,Y)) Hud->RealmRelease({X,Y});
+			else Hud->RealmUI.Split={};
+			return;
+		}
 		if (GetMousePosition(X,Y)) Hud->TrackMapPress({X,Y},true);
 		else Hud->CancelMapPress();
 	}

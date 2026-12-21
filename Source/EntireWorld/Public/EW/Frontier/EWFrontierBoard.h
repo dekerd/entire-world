@@ -138,6 +138,11 @@ public:
 	void RealmCity();
 	void RealmTownPage();
 	void RealmExchange();
+	void RealmObjectHit(float X,float Y,float W,float H,EW::Frontier::FRealmObject Object,int Id);
+	void RealmRoster(int Hero,float X,float Y,float Width,bool Editable);
+	void RealmRelease(FVector2D Pixel);
+	void RealmSplitAmount(double X);
+	void RealmSplitDialog();
 	void RealmTech();
 	void RealmRecruit();
 	void RealmMenu();

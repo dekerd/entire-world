@@ -2,17 +2,11 @@
 
 namespace EW::Frontier
 {
-int FRealmTroops::Count() const
+int FCommander::Total() const
 {
-	int Total=0;
-	for (int N:ByTier) Total+=N;
-	return Total;
-}
-
-int FRealmTroops::Highest() const
-{
-	for (int I=FCity::Tiers-1;I>=0;--I) if (ByTier[I]) return I+1;
-	return 0;
+	int Count=0;
+	for (const auto& Stack:Army) Count+=Stack.Count;
+	return Count;
 }
 
 void FRealm::MoveTroops(int City,int Count,FRealmTroops& Army)
@@ -208,15 +202,43 @@ int FRealm::MaxPickup(int City,int Hero) const
 {
 	if (Phase!=ERoundStage::Manage || !Cities.IsValidIndex(City) || !Cities[City].Friendly || Hero<0 || Hero>=2) return 0;
 	const auto& H=Leaders[Hero];
-	return FMath::Max(0,FMath::Min(Reserve(City),H.Capacity()-H.Total()));
+	int Free=0, Possible=0;
+	bool Present[FCity::Tiers]{};
+	for (const auto& Stack:H.Army)
+	{
+		if (!Stack.Count) ++Free;
+		else if (Stack.City==City) Present[Stack.Tier-1]=true;
+	}
+	TArray<int,TInlineAllocator<FCity::Tiers>> NewStacks;
+	for (int I=0;I<FCity::Tiers;++I)
+	{
+		if (Present[I]) Possible+=Works[City].Garrison[I];
+		else if (Works[City].Garrison[I]) NewStacks.Add(Works[City].Garrison[I]);
+	}
+	NewStacks.Sort();
+	while (Free>0 && !NewStacks.IsEmpty()) { Possible+=NewStacks.Pop(); --Free; }
+	return FMath::Max(0,FMath::Min3(Possible,Reserve(City),H.Capacity()-H.Total()));
 }
 
-bool FRealm::Transfer(int City,int Hero,int Count)
+int FRealm::SlotLimit(int City,int Hero,int Tier,int Slot) const
 {
-	if (Phase!=ERoundStage::Manage || Hero<0 || Hero>1 || Visitor(City,Hero)!=Hero || !Count) return false;
-	auto& H=Leaders[Hero];
-	if (Count>MaxPickup(City,Hero) || Count < -H.Retinue[City].Count()) return false;
-	MoveTroops(City,Count,H.Retinue[City]);
+	if (Phase!=ERoundStage::Manage || Hero<0 || Hero>=2 || Slot<0 || Slot>=FCommander::Slots ||
+		Tier<1 || Tier>FCity::Tiers || Visitor(City,Hero)!=Hero) return 0;
+	const auto& H=Leaders[Hero];
+	if (!H.Army[Slot].Fits(City,Tier)) return 0;
+	return FMath::Min3(Works[City].Garrison[Tier-1],Reserve(City),H.Capacity()-H.Total());
+}
+
+bool FRealm::Transfer(int City,int Hero,int Tier,int Slot,int Count)
+{
+	if (Phase!=ERoundStage::Manage || Hero<0 || Hero>=2 || Slot<0 || Slot>=FCommander::Slots ||
+		Tier<1 || Tier>FCity::Tiers || Visitor(City,Hero)!=Hero || !Count) return false;
+	auto& Stack=Leaders[Hero].Army[Slot];
+	if (!Stack.Fits(City,Tier) || Count < -Stack.Count || Count>SlotLimit(City,Hero,Tier,Slot)) return false;
+	Works[City].Add(Tier,-Count);
+	Cities[City].Guard-=Count;
+	Stack={City,Tier,Stack.Count+Count};
+	if (!Stack.Count) Stack={};
 	return true;
 }
 

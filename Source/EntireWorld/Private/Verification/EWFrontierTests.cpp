@@ -858,16 +858,37 @@ bool FEWFrontierRealmTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Shared gold cap rechecked"),M.MaxOrder(0)==1 && M.Recruit(2,1) && !M.Recruit(0,1) && M.Wealth==5);
 	M=FRealm(Cities,Camps);
 	TestTrue(TEXT("Pickup preview excludes levy and rejects enemy"),M.MaxPickup(0,0)==27 && M.MaxPickup(1,0)==0 && M.MaxPickup(2,1)==26);
-	TestTrue(TEXT("No remote pickup"),!M.Transfer(0,0,27) && M.Cities[0].Guard==46 && !M.Leaders[0].Total());
+	TestTrue(TEXT("No remote pickup"),!M.Transfer(0,0,4,0,27) && M.Cities[0].Guard==46 && !M.Leaders[0].Total());
 	M.Leaders[1].At=M.Gate(0);
-	TestTrue(TEXT("A different visitor cannot collect"),M.Visitor(0,0)==1 && !M.Transfer(0,0,27));
-	TestTrue(TEXT("Hero travels without transferring"),M.Travel(0,M.Gate(0)) && !M.Transfer(0,0,1));
+	TestTrue(TEXT("A different visitor cannot collect"),M.Visitor(0,0)==1 && !M.Transfer(0,0,4,0,27));
+	TestTrue(TEXT("Hero travels without transferring"),M.Travel(0,M.Gate(0)) && !M.Transfer(0,0,4,0,1));
 	M.Tick(10);
 	TestTrue(TEXT("Selection stays with requested hero"),M.Visitor(0,0)==0 && M.Visitor(0,1)==1);
-	TestTrue(TEXT("Changing reservations revalidates the preview"),M.Allocate(0,0,25) && M.MaxPickup(0,0)==21 && !M.Transfer(0,0,27));
-	TestTrue(TEXT("Receive exactly the available units"),M.Transfer(0,0,21) && !M.MaxPickup(0,0) && M.Cities[0].Guard==25 && M.Leaders[0].Total()==21 && !M.Leaders[1].Total());
-	TestTrue(TEXT("Remaining leadership is shared across towns"),M.MaxPickup(2,0)==9 && M.Allocate(0,0,0) && !M.Transfer(0,0,10) && M.Transfer(0,0,9) && !M.MaxPickup(0,0));
-	TestTrue(TEXT("Returning restores both capacities"),M.Transfer(0,0,-30) && M.Cities[0].Guard==46 && M.MaxPickup(0,0)==30);
+	TestTrue(TEXT("Changing reservations revalidates the preview"),M.Allocate(0,0,25) && M.MaxPickup(0,0)==21 && !M.Transfer(0,0,4,0,27));
+	TestTrue(TEXT("Receive exactly the available units"),M.Transfer(0,0,4,0,21) && !M.MaxPickup(0,0) && M.Cities[0].Guard==25 && M.Leaders[0].Total()==21 && !M.Leaders[1].Total());
+	TestTrue(TEXT("Remaining leadership is shared across towns"),M.MaxPickup(2,0)==9 && M.Allocate(0,0,0) && !M.Transfer(0,0,4,0,10) && M.Transfer(0,0,4,0,9) && !M.MaxPickup(0,0));
+	TestTrue(TEXT("Returning restores both capacities"),M.Transfer(0,0,4,0,-30) && M.Cities[0].Guard==46 && M.MaxPickup(0,0)==30);
+	M=FRealm(Cities,Camps);
+	using Obj=FRealmObject;
+	using Intent=ERealmIntent;
+	using Effect=ERealmEffect;
+	const FRealmPair Visit{Obj::Actor(1),Obj::Town(2)};
+	TestTrue(TEXT("No actor means no dispatch"),M.Interact({Obj::Site(0),Obj::Town(2)},Intent::Command)==Effect::None);
+	TestTrue(TEXT("Unknown targets unavailable"),M.Interact({Obj::Actor(1),Obj::Town(1)},Intent::Select)==Effect::None);
+	TestTrue(TEXT("Right-click visits the selected pair"),M.Interact(Visit,Intent::Command)==Effect::Visiting);
+	M.Tick(10);
+	TestTrue(TEXT("Split across exact slots"),M.Interact(Visit,Intent::MoveStack,7,3,6)==Effect::Done &&
+		M.Transfer(2,1,3,3,5) && M.Leaders[1].Army[6].Count==7 && M.Leaders[1].Army[3].Count==5 && !M.Leaders[1].Army[0].Count);
+	TestTrue(TEXT("No wrong rank, overflow, foreign return or invalid slot"),!M.Transfer(2,1,4,3,1) && !M.Transfer(2,1,3,1,15) &&
+		!M.Transfer(0,1,3,3,-1) && !M.Transfer(2,1,3,8,1) && !M.Transfer(2,1,3,6,-8));
+	TestTrue(TEXT("Return partial then merge"),M.Transfer(2,1,3,6,-3) && M.Transfer(2,1,3,3,3) &&
+		M.Leaders[1].Army[6].Count==4 && M.Leaders[1].Army[3].Count==8 && M.Cities[2].Guard==20);
+	M.Territory.Reveal(M.Sites[0].At,1100);
+	const FRealmPair SitePair{Obj::Actor(1),Obj::Site(0)};
+	TestTrue(TEXT("Dispatch uses selected actor"),M.Interact(SitePair,Intent::Command)==Effect::Moving && M.Leaders[1].Site==0 && M.Leaders[0].Site<0);
+	M.Tick(30);
+	TestTrue(TEXT("Secured site only inspects"),M.Sites[0].Taken && M.Interact(SitePair,Intent::Command)==Effect::None &&
+		M.Interact(SitePair,Intent::Select)==Effect::Inspect);
 	M=FRealm(Cities,Camps);
 	const auto Start=M.Leaders[0].At;
 	TestTrue(TEXT("Free movement begins"),M.Travel(0,{3500,0}));

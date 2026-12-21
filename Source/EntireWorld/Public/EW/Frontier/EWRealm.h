@@ -7,8 +7,12 @@ namespace EW::Frontier
 struct FRealmTroops
 {
 	int ByTier[FCity::Tiers]{};
-	int Count() const;
-	int Highest() const;
+};
+
+struct FCommanderStack
+{
+	int City=INDEX_NONE, Tier=0, Count=0;
+	bool Fits(int Origin,int Rank) const { return !Count || (City==Origin && Tier==Rank); }
 };
 
 struct FCommander
@@ -19,9 +23,13 @@ struct FCommander
 	float Remaining=0, Duration=0;
 	FVector2D Goal() const { return Remaining>0 ? To : At; }
 	bool Chalice=false, Delivering=false;
-	FRealmTroops Retinue[3];
+	static constexpr int Slots=8;
+	FCommanderStack Army[Slots];
 	int Spells=0;
-	int Total() const { return Retinue[0].Count()+Retinue[1].Count()+Retinue[2].Count(); }
+	enum class EPower : uint8 { Delay, Haste };
+	EPower Power=EPower::Delay;
+	FString PowerName() const { return Power==EPower::Delay ? TEXT("위압") : TEXT("가속"); }
+	int Total() const;
 	int Capacity() const { return 22+Level; }
 	void Move(FVector2D Destination,float Seconds);
 };
@@ -74,6 +82,32 @@ struct FProject
 	int Gold, Seconds, School;
 };
 
+enum class ERealmIntent : uint8 { Select, Command, Exchange, Learn, Offer, Appoint, Reinforce, Invoke, Siege, MoveStack };
+enum class ERealmEffect : uint8 { None, Focus, Inspect, SelectTown, Enter, Scout, Preview, Moving, Visiting, Done };
+
+class FRealmObject
+{
+	enum class EKind : uint8 { None, Actor, Town, Site, Field, Front };
+	EKind Kind=EKind::None;
+	int Id=-1;
+	FVector2D At=FVector2D::ZeroVector;
+	FRealmObject(EKind K,int I):Kind(K),Id(I){}
+	friend struct FRealm;
+public:
+	FRealmObject()=default;
+	static FRealmObject Actor(int I) { return {EKind::Actor,I}; }
+	static FRealmObject Town(int I) { return {EKind::Town,I}; }
+	static FRealmObject Site(int I) { return {EKind::Site,I}; }
+	static FRealmObject Field(FVector2D P) { FRealmObject O(EKind::Field,0); O.At=P; return O; }
+	static FRealmObject Front() { return {EKind::Front,0}; }
+	bool operator==(const FRealmObject&) const =default;
+};
+
+struct FRealmPair
+{
+	FRealmObject From, To;
+};
+
 struct FRealm
 {
 	FRealm(TConstArrayView<FCity> Towns,TConstArrayView<FSite> Camps);
@@ -97,6 +131,7 @@ struct FRealm
 	FString Notice;
 	bool Started=false;
 	ERoundStage Phase=ERoundStage::Manage;
+	ERealmEffect Interact(FRealmPair Pair,ERealmIntent Intent,int Amount=0,int Tier=0,int Slot=-1);
 	int Owned() const;
 	double Income() const;
 	int MaxOrder(int City) const;
@@ -107,7 +142,8 @@ struct FRealm
 	void NextWave();
 	int Visitor(int City,int Preferred) const;
 	int MaxPickup(int City,int Hero) const;
-	bool Transfer(int City,int Hero,int Count);
+	int SlotLimit(int City,int Hero,int Tier,int Slot) const;
+	bool Transfer(int City,int Hero,int Tier,int Slot,int Count);
 	bool Learn(int City,int Hero);
 	bool CanTrain(int City) const;
 	int Reserve(int City) const;
@@ -142,8 +178,8 @@ namespace HUD
 enum class ERealmPage : uint8 { Map, City, Plan, Offer, Siege, Stock, Exchange, Recruit, Tech, Unit, Status, Magic };
 enum class ERealmAction : uint8
 {
-	Map, SelectCity, OpenCity, Hero, Site, Inspect, Plan, Offer, Siege, Stock, Back, Recruit, Quantity, Slider, Order,
-	Tech, Node, School, Build, Unit, Status, Exchange, Visit, Transfer, Magic, Learn, Next,
+	Map, Object, OpenCity, Plan, Offer, Siege, Stock, Back, Recruit, Quantity, Slider, Order,
+	Tech, Node, School, Build, Unit, Status, Exchange, Visit, GarrisonCard, ArmySlot, SplitBar, SplitAdjust, SplitCancel, Transfer, Magic, Learn, Next,
 	Levy, Assign, Deliver, Count, Attack, Fight, Cast, Restart
 };
 struct FRealmHit
@@ -151,12 +187,28 @@ struct FRealmHit
 	FBox2D Bounds;
 	ERealmAction Action;
 	int A,B,C;
+	FRealmObject Object{};
+};
+struct FSlotTransfer
+{
+	int Tier=0, Slot=INDEX_NONE, Amount=0;
+	bool Returning=false, Adjusting=false;
+	bool Dragging() const { return Tier && !Amount; }
 };
 struct FRealmPanel
 {
 	ERealmPage Page=ERealmPage::Map;
 	int City=0, Hero=-1, ActiveHero=0, Site=-1, Troops=12;
 	int Quantity=1, Node=7, School=1, Visitor=-1;
+	int VisitCity=INDEX_NONE, VisitHero=INDEX_NONE;
+	FSlotTransfer Split;
+	FRealmObject Selected() const
+	{
+		if (Hero>=0) return FRealmObject::Actor(Hero);
+		if (Site>=0) return FRealmObject::Site(Site);
+		return FRealmObject::Town(City);
+	}
+	FRealmPair VisitPair() const { return {FRealmObject::Actor(Visitor),FRealmObject::Town(City)}; }
 	bool Sliding=false;
 	ERealmPage ReturnTo=ERealmPage::Map;
 	ERealmPage ParentPage() const
@@ -166,6 +218,8 @@ struct FRealmPanel
 	}
 	void OpenExchange(int SelectedHero,int SelectedCity)
 	{
+		VisitCity=VisitHero=INDEX_NONE;
+		Split={};
 		ReturnTo=Page;
 		City=SelectedCity;
 		Visitor=SelectedHero;
