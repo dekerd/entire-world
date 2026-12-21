@@ -20,6 +20,7 @@ void AEWFrontierHUD::RealmCity()
 		Rect(0,77,1600,823,Ink(0x060f19,.58f));
 		if (View==RP::InspectUnit) RealmUnitInfo();
 		else if (View==RP::Exchange) RealmExchange();
+		else if (View==RP::Offer || View==RP::Stock) RealmDialog();
 		else if (View==RP::Recruit) RealmRecruit();
 		else if (View==RP::Tech) RealmTech();
 		else RealmTownPage();
@@ -174,7 +175,8 @@ void AEWFrontierHUD::RealmTech()
 	Sheet(68,121,1464,700,Gold);
 	Label(116,182,C.Name+TEXT("    /    건물 계통도"),28,Gold);
 	const TCHAR* const Paths[]={TEXT("마법"),TEXT("신앙"),TEXT("주술"),TEXT("고대")};
-	for (int S=0;S<4;++S) RealmButton(837+161*S,157,145,50,Paths[S],RA::School,S,0,0,true,S==Path);
+	for (int S=0;S<4;++S) RealmButton(759+161*S,157,145,50,Paths[S],RA::School,S,0,0,true,S==Path);
+	RealmButton(1420,158,54,47,TEXT("×"),RA::Back);
 	for (int T=0;T<5;++T)
 	{
 		const float X=232+T*284;

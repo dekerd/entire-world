@@ -122,13 +122,17 @@ def fieldBase():
 def target(x,y,r=13):
  circ(x,y,r,None,red,2.6)
  for u,v in ((1,0),(-1,0),(0,-1),(0,1)):ln(x+u*(r-4),y+v*(r-4),x+u*(r+4),y+v*(r+4),red,2.8)
-def top(back=False,show_wave=False,gold_now=162):
+def top(back=False,show_wave=False,gold_now=162,city=False):
  box(16,15,344,40,wh,slate,6)
  for j,(k,v) in enumerate(zip(['coin','book','sun','scroll','gem'],[gold_now,2,1,0,3])):
   X=39+j*65+(9 if j else 0);ico(X,35,k);txt(X+17,35,v,17,ink,'l','b')
  if show_wave:
   box(735,15,197,40,ink,None,6);target(757,35,9)
   txt(779,35,'브랜포드',16,wh,'l','b');txt(918,35,'낮',18,sand,'r','b')
+ if city:
+  box(896,15,38,40,wh,slate,6);ico(915,35,'menu')
+  b(947,15,38,'×',False,40)
+  return
  if back:b(812,15,120,'필드로' if back==True else back,False)
  else:
   box(580,15,142,40,wh,ink,6);ico(605,35,'sun');txt(631,35,'턴 종료',16,ink,'l','b')
@@ -212,7 +216,7 @@ def city_icon(x,y,id,scale=1):
  c.restoreState()
 def playcity(visit=True,building=False,recruited=False):
  num=52 if recruited or building else 46
- landscape();top(back=True,gold_now=71 if building else 126 if recruited else 162)
+ landscape();top(city=True,gold_now=71 if building else 126 if recruited else 162)
  cap(139,99,191,'브랜포드   ·   IV')
  poly([(472,355),(526,355),(642,563),(352,563)],sand)
  box(112,314,776,149,wh,ink,8,1.7)
@@ -234,15 +238,15 @@ def link_city(x,y,scale,visit,building=False,recruited=False):
  for X,(id,label) in action_pos(visit):
   if building and id==25:continue
   dest=28 if recruited and id==25 else id
+  link('s'+str(dest),x+scale*(X-32),y+scale*480,64*scale,64*scale)
  link('s6',x+scale*132,y+scale*360,84*scale,90*scale)
- link('s6',x+scale*641,y+scale*345,86*scale,108*scale)
  if building:link('s7',x+scale*362,y+scale*271,276*scale,50*scale)
- link('s4',x+scale*812,y+scale*15,120*scale,39*scale)
+ link('s4',x+scale*947,y+scale*15,38*scale,40*scale)
 def city_dialog(title,x,y,w,h):
- landscape();top(back=True);dialog(title,x,y,w,h)
+ landscape();top(city=True);dialog(title,x,y,w,h)
 def recruit(maximum=False):
  limit,n,residents,money=(14,14,114,126) if maximum else (20,6,120,162)
- landscape();top(back=True,gold_now=money);dialog('브랜포드   /   병력 모집',121,78,758,422)
+ landscape();top(city=True,gold_now=money);dialog('브랜포드   /   병력 모집',121,78,758,422)
  txt(282,179,'현재 모집 가능한 유닛',16,slate,'m','b')
  soldier(269,350,2.95);txt(282,395,'왕실 기사',26,ink,'m','b');txt(282,435,'T4',18,teal,'m','b')
  ln(430,162,430,463,soft)
@@ -254,10 +258,10 @@ def recruit(maximum=False):
  txt(465,384,f'인구  {residents} → {residents-n}',17,slate,'l','b');txt(825,384,f'골드  {money} → {money-n*6}',17,slate,'r','b')
  b(465,425,362,f'{n}명 모집      {6*n} G',True,51)
 def tech():
- box(0,0,1000,563,bg);top(back='도시로',gold_now=128)
+ box(0,0,1000,563,bg);top(city=True,gold_now=128);b(947,80,38,'×',False,40)
  txt(37,100,'브랜포드',25,ink,'l','b');txt(171,100,'건물 계통도',18,teal,'l','b')
  for j,(k,t) in enumerate(zip(['book','sun','scroll','gem'],['마법','신앙','주술','고대'])):
-  x=531+j*111;box(x,80,98,40,mint if j==1 else wh,teal if j==1 else soft,5);ico(x+21,100,k);txt(x+60,100,t,16,teal if j==1 else slate,'m','b')
+  x=490+j*111;box(x,80,98,40,mint if j==1 else wh,teal if j==1 else soft,5);ico(x+21,100,k);txt(x+60,100,t,16,teal if j==1 else slate,'m','b')
  xs=[96,295,495,695,897]
  for j,x in enumerate(xs):
   if j==3:box(x-93,137,186,254,'#E1EBE1',None,6)
@@ -396,12 +400,12 @@ def draw(i):
  if i in (10,30):
   fieldBase();top(back='도시 열기')
   dialog('병력 교체',101,76,798,441)
- txt(147,179,'브랜포드    성 병력 46명',19,ink,'l','b')
- txt(837,179,'받을 수 있는 병력 30명',17,teal,'r','b')
- for j in range(8):
-  X=185+90*j;box(X-38,209,76,86,bg,soft,5)
-  if j==0:unit(X,252,'',46)
-  else:txt(X,252,j+1,18,gray,'m','b')
+  txt(147,179,'브랜포드    성 병력 46명',19,ink,'l','b')
+  txt(837,179,'받을 수 있는 병력 30명',17,teal,'r','b')
+  for j in range(8):
+   X=185+90*j;box(X-38,209,76,86,bg,soft,5)
+   if j==0:unit(X,252,'',46)
+   else:txt(X,252,j+1,18,gray,'m','b')
 
   hero(169,352,26);txt(213,350,'레온',21,ink,'l','b');txt(312,350,'지도력   0 / 30',17,teal,'l','b')
   for j in range(8):
@@ -521,7 +525,7 @@ raw="""세계 필드|기본 화면|다음에 어디로 갈지 지형과 안개�
 영웅 선택과 이동|필드 상태|왼쪽 클릭으로 영웅을 선택하고 오른쪽 클릭으로 대상을 정한다.|선택|초상화와 발밑에 선택 표시가 생긴다. 하단에는 현재 부대 여덟 칸을 그린다.|이동과 방문|하루 이동력은 12다. 민트색 구간까지 갈 수 있다. 아군 성마다 하루 한 번 방문하면 전부 회복한다.|공격|발견한 적 성을 우클릭하면 선택한 영웅과 성 한 쌍의 공성 준비가 열린다. 출발 전까지 인원은 변하지 않는다.|좌클릭 선택   ·   우클릭 대상|29,10,31,34,03
 거점 발견|필드 상태|안개 너머에 무엇이 있었는지 영웅의 이동으로 알아낸다.|발견 전|미탐험 지형은 안개로 덮는다. 거점의 이름, 좌표, 보상, 클릭 영역도 만들지 않는다.|발견 후|대상이 보이면 작은 표식을 둔다. 커서를 올린 대상 한 곳에만 이름을 붙인다.|도착 후|시설은 확보 상태로 바뀐다. 몬스터는 교전으로, 성물은 획득 연출로 연결한다.|발견한 대상에 직접 접근|02,11,12
 아군 도시 선택|필드 상태|어떤 유닛이 몇 명 대기 중인지 필드에서 바로 확인한다.|필드|선택된 성의 외곽만 강조한다. 평소에는 모든 도시에 이름과 병력 수를 띄우지 않는다.|하단 중앙|도시 전경과 단계, 생산 유닛 전신과 대기 인원을 왼쪽부터 읽는다.|오른쪽 끝|입장으로 도시 전경을 연다. 영웅의 위치와 무관하게 가능하다. 방문자의 자리는 만들지 않는다.|도시 재선택 또는 입장|05,06,01
-도시 전경|전체 화면|이 성의 주둔군 규모와 구성을 먼저 확인한다.|도시 안으로|성의 성장 단계에 맞는 전경과 음악으로 전환한다. 하단 중앙에 원형 아이콘을 한 줄로 모은다.|주둔군이 중심|현재 성에 있는 46명을 가장 크게 표시한다. 여덟 칸에 전신 그림과 인원수를 표시한다. 추가 모집 가능 인원과 비용은 모집 창에서만 보여준다.|방문 중에만|초상 오른쪽은 병력 교체와 마법 학습이다. 봉헌은 조건이 맞을 때만 보인다. 모집과 건설에는 방문이 필요 없다.|모집을 눌러 수량과 비용 확인|25,23,07,06,10
+도시 전경|전체 화면 창|이 성의 주둔군 규모와 구성을 먼저 확인한다.|도시 안으로|세계 지도 위에 성을 연다. 우측 상단 ×는 성 전체를 닫고, 안쪽 ×와 Esc는 한 단계씩 닫는다.|주둔군이 중심|현재 성에 있는 46명을 가장 크게 표시한다. 여덟 칸에 전신 그림과 인원수를 표시한다. 추가 모집 가능 인원과 비용은 모집 창에서만 보여준다.|방문 중에만|초상 오른쪽은 병력 교체와 마법 학습이다. 봉헌은 조건이 맞을 때만 보인다. 모집과 건설에는 방문이 필요 없다.|모집을 눌러 수량과 비용 확인|25,23,07,06,10
 유닛 상세|상세 창|선택한 유닛의 현재 능력치를 확인한다.|진입|도시 하단의 투구 아이콘을 누른다. 유닛 그림을 선택해도 같은 창이 열린다.|선택한 유닛|전신과 단계, 공격력, 체력, 사거리만 읽는다. 같은 도시 출신이라도 실제 선택한 단계의 값을 쓴다.|닫기|직전 대상과 위치로 돌아간다. 다른 사상에서 무엇이 되는지는 도시의 테크트리에서 비교한다.|닫으면 원래 화면으로 복귀|05,09,10,14
 도시 테크트리|도시 하위 페이지|어떤 건물을 먼저 지어야 이 성의 다음 티어가 열릴까?|열과 연결선|열마다 해당 티어에 필요한 건물을 놓는다. 두 선이 합쳐지면 양쪽 모두 필요하다. 체크는 완공, 금색은 선택한 건물이다.|사상별 경로|세 번째 티어부터 사상에 따라 필요한 건물과 모집 유닛이 달라진다. 현재 신앙 경로를 보고 있다. 다른 사상은 미리보기다.|공사 결정|대수로 건설에 60 G와 2턴이 든다. 건설 중인 도시에서는 새로 모집할 수 없다. 필수 건물과 조건을 모두 갖춰야 다음 티어가 열린다.|공사 중에도 다른 성은 모집 가능|26,27,13,05,08
 공유 금고|상세 창|지금 가진 자원과 실제로 적용 중인 효과를 확인한다.|진입|자원 띠를 누른 경우에만 자원 이름과 상세 수입을 펼친다.|가운데|골드와 네 사상 자원을 같은 순서로 배치한다. 성배는 영웅 개인 소지품이다.|아래쪽|확보한 시설의 효과만 표시한다. 미발견 제재소나 채석장의 존재를 미리 알려주지 않는다.|닫으면 직전 화면으로 복귀|01,05
@@ -819,8 +823,9 @@ for i,row in enumerate(items,1):
  if i==33:link('s2',42+375,196+407,250,49)
  if i==30:link('s10',42+235,196+364,163,48);link('s2',42+412,196+364,353,48)
  if i==5:link_city(42,196,1,True)
+ if i in (6,7,13,23,24,25,28):link('s4',42+947,196+15,38,40)
  if i==4:link('s5',42+851,196+472,109,39);link('s17',42+580,196+15,142,40)
- if i==7:link('s26',42+724,196+445,219,56);link('s13',42+825,196+279,144,60);link('s5',42+812,196+15,120,39)
+ if i==7:link('s26',42+724,196+445,219,56);link('s13',42+825,196+279,144,60);link('s5',42+947,196+80,38,40)
  if i==25:link('s5',42+827,196+90,45,45);link('s27',42+465,196+425,362,51)
  if i==26:link_city(42,196,1,True,True)
  if i==27:link_city(42,196,1,True,False,True)

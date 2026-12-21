@@ -317,11 +317,39 @@ struct FRealmPanel
 	}
 	bool Sliding=false;
 	ERealmPage ReturnTo=ERealmPage::Map;
-	ERealmPage ParentPage() const
+	ERealmPage ParentOf(ERealmPage Window) const
 	{
-		if (Page==ERealmPage::InspectUnit) return Previous;
-		if (Page==ERealmPage::Exchange || Page==ERealmPage::Stock || Page==ERealmPage::Offer) return ReturnTo;
-		return Page>=ERealmPage::Recruit ? ERealmPage::City : ERealmPage::Map;
+		using P=ERealmPage;
+		switch (Window)
+		{
+		case P::InspectUnit: return Previous;
+		case P::Exchange:
+		case P::Stock:
+		case P::Offer: return ReturnTo;
+		case P::Recruit:
+		case P::Tech:
+		case P::Status:
+		case P::Magic: return P::City;
+		default: return P::Map;
+		}
+	}
+	bool InCity() const
+	{
+		for (auto Window=Page;Window!=ERealmPage::Map;Window=ParentOf(Window))
+			if (Window==ERealmPage::City) return true;
+		return false;
+	}
+	void CloseWindow(bool ToMap=false)
+	{
+		Page=ToMap ? ERealmPage::Map : ParentOf(Page);
+		Targets.Reset();
+		Sliding=false;
+		Split={};
+		if (Page==ERealmPage::Map)
+		{
+			Visitor=VisitHero=VisitCity=RecruitAt=INDEX_NONE;
+			Previous=ReturnTo=ERealmPage::Map;
+		}
 	}
 	void OpenExchange(int SelectedHero,int SelectedCity)
 	{

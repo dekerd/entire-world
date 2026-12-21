@@ -79,8 +79,7 @@ void AEWFrontierHUD::DrawRealm()
 			else if (M.Visitor(J,I)==I) RealmUI.OpenExchange(I,J);
 		}
 		if (!Managing || !RealmUI.EditingArmy()) RealmUI.Split={};
-		const bool TownUnit=RealmUI.Page==RP::InspectUnit && (RealmUI.Previous==RP::City || (RealmUI.Previous==RP::Exchange && RealmUI.ReturnTo==RP::City));
-		const bool InTown=Managing && (TownUnit || RealmUI.Page==RP::City || (RealmUI.Page==RP::Exchange && RealmUI.ReturnTo==RP::City) || RealmUI.Page>=RP::Recruit);
+		const bool InTown=Managing && RealmUI.InCity();
 		SetTownMusic(InTown ? RealmUI.City : -1);
 		if (!Managing) RealmBattle();
 		else
@@ -119,13 +118,14 @@ void AEWFrontierHUD::DrawRealm()
 				Label(1195,38,M.Cities[M.Defense.Gate].Name,18,Paper);
 				RealmButton(1300,14,112,47,TEXT("턴 종료"),RA::Plan,0,0,0,true,true);
 			}
-			else if (RealmUI.Page==RP::Exchange && !InTown) RealmButton(1245,14,167,47,TEXT("도시 열기"),RA::OpenCity);
-			else if (RealmUI.Page!=RP::Encounter && RealmUI.Page!=RP::Plan)
+			else if (InTown)
 			{
-				const bool Child=InTown && RealmUI.Page!=RP::City;
-				RealmButton(1245,14,167,47,Child ? TEXT("도시로") : TEXT("세계 지도"),Child ? RA::Back : RA::Map);
+				RealmButton(1510,12,54,52,TEXT("×"),RA::Map);
 			}
-			RealmButton(1424,14,138,47,TEXT("메뉴"),RA::Settings);
+			else if (RealmUI.Page==RP::Exchange) RealmButton(1245,14,167,47,TEXT("도시 열기"),RA::OpenCity);
+			else if (RealmUI.Page!=RP::Encounter && RealmUI.Page!=RP::Plan)
+				RealmButton(1245,14,167,47,TEXT("세계 지도"),RA::Map);
+			RealmButton(InTown ? 1356 : 1424,14,138,47,TEXT("메뉴"),RA::Settings);
 			if (RealmUI.Page==RP::Map && M.RewardTime>0) RealmLoot();
 		}
 		if (RealmUI.Split.Amount>0) RealmSplitDialog();
