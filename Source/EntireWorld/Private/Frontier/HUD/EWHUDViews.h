@@ -70,6 +70,8 @@ struct FWorldMap
 	const FHero* Deputy;
 	TConstArrayView<FImpact> Impacts;
 	int Selected;
+	FWorldMap(const FExploration& Area,const FHero& First,const FHero& Second)
+		: Fog(Area), Hero(First), Deputy(&Second), Selected(-1) {}
 	FWorldMap(const FMatch& Match, int ColumnId, bool ShowOtherHeroes);
 };
 

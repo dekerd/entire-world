@@ -10,6 +10,7 @@ struct FCommander
 	FVector2D At, From, To;
 	int Level=1, Site=-1, Front=-1;
 	float Remaining=0, Duration=0;
+	FVector2D Goal() const { return Remaining>0 ? To : At; }
 	bool Chalice=false, Delivering=false;
 	void Move(FVector2D Destination,float Seconds);
 };
@@ -18,7 +19,6 @@ struct FRealmSite
 {
 	FString Name, Benefit;
 	FVector2D At;
-	int Seconds;
 	bool Taken=false;
 };
 
@@ -35,7 +35,12 @@ struct FDefense
 
 struct FRealm
 {
-	FRealm();
+	FRealm(TConstArrayView<FCity> Towns,TConstArrayView<FSite> Camps);
+	FExploration Territory;
+	FVector2D Gate(int City) const;
+	int ExploreTime(int Hero,int Site) const;
+	bool Travel(int Hero,FVector2D Point);
+	void RevealField();
 	TArray<FCity> Cities;
 	FCommander Leaders[2];
 	FRealmSite Sites[4];
@@ -89,7 +94,7 @@ struct FRealmHit
 struct FRealmPanel
 {
 	ERealmPage Page=ERealmPage::Map;
-	int City=0, Hero=-1, Site=-1, Focus=0, Troops=12;
+	int City=0, Hero=-1, ActiveHero=0, Site=-1, Focus=0, Troops=12;
 	TArray<FRealmHit> Targets;
 };
 }

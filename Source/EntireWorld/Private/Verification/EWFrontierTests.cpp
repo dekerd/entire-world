@@ -823,14 +823,29 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FEWFrontierRealmTest,"EntireWorld.Map.FrontierR
 bool FEWFrontierRealmTest::RunTest(const FString& Parameters)
 {
 	using namespace EW::Frontier;
-	FRealm M;
+	TArray<FCity> Cities;
+	Cities.SetNum(3);
+	Cities[0].At={0,0};
+	Cities[1].At={-8200,1000};
+	Cities[2].At={8300,800};
+	TArray<FSite> Camps={{{4000,0},0,0},{{1200,900},0,0},{{6300,600},0,0},{{6000,2000},0,0}};
+	FRealm M(Cities,Camps);
+	const auto Start=M.Leaders[0].At;
+	TestTrue(TEXT("Free movement begins"),M.Travel(0,{3500,0}));
+	M.Tick(1);
+	TestTrue(TEXT("Continuous progress without moving other leader"),M.Leaders[0].At.X>Start.X &&
+		M.Leaders[0].At.X<3500 && M.Leaders[1].Remaining==0);
+	TestTrue(TEXT("Redirect in flight"),M.Travel(0,{-1200,1000}));
+	M.Tick(8);
+	TestTrue(TEXT("Arrive at redirected goal"),M.Leaders[0].At.Equals({-1200,1000},1.));
+	M=FRealm(Cities,Camps);
 	M.Started=true;
 	TestTrue(TEXT("One explorer per shrine"),M.Explore(0,2) && !M.Explore(1,2));
 	M.Tick(18);
 	TestTrue(TEXT("Carry the chalice before offering"),M.Leaders[0].Chalice && M.Offer(0) && !M.CanOffer(0));
 	M.Tick(30);
 	TestTrue(TEXT("Consume once at Branford"),M.CanOffer(0) && M.Offer(0) && M.Cities[0].Population==5 && !M.Offer(0));
-	M=FRealm{};
+	M=FRealm(Cities,Camps);
 	M.Started=true;
 	TestTrue(TEXT("Send two explorers"),M.Explore(0,0) && M.Explore(1,1));
 	M.Tick(12);
@@ -845,7 +860,7 @@ bool FEWFrontierRealmTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Moonwell sends allies only"),M.Lines[0].Battle.Units.ContainsByPredicate(
 		[](const auto& U){return U.Friendly() && U.Origin==1 && U.Initial==2;}) &&
 		!M.Lines[1].Battle.Units.ContainsByPredicate([](const auto& U){return U.EnemyFamily==1;}));
-	M=FRealm{};
+	M=FRealm(Cities,Camps);
 	M.Started=true;
 	for (int F : {0,1}) for (int I : {0,2}) M.Allocate(I,F,0);
 	M.Cities[0].Guard=2;

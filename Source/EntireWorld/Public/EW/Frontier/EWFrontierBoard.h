@@ -54,6 +54,7 @@ public:
 	EW::Frontier::FSession Session;
 	TOptional<EW::Frontier::FRealm> Realm;
 	void Restart();
+	void StartRealm();
 	static FVector FieldPoint(FVector2D P) { return FVector(64000-P.Y*4,(P.X-692)*4,500); }
 	double CapitalHeight() const;
 	UTexture2D* TerrainAtlas() const { return Atlas; }
@@ -131,7 +132,7 @@ class ENTIREWORLD_API AEWFrontierHUD : public AHUD
 	GENERATED_BODY()
 public:
 	AEWFrontierHUD();
-	void RealmInput(FKey Key);
+	void RealmInput(FKey Key,TOptional<FVector2D> Pointer={});
 	void DrawRealm();
 	void RealmMap();
 	void RealmCity();
@@ -143,7 +144,6 @@ public:
 	void RealmButton(float X,float Y,float W,float H,FString Text,EW::Frontier::HUD::ERealmAction Action,
 		int A=0,int B=0,int C=0,bool Active=true,bool Primary=false);
 	EW::Frontier::HUD::FRealmPanel RealmUI;
-	UPROPERTY(Transient) TObjectPtr<UTexture2D> Valley;
 	UPROPERTY(Transient) TObjectPtr<UTexture2D> FieldArt;
 	float CityTop=622.f;
 	static constexpr float CityLeft = 310.f;

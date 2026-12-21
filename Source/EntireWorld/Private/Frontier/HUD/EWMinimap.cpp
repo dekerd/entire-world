@@ -93,7 +93,7 @@ void AEWFrontierHUD::Minimap(const FMinimap& Mini)
 		return FVector2D(P.Y,-P.X);
 	};
 	const float Right=1600;
-	const float Bottom=SelectionOpen() ? CityTop : 900;
+	const float Bottom=Board->Realm ? 692.f : SelectionOpen() ? CityTop : 900;
 	const FVector2D View[] = {Corner(0,68),Corner(Right,68),Corner(Right,Bottom),Corner(0,Bottom)};
 	for (int I=0; I<4; ++I) Segment(View[I],View[(I+1)%4],Paper,1.6f);
 	for (const auto& Camp : M.Camps)

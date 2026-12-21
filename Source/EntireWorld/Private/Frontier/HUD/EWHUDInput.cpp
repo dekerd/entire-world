@@ -55,7 +55,12 @@ void AEWFrontierHUD::TrackMapPress(FVector2D Pixel,bool Released)
 	}
 	if (!Released) return;
 	PressPixel.Reset();
-	if (!bPanning) Command(EKeys::LeftMouseButton,(Start-FVector2D(Left,Top))/Scale);
+	if (!bPanning)
+	{
+		const auto Point=(Start-FVector2D(Left,Top))/Scale;
+		if (Board->Realm) RealmInput(EKeys::LeftMouseButton,Point);
+		else Command(EKeys::LeftMouseButton,Point);
+	}
 	bPanning=false;
 }
 

@@ -8,28 +8,63 @@ using namespace EW::Frontier;
 using RA=EW::Frontier::HUD::ERealmAction;
 using RP=EW::Frontier::HUD::ERealmPage;
 
-void AEWFrontierHUD::RealmInput(FKey Key)
+void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 {
 	if (!Board.IsValid() || !Board->Realm) return;
 	auto& M=Board->Realm.GetValue();
-	if (Key==EKeys::Escape || Key==EKeys::RightMouseButton)
+	using namespace EW::Frontier::HUD;
+	const bool Field=M.Phase==ERoundStage::Manage && RealmUI.Page==RP::Map;
+	if (Key==EKeys::Escape || (Key==EKeys::RightMouseButton && !Field))
 	{
 		RealmUI.Page=RP::Map;
 		RealmUI.Targets.Reset();
 		return;
 	}
-	if (Key!=EKeys::LeftMouseButton) return;
+	if (Key!=EKeys::LeftMouseButton && Key!=EKeys::RightMouseButton) return;
 	float X,Y;
-#if !UE_BUILD_SHIPPING
-	if (!FParse::Param(FCommandLine::Get(),TEXT("EWRealmChecks")))
-#endif
-	if (PlayerOwner->GetMousePosition(X,Y)) Mouse={(X-Left)/Scale,(Y-Top)/Scale};
+	if (Pointer) Mouse=*Pointer;
+	else if (PlayerOwner->GetMousePosition(X,Y)) Mouse={(X-Left)/Scale,(Y-Top)/Scale};
+	else return;
+	if (Field && MiniBounds.IsInside(Mouse))
+	{
+		NavigateMinimap(Mouse,M.Cities[0].At.X);
+		bMiniDrag=Key==EKeys::LeftMouseButton;
+		return;
+	}
 	const auto Index=RealmUI.Targets.FindLastByPredicate([this](const auto& Target){return Target.Bounds.IsInside(Mouse);});
+	if (Key==EKeys::RightMouseButton)
+	{
+		if (Mouse.X<0 || Mouse.X>1600 || Mouse.Y<78 || Mouse.Y>=692) return;
+		const int Id=RealmUI.ActiveHero;
+		if (Index>=0)
+		{
+			const auto Hit=RealmUI.Targets[Index];
+			if (Hit.Action==RA::Site || Hit.Action==RA::Inspect)
+			{
+				const int Site=Hit.Action==RA::Site ? Hit.B : Hit.A;
+				if (M.Explore(Id,Site))
+				{
+					M.Started=true;
+					RealmUI.Hero=Id;
+					RealmUI.Site=-1;
+					return;
+				}
+			}
+			else if (Hit.Action!=RA::SelectCity) return;
+		}
+		FVector Origin,Ray;
+		if (!PlayerOwner->DeprojectScreenPositionToWorld(Left+Scale*Mouse.X,Top+Scale*Mouse.Y,Origin,Ray) || Ray.Z>=0) return;
+		const FVector Point=Origin-Ray*(Origin.Z/Ray.Z);
+		const auto Target=Index>=0 && RealmUI.Targets[Index].Action==RA::SelectCity ?
+			M.Gate(RealmUI.Targets[Index].A) : FVector2D(Point.Y,-Point.X);
+		if (M.Travel(Id,Target)) { RealmUI.Hero=Id; RealmUI.Site=-1; }
+		return;
+	}
 	if (Index<0) return;
 	const auto Hit=RealmUI.Targets[Index];
 	RealmUI.Targets.Reset();
 	const int A=Hit.A,B=Hit.B;
-	if (Hit.Action==RA::Restart) { M=FRealm{}; RealmUI={}; return; }
+	if (Hit.Action==RA::Restart) { Board->StartRealm(); FogRevision=0; RealmUI={}; return; }
 	M.Started=true;
 	if (M.Phase==ERoundStage::Fight)
 	{
@@ -47,10 +82,14 @@ void AEWFrontierHUD::RealmInput(FKey Key)
 		RealmUI.Hero=RealmUI.Site=-1;
 		break;
 	case RA::OpenCity: RealmUI.Page=RP::City; break;
-	case RA::Hero: RealmUI.Hero=A; RealmUI.Site=-1; break;
+	case RA::Hero:
+		RealmUI.ActiveHero=RealmUI.Hero=A;
+		RealmUI.Site=-1;
+		if (auto* PC=Cast<AEWFrontierController>(PlayerOwner)) PC->LookAtMap(M.Leaders[A].At);
+		break;
 	case RA::Inspect: RealmUI.Site=A; RealmUI.Hero=-1; break;
 	case RA::Site:
-		if (M.Explore(A,B)) { RealmUI.Hero=A; RealmUI.Site=-1; }
+		if (M.Explore(A,B)) { RealmUI.ActiveHero=RealmUI.Hero=A; RealmUI.Site=-1; }
 		else M.Notify(TEXT("다른 탐험이 진행 중입니다"));
 		break;
 	case RA::Plan: RealmUI.Page=RP::Plan; break;
@@ -78,11 +117,12 @@ void AEWFrontierHUD::RealmInput(FKey Key)
 void AEWFrontierHUD::RealmChecks()
 {
 	static int Frame=0;
+	static double BeforeDrag=0;
 	auto& M=Board->Realm.GetValue();
 	auto Click=[&](float X,float Y)
 	{
 		Mouse={X,Y};
-		RealmInput(EKeys::LeftMouseButton);
+		RealmInput(EKeys::LeftMouseButton,Mouse);
 	};
 	auto Capture=[](const TCHAR* Name)
 	{
@@ -92,7 +132,7 @@ void AEWFrontierHUD::RealmChecks()
 	{
 	case 6:
 	{
-		ensure(!M.Started && M.Remaining==60 && Valley && FieldArt);
+		ensure(!M.Started && M.Remaining==60 && Board->TerrainAtlas() && FieldArt);
 		Capture(TEXT("RealmMap.png"));
 		break;
 	}
@@ -147,7 +187,7 @@ void AEWFrontierHUD::RealmChecks()
 	case 38:
 		ensure(RealmUI.Hero==0);
 		Capture(TEXT("RealmHero.png"));
-		Click(805,531);
+		Click(750,814);
 		break;
 	case 40:
 		ensure(M.Leaders[0].Site==2);
@@ -179,7 +219,39 @@ void AEWFrontierHUD::RealmChecks()
 		ensure(M.Expedition>=19);
 		M.Tick(12);
 		ensure(M.Cities[1].Friendly);
-		UE_LOG(LogTemp,Display,TEXT("Realm exploration, relic transport, siege, commanders, simultaneous defense, report and restart verified"));
+		Click(1497,39);
+		break;
+	case 60:
+	{
+		const auto P=Screen(M.Leaders[0].At)-FVector2D(0,22);
+		const auto Pixel=P*Scale+FVector2D(Left,Top);
+		ensure(BeginMapPress(Pixel));
+		TrackMapPress(Pixel,true);
+		ensure(RealmUI.Hero==0);
+		RealmInput(EKeys::RightMouseButton,FVector2D(1180,580));
+		ensure(M.Leaders[0].Remaining>0);
+		M.Tick(2);
+		break;
+	}
+	case 64:
+	{
+		const auto& H=M.Leaders[0];
+		ensure(FGlobe::Distance(H.From,H.At)>700 && !H.At.Equals(H.To,1.) && M.Territory.Known(H.At));
+		Capture(TEXT("RealmMoving.png"));
+		BeforeDrag=Board->Meridian;
+		const auto Press=FVector2D(Left,Top)+FVector2D(500,560)*Scale;
+		ensure(BeginMapPress(Press));
+		TrackMapPress(Press+FVector2D(230,0)*Scale,true);
+		break;
+	}
+	case 68:
+		ensure(FMath::IsNearlyEqual(FGlobe::Longitude(Board->Meridian-BeforeDrag),-230.*10600./1600.,1.));
+		Click(70,258);
+		break;
+	case 73:
+		ensure(RealmUI.ActiveHero==1 && FGlobe::Distance({Board->Meridian,Board->CenterY},M.Leaders[1].At)<50);
+		Capture(TEXT("RealmDeputy.png"));
+		UE_LOG(LogTemp,Display,TEXT("Realm live field, drag, hero travel and focus, exploration, siege, simultaneous defense, report and restart verified"));
 		break;
 	}
 }

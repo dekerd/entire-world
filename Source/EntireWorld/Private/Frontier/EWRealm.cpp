@@ -2,14 +2,15 @@
 
 namespace EW::Frontier
 {
-FRealm::FRealm()
+FRealm::FRealm(TConstArrayView<FCity> Towns,TConstArrayView<FSite> Camps)
 {
-	auto Add=[this](FString Name,FVector2D Position,int Tier,int Guard,float PeriodSeconds,bool Friendly)
+	check(Towns.Num()>=3 && Camps.Num()>=4);
+	auto Add=[this,Towns](FString Name,int Tier,int Guard,float PeriodSeconds,bool Friendly)
 	{
 		FCity City;
 		City.Name=Name;
 		City.Family=Cities.Num();
-		City.At=Position;
+		City.At=Towns[City.Family].At;
 		City.Population=Tier;
 		Residents[City.Family]=InitialResidents[City.Family]=Tier;
 		City.Guard=Guard;
@@ -19,15 +20,15 @@ FRealm::FRealm()
 		City.Health=City.MaxHealth();
 		Cities.Add(City);
 	};
-	Add(TEXT("브랜포드"),{428,509},4,46,5,true);
-	Add(TEXT("달샘"),{1297,561},2,14,7,false);
-	Add(TEXT("돌마루"),{890,299},3,32,6,true);
-	Leaders[0]={TEXT("레온"),{603,467},{},{},8};
-	Leaders[1]={TEXT("세린"),{1064,485},{},{},6};
-	Sites[0]={TEXT("제재소"),TEXT("인구 성장 비용 20% 감소"),{211,302},9};
-	Sites[1]={TEXT("채석장"),TEXT("성벽 강화 비용 20% 감소"),{1090,224},12};
-	Sites[2]={TEXT("별빛 성소"),TEXT("태양의 성배  ·  유물 +1"),{803,548},18};
-	Sites[3]={TEXT("늑대 소굴"),TEXT("늑대 처치  ·  레벨 +1  ·  부적 +1"),{614,177},15};
+	Add(TEXT("브랜포드"),4,46,5,true);
+	Add(TEXT("달샘"),2,14,7,false);
+	Add(TEXT("돌마루"),3,32,6,true);
+	Leaders[0]={TEXT("레온"),FGlobe::Canonical(Cities[0].At+FVector2D(FMatch::HeroOffset,0)),{},{},8};
+	Leaders[1]={TEXT("세린"),FGlobe::Canonical(Cities[2].At+FVector2D(-FMatch::HeroOffset,0)),{},{},6};
+	Sites[0]={TEXT("제재소"),TEXT("인구 성장 비용 20% 감소"),Camps[1].At};
+	Sites[1]={TEXT("채석장"),TEXT("성벽 강화 비용 20% 감소"),Camps[2].At};
+	Sites[2]={TEXT("별빛 성소"),TEXT("태양의 성배  ·  유물 +1"),Camps[0].At};
+	Sites[3]={TEXT("늑대 소굴"),TEXT("늑대 처치  ·  레벨 +1  ·  부적 +1"),Camps[3].At};
 	Lines[0].Name=TEXT("서부 전선");
 	Lines[1].Name=TEXT("북부 전선");
 	Lines[1].Gate=2;
@@ -37,6 +38,7 @@ FRealm::FRealm()
 	Allocate(2,0,6);
 	Allocate(0,1,9);
 	Allocate(2,1,12);
+	RevealField();
 }
 
 int FRealm::Owned() const
@@ -124,6 +126,7 @@ void FRealm::CompleteMarch()
 	{
 		C.Guard=Expedition-C.Guard;
 		C.Friendly=true;
+		Territory.Reveal(C.At,3300);
 		Notify(TEXT("달샘 해방  ·  달빛 술사를 전선에 보낼 수 있습니다"));
 	}
 	else
@@ -144,15 +147,43 @@ void FCommander::Move(FVector2D Destination,float Seconds)
 
 static int TravelTime(FVector2D A,FVector2D B)
 {
-	return FMath::CeilToInt(FVector2D::Distance(A,B)/13.);
+	return FMath::Max(1,FMath::CeilToInt(FGlobe::Distance(A,B)/480.));
+}
+
+FVector2D FRealm::Gate(int City) const
+{
+	return FGlobe::Canonical(Cities[City].At+FVector2D(0,610));
+}
+
+void FRealm::RevealField()
+{
+	for (const auto& C : Cities) Territory.Reveal(C.At,C.Friendly ? 3300 : 1300);
+	for (const auto& H : Leaders) Territory.Reveal(H.At,2200);
+}
+
+int FRealm::ExploreTime(int Hero,int Site) const
+{
+	return TravelTime(Leaders[Hero].At,Sites[Site].At);
+}
+
+bool FRealm::Travel(int Hero,FVector2D Point)
+{
+	if (Phase!=ERoundStage::Manage || Hero<0 || Hero>1 || Point.ContainsNaN()) return false;
+	auto& H=Leaders[Hero];
+	Point=FGlobe::Canonical(Point);
+	H.Site=H.Front=-1;
+	H.Delivering=false;
+	H.Move(Point,TravelTime(H.At,Point));
+	Started=true;
+	return true;
 }
 
 int FRealm::ETA(int Hero,int Front) const
 {
 	const auto& H=Leaders[Hero];
-	const auto Gate=Cities[Lines[Front].Gate].At;
-	if (H.Site>=0 || H.Delivering) return FMath::CeilToInt(H.Remaining)+TravelTime(H.To,Gate);
-	return H.Front==Front ? FMath::CeilToInt(H.Remaining) : TravelTime(H.At,Gate);
+	const auto Destination=Gate(Lines[Front].Gate);
+	if (H.Site>=0 || H.Delivering) return FMath::CeilToInt(H.Remaining)+TravelTime(H.To,Destination);
+	return H.Front==Front ? FMath::CeilToInt(H.Remaining) : TravelTime(H.At,Destination);
 }
 
 bool FRealm::Available(int Site) const
@@ -166,7 +197,7 @@ bool FRealm::Explore(int Hero,int Site)
 	auto& H=Leaders[Hero];
 	if (H.Site>=0 || H.Delivering) return false;
 	H.Site=Site;
-	H.Move(Sites[Site].At,Sites[Site].Seconds);
+	H.Move(Sites[Site].At,ExploreTime(Hero,Site));
 	return true;
 }
 
@@ -182,7 +213,7 @@ bool FRealm::Assign(int Hero,int Front)
 		H.Remaining=0;
 		if (H.Front>=0)
 		{
-			const auto Target=Cities[Lines[Front].Gate].At;
+			const auto Target=Gate(Lines[Front].Gate);
 			H.Move(Target,TravelTime(H.At,Target));
 		}
 	}
@@ -192,7 +223,7 @@ bool FRealm::Assign(int Hero,int Front)
 bool FRealm::CanOffer(int Hero) const
 {
 	const auto& H=Leaders[Hero];
-	return H.Chalice && H.Site<0 && !H.Delivering && H.At.Equals(Cities[0].At,1.);
+	return H.Chalice && H.Site<0 && !H.Delivering && H.At.Equals(Gate(0),1.);
 }
 
 bool FRealm::Offer(int Hero)
@@ -210,7 +241,7 @@ bool FRealm::Offer(int Hero)
 	{
 		H.Front=-1;
 		H.Delivering=true;
-		H.Move(Cities[0].At,TravelTime(H.At,Cities[0].At));
+		H.Move(Gate(0),TravelTime(H.At,Gate(0)));
 	}
 	return true;
 }
@@ -219,8 +250,10 @@ void FRealm::UpdateHero(int Hero,float Seconds)
 {
 	auto& H=Leaders[Hero];
 	if (H.Remaining<=0) return;
+	const float Extra=FMath::Max(0.f,Seconds-H.Remaining);
 	H.Remaining=FMath::Max(0.f,H.Remaining-Seconds);
-	H.At=FMath::Lerp(H.From,H.To,1.-H.Remaining/H.Duration);
+	H.At=FGlobe::Along(H.From,H.To,1.-H.Remaining/H.Duration);
+	Territory.Reveal(H.At,2200);
 	if (H.Remaining>.0001f) return;
 	H.Remaining=0;
 	H.At=H.To;
@@ -237,8 +270,12 @@ void FRealm::UpdateHero(int Hero,float Seconds)
 	H.Delivering=false;
 	if (H.Front>=0)
 	{
-		const auto Gate=Cities[Lines[H.Front].Gate].At;
-		H.Move(Gate,TravelTime(H.At,Gate));
+		const auto Destination=Gate(Lines[H.Front].Gate);
+		if (!H.At.Equals(Destination,1.))
+		{
+			H.Move(Destination,TravelTime(H.At,Destination));
+			if (Extra>0) UpdateHero(Hero,Extra);
+		}
 	}
 }
 

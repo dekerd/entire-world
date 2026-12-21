@@ -150,7 +150,7 @@ void AEWFrontierBoard::CheckCapitalStage(int Stage) const
 void AEWFrontierBoard::UpdateCapital()
 {
 	// Preserve each tile's longitude. The level contains a shared placement marker.
-	const int Index=Session.View().Towns()[0].Population-1;
+	const int Index=(Realm ? Realm->Cities[0].Population : Session.View().Towns()[0].Population)-1;
 	if (!CapitalStages.IsValidIndex(Index) || !CapitalStages[Index]) return;
 	auto* Mesh=CapitalStages[Index].Get();
 	for (UStaticMeshComponent* Tile : CapitalTiles)
@@ -178,25 +178,31 @@ int32 AEWFrontierBoard::NextSeed() const
 void AEWFrontierBoard::BeginPlay()
 {
 	Super::BeginPlay();
-	if (FParse::Param(FCommandLine::Get(),TEXT("EWRealm")))
-	{
-		Realm.Emplace();
-		return;
-	}
+	const bool bRealm=FParse::Param(FCommandLine::Get(),TEXT("EWRealm"));
 	using namespace EW::Frontier;
 	const auto Mode=FParse::Param(FCommandLine::Get(),TEXT("EWRoads")) ? ERules::Roads :
 		FParse::Param(FCommandLine::Get(),TEXT("EWLegions")) ? ERules::Legions : ERules::Battlefront;
-	const auto Layout=FParse::Param(FCommandLine::Get(),TEXT("EWFixedMap")) ? ELevelSource::Authored : ELevelSource::Generated;
+	const auto Layout=!bRealm && FParse::Param(FCommandLine::Get(),TEXT("EWFixedMap")) ? ELevelSource::Authored : ELevelSource::Generated;
 	if (!ensure(Session.Start(GetGameInstance()->GetSubsystem<UEWRunStateSubsystem>(),Places,Sites,NextSeed(),{},Mode,Layout)))
 	{
 		SetActorTickEnabled(false);
 		return;
 	}
 	Meridian=Session.HomeLongitude();
+	if (bRealm) StartRealm();
 	TileLevel();
-	if (Mode==ERules::Battlefront) BuildArena();
+	if (!Realm && Mode==ERules::Battlefront) BuildArena();
 	ApplyLayout();
 	UpdateCapital();
+}
+
+void AEWFrontierBoard::StartRealm()
+{
+	const auto& Match=Session.View();
+	Realm.Emplace(Match.Towns(),Match.Camps());
+	Meridian=Realm->Cities[0].At.X;
+	CenterY=Realm->Cities[0].At.Y;
+	++Generation;
 }
 
 void AEWFrontierBoard::Restart()
@@ -272,7 +278,30 @@ void AEWFrontierBoard::BuildTrack(FIntPoint Link)
 void AEWFrontierBoard::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
-	if (Realm) { Realm->Tick(DeltaSeconds); return; }
+	if (Realm)
+	{
+		Realm->Tick(DeltaSeconds);
+		if (Realm->Phase!=EW::Frontier::ERoundStage::Manage) return;
+		UpdateCapital();
+		for (int I=0;I<2;++I)
+		{
+			const auto& Leader=Realm->Leaders[I];
+			Piece(-I,Leader.At,FGlobe::Heading(Leader.At,Leader.Goal()),Leader.Remaining>0 ? 1 : 0);
+		}
+		if (Realm->Expedition)
+		{
+			const auto Destination=Realm->Cities[1].At;
+			const auto Point=FGlobe::Along(Realm->Cities[2].At,Destination,1.-Realm->March/12.);
+			Piece(1,Point,FGlobe::Heading(Point,Destination),2);
+			Realm->Territory.Reveal(Point,1100);
+		}
+		else if (auto* Scout=Pieces.Find(1))
+		{
+			(*Scout)->DestroyComponent();
+			Pieces.Remove(1);
+		}
+		return;
+	}
 	Session.Advance(DeltaSeconds);
 	const auto& Match = Session.View();
 	if (!Match.Managing()) return;
@@ -361,7 +390,13 @@ void AEWFrontierController::Command(FKey Key)
 	if (auto* Hud=Cast<AEWFrontierHUD>(GetHUD()))
 	{
 		float X,Y;
-		if (Board.IsValid() && Board->Realm) { Hud->RealmInput(Key); return; }
+		if (Board.IsValid() && Board->Realm)
+		{
+			if (Key==EKeys::LeftMouseButton && Hud->RealmUI.Page==EW::Frontier::HUD::ERealmPage::Map &&
+				Board->Realm->Phase==EW::Frontier::ERoundStage::Manage && GetMousePosition(X,Y) && Hud->BeginMapPress({X,Y})) return;
+			Hud->RealmInput(Key);
+			return;
+		}
 		if (Key==EKeys::LeftMouseButton && GetMousePosition(X,Y) && Hud->BeginMapPress({X,Y})) return;
 		Hud->Command(Key);
 	}
@@ -369,7 +404,6 @@ void AEWFrontierController::Command(FKey Key)
 
 void AEWFrontierController::ReleasePrimary()
 {
-	if (Board.IsValid() && Board->Realm) return;
 	if (auto* Hud=Cast<AEWFrontierHUD>(GetHUD()))
 	{
 		float X,Y;
@@ -382,13 +416,19 @@ void AEWFrontierController::ReleasePrimary()
 void AEWFrontierController::PlayerTick(float DeltaSeconds)
 {
 	Super::PlayerTick(DeltaSeconds);
-	if (Board.IsValid() && Board->Realm) return;
 	FIntPoint Size;
 	GetViewportSize(Size.X,Size.Y);
 	auto* Hud = Cast<AEWFrontierHUD>(GetHUD());
-	const bool bSelection = Hud && Hud->SelectionOpen();
+	const bool bSelection = Hud && (Hud->SelectionOpen() || (Board.IsValid() && Board->Realm));
 	auto* Camera = Cast<ACameraActor>(GetViewTarget());
 	if (Size.Y<=0 || !PlayerCameraManager || !Camera || !Board.IsValid()) return;
+	if (Board->Realm && (Board->Realm->Phase!=EW::Frontier::ERoundStage::Manage ||
+		(Hud && Hud->RealmUI.Page!=EW::Frontier::HUD::ERealmPage::Map)))
+	{
+		bDragging=false;
+		if (Hud) Hud->CancelMapPress();
+		return;
+	}
 	const auto& M = Board->Session.View();
 	if (M.FrontEnabled() && M.Front().Stage==EW::Frontier::ERoundStage::Fight)
 	{
@@ -413,7 +453,9 @@ void AEWFrontierController::PlayerTick(float DeltaSeconds)
 		return;
 	}
 	if (M.Towns().IsEmpty()) return;
-	const auto& Hero = M.Leader();
+	const auto* Commander=Board->Realm && Hud ? &Board->Realm->Leaders[Hud->RealmUI.ActiveHero] : nullptr;
+	const auto HeroGoal=Commander ? Commander->Goal() : M.Leader().Goal;
+	const auto HeroAt=Commander ? Commander->At : M.Leader().At;
 	FVector2D Center(Board->Meridian,Board->CenterY);
 	constexpr float Span = 10600.f;
 	const bool Free = !Hud || (!Hud->ShowingHelp() && !Hud->InDialog() && !Hud->UnitOpen());
@@ -421,18 +463,18 @@ void AEWFrontierController::PlayerTick(float DeltaSeconds)
 	{
 		Generation = Board->Generation;
 		Center = M.Towns()[0].At;
-		LastGoal = Hero.Goal;
+		LastGoal = HeroGoal;
 		PendingView.Reset();
 		bFollow = false;
 	}
-	if (!LastGoal.Equals(Hero.Goal,1.))
+	if (!LastGoal.Equals(HeroGoal,1.))
 	{
-		LastGoal = Hero.Goal;
+		LastGoal = HeroGoal;
 		bFollow = true;
 	}
 	if (Free && WasInputKeyJustPressed(EKeys::F))
 	{
-		Center = Hero.At;
+		Center = HeroAt;
 		bFollow = true;
 	}
 	if (PendingView.IsSet())
@@ -469,7 +511,7 @@ void AEWFrontierController::PlayerTick(float DeltaSeconds)
 	bDragging = Drag;
 	if (bFollow)
 	{
-		const FVector2D Gap = FGlobe::Near(Hero.At,Center.X)-Center;
+		const FVector2D Gap = FGlobe::Near(HeroAt,Center.X)-Center;
 		const FVector2D Rest(FMath::Clamp(Gap.X,-2600.,2600.),FMath::Clamp(Gap.Y,-1600.,bSelection ? 1000. : 1750.));
 		Center += (Gap-Rest)*FMath::Min(1.f,DeltaSeconds*8.f);
 	}
