@@ -14,10 +14,15 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 	auto& M=Board->Realm.GetValue();
 	using namespace EW::Frontier::HUD;
 	const bool Field=M.Phase==ERoundStage::Manage && RealmUI.Page==RP::Map;
-	if (Key==EKeys::Escape || (Key==EKeys::RightMouseButton && !Field))
+	if (Key==EKeys::Escape)
 	{
-		RealmUI.Page=RP::Map;
+		RealmUI.Page=RealmUI.Page>=RP::Recruit ? RP::City : RealmUI.Page==RP::Stock || RealmUI.Page==RP::Offer ? RealmUI.ReturnTo : RP::Map;
 		RealmUI.Targets.Reset();
+		return;
+	}
+	if (Key==EKeys::MouseScrollUp || Key==EKeys::MouseScrollDown)
+	{
+		if (RealmUI.Page==RP::Recruit) RealmUI.Quantity+=Key==EKeys::MouseScrollUp ? 1 : -1;
 		return;
 	}
 	if (Key!=EKeys::LeftMouseButton && Key!=EKeys::RightMouseButton) return;
@@ -34,6 +39,13 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 	const auto Index=RealmUI.Targets.FindLastByPredicate([this](const auto& Target){return Target.Bounds.IsInside(Mouse);});
 	if (Key==EKeys::RightMouseButton)
 	{
+		if (!Field)
+		{
+			if (RealmUI.Page==RP::City && Index>=0 && RealmUI.Targets[Index].Action==RA::Unit) RealmUI.Page=RP::Unit;
+			else RealmUI.Page=RealmUI.Page>=RP::Recruit ? RP::City : RealmUI.Page==RP::Stock || RealmUI.Page==RP::Offer ? RealmUI.ReturnTo : RP::Map;
+			RealmUI.Targets.Reset();
+			return;
+		}
 		if (Mouse.X<0 || Mouse.X>1600 || Mouse.Y<78 || Mouse.Y>=692) return;
 		const int Id=RealmUI.ActiveHero;
 		if (Index>=0)
@@ -68,8 +80,15 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 	M.Started=true;
 	if (M.Phase==ERoundStage::Fight)
 	{
-		if (Hit.Action==RA::Focus) RealmUI.Focus=A;
+
 		if (Hit.Action==RA::Cast) M.Cast(A);
+		return;
+	}
+	if (M.Phase==ERoundStage::Report && Hit.Action==RA::Next)
+	{
+		M.NextWave();
+		RealmUI={};
+		RealmUI.City=M.Defense.Gate;
 		return;
 	}
 	if (M.Phase!=ERoundStage::Manage) return;
@@ -93,20 +112,57 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 		else M.Notify(TEXT("다른 탐험이 진행 중입니다"));
 		break;
 	case RA::Plan: RealmUI.Page=RP::Plan; break;
-	case RA::Offer: RealmUI.Page=RP::Offer; break;
+	case RA::Offer:
+		RealmUI.ReturnTo=RealmUI.Page;
+		RealmUI.Visitor=A;
+		RealmUI.Page=RP::Offer;
+		break;
 	case RA::Siege: RealmUI.Page=RP::Siege; break;
-	case RA::Stock: RealmUI.Page=RP::Stock; break;
-	case RA::Invest: M.Invest(A,B); break;
-	case RA::Levy: M.Allocate(A,B,M.Lines[B].Battle.Levy[A]+Hit.C); break;
+	case RA::Stock: RealmUI.ReturnTo=RealmUI.Page; RealmUI.Page=RP::Stock; break;
+	case RA::Back: RealmUI.Page=RP::City; break;
+	case RA::Recruit: RealmUI.Sliding=false; RealmUI.Page=RP::Recruit; RealmUI.Quantity=1; break;
+	case RA::Quantity: RealmUI.Quantity+=A; break;
+	case RA::Slider: RealmUI.Sliding=true; RealmUI.Quantity=FMath::RoundToInt((Mouse.X-335)/930*M.MaxOrder(RealmUI.City)); break;
+	case RA::Order:
+		if (M.Recruit(RealmUI.City,A)) RealmUI.Page=RP::City;
+		break;
+	case RA::Tech:
+	{
+		const int City=RealmUI.City;
+		RealmUI.School=FMath::Max(0,M.Cities[City].School);
+		RealmUI.Node=M.Works[City].Building>=0 ? M.Works[City].Building : FMath::Min(8,M.Cities[City].Population*2-1);
+		if (M.Works[City].Has(RealmUI.Node)) RealmUI.Node=FMath::Min(8,RealmUI.Node+1);
+		RealmUI.Page=RP::Tech;
+		break;
+	}
+	case RA::Node: RealmUI.Node=A; break;
+	case RA::School: RealmUI.School=A; break;
+	case RA::Build:
+		if (M.Construct(RealmUI.City,A,B)) RealmUI.Page=RP::City;
+		break;
+	case RA::Unit: RealmUI.Page=RP::Unit; break;
+	case RA::Status: RealmUI.Page=RP::Status; break;
+	case RA::Magic:
+	case RA::Exchange:
+		if (A>=0 && M.Visitor(RealmUI.City,A)==A)
+		{
+			RealmUI.Visitor=A;
+			RealmUI.Page=Hit.Action==RA::Magic ? RP::Magic : RP::Exchange;
+		}
+		break;
+	case RA::Transfer: M.Transfer(RealmUI.City,RealmUI.Visitor,A); break;
+	case RA::Learn: M.Learn(RealmUI.City,RealmUI.Visitor); break;
+	case RA::Levy: M.Allocate(A,B,M.Defense.Battle.Levy[A]+Hit.C); break;
 	case RA::Assign:
-		if (!M.Assign(A,B)) M.Notify(TEXT("기존 지휘관을 먼저 해제하세요"));
+		if (M.Leaders[1-A].Front==B) M.Assign(1-A,B);
+		M.Assign(A,B);
 		break;
 	case RA::Deliver:
-		if (M.Offer(A)) RealmUI.Page=RP::Map;
+		if (M.Offer(A)) RealmUI.Page=RealmUI.ReturnTo;
 		break;
 	case RA::Count: RealmUI.Troops+=A; break;
 	case RA::Attack:
-		if (M.Attack(RealmUI.Troops)) RealmUI.Page=RP::Map;
+		if (M.Attack(RealmUI.Troops,RealmUI.City)) RealmUI.Page=RP::Map;
 		break;
 	case RA::Fight: M.StartBattle(); break;
 	default: break;
@@ -128,100 +184,61 @@ void AEWFrontierHUD::RealmChecks()
 	{
 		FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/Name,false,false);
 	};
+	auto Hit=[&](RA Action,int Value=INDEX_NONE)
+	{
+		for (const auto& T:RealmUI.Targets)
+			if (T.Action==Action && (Value==INDEX_NONE || T.A==Value))
+			{
+				const auto P=T.Bounds.GetCenter();
+				Click(P.X,P.Y);
+				return;
+			}
+		ensureAlwaysMsgf(false,TEXT("Realm action %d missing at frame %d"),int(Action),Frame);
+	};
 	switch (++Frame)
 	{
-	case 6:
-	{
-		ensure(!M.Started && M.Remaining==60 && Board->TerrainAtlas() && FieldArt);
-		Capture(TEXT("RealmMap.png"));
-		break;
-	}
-	case 8: Click(1470,759); break;
-	case 11:
-		ensure(RealmUI.Page==RP::City && M.Started);
-		Capture(TEXT("RealmCity.png"));
-		Click(750,829);
-		break;
-	case 15:
-		ensure(RealmUI.Page==RP::Plan);
-		Capture(TEXT("RealmPlan.png"));
-		Click(513,646);
-		break;
-	case 17:
-		ensure(M.Leaders[0].Front==0 && !M.Assign(1,0));
-		Click(1040,646);
-		break;
-	case 19:
-		M.Tick(25);
-		Click(1270,792);
-		break;
-	case 22:
-		ensure(M.Phase==ERoundStage::Fight && M.Lines[0].Leader==0 && M.Lines[1].Leader==1);
-		Click(1410,823);
-		break;
-	case 24:
-		ensure(M.Lines[1].Battle.Units.ContainsByPredicate([](const FFrontUnit& U){return U.EnemyFamily==1;}));
-		ensure(M.Lines[0].SpellUsed && !M.Cast(0));
-		Click(1290,52);
-		M.Tick(3.1f);
-		break;
-	case 26:
-		ensure(RealmUI.Focus==1);
-		Capture(TEXT("RealmFight.png"));
-		break;
-	case 30: M.Tick(65); break;
-	case 33:
-		ensure(M.Phase==ERoundStage::Report);
-		for (const auto& L : M.Lines)
-		{
-			ensure(L.Sent()==L.Survivors(true)+L.Battle.AlliedLosses);
-			UE_LOG(LogTemp,Display,TEXT("Realm front: %d vs %d, survivors %d vs %d, duration %.1fs"),L.Sent(),L.Threat,L.Survivors(true),L.Survivors(false),L.Battle.FightSeconds);
-		}
-		Capture(TEXT("RealmReport.png"));
-		Click(750,718);
-		break;
-	case 36:
-		ensure(!M.Started && M.Remaining==60 && M.Wealth==162);
-		Click(70,143);
-		break;
-	case 38:
-		ensure(RealmUI.Hero==0);
-		Capture(TEXT("RealmHero.png"));
-		Click(750,814);
-		break;
-	case 40:
-		ensure(M.Leaders[0].Site==2);
-		M.Tick(18);
-		break;
-	case 41: Click(522,831); break;
-	case 42:
-		ensure(RealmUI.Page==RP::Offer && M.Leaders[0].Chalice);
-		Capture(TEXT("RealmOffer.png"));
-		Click(798,641);
-		break;
-	case 43:
-		ensure(M.Leaders[0].Delivering);
-		Click(1341,35);
-		break;
-	case 44:
-		Click(1304,532);
-		break;
-	case 46:
-		ensure(RealmUI.Page==RP::Siege);
-		Capture(TEXT("RealmSiege.png"));
-		Click(600,637);
-		break;
-	case 48: Click(839,452); break;
-	case 50: Click(1298,543); break;
-	case 52: Click(778,480); break;
-	case 54: Click(963,636); break;
-	case 56:
-		ensure(M.Expedition>=19);
-		M.Tick(12);
-		ensure(M.Cities[1].Friendly);
-		Click(1497,39);
-		break;
-	case 60:
+	case 6: ensure(!M.Started && M.Remaining==60 && Board->TerrainAtlas() && FieldArt); Capture(TEXT("RealmMap.png")); break;
+	case 8: Hit(RA::OpenCity); break;
+	case 11: ensure(RealmUI.Page==RP::City && M.Started); Capture(TEXT("RealmCity.png")); Hit(RA::Recruit); break;
+	case 13: Click(614,495); break;
+	case 15: ensure(RealmUI.Quantity==6); Capture(TEXT("RealmRecruit.png")); Hit(RA::Order); break;
+	case 17: ensure(M.Works[0].Pending()==6); M.Tick(12); break;
+	case 20: ensure(M.Cities[0].Guard==48); Capture(TEXT("RealmQueue.png")); Hit(RA::Recruit); break;
+	case 23: Capture(TEXT("RealmExtra.png")); Hit(RA::Back); break;
+	case 25: Hit(RA::Tech); break;
+	case 28: Capture(TEXT("RealmTech.png")); Hit(RA::Build); break;
+	case 30: M.Tick(12); break;
+	case 32: ensure(M.Works[0].Building==7 && M.Cities[0].Guard==48); Capture(TEXT("RealmBuilding.png")); Hit(RA::Status); break;
+	case 34: Capture(TEXT("RealmStatus.png")); Hit(RA::Back); break;
+	case 36: Hit(RA::Map); break;
+	case 38: Hit(RA::Plan); break;
+	case 40: Capture(TEXT("RealmPlan.png")); Hit(RA::Assign,0); break;
+	case 42: M.Tick(7); Hit(RA::Fight); break;
+	case 44: ensure(M.Phase==ERoundStage::Fight && M.Defense.Leader==0); Hit(RA::Cast); break;
+	case 46: ensure(M.Defense.SpellUsed && !M.Cast(0)); M.Tick(3.1f); break;
+	case 48: Capture(TEXT("RealmFight.png")); break;
+	case 50: M.Tick(65); break;
+	case 53: ensure(M.Phase==ERoundStage::Report && M.Defense.Sent()==M.Defense.Survivors(true)+M.Defense.Battle.AlliedLosses);
+		Capture(TEXT("RealmReport.png")); Hit(RA::Next); break;
+	case 55: ensure(M.Round==5); Hit(RA::Restart); break;
+	case 57: ensure(!M.Started && M.Remaining==60 && M.Wealth==162); Hit(RA::Hero,0); break;
+	case 59: ensure(RealmUI.Hero==0); Capture(TEXT("RealmHero.png")); M.Explore(0,2); M.Tick(18); break;
+	case 61: Hit(RA::Offer); break;
+	case 63: ensure(RealmUI.Page==RP::Offer && M.Leaders[0].Chalice); Capture(TEXT("RealmOffer.png")); Hit(RA::Deliver); break;
+	case 65: ensure(M.Leaders[0].Delivering); M.Tick(20); break;
+	case 67: ensure(M.CanOffer(0)); RealmUI.Hero=-1; RealmUI.Page=RP::City; break;
+	case 69: Capture(TEXT("RealmVisit.png")); Hit(RA::Exchange); break;
+	case 71: Hit(RA::Transfer); break;
+	case 73: ensure(M.Leaders[0].Total()>0); Hit(RA::Back); break;
+	case 75: Hit(RA::Magic); break;
+	case 77: Hit(RA::Learn); break;
+	case 79: ensure(M.Leaders[0].Spells==1); Hit(RA::Restart); break;
+	case 81: M.Territory.Reveal(M.Cities[1].At,1300); RealmUI.City=1; break;
+	case 83: Hit(RA::Siege); break;
+	case 85: Capture(TEXT("RealmSiege.png")); Click(778,480); break;
+	case 87: Hit(RA::Attack); break;
+	case 89: ensure(M.Expedition>=19); M.Tick(12); ensure(M.Cities[1].Friendly); Hit(RA::Restart); break;
+	case 91:
 	{
 		const auto P=Screen(M.Leaders[0].At)-FVector2D(0,22);
 		const auto Pixel=P*Scale+FVector2D(Left,Top);
@@ -233,7 +250,7 @@ void AEWFrontierHUD::RealmChecks()
 		M.Tick(2);
 		break;
 	}
-	case 64:
+	case 95:
 	{
 		const auto& H=M.Leaders[0];
 		ensure(FGlobe::Distance(H.From,H.At)>700 && !H.At.Equals(H.To,1.) && M.Territory.Known(H.At));
@@ -244,14 +261,14 @@ void AEWFrontierHUD::RealmChecks()
 		TrackMapPress(Press+FVector2D(230,0)*Scale,true);
 		break;
 	}
-	case 68:
+	case 99:
 		ensure(FMath::IsNearlyEqual(FGlobe::Longitude(Board->Meridian-BeforeDrag),-230.*10600./1600.,1.));
 		Click(70,258);
 		break;
-	case 73:
+	case 104:
 		ensure(RealmUI.ActiveHero==1 && FGlobe::Distance({Board->Meridian,Board->CenterY},M.Leaders[1].At)<50);
 		Capture(TEXT("RealmDeputy.png"));
-		UE_LOG(LogTemp,Display,TEXT("Realm live field, drag, hero travel and focus, exploration, siege, simultaneous defense, report and restart verified"));
+		UE_LOG(LogTemp,Display,TEXT("Realm live field, drag, hero travel and focus, exploration, siege, production, construction, single defense, report and restart verified"));
 		break;
 	}
 }

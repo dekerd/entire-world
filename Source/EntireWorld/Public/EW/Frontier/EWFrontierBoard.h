@@ -136,6 +136,10 @@ public:
 	void DrawRealm();
 	void RealmMap();
 	void RealmCity();
+	void RealmTownPage();
+	void RealmTech();
+	void RealmRecruit();
+	void RealmMenu();
 	void RealmPlan();
 	void RealmBattle();
 	void RealmDialog();

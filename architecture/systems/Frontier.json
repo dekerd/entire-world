@@ -3,7 +3,7 @@
   "name": "실시간 전선 실험",
   "owns": [
     "실험 전장 지도",
-    "서부 변경의 공유 금고, 탐험 거점과 동시 방어전",
+    "서부 변경의 도시별 생산, 건설, 공유 금고와 목표 성 방어전",
     "정찰로 발견한 지도 영역",
     "전선별 배치와 행군",
     "영웅 탐험과 유실 장비",
@@ -21,9 +21,9 @@
     {
       "fr": "FR-REALM",
       "parent": "FR-RUN",
-      "requirement": "제한 시간 안에 같은 주둔군을 원정과 두 전선에 나눠 보내고 해방한 도시의 유닛을 아군으로 쓴다",
+      "requirement": "도시별 인구와 공유 골드로 주문한 병력만 훈련하고 건설과 훈련 시간을 조절해 목표 성 한 곳을 지킨다",
       "dp": "DP-REALM",
-      "choice": "제4라운드 전용 상태가 생성된 영지의 좌표를 읽어 세금, 성장, 탐험과 두 방어전의 시계를 관리한다. 지휘관은 구면 최단 경로로 이동하며 거리에 따라 탐험과 전선 도착 시간이 결정된다. 원정은 출발 시 차감하고 두 전선의 예약은 전투 시작 시 한 번 차감한다. 점령 상태에 따라 달빛 술사의 진영이 정해진다.",
+      "choice": "도시별로 주민과 티어를 분리한다. 주민과 골드를 선차감한 주문은 한 명씩 완성된다. 건설은 해당 도시의 훈련 진행률만 정지한다. 방어전은 경영 시간을 정지하고 차출한 병력을 합쳐 한 전장에서 진행한 뒤 생존자를 돌려보낸다.",
       "related": ["DP-BATTLEFRONT", "DP-REALM-HUD"],
       "contract": {
         "when": "첫 선택부터 60초가 지나거나 방어전을 앞당긴다",
@@ -34,15 +34,16 @@
       "implementation": [
         "EntireWorld/Public/EW/Frontier/EWRealm.h",
         "EntireWorld/Private/Frontier/EWRealm.cpp",
+        "EntireWorld/Private/Frontier/EWRealmEconomy.cpp",
         "EntireWorld/Private/Frontier/EWFrontierBoard.cpp#AEWFrontierBoard::Tick"
       ]
     },
     {
       "fr": "FR-REALM-HUD",
       "parent": "FR-COMMAND",
-      "requirement": "한 지역의 자원과 장수 이동 시간을 확인하고 지휘관과 병력을 배정한 뒤 두 전선을 오가며 주문을 사용한다",
+      "requirement": "한 지역의 자원과 장수 이동 시간을 확인하고 지휘관과 병력을 배정한 뒤 목표 성 방어전에서 주문을 사용한다",
       "dp": "DP-REALM-HUD",
-      "choice": "EWRealm의 기본 화면은 Frontier가 생성한 3D 필드다. 지면 우클릭을 구면 좌표로 변환해 선택한 영웅을 이동시키며 안개와 미니맵은 같은 실시간 위치를 참조한다. 도시, 편성, 방어전과 보고서는 필드 위에서 전환한다. 입력은 표시된 영역의 명령만 처리하며 전선 선택은 관전 대상만 바꾼다.",
+      "choice": "EWRealm의 기본 화면은 Frontier가 생성한 3D 필드다. 지면 우클릭을 구면 좌표로 변환해 선택한 영웅을 이동시키며 안개와 미니맵은 같은 실시간 위치를 참조한다. 도시, 편성, 방어전과 보고서는 필드 위에서 전환한다. 도시 주둔군 아래에 다음 한 명의 훈련 진행률을 표시한다. 모집 가능 인원과 비용은 모집 창에서만 노출한다. 웨이브 시계는 필드에서만 노출한다.",
       "related": ["DP-REALM", "DP-HUD-BATTLEFRONT"],
       "contract": {
         "when": "서부 변경에서 도시, 장수, 거점 또는 전선을 선택한다",
@@ -50,6 +51,7 @@
       },
       "implementation": [
         "EntireWorld/Private/Frontier/HUD/EWRealmHUD.cpp",
+        "EntireWorld/Private/Frontier/HUD/EWRealmCity.cpp",
         "EntireWorld/Private/Frontier/HUD/EWRealmInput.cpp"
       ]
     },

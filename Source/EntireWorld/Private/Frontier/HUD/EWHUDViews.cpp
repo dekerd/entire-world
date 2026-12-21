@@ -60,6 +60,7 @@ FFieldView ReadField(const FBattlefront& Front,TConstArrayView<FCity> Cities)
 		{
 			V.Allies+=Count;
 			V.Roster[U.Slot].Current=Count;
+			V.Roster[U.Slot].Art=UnitArt(Cities[U.Origin].Family,U.Tier);
 		}
 		else V.Enemies+=Count;
 	}

@@ -12,11 +12,14 @@ FRealm::FRealm(TConstArrayView<FCity> Towns,TConstArrayView<FSite> Camps)
 		City.Family=Cities.Num();
 		City.At=Towns[City.Family].At;
 		City.Population=Tier;
-		Residents[City.Family]=InitialResidents[City.Family]=Tier;
+		auto& Work=Works[City.Family];
+		Work.Built=(1<<(Tier*2-1))-1;
+		Work.Add(Tier,Guard);
+		City.School=Tier<3 ? -1 : City.Family==0 ? 1 : 0;
 		City.Guard=Guard;
 		City.BasePeriod=PeriodSeconds;
 		City.Friendly=Friendly;
-		City.Fort=Friendly ? 1 : 0;
+		City.Fort=0;
 		City.Health=City.MaxHealth();
 		Cities.Add(City);
 	};
@@ -25,19 +28,14 @@ FRealm::FRealm(TConstArrayView<FCity> Towns,TConstArrayView<FSite> Camps)
 	Add(TEXT("돌마루"),3,32,6,true);
 	Leaders[0]={TEXT("레온"),FGlobe::Canonical(Cities[0].At+FVector2D(FMatch::HeroOffset,0)),{},{},8};
 	Leaders[1]={TEXT("세린"),FGlobe::Canonical(Cities[2].At+FVector2D(-FMatch::HeroOffset,0)),{},{},6};
-	Sites[0]={TEXT("제재소"),TEXT("인구 성장 비용 20% 감소"),Camps[1].At};
-	Sites[1]={TEXT("채석장"),TEXT("성벽 강화 비용 20% 감소"),Camps[2].At};
+	Sites[0]={TEXT("제재소"),TEXT("건설 비용 20% 감소"),Camps[1].At};
+	Sites[1]={TEXT("채석장"),TEXT("건설 시간 20% 감소"),Camps[2].At};
 	Sites[2]={TEXT("별빛 성소"),TEXT("태양의 성배  ·  유물 +1"),Camps[0].At};
 	Sites[3]={TEXT("늑대 소굴"),TEXT("늑대 처치  ·  레벨 +1  ·  부적 +1"),Camps[3].At};
-	Lines[0].Name=TEXT("서부 전선");
-	Lines[1].Name=TEXT("북부 전선");
-	Lines[1].Gate=2;
-	Lines[0].Threat=25;
-	Lines[1].Threat=20;
+	Defense.Name=Cities[0].Name+TEXT(" 방어전");
+	Defense.Threat=25;
 	Allocate(0,0,19);
 	Allocate(2,0,6);
-	Allocate(0,1,9);
-	Allocate(2,1,12);
 	RevealField();
 }
 
@@ -50,40 +48,7 @@ int FRealm::Owned() const
 
 int FRealm::Reserve(int City) const
 {
-	return Cities[City].Guard-Lines[0].Battle.Levy[City]-Lines[1].Battle.Levy[City];
-}
-
-float FRealm::Period(int City) const
-{
-	const auto& C=Cities[City];
-	return C.BasePeriod*(C.School==3 ? .75f : 1.f)/(1+.12f*(Residents[City]-InitialResidents[City]));
-}
-
-int FRealm::Cost(int City,int Upgrade) const
-{
-	const auto& C=Cities[City];
-	if (Upgrade==0) return (30+20*Residents[City])*(Sites[0].Taken ? 4 : 5)/5;
-	if (Upgrade==1) return (35+25*C.Fort)*(Sites[1].Taken ? 4 : 5)/5;
-	return Upgrade==2 ? C.UpgradeCost() : 30;
-}
-
-bool FRealm::Invest(int City,int Upgrade)
-{
-	if (Phase!=ERoundStage::Manage || !Cities.IsValidIndex(City) || Upgrade<0 || Upgrade>6) return false;
-	auto& C=Cities[City];
-	const int Price=Cost(City,Upgrade);
-	if (!C.Friendly || Price<=0 || Price>Wealth) return false;
-	if (Upgrade>=3)
-	{
-		if (C.School>=0 || !Tokens[Upgrade-3]) return false;
-		C.School=Upgrade-3;
-		--Tokens[C.School];
-	}
-	else if (!Upgrade) ++Residents[City];
-	else if (Upgrade==1) { ++C.Fort; C.Health=C.MaxHealth(); }
-	else ++C.UnitRank;
-	Wealth-=Price;
-	return true;
+	return Cities[City].Guard-Defense.Battle.Levy[City];
 }
 
 int FDefense::Sent() const
@@ -102,18 +67,31 @@ int FDefense::Survivors(bool Friendly) const
 
 bool FRealm::Allocate(int City,int Front,int Amount)
 {
-	if (Phase!=ERoundStage::Manage || !Cities.IsValidIndex(City) || !Cities[City].Friendly || !FMath::IsWithinInclusive(Front,0,1)) return false;
-	auto& B=Lines[Front].Battle;
+	if (Phase!=ERoundStage::Manage || !Cities.IsValidIndex(City) || !Cities[City].Friendly || Front!=0) return false;
+	auto& B=Defense.Battle;
 	if (Amount<0 || Amount>Reserve(City)+B.Levy[City]) return false;
 	B.Levy[City]=Amount;
 	B.Ranks[City]=Amount ? 1 : 0;
 	return true;
 }
 
-bool FRealm::Attack(int Count)
+int FRealm::SourceFor(int Target) const
 {
-	if (Phase!=ERoundStage::Manage || Expedition || Cities[1].Friendly || Count<=0 || Count>Reserve(2) || Remaining<12) return false;
-	Cities[2].Guard-=Count;
+	int Best=-1;
+	for (int I : {2,0,1})
+		if (Cities[I].Friendly && I!=Target && (Best<0 || Reserve(I)>Reserve(Best))) Best=I;
+	return Best;
+}
+
+bool FRealm::Attack(int Count,int Target)
+{
+	if (Phase!=ERoundStage::Manage || Expedition || !Cities.IsValidIndex(Target) || Cities[Target].Friendly || !Territory.Known(Cities[Target].At) ||
+		Count<=0 || Remaining<12) return false;
+	const int From=SourceFor(Target);
+	if (From<0 || Count>Reserve(From)) return false;
+	Source=From;
+	Destination=Target;
+	MoveTroops(Source,Count,Marching);
 	Expedition=Count;
 	March=12;
 	return true;
@@ -121,19 +99,22 @@ bool FRealm::Attack(int Count)
 
 void FRealm::CompleteMarch()
 {
-	auto& C=Cities[1];
+	auto& C=Cities[Destination];
 	if (Expedition>C.Guard)
 	{
-		C.Guard=Expedition-C.Guard;
+		const int Left=Expedition-C.Guard;
+		ChangeGuard(Destination,-C.Guard);
+		ChangeGuard(Destination,Left);
 		C.Friendly=true;
 		Territory.Reveal(C.At,3300);
-		Notify(TEXT("달샘 해방  ·  달빛 술사를 전선에 보낼 수 있습니다"));
+		Notify(C.Name+TEXT(" 해방"));
 	}
 	else
 	{
-		C.Guard-=Expedition;
-		Notify(TEXT("원정 실패  ·  달샘 수비군이 감소했습니다"));
+		ChangeGuard(Destination,-Expedition);
+		Notify(C.Name+TEXT(" 원정 실패"));
 	}
+	Marching={};
 	Expedition=0;
 	March=0;
 }
@@ -157,7 +138,7 @@ FVector2D FRealm::Gate(int City) const
 
 void FRealm::RevealField()
 {
-	for (const auto& C : Cities) Territory.Reveal(C.At,C.Friendly ? 3300 : 1300);
+	for (const auto& C : Cities) if (C.Friendly) Territory.Reveal(C.At,3300);
 	for (const auto& H : Leaders) Territory.Reveal(H.At,2200);
 }
 
@@ -181,9 +162,9 @@ bool FRealm::Travel(int Hero,FVector2D Point)
 int FRealm::ETA(int Hero,int Front) const
 {
 	const auto& H=Leaders[Hero];
-	const auto Destination=Gate(Lines[Front].Gate);
-	if (H.Site>=0 || H.Delivering) return FMath::CeilToInt(H.Remaining)+TravelTime(H.To,Destination);
-	return H.Front==Front ? FMath::CeilToInt(H.Remaining) : TravelTime(H.At,Destination);
+	const auto GatePosition=Gate(Defense.Gate);
+	if (H.Site>=0 || H.Delivering) return FMath::CeilToInt(H.Remaining)+TravelTime(H.To,GatePosition);
+	return H.Front==Front ? FMath::CeilToInt(H.Remaining) : TravelTime(H.At,GatePosition);
 }
 
 bool FRealm::Available(int Site) const
@@ -203,7 +184,7 @@ bool FRealm::Explore(int Hero,int Site)
 
 bool FRealm::Assign(int Hero,int Front)
 {
-	if (Phase!=ERoundStage::Manage || Hero<0 || Hero>1 || Front<0 || Front>1) return false;
+	if (Phase!=ERoundStage::Manage || Hero<0 || Hero>1 || Front!=0) return false;
 	auto& H=Leaders[Hero];
 	if (Leaders[1-Hero].Front==Front) return false;
 	if (H.Delivering) return false;
@@ -213,7 +194,7 @@ bool FRealm::Assign(int Hero,int Front)
 		H.Remaining=0;
 		if (H.Front>=0)
 		{
-			const auto Target=Gate(Lines[Front].Gate);
+			const auto Target=Gate(Defense.Gate);
 			H.Move(Target,TravelTime(H.At,Target));
 		}
 	}
@@ -223,19 +204,19 @@ bool FRealm::Assign(int Hero,int Front)
 bool FRealm::CanOffer(int Hero) const
 {
 	const auto& H=Leaders[Hero];
-	return H.Chalice && H.Site<0 && !H.Delivering && H.At.Equals(Gate(0),1.);
+	return Cities[0].Friendly && !Works[0].Offered && H.Chalice && !H.Remaining && H.Site<0 && !H.Delivering && H.At.Equals(Gate(0),1.);
 }
 
 bool FRealm::Offer(int Hero)
 {
 	if (Phase!=ERoundStage::Manage || Hero<0 || Hero>1) return false;
 	auto& H=Leaders[Hero];
-	if (!H.Chalice || H.Site>=0 || H.Delivering) return false;
+	if (!Cities[0].Friendly || Works[0].Offered || !H.Chalice || H.Site>=0 || H.Delivering) return false;
 	if (CanOffer(Hero))
 	{
 		H.Chalice=false;
-		Cities[0].Population=5;
-		Notify(TEXT("브랜포드 전설 승급  ·  태양 성기사"));
+		Works[0].Offered=true;
+		Notify(TEXT("태양의 성배 봉헌"));
 	}
 	else
 	{
@@ -270,10 +251,10 @@ void FRealm::UpdateHero(int Hero,float Seconds)
 	H.Delivering=false;
 	if (H.Front>=0)
 	{
-		const auto Destination=Gate(Lines[H.Front].Gate);
-		if (!H.At.Equals(Destination,1.))
+		const auto GatePosition=Gate(Defense.Gate);
+		if (!H.At.Equals(GatePosition,1.))
 		{
-			H.Move(Destination,TravelTime(H.At,Destination));
+			H.Move(GatePosition,TravelTime(H.At,GatePosition));
 			if (Extra>0) UpdateHero(Hero,Extra);
 		}
 	}
@@ -289,31 +270,61 @@ void FRealm::StartBattle()
 {
 	if (Phase!=ERoundStage::Manage) return;
 	// A voluntary early start recalls troops that have not reached the siege.
-	Cities[2].Guard+=Expedition;
+	MoveTroops(Source,-Expedition,Marching);
 	Expedition=0;
 	Phase=ERoundStage::Fight;
 	NoticeTime=0;
-	for (int I=0;I<2;++I)
 	{
-		auto& L=Lines[I];
+		constexpr int I=0;
+		auto& L=Defense;
 		auto& B=L.Battle;
 		for (int H=0;H<2;++H)
 			if (Leaders[H].Front==I && !ETA(H,I)) L.Leader=H;
-		for (int J=0;J<Cities.Num();++J) Cities[J].Guard-=B.Levy[J];
+
 		B.EnemyTotal=L.Threat;
 		B.Breakers=4;
-		B.Spawn(Cities);
-		// Occupied Moonwell replaces one northern infantry stack at fixed wave size.
-		if (I==1 && !Cities[1].Friendly)
+		// Reserve one slot per distinct trained tier. A ninth stack remains at home.
+		int Slots=0;
+		for (int City=0; City<Cities.Num(); ++City)
 		{
-			auto& Moonwell=Cities[1];
-			for (auto& U : B.Units)
+			int Left=B.Levy[City];
+			B.Ranks[City]=0;
+			for (int Tier=FCity::Tiers-1;Tier>=0 && Left && Slots<FBattlefront::Slots;--Tier)
 			{
-				if (U.Friendly() || U.Kind!=ERaidKind::Infantry || U.Initial>Moonwell.Guard) continue;
-				Moonwell.Guard-=U.Initial;
-				U.EnemyFamily=Moonwell.Family;
-				U.Tier=Moonwell.Population;
-				U.Stats=Moonwell.Recruits();
+				const int N=FMath::Min(Left,Works[City].Garrison[Tier]);
+				if (!N) continue;
+				Left-=N;
+				++B.Ranks[City];
+				++Slots;
+			}
+			B.Levy[City]-=Left;
+		}
+		B.Spawn(Cities);
+		int Taken[FCity::Families]{};
+		for (auto& U:B.Units)
+		{
+			if (!U.Friendly()) continue;
+			const int Id=U.Origin;
+			auto& W=Works[Id];
+			U.Tier=W.ReadyTier();
+			U.Initial=FMath::Min(B.Levy[Id]-Taken[Id],W.Garrison[U.Tier-1]);
+			Taken[Id]+=U.Initial;
+			U.Stats=Cities[Id].Profile(U.Tier,U.Tier>=3 ? Cities[Id].School : -1,1);
+			U.HP=U.Initial*U.Stats.Health;
+			B.SlotSize[U.Slot]=U.Initial;
+			ChangeGuard(Id,-U.Initial);
+		}
+		// Each hostile city can replace one stack without increasing wave size.
+		for (const auto& EnemyCity:Cities)
+		{
+			if (EnemyCity.Friendly) continue;
+			for (auto& U:B.Units)
+			{
+				if (U.Friendly() || U.EnemyFamily>=0 || U.Kind!=ERaidKind::Infantry || U.Initial>EnemyCity.Guard) continue;
+				ChangeGuard(EnemyCity.Family,-U.Initial);
+				U.EnemyFamily=EnemyCity.Family;
+				U.Tier=EnemyCity.Population;
+				U.Stats=EnemyCity.Recruits();
 				U.HP=U.Stats.Health*U.Initial;
 				U.X+=120;
 				break;
@@ -327,15 +338,26 @@ void FRealm::StartBattle()
 				U.Stats.Attack*=3;
 				U.HP=U.Stats.Health*U.Initial;
 			}
-			else if (U.Friendly() && L.Leader>=0) U.Stats.Attack+=Leaders[L.Leader].Level/3;
+			else if (U.Friendly() && L.Leader>=0)
+			{
+				const auto& Leader=Leaders[L.Leader];
+				U.Stats.Attack+=Leader.Level/3;
+				if (Leader.Spells & 2) U.Stats.Attack+=2;
+				if (Leader.Spells & 4) U.Stats.Interval*=.9f;
+				if (Leader.Spells & 1)
+				{
+					U.Stats.Health+=FMath::Max(1,U.Stats.Health/10);
+					U.HP=U.Initial*U.Stats.Health;
+				}
+			}
 		}
 	}
 }
 
 bool FRealm::Cast(int Front)
 {
-	if (Phase!=ERoundStage::Fight || Front<0 || Front>1) return false;
-	auto& L=Lines[Front];
+	if (Phase!=ERoundStage::Fight || Front!=0) return false;
+	auto& L=Defense;
 	if (L.Battle.Stage!=ERoundStage::Fight || L.Leader<0 || L.SpellUsed) return false;
 	L.SpellUsed=true;
 	for (auto& U : L.Battle.Units)
@@ -347,21 +369,49 @@ bool FRealm::Cast(int Front)
 	return true;
 }
 
+void FRealm::MarkLost(int City)
+{
+	auto& W=Works[City];
+	W.Queue.Reset();
+	W.Trained=W.BuildLeft=0;
+	W.Building=-1;
+	W.Flash=0;
+	Cities[City].Friendly=false;
+}
+
 void FRealm::Settle()
 {
-	for (auto& L : Lines)
-		for (int I=0;I<Cities.Num();++I)
-			Cities[I].Guard+=L.Battle.Levy[I]-L.Battle.Fallen[I];
-	for (auto& L : Lines)
+	auto& L=Defense;
+	for (const auto& U:L.Battle.Units)
+		if (U.Friendly()) ChangeGuard(U.Origin,U.Count(),U.Tier);
+	if (!L.Held)
 	{
-		if (L.Held) continue;
 		auto& C=Cities[L.Gate];
-		const int Pressure=FMath::Max(0,L.Survivors(false)-4*C.Fort);
+		const int Pressure=L.Survivors(false);
 		L.Breached=Pressure>C.Guard;
-		C.Friendly=!L.Breached;
-		C.Guard=FMath::Abs(C.Guard-Pressure);
+		if (L.Breached) MarkLost(L.Gate);
+		ChangeGuard(L.Gate,FMath::Abs(C.Guard-Pressure)-C.Guard);
 	}
 	Phase=ERoundStage::Report;
+}
+
+void FRealm::NextWave()
+{
+	if (Phase!=ERoundStage::Report || !Owned()) return;
+	const int Old=Defense.Gate;
+	const auto Previous=MoveTemp(Defense.Battle);
+	Defense=FDefense{};
+	for (int I=1;I<=Cities.Num();++I)
+	{
+		const int Id=(Old+I)%Cities.Num();
+		if (Cities[Id].Friendly) { Defense.Gate=Id; break; }
+	}
+	Defense.Name=Cities[Defense.Gate].Name+TEXT(" 방어전");
+	Defense.Threat=FBattlefront::Threat(++Round);
+	Remaining=60;
+	Phase=ERoundStage::Manage;
+	for (auto& Leader:Leaders) Leader.Front=-1;
+	for (int I=0;I<Cities.Num();++I) Allocate(I,0,FMath::Min(Cities[I].Guard,Previous.Levy[I]));
 }
 
 void FRealm::Tick(float Seconds)
@@ -370,28 +420,21 @@ void FRealm::Tick(float Seconds)
 	NoticeTime-=Seconds;
 	if (Phase==ERoundStage::Fight)
 	{
-		bool Done=true;
-		for (auto& L : Lines)
-		{
-			if (L.Battle.Stage==ERoundStage::Report) continue;
-			const auto Result=L.Battle.Step(Seconds);
-			if (Result==EPhase::Playing && L.Battle.FightSeconds<60) { Done=false; continue; }
-			L.Held=Result==EPhase::Won;
-			L.Battle.Stage=ERoundStage::Report;
-		}
-		if (Done) Settle();
+		auto& L=Defense;
+		const auto Result=L.Battle.Step(Seconds);
+		if (Result==EPhase::Playing && L.Battle.FightSeconds<60) return;
+		L.Held=Result==EPhase::Won;
+		L.Battle.Stage=ERoundStage::Report;
+		Settle();
 		return;
 	}
 	Seconds=FMath::Min(Seconds,Remaining);
 	Remaining-=Seconds;
-	Taxes+=Seconds;
-	while (Taxes>=5) { Taxes-=5; Wealth+=Income(); }
 	for (int I=0;I<Cities.Num();++I)
-	{
-		auto& C=Cities[I];
-		C.Production+=Seconds/Period(I);
-		while (C.Production>=1.f-1.e-5f) { ++C.Guard; --C.Production; }
-	}
+		if (Cities[I].Friendly) AdvanceCity(I,Seconds);
+	const int Paid=FMath::FloorToInt(Taxes);
+	Wealth+=Paid;
+	Taxes-=Paid;
 	for (int I=0;I<2;++I) UpdateHero(I,Seconds);
 	if (Expedition && (March-=Seconds)<=0) CompleteMarch();
 	if (Remaining<=0) StartBattle();

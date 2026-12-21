@@ -4,6 +4,13 @@
 
 namespace EW::Frontier
 {
+struct FRealmTroops
+{
+	int ByTier[FCity::Tiers]{};
+	int Count() const;
+	int Highest() const;
+};
+
 struct FCommander
 {
 	FString Name;
@@ -12,6 +19,10 @@ struct FCommander
 	float Remaining=0, Duration=0;
 	FVector2D Goal() const { return Remaining>0 ? To : At; }
 	bool Chalice=false, Delivering=false;
+	FRealmTroops Retinue[3];
+	int Spells=0;
+	int Total() const { return Retinue[0].Count()+Retinue[1].Count()+Retinue[2].Count(); }
+	int Capacity() const { return 22+Level; }
 	void Move(FVector2D Destination,float Seconds);
 };
 
@@ -33,6 +44,36 @@ struct FDefense
 	int Survivors(bool Friendly) const;
 };
 
+struct FRecruitOrder
+{
+	int Tier, Total, Left;
+	float Duration;
+};
+
+struct FCityWorks
+{
+	static constexpr int CivilianFloor=100;
+	static constexpr int RecruitGold=6;
+	int Residents=120;
+	double Growth=0, Trained=0;
+	float Flash=0;
+	TArray<FRecruitOrder> Queue;
+	int Built=1, Building=-1;
+	double BuildLeft=0;
+	bool Offered=false;
+	int Garrison[FCity::Tiers]{};
+	bool Has(int Node) const { return (Built & (1<<Node))!=0; }
+	int Rate() const { return Has(7) ? 12 : Has(1) ? 6 : 3; }
+	int Pending() const;
+	int ReadyTier() const;
+	void Add(int Tier,int Count);
+};
+struct FProject
+{
+	FString Name;
+	int Gold, Seconds, School;
+};
+
 struct FRealm
 {
 	FRealm(TConstArrayView<FCity> Towns,TConstArrayView<FSite> Camps);
@@ -44,34 +85,52 @@ struct FRealm
 	TArray<FCity> Cities;
 	FCommander Leaders[2];
 	FRealmSite Sites[4];
-	FDefense Lines[2];
+	FDefense Defense;
+	FCityWorks Works[3];
+	int Round=4;
 
-	int Wealth=162, Tokens[4]={2,1,0,3}, Residents[3]{};
-	int Expedition=0;
-	float March=0, Remaining=60, Taxes=0, NoticeTime=0;
+	int Wealth=162, Tokens[4]={2,1,0,3};
+	int Expedition=0, Source=2, Destination=1;
+	FRealmTroops Marching;
+	float March=0, Remaining=60, NoticeTime=0;
+	double Taxes=0;
 	FString Notice;
 	bool Started=false;
 	ERoundStage Phase=ERoundStage::Manage;
 	int Owned() const;
-	int Income() const { return 6+2*Owned(); }
+	double Income() const;
+	int MaxOrder(int City) const;
+	bool Recruit(int City,int Count);
+	FProject Project(int City,int Node,int School) const;
+	FString BuildBlock(int City,int Node,int School) const;
+	bool Construct(int City,int Node,int School);
+	void NextWave();
+	int Visitor(int City,int Preferred) const;
+	bool Transfer(int City,int Hero,int Count);
+	bool Learn(int City,int Hero);
+	bool CanTrain(int City) const;
 	int Reserve(int City) const;
 	float Period(int City) const;
-	int Cost(int City,int Upgrade) const;
+
 	int ETA(int Hero,int Front) const;
 	bool Available(int Site) const;
 	bool CanOffer(int Hero) const;
-	bool Invest(int City,int Upgrade);
+
 	bool Allocate(int City,int Front,int Amount);
 	bool Assign(int Hero,int Front);
 	bool Explore(int Hero,int Site);
 	bool Offer(int Hero);
-	bool Attack(int Count);
+	int SourceFor(int Target) const;
+	bool Attack(int Count,int Target=1);
 	bool Cast(int Front);
 	void StartBattle();
 	void Tick(float Seconds);
 	void Notify(FString Text);
 private:
-	int InitialResidents[3]{};
+	void AdvanceCity(int City,double Seconds);
+	void ChangeGuard(int City,int Delta,int Tier=0);
+	void MoveTroops(int City,int Count,FRealmTroops& Army);
+	void MarkLost(int City);
 	void CompleteMarch();
 	void UpdateHero(int Hero,float Seconds);
 	void Settle();
@@ -79,11 +138,12 @@ private:
 
 namespace HUD
 {
-enum class ERealmPage : uint8 { Map, City, Plan, Offer, Siege, Stock };
+enum class ERealmPage : uint8 { Map, City, Plan, Offer, Siege, Stock, Recruit, Tech, Unit, Status, Exchange, Magic };
 enum class ERealmAction : uint8
 {
-	Map, SelectCity, OpenCity, Hero, Site, Inspect, Plan, Offer, Siege, Stock, Invest,
-	Levy, Assign, Deliver, Count, Attack, Fight, Focus, Cast, Restart
+	Map, SelectCity, OpenCity, Hero, Site, Inspect, Plan, Offer, Siege, Stock, Back, Recruit, Quantity, Slider, Order,
+	Tech, Node, School, Build, Unit, Status, Exchange, Transfer, Magic, Learn, Next,
+	Levy, Assign, Deliver, Count, Attack, Fight, Cast, Restart
 };
 struct FRealmHit
 {
@@ -94,7 +154,10 @@ struct FRealmHit
 struct FRealmPanel
 {
 	ERealmPage Page=ERealmPage::Map;
-	int City=0, Hero=-1, ActiveHero=0, Site=-1, Focus=0, Troops=12;
+	int City=0, Hero=-1, ActiveHero=0, Site=-1, Troops=12;
+	int Quantity=1, Node=7, School=1, Visitor=-1;
+	bool Sliding=false;
+	ERealmPage ReturnTo=ERealmPage::Map;
 	TArray<FRealmHit> Targets;
 };
 }

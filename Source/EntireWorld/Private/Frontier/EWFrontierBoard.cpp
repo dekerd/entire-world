@@ -290,8 +290,8 @@ void AEWFrontierBoard::Tick(float DeltaSeconds)
 		}
 		if (Realm->Expedition)
 		{
-			const auto Destination=Realm->Cities[1].At;
-			const auto Point=FGlobe::Along(Realm->Cities[2].At,Destination,1.-Realm->March/12.);
+			const auto Destination=Realm->Cities[Realm->Destination].At;
+			const auto Point=FGlobe::Along(Realm->Cities[Realm->Source].At,Destination,1.-Realm->March/12.);
 			Piece(1,Point,FGlobe::Heading(Point,Destination),2);
 			Realm->Territory.Reveal(Point,1100);
 		}

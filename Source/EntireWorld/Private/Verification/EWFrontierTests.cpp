@@ -830,6 +830,33 @@ bool FEWFrontierRealmTest::RunTest(const FString& Parameters)
 	Cities[2].At={8300,800};
 	TArray<FSite> Camps={{{4000,0},0,0},{{1200,900},0,0},{{6300,600},0,0},{{6000,2000},0,0}};
 	FRealm M(Cities,Camps);
+	TestTrue(TEXT("Population cap, enemy and invalid orders"),M.MaxOrder(0)==20 && !M.Recruit(0,21) &&
+		!M.Recruit(1,1) && !M.Recruit(0,0) && M.Wealth==162);
+	TestTrue(TEXT("Prepay six, no immediate units"),M.Recruit(0,6) && M.Wealth==126 &&
+		M.Works[0].Residents==114 && M.Cities[0].Guard==46);
+	TestTrue(TEXT("Independent town order"),M.Recruit(2,4) && M.Wealth==102);
+	M.Tick(10);
+	TestTrue(TEXT("One at a time"),M.Cities[0].Guard==48 && M.Cities[2].Guard==33 && M.Works[0].Residents==115);
+	TestTrue(TEXT("Aqueduct started"),M.Construct(0,7,1) && !M.Construct(0,8,1) && !M.Recruit(0,1));
+	M.Tick(30);
+	TestTrue(TEXT("Only this city paused"),M.Cities[0].Guard==48 && M.Cities[2].Guard==36 &&
+		M.Works[0].Rate()==12 && M.Works[0].Residents==118);
+	M.Tick(19);
+	TestTrue(TEXT("Resumes remaining four and stops other queue"),M.Cities[0].Guard==51 && M.Cities[2].Guard==36);
+	M=FRealm(Cities,Camps);
+	TestTrue(TEXT("Same-city FIFO"),M.Recruit(0,1) && M.Recruit(0,2) && M.Works[0].Pending()==3);
+	M.Tick(3);
+	M.Construct(0,7,1);
+	M.Tick(31);
+	TestTrue(TEXT("Partial progress preserved"),M.Cities[0].Guard==46 && FMath::IsNearlyEqual(M.Works[0].Trained,4.));
+	M.Tick(1);
+	TestTrue(TEXT("Exact completion"),M.Cities[0].Guard==47 && M.Works[0].Pending()==2);
+	M.Tick(14);
+	TestTrue(TEXT("No endless recruits"),M.Cities[0].Guard==49 && M.Works[0].Queue.IsEmpty() && M.Cities[2].Guard==32);
+	M=FRealm(Cities,Camps);
+	M.Wealth=11;
+	TestTrue(TEXT("Shared gold cap rechecked"),M.MaxOrder(0)==1 && M.Recruit(2,1) && !M.Recruit(0,1) && M.Wealth==5);
+	M=FRealm(Cities,Camps);
 	const auto Start=M.Leaders[0].At;
 	TestTrue(TEXT("Free movement begins"),M.Travel(0,{3500,0}));
 	M.Tick(1);
@@ -844,30 +871,53 @@ bool FEWFrontierRealmTest::RunTest(const FString& Parameters)
 	M.Tick(18);
 	TestTrue(TEXT("Carry the chalice before offering"),M.Leaders[0].Chalice && M.Offer(0) && !M.CanOffer(0));
 	M.Tick(30);
-	TestTrue(TEXT("Consume once at Branford"),M.CanOffer(0) && M.Offer(0) && M.Cities[0].Population==5 && !M.Offer(0));
+	TestTrue(TEXT("Consume once at Branford"),M.CanOffer(0) && M.Offer(0) && M.Works[0].Offered && M.Cities[0].Population==4 && !M.Offer(0));
 	M=FRealm(Cities,Camps);
 	M.Started=true;
 	TestTrue(TEXT("Send two explorers"),M.Explore(0,0) && M.Explore(1,1));
 	M.Tick(12);
-	TestTrue(TEXT("Area discounts"),M.Cost(0,0)==88 && M.Cost(0,1)==48 && M.Invest(0,0) && M.Invest(0,1));
-	TestTrue(TEXT("One school per city"),M.Invest(2,3) && M.Tokens[0]==1 && !M.Invest(2,4));
-	TestTrue(TEXT("Reject overbooking"),!M.Allocate(2,1,90) && !M.Attack(21));
-	TestTrue(TEXT("Reassign to siege"),M.Allocate(2,1,0) && M.Attack(23));
+	TestFalse(TEXT("Undiscovered cities cannot be attacked"),M.Attack(20));
+	M.Territory.Reveal(M.Cities[1].At,1100);
+	TestTrue(TEXT("Area discounts"),M.Project(0,7,1).Gold==48 && M.Project(0,7,1).Seconds==24);
+	TestTrue(TEXT("One school per city"),!M.Construct(2,5,1) && M.Construct(2,5,0));
+	TestTrue(TEXT("Reject overbooking"),!M.Allocate(2,0,90) && !M.Attack(28));
+	TestTrue(TEXT("Reassign to siege"),M.Allocate(2,0,0) && M.Attack(23) && M.Source==2);
 	M.Tick(12);
 	TestTrue(TEXT("Liberation"),M.Cities[1].Friendly && M.Allocate(1,0,2));
 	M.Tick(36);
-	TestTrue(TEXT("Timeout starts both battles"),M.Phase==ERoundStage::Fight);
-	TestTrue(TEXT("Moonwell sends allies only"),M.Lines[0].Battle.Units.ContainsByPredicate(
+	TestTrue(TEXT("Timeout starts one battle"),M.Phase==ERoundStage::Fight);
+	TestTrue(TEXT("Moonwell sends allies only"),M.Defense.Battle.Units.ContainsByPredicate(
 		[](const auto& U){return U.Friendly() && U.Origin==1 && U.Initial==2;}) &&
-		!M.Lines[1].Battle.Units.ContainsByPredicate([](const auto& U){return U.EnemyFamily==1;}));
+		!M.Defense.Battle.Units.ContainsByPredicate([](const auto& U){return U.EnemyFamily==1;}));
 	M=FRealm(Cities,Camps);
 	M.Started=true;
-	for (int F : {0,1}) for (int I : {0,2}) M.Allocate(I,F,0);
-	M.Cities[0].Guard=2;
+	for (int I : {0,2}) M.Allocate(I,0,0);
+	M.Cities[0].Guard=M.Works[0].Garrison[3]=2;
 	M.StartBattle();
 	M.Tick(1);
 	TestTrue(TEXT("Only weak garrison falls, preserving tier"),M.Phase==ERoundStage::Report &&
 		!M.Cities[0].Friendly && M.Cities[0].Population==4 && M.Cities[2].Friendly);
+	M.NextWave();
+	TestTrue(TEXT("Reclaim fallen city from friendly source"),M.Attack(31,0) && M.Source==2 && M.Destination==0);
+	M.Tick(12);
+	TestTrue(TEXT("Reclaimed city keeps tier"),M.Cities[0].Friendly && M.Cities[0].Population==4);
+	M=FRealm(Cities,Camps);
+	M.Wealth=500;
+	M.Works[0].Offered=true;
+	M.Remaining=180;
+	TestTrue(TEXT("One building cannot promote"),M.Construct(0,7,1));
+	M.Tick(30);
+	TestTrue(TEXT("Order before promotion"),M.Cities[0].Population==4 && M.Recruit(0,1) && M.Construct(0,8,1));
+	M.Tick(45);
+	TestTrue(TEXT("Promoted after both prerequisites"),M.Cities[0].Population==5 && M.Recruit(0,1));
+	M.Tick(10);
+	TestTrue(TEXT("Old and new orders retain tiers"),M.Works[0].Garrison[3]==47 && M.Works[0].Garrison[4]==1);
+	M.StartBattle();
+	TestTrue(TEXT("Mixed tiers deploy independently"),M.Defense.Battle.Units.ContainsByPredicate(
+		[](const auto& U){return U.Origin==0 && U.Initial==1 && U.Tier==5;}) &&
+		M.Defense.Battle.Units.ContainsByPredicate([](const auto& U){return U.Origin==0 && U.Initial==18 && U.Tier==4;}));
+	M.Tick(65);
+	TestTrue(TEXT("Battle conserves troops"),M.Defense.Sent()==M.Defense.Battle.AlliedLosses+M.Defense.Survivors(true));
 	return true;
 }
 #endif
