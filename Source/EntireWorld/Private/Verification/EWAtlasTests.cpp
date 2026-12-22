@@ -84,4 +84,169 @@ bool FEWRealmAtlasTest::RunTest(const FString& Parameters)
 	}
 	return true;
 }
+
+namespace
+{
+// The same fixture is mirrored to test the defenders as well as liberated creatures.
+struct FMonsterScene
+{
+	FBattlefront Battle;
+	bool Left=true;
+	int Slots[2]{};
+	int Add(int Family,bool Home,int Count,float X,float Y,int Tier=3,bool Enhanced=false)
+	{
+		const bool Allied=Home==Left;
+		FCity City;
+		City.Family=Family;
+		auto Profile=Family<0 ? FUnitProfile{100,5,80,1500} : City.RealmProfile(Tier);
+		Profile.Empowered=Enhanced;
+		const int Slot=Slots[int(Allied)]++;
+		const int Index=Battle.Units.Num();
+		Battle.Units.Add({Allied ? 0 : INDEX_NONE,Tier,Slot,ERaidKind::Raiders,Profile,
+			Left ? X : FBattlefront::Length-X,Count*Profile.Health,Y,Count});
+		if (Family<0) Battle.Units.Last().Cooldown=20;
+		return Index;
+	}
+	void Fight(float Seconds=.05f,EProvince Province=EProvince::None)
+	{
+		if (Province!=EProvince::None) Battle.Monsters.Boons|=1<<int(Province);
+		Battle.PrepareRanks();
+		Battle.Step(Seconds);
+	}
+	FFrontUnit& operator[](int I) { return Battle.Units[I]; }
+};
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FEWLegendTest,"EntireWorld.Map.LegendCombat",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+// EW: DP-FRONTIERTEST
+bool FEWLegendTest::RunTest(const FString& Parameters)
+{
+	for (bool Left:{true,false})
+	{
+		for (bool Master:{false,true})
+		{
+			FMonsterScene Fold{{},Left};
+			Fold.Add(7,true,3,420,0,3,Master);
+			Fold.Add(-1,false,4,640,0);
+			Fold.Add(-1,false,4,1010,220);
+			Fold.Fight();
+			TestEqual(TEXT("Wider fold reaches diagonal reserve"),(Fold[1].At()-Fold[2].At()).Size()<160.,Master);
+
+			FMonsterScene Tale{{},Left};
+			Tale.Add(8,true,4,450,0,3,Master);
+			Tale.Add(-1,false,5,700,0);
+			Tale.Add(-1,false,5,870,0);
+			const int ThreadPower=4*Tale[0].Stats.Attack;
+			Tale.Fight();
+			TestEqual(TEXT("Thread echoes one wound without a feedback loop"),500-Tale[2].HP,(ThreadPower*(Master ? 55 : 35)+50)/100);
+			TestEqual(TEXT("There is no return echo"),500-Tale[1].HP,ThreadPower);
+
+			FMonsterScene House{{},Left};
+			House.Add(9,true,4,320,0,3,Master);
+			House.Add(-1,true,5,840,0);
+			House.Add(-1,false,5,980,0);
+			House[1].HP=220;
+			House.Fight(.05f,EProvince::Peaks);
+			TestEqual(TEXT("Stilt legs swap a wounded ally within reach"),(House[0].At()-House[2].At()).Size()<210.,Master);
+			TestEqual(TEXT("Only united player receives a paper stand-in"),House[1].PaperGuard,Master && Left);
+
+			FMonsterScene Harpoon{{},Left};
+			Harpoon.Add(10,true,4,300,0,3,Master);
+			Harpoon.Add(-1,false,2,1100,0);
+			Harpoon.Battle.FightSeconds=1.5f;
+			Harpoon.Fight();
+			TestTrue(TEXT("The smaller distant stack moves towards the hook"),(Harpoon[0].At()-Harpoon[1].At()).Size()<(Master ? 180 : 390));
+			TestTrue(TEXT("Short rope stops at normal reach"),Master || (Harpoon[1].At()-Harpoon[0].At()).Size()>320.);
+
+			FMonsterScene Whale{{},Left};
+			Whale.Add(11,true,4,600,0,3,Master);
+			Whale.Add(-1,false,5,725,0);
+			Whale.Add(-1,false,5,805,90);
+			Whale.Fight();
+			TestEqual(TEXT("The mouth must contain two victims"),Whale[0].UsedTrait,Master);
+			TestEqual(TEXT("Closing the mouth hits a second stack"),Whale[2].HP<500,Master);
+
+			FMonsterScene Sky{{},Left};
+			Sky.Add(12,true,4,600,-280,3,Master);
+			Sky.Add(-1,false,5,810,280);
+			Sky.Add(-1,false,5,900,-280);
+			TestEqual(TEXT("Nearest target is across the sky seam"),Sky.Battle.TargetFor(Sky[0]),1);
+			const int SkyPower=Sky[0].Stats.Attack*4;
+			Sky.Fight();
+			TestEqual(TEXT("Only cross-edge fire benefits from mastery"),500-Sky[1].HP,SkyPower*(Master ? 3 : 2)/2);
+
+			FMonsterScene Iron{{},Left};
+			Iron.Add(13,true,6,600,0,3,Master);
+			Iron.Add(-1,false,5,678,0);
+			Iron[1].Cooldown=0;
+			Iron[1].Stats.IntervalMs=50;
+			Iron[1].Stats.Attack=1;
+			Iron.Fight(.3f);
+			TestEqual(TEXT("Iron teeth are capped even against rapid hits"),Iron[0].Teeth,Master ? 5 : 3);
+
+			FMonsterScene Lion{{},Left};
+			Lion.Add(14,true,5,400,0,3,Master);
+			Lion.Add(-1,false,6,640,0);
+			Lion.Add(-1,false,6,815,0);
+			Lion.Add(-1,false,6,820,170);
+			Lion.Fight();
+			TestEqual(TEXT("Manticore pierces one body behind its target"),600-Lion[2].HP,(5*Lion[0].Stats.Attack*(Master ? 9 : 6)+5)/10);
+			TestEqual(TEXT("Staggered lines evade the spike"),Lion[3].HP,600);
+
+			FMonsterScene Snake{{},Left};
+			Snake.Add(15,true,5,620,0,3,Master);
+			Snake.Add(-1,false,5,710,0);
+			Snake.Add(-1,false,5,650,-155);
+			Snake.Add(-1,false,5,650,155);
+			Snake[0].HP-=2*Snake[0].Stats.Health;
+			Snake.Fight();
+			for (int J:{2,3})
+				TestEqual(TEXT("Lost bodies grow two heads at most"),500-Snake[J].HP,(3*Snake[0].Stats.Attack*(Master ? 3 : 2)+2)/4);
+
+			FMonsterScene Baku{{},Left};
+			Baku.Add(16,true,2,600,0,3,Master);
+			Baku.Add(-1,true,4,535,-130);
+			Baku.Add(-1,false,6,679,0);
+			Baku[2].Cooldown=0;
+			Baku.Fight();
+			const int Absorbed=Master ? 26 : 16;
+			TestEqual(TEXT("Only part of an oversized first hit enters the dream"),2*Baku[0].Stats.Health-Baku[0].HP,30-Absorbed);
+			TestEqual(TEXT("The nearby ally carries the dream"),Baku[1].StoredDream,Absorbed);
+			Baku[1].Stats.Range=350;
+			Baku[1].Cooldown=0;
+			const int Old=Baku[2].HP;
+			Baku.Battle.Step(.05f);
+			TestTrue(TEXT("Dream is spent once on the next strike"),Baku[1].StoredDream==0 && Old-Baku[2].HP==20+Absorbed);
+
+			FMonsterScene Judge{{},Left};
+			Judge.Add(17,true,4,610,0,3,Master);
+			Judge.Add(-1,false,6,690,0);
+			Judge.Add(-1,false,6,610,92);
+			Judge[2].HP=250;
+			TestEqual(TEXT("Weight changes which target the judge pursues"),Judge.Battle.TargetFor(Judge[0]),Master ? 2 : 1);
+			Judge.Fight();
+			TestEqual(TEXT("Only the condemned target takes double"),250-Judge[2].HP,Master ? Judge[0].Stats.Attack*8 : 0);
+
+			FMonsterScene Fire{{},Left};
+			Fire.Add(18,true,4,505,0,3,Master);
+			Fire.Add(-1,false,6,760,0);
+			Fire.Add(-1,false,6,760,152);
+			Fire[1].Stats.Range=Fire[2].Stats.Range=500;
+			Fire.Fight(1.1f);
+			TestEqual(TEXT("Fire remains on the ground with a fixed radius"),Fire[2].HP<600,Master);
+			Fire.Battle.Step(2.15f);
+			TestEqual(TEXT("Fire expires after three pulses"),Fire.Battle.Monsters.Flames.Num(),0);
+		}
+		FMonsterScene Reverse{{},Left};
+		Reverse.Add(10,true,3,300,0);
+		Reverse.Add(-1,false,9,1080,0);
+		Reverse.Battle.FightSeconds=1.5f;
+		const auto Start=Reverse[0].At();
+		Reverse.Fight();
+		TestTrue(TEXT("A heavy rear guard reels the hook back"),(Start-Reverse[0].At()).Size()>425.);
+	}
+	return true;
+}
 #endif

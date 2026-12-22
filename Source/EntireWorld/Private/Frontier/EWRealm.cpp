@@ -337,6 +337,7 @@ bool FRealm::ConfirmDeployment()
 {
 	if (Phase!=ERoundStage::Draft || Transition.Active()) return false;
 	auto& B=Engagement().Battle;
+	B.Monsters.Boons=UnionMask();
 	B.PrepareRanks();
 	B.Stage=Phase=ERoundStage::Fight;
 	return true;

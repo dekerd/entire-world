@@ -6,7 +6,6 @@ namespace EW::Frontier
 {
 // A family describes a unit line. A city index is a location on one map.
 enum class ERealmRegion : uint8 { West, Crown, Atlas, World, Count };
-enum class EProvince : uint8 { None, Peaks, Ocean, Foundry, Night, March, Crown, Count };
 
 namespace Atlas
 {
