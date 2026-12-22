@@ -346,12 +346,29 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 		break;
 	case RA::Stock: RealmUI.ReturnTo=RealmUI.Page; RealmUI.Page=RP::Stock; break;
 	case RA::Back: RealmUI.CloseWindow(); break;
+	case RA::HeroList:
+		if (RealmUI.Page==RP::Plan || RealmUI.Page==RP::Map)
+		{
+			RealmUI.ReturnTo=RealmUI.Page;
+			RealmUI.Page=RP::HeroList;
+		}
+		break;
+	case RA::FocusHero:
+		if (RealmUI.Page!=RP::HeroList || !M.HasHero(A)) break;
+		RealmUI.CloseWindow();
+		if (RealmUI.Page==RP::Plan) M.Interact({Obj::Actor(A),Obj::Front()},Intent::Appoint);
+		else
+		{
+			Interact(Obj::Actor(A),A,Intent::Select);
+			if (auto* PC=Cast<AEWFrontierController>(PlayerOwner)) PC->LookAtMap(M.Leaders[A].At);
+		}
+		break;
 	case RA::Tavern: RealmUI.Page=RP::Tavern; break;
 	case RA::Hire:
 		if (RealmUI.Page==RP::Tavern && Hit.B==RealmUI.City &&
-			M.Interact({Obj::Town(Hit.B),Obj::Actor(A)},Intent::Hire)==Effect::Done)
+			M.Interact({Obj::Town(Hit.B),Obj::Actor(M.HeroCount)},Intent::Hire,Hit.C,A)==Effect::Done)
 		{
-			RealmUI.ActiveHero=A;
+			RealmUI.ActiveHero=M.HeroCount-1;
 			RealmUI.Page=RP::City;
 		}
 		break;

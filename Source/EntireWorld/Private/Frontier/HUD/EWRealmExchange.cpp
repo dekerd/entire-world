@@ -87,7 +87,7 @@ void AEWFrontierHUD::RealmExchange()
 		for (int J:{-1,1}) Line(X,488+14*D,X+8*J,488+6*D,Gold,2);
 	}
 	Rect(252,488,509,1,Rule); Rect(839,488,509,1,Rule);
-	Portrait(V,291,549,37,Ally);
+	CommanderPortrait(V,291,549,37,Ally);
 	Label(351,549,H.Name,26,Paper);
 	Label(658,549,TEXT("지도력   ")+Num(H.Total())+TEXT(" / ")+Num(H.Capacity()),20,Ally);
 	Meter(875,546,187,6,float(H.Total())/H.Capacity(),Ally);

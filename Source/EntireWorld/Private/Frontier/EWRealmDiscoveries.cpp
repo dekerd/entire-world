@@ -96,8 +96,8 @@ void FRealm::PayBounty(FDefense& Fight)
 		H.RecoverSteps(3);
 		H.RowedDay=Round;
 	}
-	if (Fight.Bounty || !H.Equipped(EDiscovery::Caravan)) return;
-	Fight.Bounty=12;
+	if (Fight.Bounty) return;
+	Fight.Bounty=(H.Equipped(EDiscovery::Caravan) ? 12 : 0)+(H.Id==EHeroId::Kadir ? 6 : 0)+Fight.PromisedGold;
 	Wealth+=Fight.Bounty;
 }
 }

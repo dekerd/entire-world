@@ -167,16 +167,17 @@ void FRealm::AdvanceCity(int City)
 int FRealm::Visitor(int City,int Preferred) const
 {
 	if (!Cities.IsValidIndex(City) || !Cities[City].Friendly) return -1;
-	for (int I:{Preferred,1-Preferred})
-		if (HasHero(I) && !Leaders[I].Remaining && AtCity(City,Leaders[I].At)) return I;
+	auto Present=[&](int I) { return HasHero(I) && !Leaders[I].Remaining && AtCity(City,Leaders[I].At); };
+	if (Present(Preferred)) return Preferred;
+	for (int I=0;I<HeroCount;++I) if (Present(I)) return I;
 	return -1;
 }
 
 bool FRealm::Learn(int City,int Hero,int Spell)
 {
 	if (Spell<0) Spell=City;
-	if (!CanStudy(City,Hero,Spell) || Wealth<FCityWorks::SpellGold) return false;
-	Wealth-=FCityWorks::SpellGold;
+	if (!CanStudy(City,Hero,Spell) || Wealth<StudyCost(Hero)) return false;
+	Wealth-=StudyCost(Hero);
 	Leaders[Hero].Spells|=1<<Spell;
 	return true;
 }

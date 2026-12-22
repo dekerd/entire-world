@@ -13,12 +13,14 @@ void AEWFrontierHUD::RealmCharacter()
 	const auto& H=M.Leaders[RealmUI.Hero];
 	Sheet(174,135,1252,664,Gold);
 	RealmButton(1330,163,54,46,TEXT("×"),RA::Back);
-	Portrait(RealmUI.Hero,357,312,100,Ally);
+	CommanderPortrait(RealmUI.Hero,357,312,100,Ally);
 	Label(357,456,H.Name,34,Paper,1);
 	Label(357,509,TEXT("Lv. ")+Num(H.Level),25,Gold,1);
 	Label(357,570,TEXT("경험치   ")+Num(H.Experience)+TEXT(" / 3"),18,Muted,1);
 	Meter(245,602,224,7,H.Experience/3.f,Gold);
-	Label(357,675,TEXT("지도력   ")+Num(H.Total())+TEXT(" / ")+Num(H.Capacity()),20,Ally,1);
+	Label(357,646,TEXT("지도력   ")+Num(H.Total())+TEXT(" / ")+Num(H.Capacity()),20,Ally,1);
+	Label(357,692,H.Profile().Title,20,Gold,1);
+	Label(357,726,H.Profile().Trait,FString(H.Profile().Trait).Len()>23 ? 13 : 15,Paper,1);
 	Rect(528,194,1,537,Rule);
 	Label(589,192,TEXT("직속 부대"),22,Gold);
 	RealmRoster(FRealmObject::Actor(RealmUI.Hero),582,228,764,118,true);
@@ -31,7 +33,7 @@ void AEWFrontierHUD::RealmCharacter()
 	if (H.Fang) Pack.Add({0,FRealm::TreasureIcon+11,TEXT("늑대 송곳니"),TEXT("장착 중   ·   지휘하는 부대 공격력 +1")});
 	if (H.EchoBell) Pack.Add({1,FRealm::BellIcon,TEXT("메아리 종"),TEXT("첫 시전 5초 후 지휘 기술을 한 번 더 사용")});
 	const auto Power=FString(H.EchoBell ? TEXT("전투당 두 번    ") : TEXT("전투당 한 번    "))+
-		(H.Power==FCommander::EPower::Delay ? TEXT("적 공격 3초 지연") : TEXT("공격 간격 35% 감소"));
+		H.Profile().Effect;
 	Magic.Add({2,SpellArt,H.PowerName(),Power});
 	// Keep the original three-city input ids stable. Each added range has its own ids.
 	for (int City=0;City<M.Cities.Num();++City)
@@ -91,7 +93,7 @@ void AEWFrontierHUD::RealmDiscovery()
 	Sheet(240,166,1120,584,Gold);
 	AtlasDiscovery(Site.Discovery,376,251,133);
 	Label(479,249,Site.Name,31,Gold);
-	Portrait(M.EncounterHero,1090,250,38,Ally);
+	CommanderPortrait(M.EncounterHero,1090,250,38,Ally);
 	Label(1147,250,H.Name,22,Paper);
 	RealmButton(1274,190,51,46,TEXT("×"),RA::Withdraw);
 	for (int Choice=0;Choice<2;++Choice)
@@ -120,7 +122,7 @@ void AEWFrontierHUD::RealmShrine()
 	Sheet(140,145,1320,609,Gold);
 	Label(800,201,Site.Belfry() ? Site.Name+TEXT("   1층") : Site.Name,31,Gold,1);
 	Rect(185,248,1230,1,Rule);
-	Portrait(M.EncounterHero,414,392,80,Ally);
+	CommanderPortrait(M.EncounterHero,414,392,80,Ally);
 	Label(414,522,H.Name+TEXT("   ")+TEXT("병력 ")+Num(H.Total()),25,Ally,1);
 	Label(689,417,TEXT("VS"),29,Gold,1);
 	int Order=0;
@@ -163,7 +165,7 @@ void AEWFrontierHUD::RealmEncounter()
 	const auto& Site=M.Sites[M.EncounterSite];
 	Label(800,249,Site.Name,30,Gold,1);
 	Rect(212,295,1176,1,Rule);
-	Portrait(Id,385,432,79,Ally);
+	CommanderPortrait(Id,385,432,79,Ally);
 	Label(562,405,H.Name,26,Paper,1);
 	Label(562,456,TEXT("병력 ")+Num(H.Total()),28,Ally,1);
 	Label(800,431,TEXT("VS"),30,Gold,1);
@@ -191,7 +193,8 @@ void AEWFrontierHUD::RealmLoot()
 	if (!M.HasHero(M.RewardHero)) return;
 	const auto P=Screen(M.Leaders[M.RewardHero].At);
 	const float T=1.f-FMath::Square(FMath::Clamp((M.RewardTime-2.2f)/.8f,0.f,1.f));
-	const FVector2D Destination(356+85*M.RewardHero,797);
+	const FVector2D Destination(M.RewardHero/2==RealmUI.ActiveHero/2 ? 356+85*(M.RewardHero%2) : 397,
+		M.RewardHero/2==RealmUI.ActiveHero/2 ? 797 : 726);
 	const auto At=FMath::Lerp(P,Destination,double(T));
 	if (T<1)
 	{

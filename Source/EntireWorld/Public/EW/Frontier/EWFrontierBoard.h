@@ -140,6 +140,10 @@ public:
 	void RealmMap();
 	void RealmRouteGuide();
 	void RealmCharacter();
+	void RealmTavern();
+	void RealmHeroList();
+	void HeroPortrait(EW::Frontier::EHeroId Id,float X,float Y,float Radius,FLinearColor Edge);
+	void CommanderPortrait(int Hero,float X,float Y,float Radius,FLinearColor Edge);
 	void RealmEncounter();
 	void RealmShrine();
 	UTexture2D* RealmFieldArt(int Site) const;
@@ -190,6 +194,7 @@ public:
 	void RealmAssault();
 	void RealmDialog();
 	void RealmChecks();
+	void RealmHeroChecks();
 	void AtlasChecks();
 	void RealmArt(UTexture2D* Art,float X=0,float Y=0,float W=1600,float H=900);
 	void RealmButton(float X,float Y,float W,float H,FString Text,EW::Frontier::HUD::ERealmAction Action,
@@ -210,6 +215,7 @@ public:
 	UPROPERTY(Transient) TObjectPtr<UTexture2D> PlacesArt;
 	UPROPERTY(Transient) TObjectPtr<UTexture2D> TreasuresArt;
 	UPROPERTY(Transient) TObjectPtr<UTexture2D> EstatesArt;
+	UPROPERTY(Transient) TObjectPtr<UTexture2D> HeroFaces;
 	void RealmTile(UTexture2D* Atlas,int Tile,float X,float Y,float Size,int Columns=4,int Rows=3);
 	void RealmDiscovery();
 	void PlaceArt(int Tile,float X,float Y,float Size);
@@ -348,7 +354,7 @@ private:
 	void UnitCard(int Id,float X,float Y,float Height,FLinearColor Edge);
 	void EntityArt(int Id,float X,float Y,float Radius,FLinearColor Edge);
 	void Disc(float X,float Y,float R,FLinearColor Fill);
-	void Portrait(int Id,float X,float Y,float Radius,FLinearColor Edge);
+	void Portrait(int Id,float X,float Y,float Radius,FLinearColor Edge,UTexture2D* Page=nullptr);
 	void Fade(float X,float Y,float W,float H,FLinearColor Start,FLinearColor End,bool Horizontal=false);
 	void Meter(float X,float Y,float W,float H,float Ratio,FLinearColor Tint);
 	void Tab(float X,float Y,float W,FString Title,EW::Frontier::EOrder Action,int Id,bool Selected);

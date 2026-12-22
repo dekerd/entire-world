@@ -340,6 +340,7 @@ EPhase FBattlefront::Tick()
 	if (!Tactics.IsEmpty()) ReturnAshes(TickTime);
 	TArray<FFrontIntent,TInlineAllocator<2*Slots>> Orders;
 	Orders.SetNum(Units.Num());
+	if (!HeroBolts.IsEmpty()) ResolveHeroBolts(Orders);
 	if (!Tactics.IsEmpty()) TacticOrders(Orders,TickTime);
 	TArray<FVector2D,TInlineAllocator<Slots>> Landings;
 	for (int I=0;I<Units.Num();++I)
