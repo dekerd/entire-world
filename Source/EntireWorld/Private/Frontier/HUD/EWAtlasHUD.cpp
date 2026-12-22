@@ -185,12 +185,12 @@ void AEWFrontierHUD::AtlasTitle()
 		AtlasView(Covers[I],X+4,283,280,143);
 		Fade(X+4,364,280,62,Mist,Dark);
 		Label(X+144,453,Atlas::RegionTitle(ERealmRegion(I)),25,Selected ? Gold : Paper,1);
-		Label(X+144,496,Lines[I],16,Selected ? Paper : Muted,1);
+		Label(X+144,496,Lines[I],18,Selected ? Paper : Muted,1);
 		if (Selected) { Rect(X,524,288,3,Gold); Gem(X+144,525,7,Gold); }
 		RealmButton(X,279,288,248,{},ATAction::Region,I);
 	}
 	Label(800,551,Chosen==ERealmRegion::West ? TEXT("본성과 두 성을 지키고 최후 공세를 막으세요") :
-		TEXT("본성 1곳과 두 지역의 6개 성    ·    한 지역의 세 성을 통일하면 전투 혜택이 열립니다"),17,Paper,1);
+		TEXT("본성 1곳과 두 지역의 6개 성    ·    한 지역의 세 성을 통일하면 전투 혜택이 열립니다"),18,Paper,1);
 }
 
 void AEWFrontierHUD::AtlasTown(int City,float Rail,float Header,float Height)
@@ -220,7 +220,7 @@ void AEWFrontierHUD::AtlasTown(int City,float Rail,float Header,float Height)
 	else
 	{
 		Label(L,184,Type.Role,20,Paper);
-		Label(L,215,FString(Type.Relic)+TEXT(" 봉헌 시 전설 병종 해금"),17,Muted);
+		Label(L,215,FString(Type.Relic)+TEXT(" 봉헌 시 전설 유닛 해금"),18,Muted);
 	}
 	const float Pitch=(1576-L)/FCity::Tiers;
 	for (int I=0;I<FCity::Tiers;++I)
@@ -228,19 +228,24 @@ void AEWFrontierHUD::AtlasTown(int City,float Rail,float Header,float Height)
 		const float U=L+(I+.5f)*Pitch;
 		const bool Current=C.Population==I+1;
 		UnitCard(UnitArt(C.Family,I+1),U,302,103,Current ? Gold : Rule);
-		Label(U,375,Num(I+1)+TEXT("단계"),14,Current ? Gold : Muted,1);
+		Label(U,375,Num(I+1)+TEXT("단계"),18,Current ? Gold : Muted,1);
 		RealmButton(U-Pitch*.5f+3,247,Pitch-6,143,{},ATAction::InspectUnit,City,I+1);
+		if (FBox2D({U-Pitch*.5f+3,247},{U+Pitch*.5f-3,390}).IsInsideOrOn(Mouse))
+			RealmTooltip(U-Pitch*.5f+3,247,Pitch-6,143,C.Unit(I+1).Name,
+				C.RealmProfile(I+1).Specialty(),TEXT("클릭  유닛 상세"));
 	}
 	const FString Ability=C.RealmProfile(C.Population).Specialty();
 	FString Name,What;
 	Ability.Split(TEXT("  ·  "),&Name,&What);
 	Label(L,418,C.RecruitName()+TEXT("   ·   ")+Name,21,Ally);
-	Label(L,454,What,17,Paper);
-	if (Atlas::HasArt(C.Family)) Label(L,490,Chronicle[C.Family-Atlas::First].Counter,16,Muted);
+	RealmCopy(L,468,1566-L,What,19,Paper);
+	if (Atlas::HasArt(C.Family))
+		RealmTooltip(L,398,1568-L,115,TEXT("대응 방법"),Chronicle[C.Family-Atlas::First].Counter);
 	Rect(L,523,1570-L,1,Rule);
 	RealmBadge(M.RelicIcon(City),L+36,579,65);
 	Label(L+87,563,Type.Relic,20,Gold);
-	Label(L+87,596,M.Works[City].Offered ? TEXT("봉헌 완료") : FString(Type.Sanctuary)+TEXT("에서 발견"),16,Paper);
+	Label(L+87,596,M.Works[City].Offered ? TEXT("봉헌 완료") : FString(Type.Sanctuary)+TEXT("에서 발견"),18,Paper);
+	RealmTooltip(L,635,1568-L,55,Domain.Gift,Domain.Benefit,TEXT("클릭  지역과 통일"));
 	RealmButton(L,635,1568-L,55,FString(Domain.Gift)+(Count==3 ? TEXT("  ·  발동 중") : TEXT("  ·  지역 보기")),ATAction::Ledger);
 }
 
@@ -279,15 +284,16 @@ void AEWFrontierHUD::AtlasLedger()
 			Label(X+132,Y-18,C.Name,23,Paper);
 			Label(X+132,Y+20,FeatureName(Family),18,Gold);
 			UnitCard(UnitArt(Family,5),X+353,Y,88,Tint);
-			Label(X+408,Y-17,C.Unit(5).Name,17,Paper);
-			Label(X+408,Y+20,C.Friendly ? TEXT("점령 중") : Known ? TEXT("적 수비대") : TEXT("미발견"),16,Tint);
+			Label(X+408,Y-17,C.Unit(5).Name,18,Paper);
+			Label(X+408,Y+20,C.Friendly ? TEXT("점령 중") : Known ? TEXT("적 수비대") : TEXT("미발견"),18,Tint);
 			RealmButton(X,Y-54,618,108,{},ATAction::InspectUnit,Slot,5);
+			if (Hover) RealmTooltip(X,Y-54,618,108,C.Unit(5).Name,C.RealmProfile(5).Specialty(),TEXT("클릭  5단계 유닛 정보"));
 		}
 		Label(X+8,683,Domain.Gift,23,Held==3 ? Ally : Gold);
-		Label(X+8,724,Domain.Benefit,17,Paper);
+		RealmCopy(X+8,724,606,Domain.Benefit,18,Paper);
 	}
 	Rect(139,763,1322,1,Rule);
-	Label(800,802,TEXT("도시를 선택하면 5단계 병종을 살펴봅니다    ·    모든 성을 점령한 뒤 최후의 공세를 막으세요"),17,Muted,1);
+	Label(800,802,TEXT("모든 성을 점령한 뒤 최후의 공세를 막으세요"),19,Paper,1);
 }
 
 void AEWFrontierHUD::AtlasEffects(const FBattlefront& Battle)

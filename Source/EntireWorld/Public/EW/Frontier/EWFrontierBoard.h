@@ -189,6 +189,9 @@ public:
 	void RealmRoster(EW::Frontier::FRealmObject Owner,float X,float Y,float Width,float Height,bool Editable,bool Hostile=false);
 	void RealmRelease(FVector2D Pixel);
 	void RealmSplitAmount(double X);
+	void RealmAdjustQuantity(int Amount,bool Exact=false);
+	void RealmQuantityButtons(float BarX,float BarY,float Width,int Value,int Limit);
+	void RealmQuantityPresets(float X,float Y,int Value,int Limit);
 	void RealmSplitDialog();
 	void RealmTech();
 	void RealmDistricts();

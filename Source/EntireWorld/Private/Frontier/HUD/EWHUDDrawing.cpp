@@ -72,6 +72,16 @@ void AEWFrontierHUD::Label(float X,float Y,FString Text,float Size,FLinearColor 
 {
 	const auto Font=HUDLabelFont(Size,Scale);
 	if (Align==2) X-=LabelWidth(Text,Size);
+#if !UE_BUILD_SHIPPING
+	// Opt-in layout log for comparing the gameplay captures at each supported window size.
+	static const bool Audit=FParse::Param(FCommandLine::Get(),TEXT("EWLayoutAudit"));
+	if (Audit && Board.IsValid() && Board->Realm && !Text.IsEmpty())
+	{
+		const float W=LabelWidth(Text,Size);
+		UE_LOG(LogTemp,Display,TEXT("EW-LABEL %llu %d %.1f %.1f %.1f %.1f | %s"),uint64(GFrameCounter),int(RealmUI.Page),
+			Align==1 ? X-W/2 : X,Y,W,Size,*Text);
+	}
+#endif
 	FCanvasTextItem Item(FVector2D(FMath::RoundToFloat(Left+X*Scale),FMath::RoundToFloat(Top+Y*Scale)),FText::FromString(Text),GEngine->GetLargeFont(),Tint);
 	Item.SlateFontInfo = Font;
 	Item.bCentreX = Align == 1;

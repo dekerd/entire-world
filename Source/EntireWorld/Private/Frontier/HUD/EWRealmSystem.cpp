@@ -57,7 +57,7 @@ void AEWFrontierHUD::RealmSystem()
 	Sheet(406,119,788,679,Gold);
 	Label(468,184,TEXT("설정"),31,Gold);
 	if (!M.Title) Label(865,184,FString::Printf(TEXT("%s   ·   지도 시드   %d"),
-		Atlas::RegionTitle(M.Scenario),Board->Session.View().SeedValue()),17,Muted,1);
+		Atlas::RegionTitle(M.Scenario),Board->Session.View().SeedValue()),18,Muted,1);
 	RealmButton(1084,158,54,47,TEXT("×"),RA::Cancel);
 	Rect(466,230,668,1,Rule);
 	for (int I=0;I<2;++I)
@@ -70,6 +70,7 @@ void AEWFrontierHUD::RealmSystem()
 		for (int D:{-1,1}) RealmButton(D<0 ? 664 : 1080,Y-21,50,42,D<0 ? TEXT("−") : TEXT("+"),I ? RA::Sensitivity : RA::Volume,D,0,0,D<0 ? Value>(I ? 5 : 0) : Value<(I ? 20 : 10));
 	}
 	Label(473,423,TEXT("창 크기"),19,Paper);
+	RealmTooltip(471,397,160,57,TEXT("게임 창 크기"),TEXT("창에 맞춰 지도와 글자가 함께 조절됩니다."));
 	for (int I=0;I<3;++I)
 	{
 		const int Width=1280+320*I;
@@ -78,8 +79,15 @@ void AEWFrontierHUD::RealmSystem()
 	RealmButton(469,476,661,45,bRealmKeys ? TEXT("조작키 접기") : TEXT("조작키 보기"),RA::Controls);
 	if (bRealmKeys)
 	{
-		Label(478,561,TEXT("좌클릭    선택            우클릭    대상 지정            Esc    뒤로"),18,Paper);
-		Label(478,603,TEXT("WASD / 드래그    카메라 이동         F    영웅         Home    본성"),18,Paper);
+		const TCHAR* const Keys[]={TEXT("클릭"),TEXT("우클릭"),TEXT("두 번 클릭"),TEXT("드래그"),TEXT("Tab / F"),TEXT("Esc")};
+		const TCHAR* const Actions[]={TEXT("대상 선택"),TEXT("이동 · 상호작용"),TEXT("영웅 · 도시 열기"),TEXT("지도 · 병력 이동"),TEXT("다음 영웅 / 찾기"),TEXT("취소 · 뒤로")};
+		RealmTooltip(466,570,671,39,TEXT("지도 이동"),TEXT("WASD 또는 방향키로 이동하고 Home으로 본성을 찾습니다."));
+		for (int I=0;I<6;++I)
+		{
+			const float X=477+I%2*342,Y=552+I/2*37;
+			Label(X,Y,Keys[I],18,Gold);
+			Label(X+115,Y,Actions[I],18,Paper);
+		}
 	}
 	if (!M.Title)
 	{
@@ -117,6 +125,8 @@ bool AEWFrontierHUD::RealmSystemInput(FKey Key,TOptional<FVector2D> Pointer)
 		else if (bRealmSettings) bRealmSettings=false;
 		else if (M.Title || (M.Phase==ERoundStage::Manage && RealmUI.Page==RP::Map)) bRealmSettings=true;
 		else return Modal;
+		CancelMapPress();
+		bMiniDrag=false;
 		RealmUI.Targets.Reset();
 		return true;
 	}
@@ -143,7 +153,12 @@ bool AEWFrontierHUD::RealmSystemInput(FKey Key,TOptional<FVector2D> Pointer)
 	case RA::NewRun: RealmNewGame(false); break;
 	case RA::Restart: if (!bRealmSettings) return false; RealmNewGame(false); break;
 	case RA::Title: RealmNewGame(true); break;
-	case RA::Settings: bRealmSettings=true; bRealmKeys=false; break;
+	case RA::Settings:
+		CancelMapPress();
+		bMiniDrag=false;
+		bRealmSettings=true;
+		bRealmKeys=false;
+		break;
 	case RA::Cancel:
 		if (RealmConfirm!=RA::Cancel) RealmConfirm=RA::Cancel;
 		else bRealmSettings=false;

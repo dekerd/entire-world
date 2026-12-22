@@ -1,5 +1,6 @@
 #include "EW/Frontier/EWFrontierBoard.h"
 #include "EWHUDStyle.h"
+#include "EWRealmLayout.h"
 #include "Engine/Texture2D.h"
 
 using namespace EW::Frontier;
@@ -50,35 +51,51 @@ void AEWFrontierHUD::RealmCharacter()
 		const auto& Info=M.DiscoveryInfo(Kind);
 		Pack.Add({Kind<EDiscovery::Ferry ? 6+I : 30+I,FRealm::GiftIcon(Kind,true),Info.Item,Info.Passive});
 	}
-	const bool Dense=Pack.Num()>9;
-	Label(589,404,TEXT("소지품"),20,Muted);
-	Label(589,Dense ? 515 : 498,TEXT("마법"),20,Muted);
-	if (!Pack.Num()) Label(741,404,TEXT("—"),18,Muted,1);
-	const FEntry* Selected=nullptr;
-	auto DrawSlots=[&](const auto& List,float TopY,int Cols,float Side,float Gap)
+	const bool Dense=Pack.Num()>9 || Magic.Num()>8;
+	const FEntry* Selected=&Magic[0];
+	const FEntry* Hovered=nullptr;
+	bool MagicSelected=true, MagicHovered=false;
+	auto DrawSlots=[&](const auto& List,bool Spell,float TopY,int Cols,float Side,float Gap)
 	{
 		for (int I=0;I<List.Num();++I)
 		{
 			const auto& Entry=List[I];
 			const float X=692+(Side+Gap)*(I%Cols),Y=TopY+(Side+Gap)*(I/Cols);
-			const bool Chosen=RealmUI.Item==Entry.Id;
-			if (Chosen) Selected=&Entry;
-			Plate(X,Y,Side,Side,Well,Chosen ? Gold : Border,5);
-			RealmBadge(Entry.Art,X+.5f*Side,Y+.5f*Side,Side-7);
+			const bool Chosen=RealmUI.Item==Entry.Id || (RealmUI.Item<0 && Entry.Id==2);
+			const bool Over=FBox2D({X,Y},{X+Side,Y+Side}).IsInsideOrOn(Mouse);
+			if (Over) { Hovered=&Entry; MagicHovered=Spell; }
+			if (Chosen) { Selected=&Entry; MagicSelected=Spell; }
+			const auto Tint=Spell ? Ally : Gold;
+			Plate(X,Y,Side,Side,Over ? Teal : Chosen ? Ink(0x294258) : Well,Over ? Paper : Chosen ? Tint : Rule,Spell ? 10 : 4);
+			RealmBadge(Entry.Art,X+.5f*Side,Y+.5f*Side,Side-9);
+			if (Chosen) Rect(X+7,Y+Side-4,Side-14,3,Tint);
 			RealmButton(X,Y,Side,Side,{},RA::Item,Entry.Id);
 		}
 	};
-	if (Dense) DrawSlots(Pack,357,11,52,5);
-	else DrawSlots(Pack,369,9,68,5);
-	DrawSlots(Magic,Dense ? 481 : 464,8,68,10);
-	Rect(589,568,751,1,Rule);
-	if (!Selected)
+	Label(589,396,TEXT("소지품"),20,Gold);
+	Label(589,Dense ? 539 : 498,TEXT("마법"),20,Ally);
+	if (Pack.IsEmpty()) Label(693,396,TEXT("없음"),19,Muted);
+	if (Dense)
 	{
-		Label(589,647,TEXT("장비나 주문을 선택하면 효과를 볼 수 있습니다"),18,Muted);
-		return;
+		const int Columns=FMath::Max(12,FMath::DivideAndRoundUp(Pack.Num(),3));
+		const float Pitch=FMath::Min(49.f,649.f/Columns);
+		DrawSlots(Pack,false,357,Columns,Pitch-4,4);
+		DrawSlots(Magic,true,508,FMath::Max(12,FMath::DivideAndRoundUp(Magic.Num(),2)),44,5);
 	}
-	Label(589,623,Selected->Name,25,Gold);
-	Label(589,683,Selected->Effect,Selected->Effect.Len()>35 ? 17 : 20,Paper);
+	else
+	{
+		DrawSlots(Pack,false,365,9,68,5);
+		DrawSlots(Magic,true,464,8,68,10);
+	}
+	const auto& Preview=Hovered ? *Hovered : *Selected;
+	const bool IsSpell=Hovered ? MagicHovered : MagicSelected;
+	const auto Tint=IsSpell ? Ally : Gold;
+	const float TopY=Dense ? 617 : 561;
+	Rect(589,TopY,751,1,Rule);
+	RealmBadge(Preview.Art,650,TopY+83,91);
+	Label(722,TopY+48,Preview.Name,25,Tint);
+	Label(1338,TopY+48,Preview.Id==2 ? TEXT("지휘 기술") : IsSpell ? TEXT("마법") : TEXT("소지품"),18,Muted,2);
+	RealmCopy(722,TopY+105,616,Preview.Effect,20,Paper);
 }
 
 void AEWFrontierHUD::RealmDiscovery()
@@ -98,16 +115,17 @@ void AEWFrontierHUD::RealmDiscovery()
 	{
 		const float X=537+526*Choice;
 		const bool Equip=Choice==1;
-		const bool Over=FBox2D({X-248,345},{X+248,695}).IsInside(Mouse);
+		const bool Over=FBox2D({X-166,627},{X+166,675}).IsInsideOrOn(Mouse);
 		const auto Tint=Equip ? Gold : Ally;
 		Plate(X-248,345,496,350,Over ? Ink(0x1a3b48) : Well,Over ? Paper : Tint,10);
 		RealmBadge(FRealm::GiftIcon(Site.Discovery,Equip),X,439,132);
 		Label(X,538,Equip ? Info.Item : Info.Immediate,26,Paper,1);
 		const FString Benefit=Equip ? FString(Info.Passive) : M.JourneyChoice(M.EncounterHero,M.EncounterSite).Description;
-		Label(X,590,Benefit,Benefit.Len()>24 ? 16 : 19,Tint,1);
-		Plate(X-166,627,332,47,Over ? Tint : Base,Tint,4);
-		Label(X,651,Equip ? TEXT("장착") : TEXT("사용"),20,Over ? Dark : Paper,1);
-		RealmButton(X-248,345,496,350,{},RA::Choose,Choice,M.EncounterSite);
+		RealmCopy(X,589,449,Benefit,19,Tint,1);
+		Plate(X-166,627,332,48,Over ? Paper : Tint,Tint,4);
+		Label(X,651,Equip ? TEXT("영웅에게 장착") : TEXT("즉시 사용"),20,Dark,1);
+		RealmButton(X-166,627,332,48,{},RA::Choose,Choice,M.EncounterSite);
+		RealmTooltip(X-166,627,332,48,Equip ? TEXT("장비 선택") : TEXT("즉시 보상 선택"),TEXT("하나를 받으면 다른 보상은 사라집니다."));
 	}
 }
 
@@ -138,12 +156,12 @@ void AEWFrontierHUD::RealmShrine()
 	{
 		RealmTile(BelfryArt,3,240,655,83,2,2);
 		Label(302,633,TEXT("1층   ")+GoldAmount(M.BellGold(1)),21,Gold);
-		Label(302,674,TEXT("최상층   메아리 종"),17,Muted);
+		Label(302,674,TEXT("최상층   메아리 종"),18,Muted);
 	}
 	else
 	{
 		RealmBadge(M.RelicIcon(Site.RelicCity),239,656,90);
-		Label(310,635,TEXT("승리 보상"),16,Muted);
+		Label(310,635,TEXT("승리 보상"),18,Muted);
 		Label(310,671,M.RelicName(Site.RelicCity),22,Gold);
 	}
 	RealmButton(735,624,276,63,TEXT("이탈"),RA::Withdraw);
@@ -177,7 +195,7 @@ void AEWFrontierHUD::RealmEncounter()
 	if (Site.Camp() || Wild)
 	{
 		Label(475,530,Wild ? Site.Benefit : TEXT("승리 시  ")+Site.Benefit+TEXT(" 해금"),18,Ally,1);
-		Label(1132,530,M.CompanyInfo(Kind).Skill,17,Gold,1);
+		RealmCopy(1132,524,495,M.CompanyInfo(Kind).Skill,18,Gold,1);
 	}
 	Rect(212,563,1176,1,Rule);
 	RealmButton(361,605,418,61,TEXT("이탈"),RA::Withdraw);
@@ -191,17 +209,18 @@ void AEWFrontierHUD::RealmLoot()
 	if (!M.HasHero(M.RewardHero)) return;
 	const auto P=Screen(M.Leaders[M.RewardHero].At);
 	const float T=1.f-FMath::Square(FMath::Clamp((M.RewardTime-2.2f)/.8f,0.f,1.f));
-	const FVector2D Destination(356+85*M.RewardHero,797);
+	const auto Destination=RealmHeroPortrait(M.RewardHero,M.HeroCount);
 	const auto At=FMath::Lerp(P,Destination,double(T));
 	if (T<1)
 	{
 		RealmBadge(M.RewardIcon,At.X,At.Y-180*T*(1-T),46);
 		const int Token=M.RewardIcon==100 ? 6 : (M.RewardIcon>=FRealm::TreasureIcon+8 && M.RewardIcon<=FRealm::TreasureIcon+10) || (M.RewardIcon>=Atlas::RelicBase && M.RewardIcon<Atlas::RelicBase+Atlas::End-3) ? 7 : -1;
-		if (Token>=0) Icon(Token,FMath::Lerp(P.X,253.+97*(Token-4),double(T)),FMath::Lerp(P.Y,37.,double(T)),32);
+		if (Token>=0) Icon(Token,FMath::Lerp(P.X,double(RealmTokenX(Token-4)),double(T)),FMath::Lerp(P.Y,37.,double(T)),32);
 	}
 	Plate(479,570,642,73,Base,Gold,8);
 	RealmBadge(M.RewardIcon,524,607,43);
-	Label(568,606,M.Reward,18,Paper);
+	RealmCopy(568,606,529,M.Reward,19,Paper);
+	RealmTooltip(479,570,642,73,TEXT("획득한 보상"),M.Reward,TEXT("클릭  영웅 정보"));
 	Meter(484,637,632,3,M.RewardTime/3,Gold);
 	RealmButton(479,570,642,73,{},RA::Reward);
 }

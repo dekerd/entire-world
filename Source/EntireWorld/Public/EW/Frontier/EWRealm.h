@@ -225,6 +225,8 @@ public:
 	static FRealmObject Site(int I) { return {EKind::Site,I}; }
 	static FRealmObject Field(FVector2D P) { FRealmObject O(EKind::Field,0); O.At=P; return O; }
 	static FRealmObject Front() { return {EKind::Front,0}; }
+	int ActorId() const { return Kind==EKind::Actor ? Id : INDEX_NONE; }
+	int TownId() const { return Kind==EKind::Town ? Id : INDEX_NONE; }
 	bool operator==(const FRealmObject&) const =default;
 };
 
@@ -480,6 +482,7 @@ struct FRealmHit
 	ERealmAction Action;
 	int A,B,C;
 	FRealmObject Object{};
+	bool VisitorCard() const { return Action==ERealmAction::Exchange && Object.ActorId()!=INDEX_NONE; }
 };
 struct FSlotTransfer
 {
@@ -489,6 +492,17 @@ struct FSlotTransfer
 	bool Adjusting=false, Picked=false;
 	bool Active() const { return From!=INDEX_NONE; }
 	bool Dragging() const { return Active() && !Amount && !Picked; }
+	// A visit shortcut can merge a matching stack or fill a free slot. It never swaps automatically.
+	int VisitorSlot(const FRealm& M,FRealmObject Hero) const
+	{
+		if (!Active() || Hero.ActorId()==INDEX_NONE || Pair.From.TownId()==INDEX_NONE) return INDEX_NONE;
+		const auto* ToArmy=M.Roster(Hero);
+		if (!ToArmy) return INDEX_NONE;
+		const int Slot=ToArmy->FindSlot(Source.City,Source.Tier,Source.Company);
+		if (Slot<0) return INDEX_NONE;
+		const auto Move=M.PreviewMove({Pair.From,Hero},From,Slot);
+		return Move.Limit && !Move.Swap ? Slot : INDEX_NONE;
+	}
 	FStackMove Preview(const FRealm& M) const
 	{
 		const auto* A=M.Roster(Pair.From);
@@ -505,6 +519,23 @@ struct FRealmField
 };
 struct FRealmPanel
 {
+	// A short dwell filters ordinary pointer travel across a busy map.
+	struct FHover
+	{
+		FVector2D Anchor=FVector2D(-100,-100), Camera=FVector2D::ZeroVector;
+		double Since=-1;
+		bool Ready=false;
+		void Move(FVector2D P,FVector2D View,double Now)
+		{
+			if (Since<0 || FVector2D::DistSquared(P,Anchor)>25. || !View.Equals(Camera,.1))
+			{
+				Anchor=P;
+				Camera=View;
+				Since=Now;
+			}
+			Ready=Now-Since>=.23;
+		}
+	} Hover;
 	double LastPickTime=-1;
 	FVector2D LastPickPoint=FVector2D::ZeroVector;
 	int DeploySlot=INDEX_NONE;
@@ -530,10 +561,10 @@ struct FRealmPanel
 	}
 	FRealmPair VisitPair() const { return {FRealmObject::Actor(Visitor),FRealmObject::Town(City)}; }
 	static constexpr int RecruitBarLeft=728, RecruitBarWidth=524, RecruitBarY=440;
-	static int SliderCount(double X,int Limit)
+	static int SliderCount(double X,int Limit,double Left=RecruitBarLeft,double Width=RecruitBarWidth)
 	{
 		if (Limit<=1) return Limit;
-		return 1+FMath::RoundToInt(FMath::Clamp((X-RecruitBarLeft)/RecruitBarWidth,0.,1.)*(Limit-1));
+		return 1+FMath::RoundToInt(FMath::Clamp((X-Left)/Width,0.,1.)*(Limit-1));
 	}
 	bool Sliding=false;
 	ERealmPage ReturnTo=ERealmPage::Map;
@@ -543,6 +574,7 @@ struct FRealmPanel
 		switch (Window)
 		{
 		case P::InspectUnit: return Previous;
+		case P::Assault: return ReturnTo==P::Plan ? P::Plan : P::Map;
 		case P::Ledger: return ReturnTo;
 		case P::Exchange:
 		case P::Stock:

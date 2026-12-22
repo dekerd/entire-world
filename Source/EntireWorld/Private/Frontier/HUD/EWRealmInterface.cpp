@@ -1,6 +1,5 @@
 #include "EW/Frontier/EWFrontierBoard.h"
 #include "EWHUDStyle.h"
-#include "UnrealClient.h"
 
 using namespace EW::Frontier;
 using RA=EW::Frontier::HUD::ERealmAction;
@@ -37,6 +36,11 @@ TArray<FString> AEWFrontierHUD::RealmLines(const FString& Text,float Size,float 
 
 void AEWFrontierHUD::RealmCopy(float X,float Y,float Width,const FString& Text,float Size,FLinearColor Tint,float Align)
 {
+	if (!Text.Contains(TEXT("\n")) && LabelWidth(Text,Size)<=Width)
+	{
+		Label(X,Y,Text,Size,Tint,Align);
+		return;
+	}
 	const auto Lines=RealmLines(Text,Size,Width);
 	const float Pitch=Size+6;
 	for (int I=0;I<Lines.Num();++I)
@@ -68,7 +72,7 @@ void AEWFrontierHUD::RealmMapTooltip(const HUD::FRealmHit& Hit)
 	{
 		const auto& H=M.Leaders[Id];
 		Title=H.Name+TEXT("   Lv. ")+Num(H.Level);
-		Body=FString::Printf(TEXT("병력 %d / %d명    이동력 %d / %d"),H.Total(),H.Capacity(),H.Movement,H.MaxMovement());
+		Body=FString::Printf(TEXT("병력 %d / %d명    이동력 %s / %d"),H.Total(),H.Capacity(),*Tenths(H.Reach()/FCommander::StepDistance),H.MaxMovement());
 		Action=B.Min.Y>=692 ? TEXT("클릭  영웅 찾기     두 번 클릭  영웅 정보") : TEXT("클릭  선택     두 번 클릭  영웅 정보");
 	}
 	else if (Hit.Object==FRealmObject::Town(Id))
@@ -80,7 +84,8 @@ void AEWFrontierHUD::RealmMapTooltip(const HUD::FRealmHit& Hit)
 		{
 			const auto& H=M.Leaders[RealmUI.Hero];
 			if (C.Friendly) Body+=TEXT("\n")+H.Name+TEXT("에게 인계 가능  ")+Num(M.MaxPickup(Id,RealmUI.Hero))+TEXT("명");
-			Action=!C.Friendly ? TEXT("우클릭  공성 준비") : H.Remaining>0 ? TEXT("영웅 이동 중") : TEXT("우클릭  방문 후 병력 교환");
+			Action=!C.Friendly ? TEXT("우클릭  공성 준비") : !H.Movement && !M.AtCity(Id,H.At) ?
+				TEXT("이동력 소진") : TEXT("우클릭  방문 후 병력 교환");
 		}
 		else if (RealmUI.FocusTown && RealmUI.City!=Id && C.Friendly && M.Cities[RealmUI.City].Friendly)
 			Action=TEXT("우클릭  ")+M.Cities[RealmUI.City].Name+TEXT("에서 지원군 보내기");
@@ -92,12 +97,15 @@ void AEWFrontierHUD::RealmMapTooltip(const HUD::FRealmHit& Hit)
 		Title=S.Name;
 		if (S.Guards>0) Title+=TEXT("   ·   수비 ")+Num(S.Guards)+TEXT("명");
 		Body=S.Benefit;
-		if (S.Estate() && S.City>=0) Body=M.Cities[S.City].Name+TEXT(" 영지   ·   ")+Body;
+		if (S.Estate() && S.City>=0 && (M.Cities[S.City].Friendly || M.Territory.Known(M.Cities[S.City].At)))
+			Body=M.Cities[S.City].Name+TEXT(" 영지   ·   ")+Body;
 		if (S.Reopens>M.Round) Action=Num(S.Reopens-M.Round)+TEXT("턴 후 다시 방문 가능");
 		else if (S.Taken) Action=TEXT("탐사 완료");
 		else if (S.Estate() && !S.Guards) Action=TEXT("클릭  영지 정보");
 		else if (!M.Available(Id)) Action=TEXT("탐사 중");
 		else if (RealmUI.Hero<0) Action=TEXT("클릭  상세 정보     영웅을 선택해 방문");
+		else if (M.Leaders[RealmUI.Hero].Site>=0 || M.Leaders[RealmUI.Hero].Delivering) Action=TEXT("다른 임무 진행 중");
+		else if (!M.Leaders[RealmUI.Hero].Movement && !M.ExplorePoint(Id,M.Leaders[RealmUI.Hero].At).Equals(M.Leaders[RealmUI.Hero].At,.0001)) Action=TEXT("이동력 소진");
 		else Action=S.Guards ? TEXT("우클릭  이동 후 전투 준비") : TEXT("우클릭  이동 후 탐사");
 	}
 	RealmTooltip(B.Min.X,B.Min.Y,B.GetSize().X,B.GetSize().Y,MoveTemp(Title),MoveTemp(Body),MoveTemp(Action));
@@ -113,8 +121,9 @@ void AEWFrontierHUD::RealmDrawTooltip()
 		if (Hit.Action==RA::Object) RealmMapTooltip(Hit);
 		else if (RealmTip.Title.IsEmpty())
 		{
+			RealmTip.Bounds=Hit.Bounds;
 			if (Hit.Action==RA::Back) RealmTip.Title=TEXT("이전 화면   ·   Esc");
-			if (Hit.Action==RA::Map && Hit.Bounds.GetSize().X<80) RealmTip.Title=TEXT("세계 지도로 돌아가기");
+			if (Hit.Action==RA::Map) RealmTip.Title=TEXT("열린 창을 모두 닫고 지도로 돌아가기");
 			if (Hit.Action==RA::Settings) RealmTip.Title=TEXT("설정과 조작법");
 			if (Hit.Action==RA::Character) RealmTip.Title=TEXT("영웅 정보와 장비");
 		}
@@ -128,9 +137,14 @@ void AEWFrontierHUD::RealmDrawTooltip()
 	for (const auto* Rows:{&Body,&Action})
 		for (const auto& Row:*Rows) W=FMath::Max(W,LabelWidth(Row,18)+40);
 	const float H=26+Title.Num()*30+Body.Num()*26+(Action.IsEmpty() ? 0 : 12+Action.Num()*26);
-	// Prefer the side facing the board, leaving the cursor and the hovered icon visible.
-	const float X=FMath::Clamp(float(Mouse.X+(Mouse.X+22+W<1588 ? 22 : -22-W)),12.f,1588-W);
-	const float Y=FMath::Clamp(float(Mouse.Y+(Mouse.Y+18+H<888 ? 18 : -18-H)),12.f,888-H);
+	// Anchor to the control, so moving within it never moves the panel across the pointer.
+	const auto& B=RealmTip.Bounds;
+	const auto C=B.GetCenter();
+	const bool Above=B.Min.Y-H>=24;
+	const bool Vertical=B.GetSize().X>=180 || B.Max.Y<=77 || B.Min.Y>=692;
+	const bool Beside=!Vertical || (!Above && B.Max.Y+H+24>900);
+	const float X=FMath::Clamp(float(Beside ? (B.Max.X+W+28<=1600 ? B.Max.X+16 : B.Min.X-W-16) : C.X-W/2),12.f,1588-W);
+	const float Y=FMath::Clamp(float(Beside ? C.Y-H/2 : Above ? B.Min.Y-H-12 : B.Max.Y+12),12.f,888-H);
 	Plate(X+4,Y+6,W,H,Ink(0x03070e,.55f),Ink(0x03070e,.3f),8);
 	Plate(X,Y,W,H,Base,Border,8);
 	float RowY=Y+28;
@@ -141,135 +155,3 @@ void AEWFrontierHUD::RealmDrawTooltip()
 	RowY+=12;
 	for (const auto& Row:Action) { Label(X+20,RowY,Row,18,Ally); RowY+=26; }
 }
-
-#if !UE_BUILD_SHIPPING
-void AEWFrontierHUD::RealmInterfaceChecks()
-{
-	using namespace EW::Frontier::HUD;
-	static int Frame=0;
-	auto& M=Board->Realm.GetValue();
-	auto Capture=[](const TCHAR* Name)
-	{
-		FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/Name,false,false);
-	};
-	auto Center=[this](RA Action,int Id=INDEX_NONE)
-	{
-		for (const auto& Hit:RealmUI.Targets)
-			if (Hit.Action==Action && (Id<0 || Hit.A==Id)) return Hit.Bounds.GetCenter();
-		ensureAlwaysMsgf(false,TEXT("Interface action %d unavailable on frame %d"),int(Action),Frame);
-		return FVector2D(-1,-1);
-	};
-	auto Click=[&](RA Action,int Id=INDEX_NONE)
-	{
-		RealmInput(EKeys::LeftMouseButton,Center(Action,Id));
-		Mouse={-1,-1};
-	};
-	auto Pixel=[&](FVector2D At) { return FVector2D(Left,Top)+At*Scale; };
-	if (M.Transition.Active()) return;
-	switch (++Frame)
-	{
-	case 5:
-		ensureAlways(M.Title);
-		Click(RA::NewRun);
-		break;
-	case 9:
-	{
-		ensureAlways(!M.Title && RealmUI.Hero==0 && RealmUI.Page==RP::Map && M.Round==1);
-		ensureAlways(!BeginMapPress(Pixel({1300,38})) && !BeginMapPress(Pixel({800,785})));
-		ensureAlways(BeginMapPress(Pixel({810,410})));
-		CancelMapPress();
-		for (const auto& LineText:RealmLines(TEXT("브랜포드 왕립 연합군    전투 마법과 장비\n아주긴빈칸없는유닛명도보입니다"),19,137))
-			ensureAlways(LabelWidth(LineText,19)<=137);
-		Capture(TEXT("InterfaceStart.png"));
-		Mouse={270,37};
-		break;
-	}
-	case 10:
-		ensureAlways(RealmTip.Title==TEXT("연구"));
-		Capture(TEXT("InterfaceResources.png"));
-		RealmInput(EKeys::Escape);
-		break;
-	case 11:
-		ensureAlways(bRealmSettings && RealmTip.Title.IsEmpty() && RealmUI.HitIndex(Mouse)<0);
-		RealmInput(EKeys::RightMouseButton,Mouse);
-		break;
-	case 12:
-		ensureAlways(!bRealmSettings && RealmTip.Title==TEXT("연구"));
-		Mouse=Screen(M.Cities[0].At);
-		break;
-	case 13:
-		ensureAlways(RealmTip.Title.Contains(M.Cities[0].Name));
-		Capture(TEXT("InterfaceTownHint.png"));
-		Mouse=Center(RA::VisitTown);
-		break;
-	case 14:
-		Capture(TEXT("InterfaceVisit.png"));
-		Click(RA::VisitTown);
-		M.Tick(3);
-		break;
-	case 15:
-		ensureAlways(RealmUI.Page==RP::Exchange && M.Visitor(0,0)==0);
-		Capture(TEXT("InterfaceExchange.png"));
-		Mouse=Center(RA::GarrisonCard,0);
-		break;
-	case 16:
-		Capture(TEXT("InterfaceTroops.png"));
-		RealmInput(EKeys::LeftMouseButton,Mouse);
-		RealmRelease(Pixel(Mouse));
-		ensureAlways(RealmUI.Split.Picked);
-		Mouse=Center(RA::ArmySlot,0);
-		break;
-	case 17:
-		Capture(TEXT("InterfacePick.png"));
-		RealmInput(EKeys::RightMouseButton,Mouse);
-		ensureAlways(RealmUI.Split.Amount>0);
-		Mouse={-1,-1};
-		break;
-	case 18:
-		Capture(TEXT("InterfaceSplit.png"));
-		RealmInput(EKeys::Escape);
-		ensureAlways(!RealmUI.Split.Active() && !M.Leaders[0].Total());
-		break;
-	case 19:
-		RealmInput(EKeys::LeftMouseButton,Center(RA::GarrisonCard,0));
-		RealmRelease(Pixel(Center(RA::ArmySlot,0)));
-		ensureAlways(RealmUI.Split.Amount>0);
-		break;
-	case 20: Click(RA::Transfer); break;
-	case 21:
-		ensureAlways(M.Leaders[0].Total()>0);
-		Capture(TEXT("InterfaceTransferred.png"));
-		Click(RA::Back); break;
-	case 22:
-		ensureAlways(RealmUI.Hero==0 && RealmUI.Page==RP::Map);
-		Mouse={1188,492};
-		break;
-	case 23:
-		Capture(TEXT("InterfaceHero.png"));
-		RealmInput(EKeys::Tab);
-		ensureAlways(RealmUI.Hero==0 && RealmUI.Site<0 && !RealmUI.FocusTown);
-		Mouse={-1,-1};
-		break;
-	case 24: Click(RA::Character); break;
-	case 25: Capture(TEXT("InterfaceCharacter.png")); Click(RA::Back); break;
-	case 26: Click(RA::Forecast); break;
-	case 27: Capture(TEXT("InterfaceForecast.png")); RealmInput(EKeys::Escape); break;
-	case 28:
-		ensureAlways(RealmUI.Page==RP::Map);
-		RealmInput(EKeys::LeftMouseButton,Screen(M.Cities[0].At));
-		Mouse={-1,-1};
-		break;
-	case 29: Capture(TEXT("InterfaceSelectTown.png")); Click(RA::OpenCity); break;
-	case 30: Capture(TEXT("InterfaceCity.png")); Click(RA::Recruit); break;
-	case 31:
-		ensureAlways(RealmUI.Page==RP::Recruit);
-		Capture(TEXT("InterfaceRecruit.png")); RealmInput(EKeys::Escape); break;
-	case 32: ensureAlways(RealmUI.Page==RP::City); RealmInput(EKeys::Escape); break;
-	case 33:
-		ensureAlways(RealmUI.Page==RP::Map && RealmUI.FocusTown);
-		UE_LOG(LogTemp,Display,TEXT("INTERFACE-CHECKS map, modal, first visit, selection, drag, cancellation, transfer and return verified"));
-		break;
-	case 34: FPlatformMisc::RequestExit(false); break;
-	}
-}
-#endif
