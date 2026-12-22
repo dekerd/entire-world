@@ -17,6 +17,12 @@ struct FTavern
 	static constexpr int SeatCount=3;
 	int Seats[SeatCount]={INDEX_NONE,INDEX_NONE,INDEX_NONE};
 	TArray<int,TInlineAllocator<int(EHeroId::Count)>> Order;
+	int FirstCandidate() const
+	{
+		// Unaffected seats keep their position even when the supply runs out.
+		for (int Seat:Seats) if (Seat>0) return Seat;
+		return INDEX_NONE;
+	}
 	bool Contains(int Id) const
 	{
 		for (int Seat:Seats) if (Id==Seat && Id>=0) return true;

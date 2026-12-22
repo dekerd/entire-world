@@ -56,7 +56,7 @@ void AEWFrontierHUD::RealmHeroChecks()
 		M.Wealth=2500;
 		for (int I=M.HeroCount;I<FHeroProfile::Count;++I)
 		{
-			const int Candidate=M.Taverns[0].Seats[0];
+			const int Candidate=M.Taverns[0].FirstCandidate();
 			ensure(M.Interact({Obj::Town(0),Obj::Actor(I)},ERealmIntent::Hire,M.Week(),Candidate)==ERealmEffect::Done);
 		}
 		Hit(A::Map);

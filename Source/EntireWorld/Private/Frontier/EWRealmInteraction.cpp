@@ -41,7 +41,7 @@ ERealmEffect FRealm::Interact(FRealmPair Pair,ERealmIntent Intent,int Amount,int
 		// The target is the next army slot. The profile comes from the selected card.
 		if (A.Kind!=Kind::Town || B.Kind!=Kind::Actor || J!=HeroCount || !Taverns.IsValidIndex(I) ||
 			(Amount!=0 && Amount!=Week())) return Result::None;
-		const int Profile=Index==0 ? Taverns[I].Seats[0] : Index;
+		const int Profile=Index==0 ? Taverns[I].FirstCandidate() : Index;
 		if (!CanHire(I,Profile)) return Result::None;
 		Wealth-=HireGold;
 		JoinHero(I,EHeroId(Profile));
