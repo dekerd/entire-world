@@ -75,16 +75,31 @@ int FRealm::SupplySite(int Hero) const
 int FRealm::ResourceSite(int Hero,int School) const
 {
 	if (!HasHero(Hero) || School<0 || School>=FRealmFunds::Schools) return INDEX_NONE;
-	int Best=INDEX_NONE;
+	int Best=INDEX_NONE, Priority=MAX_int32;
 	double Distance=DBL_MAX;
 	for (int I=0;I<Sites.Num();++I)
 	{
 		const auto& S=Sites[I];
-		if (S.Kind!=FRealmFunds::Sources[School] || S.City>=0 || !Territory.Known(S.At)) continue;
+		if (S.City>=0 || S.Taken) continue;
+		// Prefer repeatable production. A known one-time source is still useful
+		// when the player has yet to find a matching estate.
+		const int Rank=S.Kind==FRealmFunds::Sources[School] ? 0 :
+			((School==2 && I==Den) || (School==3 && S.Shrine())) ? 1 :
+			S.Discovery==EDiscovery::Tablet ? 2 : INDEX_NONE;
+		if (Rank<0 || Rank>Priority || !Territory.Known(S.At)) continue;
 		const double Gap=FRealmGlobe::Distance(Leaders[Hero].At,S.At);
-		if (Gap<Distance) { Best=I; Distance=Gap; }
+		if (Rank<Priority || Gap<Distance) { Best=I; Distance=Gap; Priority=Rank; }
 	}
 	return Best;
+}
+
+int FRealm::FreightRate(int City,int Site) const
+{
+	if (!Cities.IsValidIndex(City) || !Sites.IsValidIndex(Site)) return 0;
+	// The carrier travels between fixed points. Local movement or an equipped
+	// mount cannot change the price of delivering to the same field.
+	const double Distance=FRealmGlobe::Distance(Cities[City].At,Sites[Site].At);
+	return DeliveryFee*(1+int(Distance>FreightRange+.01)+int(Distance>2.*FreightRange+.01));
 }
 
 FFieldOrder FRealm::FieldOrder(int Hero,EFieldService Service,int City,int Amount) const
@@ -101,7 +116,8 @@ FFieldOrder FRealm::FieldOrder(int Hero,EFieldService Service,int City,int Amoun
 	if (Sites[Order.Site].SuppliedDay==Round) { Order.Block=TEXT("이 영지는 내일 다시 보급 가능"); return Order; }
 	if (Service==EFieldService::March && City==INDEX_NONE)
 	{
-		Order.Limit=FMath::Min(MarchLimit,H.MaxMovement()-H.Movement);
+		const int Allowance=Sites[Order.Site].City<0 ? FieldSteps : SettledSteps;
+		Order.Limit=FMath::Min(Allowance,H.MaxMovement()-H.Movement);
 		if (Order.Limit<=0) { Order.Block=TEXT("이동력 가득 참"); return Order; }
 		if (Wealth<MarchRate) { Order.Block=TEXT("골드 부족"); return Order; }
 		Order.Limit=FMath::Min(Order.Limit,Wealth/MarchRate);
@@ -116,8 +132,10 @@ FFieldOrder FRealm::FieldOrder(int Hero,EFieldService Service,int City,int Amoun
 		Order.Slot=H.Army.FindSlot(NativeStack(City,C.Population,1));
 		const int Free=H.Capacity()-H.Total();
 		const int AvailableCount=MaxOrder(City);
-		const int Cost=UnitCost(ECompany::Regular)+DeliveryFee;
-		if (Order.Slot<0) Order.Block=TEXT("직속 부대 빈칸 필요");
+		Order.Freight=FreightRate(City,Order.Site);
+		const int Cost=UnitCost(ECompany::Regular)+Order.Freight;
+		if (!TierOpen(City,C.Population)) Order.Block=TEXT("해당 단계 훈련 시설 필요");
+		else if (Order.Slot<0) Order.Block=TEXT("직속 부대 빈칸 필요");
 		else if (Free<=0) Order.Block=TEXT("지도력 한도 도달");
 		else if (Works[City].Building>=0) Order.Block=TEXT("건설 중에는 모집 불가");
 		else if (Tokens[C.School]<=0) Order.Block=FString(FRealmFunds::Names[C.School])+TEXT(" 부족");
@@ -154,7 +172,7 @@ bool FRealm::Supply(const FFieldOrder& Shown)
 		H.Army.Put(Shown.Slot,W.Garrison.Take(From,Shown.Amount));
 		W.Flash=PreviousFlash;
 		W.FlashSlot=PreviousSlot;
-		Wealth-=Shown.Amount*DeliveryFee;
+		Wealth-=Shown.Amount*Shown.Freight;
 		Tokens[Shown.School]-=Shown.Amount;
 	}
 	H.SuppliedDay=Sites[Shown.Site].SuppliedDay=Round;

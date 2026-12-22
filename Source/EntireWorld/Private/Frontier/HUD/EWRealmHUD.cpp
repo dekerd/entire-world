@@ -83,9 +83,10 @@ void AEWFrontierHUD::RealmHeader()
 	Rect(0,75,1600,2,Border);
 	if (Stock) RealmButton(12,6,556,64,{},RA::Stock);
 	Icon(8,43,37,41);
-	Label(72,37,Num(M.Wealth),28,Gold);
-	Label(226,37,TEXT("+")+Num(M.Income()),20,Ally,2);
-	RealmTooltip(12,6,222,64,TEXT("골드"),TEXT("매 턴 ")+GoldAmount(M.Income())+TEXT(" 수입"),Stock ? TEXT("클릭  자원 내역") : TEXT(""));
+	const int Income=M.Income();
+	Label(72,37,Num(M.Wealth),M.Wealth>=100000 ? 20 : M.Wealth>=10000 ? 24 : 28,Gold);
+	Label(226,37,TEXT("+")+Num(Income),Income>=1000 ? 16 : 20,Ally,2);
+	RealmTooltip(12,6,222,64,TEXT("골드"),TEXT("매 턴 ")+GoldAmount(Income)+TEXT(" 수입"),Stock ? TEXT("클릭  공유 금고 · 원정 보급") : TEXT(""));
 	Rect(242,18,1,39,Rule);
 	for (int I=0;I<4;++I)
 	{
@@ -93,7 +94,7 @@ void AEWFrontierHUD::RealmHeader()
 		Icon(4+I,X,37,34);
 		Label(X+21,37,Num(M.Tokens[I]),21,Paper);
 		if (Mouse.Y<71 && Mouse.X>=X-22 && Mouse.X<X+58)
-			RealmTooltip(X-22,6,80,64,Funds[I],FString(Doctrines[I])+TEXT(" 사상 건설에 사용"),Stock ? TEXT("클릭  자원 내역") : TEXT(""));
+			RealmTooltip(X-22,6,80,64,Funds[I],FString(FRealmFunds::Branches[I])+TEXT(" 학파 건설과 원정 충원에 사용"),Stock ? TEXT("클릭  공유 금고 · 원정 보급") : TEXT(""));
 	}
 	if (Page==RP::Map)
 	{
@@ -1153,16 +1154,16 @@ void AEWFrontierHUD::RealmBattle()
 			const auto Text=L.Exhausted() ? FString(TEXT("시전 완료")) : Wait>0 ? TEXT("메아리  ")+SecondsLeft(Wait) : H.PowerName();
 			const bool Ready=!L.Exhausted() && Wait<=0 && L.RetreatLeft<=0;
 			const bool Two=H.HasSecondSpell() && !L.Exhausted();
-			const FString Hint=L.Exhausted() ? TEXT("이번 전투에서 사용 완료") : L.RetreatLeft>0 ? TEXT("퇴각 중에는 시전 불가") :
+			const FString CastHint=L.Exhausted() ? TEXT("이번 전투에서 사용 완료") : L.RetreatLeft>0 ? TEXT("퇴각 중에는 시전 불가") :
 				Wait>0 ? TEXT("메아리 종 재사용 대기 중") : Two ? TEXT("두 주문 중 하나만 시전") : TEXT("클릭  지휘 기술 시전");
 			RealmButton(1333,800,239,64,Text,RA::Cast,0,0,0,Ready,true);
-			RealmTooltip(1333,800,239,64,H.PowerName(),H.Profile().Effect,Hint);
+			RealmTooltip(1333,800,239,64,H.PowerName(),H.Profile().Effect,CastHint);
 			if (Two)
 			{
 				const auto& Spell=FHeroProfile::Get(H.Growth.Prepared);
 				Label(1452,700,TEXT("두 주문 중 하나"),18,Muted,1);
 				RealmButton(1333,724,239,61,Spell.Spell,RA::Cast,1,0,0,Ready);
-				RealmTooltip(1333,724,239,61,Spell.Spell,Spell.Effect,Hint);
+				RealmTooltip(1333,724,239,61,Spell.Spell,Spell.Effect,CastHint);
 			}
 			if (L.EchoAt>0)
 			{

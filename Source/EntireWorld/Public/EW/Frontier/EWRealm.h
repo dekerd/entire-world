@@ -151,8 +151,11 @@ struct FRealmFunds
 {
 	static constexpr EEstate Sources[]={EEstate::Academy,EEstate::Abbey,EEstate::Shrine,EEstate::Ruins};
 	static constexpr const TCHAR* Names[]={TEXT("연구"),TEXT("기적"),TEXT("부적"),TEXT("유물")};
+	static constexpr const TCHAR* Places[]={TEXT("연구소"),TEXT("수도원"),TEXT("당집"),TEXT("발굴지")};
+	static constexpr const TCHAR* Branches[]={TEXT("마법"),TEXT("신앙"),TEXT("주술"),TEXT("고대")};
 	static constexpr int Schools=UE_ARRAY_COUNT(Sources);
-	static_assert(UE_ARRAY_COUNT(Names)==Schools);
+	static_assert(UE_ARRAY_COUNT(Names)==Schools && UE_ARRAY_COUNT(Places)==Schools);
+	static_assert(UE_ARRAY_COUNT(Branches)==Schools);
 	int Gold=0, Tokens[Schools]{};
 	FString RewardText() const;
 };
@@ -170,7 +173,7 @@ struct FFieldOrder
 	EFieldService Service=EFieldService::March;
 	int Hero=INDEX_NONE, Site=INDEX_NONE, City=INDEX_NONE, Day=0;
 	int School=INDEX_NONE, Tier=0, Slot=INDEX_NONE;
-	int Limit=0, Amount=0, Gold=0;
+	int Limit=0, Amount=0, Gold=0, Freight=0;
 	FString Block;
 	bool Ready() const { return Amount>0 && Block.IsEmpty(); }
 	bool operator==(const FFieldOrder&) const =default;
@@ -539,7 +542,9 @@ struct FRealm
 	ERealmEffect Interact(FRealmPair Pair,ERealmIntent Intent,int Amount=0,int Index=0,int Slot=-1);
 	int Owned() const;
 	FRealmIncome NextIncome() const;
-	static constexpr int MarchLimit=4, MarchRate=FCityWorks::RecruitGold, DeliveryFee=FCityWorks::RecruitGold;
+	static constexpr int FieldSteps=2, SettledSteps=4, MarchRate=FCityWorks::RecruitGold, DeliveryFee=FCityWorks::RecruitGold;
+	static constexpr int FreightRange=FCommander::DailyMove*FCommander::StepDistance;
+	int FreightRate(int City,int Site) const;
 	bool SupplyPost(int Site) const;
 	int SupplySite(int Hero) const;
 	int ResourceSite(int Hero,int School) const;

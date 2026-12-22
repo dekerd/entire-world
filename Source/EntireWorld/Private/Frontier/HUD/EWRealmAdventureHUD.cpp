@@ -259,7 +259,7 @@ void AEWFrontierHUD::RealmEncounter()
 	Label(800,205,Site.Name,30,Gold,1);
 	RealmCopy(800,257,1132,Stories::Site(M,M.EncounterSite),20,Paper,1);
 	Rect(212,295,1176,1,Rule);
-	CommanderPortrait(Id,385,432,79,Ally);
+	CommanderPortrait(Id,385,Site.Estate() ? 416 : 432,79,Ally);
 	Label(562,405,H.Name,26,Paper,1);
 	Label(562,456,TEXT("병력 ")+Num(H.Total()),28,Ally,1);
 	Label(800,431,TEXT("VS"),30,Gold,1);

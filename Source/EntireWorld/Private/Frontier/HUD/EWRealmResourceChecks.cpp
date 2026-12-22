@@ -67,9 +67,8 @@ void AEWFrontierHUD::RealmResourceChecks()
 	case 24:
 		ensure(M.Phase==ERoundStage::Report && M.Engagement().Won && M.Wealth==168);
 		Capture(TEXT("ResourceReport.png"));
-		M.ResumeDayBattle(); M.Tick(3);
-		RealmUI={};
-		RealmUI.Site=Field;
+		Click(Button::Next); M.Tick(3);
+		ensure(RealmUI.Page==Page::Map && RealmUI.Site==Field && RealmUI.ActiveHero==0);
 		M.RewardTime=M.NoticeTime=0;
 		break;
 	case 28: Capture(TEXT("ResourcePost.png")); break;
@@ -80,10 +79,24 @@ void AEWFrontierHUD::RealmResourceChecks()
 	case 33: Capture(TEXT("ResourceMarch.png")); Click(Button::BuyMarch); break;
 	case 35:
 		ensure(RealmUI.Page==Page::Map && M.Leaders[0].SuppliedDay==1);
+		for (const auto& T:RealmUI.Targets)
+			if (T.Action==Button::Object && T.Object==Target::Site(Field))
+			{
+				const auto Point=T.Bounds.GetCenter();
+				RealmInput(EKeys::LeftMouseButton,Point);
+				break;
+			}
+		ensure(RealmUI.Site==Field);
+		break;
+	case 36:
+		Click(Button::Settle);
+		ensure(M.Sites[Field].City==0 && M.Works[0].Residents==115 && M.Income()==11 && !M.FieldOrder(0,EFieldService::March).Ready());
+		break;
+	case 37:
 		for (int Node=1;Node<=4;++Node) ensure(M.Construct(0,Node,3));
 		M.EndDay(); M.Tick(2);
 		break;
-	case 38: Click(Button::Stock); break;
+	case 39: Click(Button::Stock); break;
 	case 41:
 		ensure(RealmUI.Treasury.Muster.Amount==2);
 		Capture(TEXT("ResourceMuster.png"));
@@ -107,6 +120,10 @@ void AEWFrontierHUD::RealmResourceChecks()
 	case 53:
 		ensure(RealmUI.InCity() && RealmUI.Page==Page::Stock);
 		Capture(TEXT("ResourceLater.png"));
+		Click(Button::SupplyCity);
+		break;
+	case 55:
+		ensure(RealmUI.Treasury.City>0);
 		Click(Button::SupplyHero,1);
 		break;
 	case 56:

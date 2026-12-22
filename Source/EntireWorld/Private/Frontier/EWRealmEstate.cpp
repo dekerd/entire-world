@@ -106,10 +106,10 @@ void FRealm::BuildEstates(int32 Seed,FVector2D Outpost)
 		{E::Iron,TEXT("철광산"),TEXT("근접 유닛 체력 +5"),15,8},
 		{E::Forge,TEXT("대장간"),TEXT("유닛 공격력 +1"),20,10},
 		{E::Order,TEXT("기사단 성채"),TEXT("4단계 이상 공격력 +3"),30,15},
-		{E::Abbey,TEXT("수도원"),TEXT("턴당 기적 +1"),15,8},
-		{E::Academy,TEXT("연구소"),TEXT("턴당 연구 +1"),15,8},
-		{E::Shrine,TEXT("당집"),TEXT("턴당 부적 +1"),15,10},
-		{E::Ruins,TEXT("발굴지"),TEXT("턴당 유물 +1"),15,10}
+		{E::Abbey,FRealmFunds::Places[1],TEXT("턴당 기적 +1"),15,8},
+		{E::Academy,FRealmFunds::Places[0],TEXT("턴당 연구 +1"),15,8},
+		{E::Shrine,FRealmFunds::Places[2],TEXT("턴당 부적 +1"),15,10},
+		{E::Ruins,FRealmFunds::Places[3],TEXT("턴당 유물 +1"),15,10}
 	};
 	// Deal equal kinds together across different towns. Six distinct sites
 	// per town stay close, with two more per region beyond the initial fog.

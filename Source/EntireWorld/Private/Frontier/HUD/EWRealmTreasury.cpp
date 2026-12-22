@@ -10,16 +10,23 @@ namespace
 {
 int NextSupplyCity(const FRealm& M,int First,int Step,int Hero=INDEX_NONE)
 {
-	int FirstSchool=INDEX_NONE;
+	int FirstSchool=INDEX_NONE, Cheapest=INDEX_NONE, BestRate=MAX_int32;
 	const int Count=M.Cities.Num();
 	for (int I=0;I<Count;++I)
 	{
 		const int Id=(First+Step*I+Count)%Count;
 		if (!M.Cities[Id].Friendly || M.Graduate(Id)==ECompany::Regular) continue;
-		if (Hero<0 || M.FieldOrder(Hero,EFieldService::Muster,Id).Ready()) return Id;
+		if (Hero<0) return Id;
+		const auto Offer=M.FieldOrder(Hero,EFieldService::Muster,Id);
+		if (Offer.Ready() && Offer.Freight<BestRate)
+		{
+			Cheapest=Id;
+			BestRate=Offer.Freight;
+			if (BestRate==M.DeliveryFee) return Id;
+		}
 		if (FirstSchool<0) FirstSchool=Id;
 	}
-	return FirstSchool;
+	return Cheapest>=0 ? Cheapest : FirstSchool;
 }
 }
 
@@ -79,7 +86,7 @@ void AEWFrontierHUD::RealmTreasuryInput(const EW::Frontier::HUD::FRealmHit& Hit)
 		}
 		const auto& H=M.Leaders[Order.Hero];
 		FString Memo=March ? TEXT("이동력 +")+Num(Order.Amount) :
-			M.UnitName(Order.City,Order.Tier,ECompany::Regular)+TEXT(" +")+Num(Order.Amount)+TEXT("   ·   ")+
+			M.UnitName(Order.City,Order.Tier,ECompany::Regular,Order.School)+TEXT(" +")+Num(Order.Amount)+TEXT("   ·   ")+
 			FRealmFunds::Names[Order.School]+TEXT(" −")+Num(Order.Amount);
 		M.Notify(H.Name+TEXT("   ·   ")+Memo+TEXT("   ·   −")+GoldAmount(Order.Gold));
 		RealmUI.CloseWindow(true);
@@ -113,26 +120,24 @@ void AEWFrontierHUD::RealmTreasury()
 
 	Icon(8,212,285,54);
 	Label(260,278,GoldAmount(M.Wealth),27,Paper);
-	Label(743,275,TEXT("다음 턴   +")+GoldAmount(Next.Funds.Gold),21,Ally,2);
-	Label(743,311,TEXT("세금 ")+Num(Next.Taxes)+TEXT("   ·   생산 ")+Num(Bonus),16,Muted,2);
+	Label(633,275,TEXT("다음 턴   +")+GoldAmount(Next.Funds.Gold),21,Ally,1);
+	Label(633,311,TEXT("세금 ")+Num(Next.Taxes)+TEXT("   ·   생산 ")+Num(Bonus),16,Muted,1);
 	Rect(183,343,560,1,Rule);
 	Label(186,373,TEXT("학파 자원"),17,Muted);
-	Label(404,373,TEXT("보유"),16,Muted,2);
-	Label(506,373,TEXT("다음 턴"),16,Muted,2);
-	Label(643,373,TEXT("미편입 영지"),16,Muted,1);
-	static constexpr const TCHAR* Branches[]={TEXT("마법"),TEXT("신앙"),TEXT("주술"),TEXT("고대")};
-	static_assert(UE_ARRAY_COUNT(Branches)==FRealmFunds::Schools);
+	Label(394,373,TEXT("보유"),16,Muted,1);
+	Label(480,373,TEXT("다음 턴"),16,Muted,1);
+	Label(643,373,TEXT("알려진 획득처"),16,Muted,1);
 	for (int I=0;I<FRealmFunds::Schools;++I)
 	{
 		const float Y=426+62*I;
 		const int Id=M.ResourceSite(T.Hero,I);
 		Icon(4+I,205,Y,37);
 		Label(239,Y,FRealmFunds::Names[I],20,Schools[I]);
-		Label(299,Y,Branches[I],16,Muted);
-		Label(404,Y,Num(M.Tokens[I]),21,Paper,2);
-		Label(506,Y,TEXT("+")+Num(Next.Funds.Tokens[I]),19,Next.Funds.Tokens[I]>0 ? Ally : Muted,2);
-		if (Id>=0) RealmButton(546,Y-20,197,40,M.Sites[Id].Name+TEXT(" 보기   ›"),RA::FindSource,I,Id);
-		else Label(643,Y,TEXT("발견한 곳 없음"),16,Muted,1);
+		Label(299,Y,FRealmFunds::Branches[I],16,Muted);
+		Label(394,Y,Num(M.Tokens[I]),21,Paper,1);
+		Label(480,Y,TEXT("+")+Num(Next.Funds.Tokens[I]),19,Next.Funds.Tokens[I]>0 ? Ally : Muted,1);
+		if (Id>=0) RealmButton(537,Y-20,206,40,M.Sites[Id].Name+TEXT("   ›"),RA::FindSource,I,Id);
+		else Label(643,Y,FString(FRealmFunds::Places[I])+(Next.Funds.Tokens[I] ? TEXT(" 확보") : TEXT(" 미발견")),16,Muted,1);
 	}
 	Rect(183,654,560,1,Rule);
 	Label(183,683,TEXT("학파 영지를 해방하면 자원 1개, 이주 후 매 턴 1개"),17,Paper);
@@ -149,7 +154,7 @@ void AEWFrontierHUD::RealmTreasury()
 	const int Site=T.March.Site;
 	const bool Here=Site>=0;
 	const bool Spent=Here && (H.SuppliedDay==M.Round || M.Sites[Site].SuppliedDay==M.Round);
-	Portrait(T.Hero,882,297,47,Here ? Ally : Border);
+	CommanderPortrait(T.Hero,882,297,47,Here ? Ally : Border);
 	Label(951,277,H.Name,24,Paper);
 	Label(951,315,TEXT("이동 ")+Num(H.Movement)+TEXT(" / ")+Num(H.MaxMovement())+TEXT("     직속 ")+Num(H.Total())+TEXT(" / ")+Num(H.Capacity()),17,Muted);
 	if (M.HeroCount>1)
@@ -174,10 +179,11 @@ void AEWFrontierHUD::RealmTreasury()
 	};
 	const auto& A=T.March;
 	Label(831,460,TEXT("이동력 회복"),22,Paper);
-	Label(831,495,TEXT("1당 ")+GoldAmount(M.MarchRate)+TEXT("   ·   최대 +")+Num(M.MarchLimit),16,Muted);
+	Label(831,495,TEXT("1점당 ")+GoldAmount(M.MarchRate)+TEXT("   ·   최대 +")+
+		Num(Here && M.Sites[Site].City>=0 ? M.SettledSteps : M.FieldSteps),16,Muted);
 	Quantity(A,0,475);
 	if (A.Ready()) RealmButton(1244,450,178,50,GoldAmount(A.Gold)+TEXT(" 사용"),RA::BuyMarch,0,0,0,true,true);
-	else if (Here && !Spent) Label(1421,475,A.Block,18,Muted,2);
+	else if (Here && !Spent) Label(1329,475,A.Block,18,Muted,1);
 	Rect(828,533,594,1,Rule);
 
 	const auto& B=T.Muster;
@@ -193,21 +199,27 @@ void AEWFrontierHUD::RealmTreasury()
 		}
 		Label(1256,579,C.Name,19,Gold,1);
 		UnitCard(UnitArt(C.Family,C.Population,ECompany::Regular,C.School),861,648,66,Gold);
-		Label(906,637,M.UnitName(T.City,C.Population,ECompany::Regular),18,Paper);
+		RealmCopy(906,637,168,M.UnitName(T.City,C.Population,ECompany::Regular,C.School),18,Paper);
 		Label(906,667,Num(C.Population)+TEXT("단계"),16,Muted);
 		Quantity(B,1,649);
 		if (B.Ready()) RealmButton(1244,624,178,50,GoldAmount(B.Gold)+TEXT(" 사용"),RA::BuyMuster,0,0,0,true,true);
-		else if (Here && !Spent) Label(1421,649,B.Block,17,Muted,2);
+		else if (Here && !Spent) Label(1254,649,B.Block,17,Muted,1);
 		const int N=B.Ready() ? B.Amount : 1;
 		const FString Cost=B.Ready() ? TEXT("합계    ") : TEXT("1명당    ");
+		const int Fee=M.FreightRate(T.City,Site);
+		const FString Delivery=Fee>0 ? GoldAmount(N*Fee) : Num(M.DeliveryFee)+TEXT("~")+GoldAmount(3*M.DeliveryFee);
 		Label(831,712,Cost+TEXT("주민 ")+Num(N)+TEXT("명   ·   ")+FRealmFunds::Names[C.School]+TEXT(" ")+Num(N)+
-			TEXT("개   ·   모집 ")+GoldAmount(N*M.UnitCost(ECompany::Regular))+TEXT(" + 수송 ")+GoldAmount(N*M.DeliveryFee),16,Paper);
+			TEXT("개   ·   모집 ")+GoldAmount(N*M.UnitCost(ECompany::Regular))+TEXT(" + 수송 ")+Delivery,16,Paper);
 	}
 	else
 	{
 		Label(831,636,TEXT("도시를 3단계로 발전시켜 학파를 여세요."),18,Muted);
-		Label(831,682,TEXT("1명당    주민 1명   ·   학파 자원 1개   ·   ")+GoldAmount(M.UnitCost(ECompany::Regular)+M.DeliveryFee),17,Paper);
+		Label(831,682,TEXT("1명당    주민 1명   ·   학파 자원 1개   ·   거리별 ")+Num(M.UnitCost(ECompany::Regular)+M.DeliveryFee)+TEXT("~")+
+			GoldAmount(M.UnitCost(ECompany::Regular)+3*M.DeliveryFee),17,Paper);
 	}
 	Rect(828,738,594,1,Rule);
-	Label(831,765,TEXT("영웅과 영지마다 하루 한 번   ·   이주 전에도 이용 가능"),16,Muted);
+	if (B.Ready() && B.Amount==M.Tokens[B.School] && !Next.Funds.Tokens[B.School])
+		Label(831,765,FString(TEXT("충원 후 "))+FRealmFunds::Names[B.School]+TEXT(" 0개   ·   매 턴 생산 없음"),17,Gold);
+	else Label(831,765,TEXT("영웅과 영지마다 하루 한 번   ·   이주하면 이동력 보급 한도 +")+
+		Num(M.SettledSteps-M.FieldSteps),16,Muted);
 }
