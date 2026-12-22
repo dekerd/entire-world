@@ -67,6 +67,8 @@ void AEWFrontierHUD::DrawRealm()
 		GreenwayArt=FImageUtils::ImportFileAsTexture2D(Path/TEXT("Greenway.png"));
 		MooncourtArt=FImageUtils::ImportFileAsTexture2D(Path/TEXT("Mooncourt.png"));
 		StonehallArt=FImageUtils::ImportFileAsTexture2D(Path/TEXT("Stonehall.png"));
+		FellowshipArt=FImageUtils::ImportFileAsTexture2D(Path/TEXT("Fellowship.png"));
+		SanctuariesArt=FImageUtils::ImportFileAsTexture2D(Path/TEXT("Sanctuaries.png"));
 		CompaniesArt=FImageUtils::ImportFileAsTexture2D(Path/TEXT("Companies.png"));
 		PlacesArt=FImageUtils::ImportFileAsTexture2D(Path/TEXT("Places.png"));
 		TreasuresArt=FImageUtils::ImportFileAsTexture2D(Path/TEXT("Treasures.png"));
@@ -224,7 +226,14 @@ void AEWFrontierHUD::RealmMap()
 		{
 			const bool Hovered=FVector2D::Distance(Mouse,P)<58 || RealmUI.Site==I;
 			const auto Edge=S.Taken ? Ally : S.OffersChoice() ? Gold : Enemy;
-			PlaceArt(S.Camp() ? int(S.Company)-1 : 4+int(S.Discovery),P.X,P.Y-16,Hovered ? 99 : 91);
+			if (S.Camp() && S.Company>=ECompany::Priest)
+			{
+				const int Cell=int(S.Company)-int(ECompany::Priest);
+				const float Size=Hovered ? 90 : 81;
+				if (SanctuariesArt) DrawTexture(SanctuariesArt,Left+(P.X-Size*.5f)*Scale,Top+(P.Y-16-Size*.5f)*Scale,
+					Size*Scale,Size*Scale,(Cell%2)*.5f,Cell<2 ? 0.f : 600.f/1254,.5f,(Cell<2 ? 600.f : 654.f)/1254);
+			}
+			else PlaceArt(S.Camp() ? int(S.Company)-1 : 4+int(S.Discovery),P.X,P.Y-16,Hovered ? 99 : 91);
 			Plate(P.X-56,P.Y+16,112,26,Base,Hovered ? Paper : Edge,5);
 			Label(P.X,P.Y+29,S.Name,14,Edge,1);
 			RealmObjectHit(P.X-56,P.Y-56,112,98,FRealmObject::Site(I),I);

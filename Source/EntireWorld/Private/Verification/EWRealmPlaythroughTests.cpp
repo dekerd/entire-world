@@ -1,0 +1,143 @@
+#if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
+
+#include "Misc/AutomationTest.h"
+#include "Engine/GameInstance.h"
+#include "Engine/Level.h"
+#include "Engine/World.h"
+#include "EW/Frontier/EWFrontierBoard.h"
+#include "EW/Run/EWRunStateSubsystem.h"
+#include "EWFrontier.hpp"
+
+using namespace EW::Frontier;
+
+namespace
+{
+// A reproducible route for the generated campaign. The driver knows the three
+// destinations but never edits the map, rosters, funds, hero or clock.
+struct FCampaignRoute
+{
+	using A=ERealmIntent;
+	using E=ERealmEffect;
+	using O=FRealmObject;
+	FRealm& M;
+	const O Hero=O::Actor(0), Home=O::Town(0);
+	int Battles=0;
+	bool Fight()
+	{
+		M.Tick(3);
+		if (!M.ConfirmDeployment()) return false;
+		++Battles;
+		M.Tick(2.55f);
+		M.Interact({Hero,O::Front()},A::Invoke);
+		M.Tick(60); M.Tick(1);
+		if (M.Phase!=ERoundStage::Report || !M.Engagement().Won) return false;
+		if (M.Ending!=ERealmEnding::None) return M.Ending==ERealmEnding::Victory;
+		if (M.DayBattle) M.ResumeDayBattle();
+		else M.NextWave();
+		M.Tick(3);
+		return M.Phase==ERoundStage::Manage;
+	}
+	bool Rest()
+	{
+		if (!M.CanEndTurn() || M.Round>35 || M.Ending!=ERealmEnding::None) return false;
+		const bool Battle=M.WaveTonight();
+		const int Day=M.Round;
+		M.EndDay();
+		if (Battle) return Fight();
+		M.Tick(1);
+		return M.Round==Day+1;
+	}
+	bool Visit(int City)
+	{
+		if (M.Interact({Hero,O::Town(City)},A::Command)==E::None) return false;
+		M.Tick(4);
+		return M.Visitor(City,0)==0;
+	}
+	bool Conquer(int City)
+	{
+		const auto At=M.Cities[City].At;
+		for (int Attempt=0;Attempt<10;++Attempt)
+		{
+			if (M.Territory.Known(At))
+			{
+				const FRealmPair Target{Hero,O::Town(City)};
+				if (M.Interact(Target,A::Command)!=E::AssaultPreview) return false;
+				M.Interact(Target,A::Siege);
+			}
+			else M.Interact({Hero,O::Field(At)},A::Command);
+			M.Tick(4);
+			if (M.Transition.Active() || M.Phase==ERoundStage::Draft) return Fight() && M.Cities[City].Friendly;
+			if (!Rest()) return false;
+		}
+		return false;
+	}
+	bool Enlist(int City,int Count,int Slot,ECompany Kind=ECompany::Regular)
+	{
+		if (!M.Recruit(City,Count,INDEX_NONE,Kind)) return false;
+		const auto Pair=FRealmPair{O::Town(City),Hero};
+		return M.Interact(Pair,A::MoveStack,Count,M.Works[City].FlashSlot,Slot)==E::Done;
+	}
+	bool Expedition()
+	{
+		const int Camp=M.Sites.IndexOfByPredicate([](const auto& S){return S.Camp() && S.Guards==6;});
+		if (Camp<0 || !Visit(0) || M.Interact({Home,Hero},A::MoveStack,23,0,0)!=E::Done) return false;
+		const FRealmPair Site{Hero,O::Site(Camp)};
+		if (M.Interact(Site,A::Command)!=E::Moving) return false;
+		M.Tick(4);
+		if (M.Interact(Site,A::Engage)!=E::Done || !Fight() || !Visit(0)) return false;
+		if (M.Interact({Hero,Home},A::MoveStack,M.Leaders[0].Total(),0,0)!=E::Done) return false;
+		for (int Node=1;Node<=4;++Node) if (!M.Construct(0,Node,0)) return false;
+		if (!Rest() || M.Cities[0].Population!=3) return false;
+		const auto Company=M.Sites[Camp].Company;
+		if (!Enlist(0,3,1,Company)) return false;
+		// Prepare the first defense without buying extra time or increasing the cap.
+		while (M.Round<7) if (!Rest()) return false;
+		if (!Enlist(0,12,0) || !Rest()) return false;
+		while (M.Round<11) if (!Rest()) return false;
+		const int Add=FMath::Min(7,M.Leaders[0].Capacity()-M.Leaders[0].Total());
+		return Enlist(0,Add,0) && M.Leaders[0].Army[1].Company==Company;
+	}
+	bool Finish()
+	{
+		if (!Conquer(1) || !Visit(1) || !M.Learn(1,0)) return false;
+		const int Space=M.Leaders[0].Capacity()-M.Leaders[0].Total();
+		const int Count=FMath::Min(Space,M.MaxOrder(1));
+		if (Count>0 && !Enlist(1,Count,2)) return false;
+		if (!Conquer(2)) return false;
+		while (M.Ending==ERealmEnding::None) if (!Rest()) return false;
+		return M.Ending==ERealmEnding::Victory && M.Owned()==3 && M.FinalWave;
+	}
+};
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FEWRealmCampaignTest,"EntireWorld.Map.FrontierCampaign",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+// EW: DP-FRONTIERTEST
+bool FEWRealmCampaignTest::RunTest(const FString& Parameters)
+{
+	auto* Level=UWorld::FindWorldInPackage(LoadPackage(nullptr,TEXT("/Game/Levels/Frontier"),LOAD_None));
+	if (!TestNotNull(TEXT("Campaign world"),Level)) return false;
+	AEWFrontierBoard* Board=nullptr;
+	for (auto Actor:Level->PersistentLevel->Actors)
+		if (auto* Found=Cast<AEWFrontierBoard>(Actor)) Board=Found;
+	if (!TestNotNull(TEXT("Campaign board"),Board)) return false;
+	auto* Run=NewObject<UEWRunStateSubsystem>(NewObject<UGameInstance>());
+	FSession Session;
+	if (!Session.Start(Run,Board->Places,Board->Sites,310,{},ERules::Legions,ELevelSource::Generated)) return false;
+	for (int Seed:{310,0,1948,9})
+	{
+		if (!Session.Restart(Seed)) return false;
+		FRealm World(Session.View().Towns(),Session.View().Camps(),ERealmStart::NewGame,Seed);
+		FCampaignRoute Route{World};
+		const bool Opening=Route.Expedition();
+		const bool Victory=Opening && Route.Finish();
+		const auto* Camp=World.Sites.FindByPredicate([](const auto& S){return S.Camp() && S.Taken;});
+		UE_LOG(LogTemp,Display,TEXT("Realm campaign seed %d camp %s day %d battles %d gold %d troops %d cities %d victory %d"),
+			Seed,Camp ? *Camp->Name : TEXT("-"),World.Round,Route.Battles,World.Wealth,World.Leaders[0].Total(),World.Owned(),Victory);
+		TestTrue(*FString::Printf(TEXT("Seed %d camp contract into first defense and expansion"),Seed),Opening);
+		TestTrue(*FString::Printf(TEXT("Seed %d capture both castles and win the final defense"),Seed),Victory);
+	}
+	return true;
+}
+#endif

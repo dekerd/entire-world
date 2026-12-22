@@ -259,7 +259,8 @@ struct FRealm
 	static constexpr int TreasureIcon=200;
 	static constexpr int CompanyLimit=6;
 	static const FDiscoveryProfile& DiscoveryInfo(EDiscovery Kind);
-	static constexpr ECompany Companies[]={ECompany::Ranger,ECompany::Warden,ECompany::Alchemist,ECompany::Shade};
+	static constexpr ECompany Companies[]={ECompany::Ranger,ECompany::Warden,ECompany::Alchemist,ECompany::Shade,
+		ECompany::Priest,ECompany::Lancer,ECompany::Frost,ECompany::Hunter};
 	static const FCompanyProfile& CompanyInfo(ECompany Kind);
 	static int UnitCost(ECompany Kind);
 	FString UnitName(int City,int Tier,ECompany Kind) const;

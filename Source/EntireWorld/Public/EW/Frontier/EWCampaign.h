@@ -300,7 +300,7 @@ public:
 };
 
 // Specialty travels with a stack. Origin identifies only the town that trained it.
-enum class ECompany : uint8 { Regular, Ranger, Warden, Alchemist, Shade, Wolf, Warlord };
+enum class ECompany : uint8 { Regular, Ranger, Warden, Alchemist, Shade, Priest, Lancer, Frost, Hunter, Wolf, Warlord };
 
 struct FFrontUnit
 {
@@ -317,6 +317,7 @@ struct FFrontUnit
 	int EnemyFamily=INDEX_NONE;
 	ECompany Company=ECompany::Regular;
 	bool HasStruck=false;
+	float Chilled=0;
 	static constexpr float SlamRadius=189.f, Windup=1.5f;
 	bool ChargingSlam() const { return Company==ECompany::Warlord && HasStruck && !Moving && Cooldown>0 && Cooldown<=Windup; }
 	int Count() const { return HP>0 ? 1+(HP-1)/Stats.Health : 0; }
@@ -332,6 +333,7 @@ struct FFrontStrike
 	float Age=0;
 	ECompany Company=ECompany::Regular;
 	bool Blocked=false;
+	int Restored=0;
 	ECitySkill Skill=ECitySkill::None;
 };
 
