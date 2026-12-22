@@ -133,6 +133,41 @@ TArray<FCityTactic> FBattlefront::PlanTactics() const
 	return Plans;
 }
 
+void FBattlefront::RecordFeat(bool Allied,ECitySkill Skill,int Targets,int Value)
+{
+	if (Targets<1 || Value<1) return;
+	auto& Best=Allied ? FriendlyFeat : EnemyFeat;
+	// Prefer an action that reached more groups. For the same feat break ties by its own value.
+	if (Targets>Best.Targets || (Skill==Best.Skill && Targets==Best.Targets && Value>Best.Value))
+		Best={Skill,Targets,Value};
+}
+
+FString FBattlefront::BattleHighlight(bool PreferEnemy) const
+{
+	if (!MonsterHighlight.IsEmpty()) return MonsterHighlight;
+	const bool FromEnemy=PreferEnemy ? EnemyFeat.Targets>0 : FriendlyFeat.Targets==0;
+	const auto& Event=FromEnemy ? EnemyFeat : FriendlyFeat;
+	if (!Event.Targets) return {};
+	const FString Side=FromEnemy ? TEXT("적의 ") : TEXT("아군의 ");
+	switch (Event.Skill)
+	{
+	case ECitySkill::Moonfall:
+		return Side+(Event.Targets>1 ? FString::Printf(TEXT("달빛 낙하   ·   한 발에 %d개 부대 적중"),Event.Targets) :
+			FString::Printf(TEXT("달빛 낙하   ·   한 발에 %d 피해"),Event.Value));
+	case ECitySkill::Crush:
+		return Side+FString::Printf(TEXT("분쇄   ·   한 번에 %d 피해"),Event.Value);
+	case ECitySkill::Flank:
+		return Side+FString::Printf(TEXT("측면 돌파   ·   첫 표적의 공격을 %d초 지연"),Event.Value);
+	case ECitySkill::Echo:
+		return Side+FString::Printf(TEXT("별의 잔광   ·   같은 자리에 %d 추가 피해"),Event.Value);
+	case ECitySkill::Rekindle:
+		return Side+FString::Printf(TEXT("불씨   ·   전멸한 부대에서 %d명 복귀"),Event.Value);
+	case ECitySkill::Sway:
+		return Side+FString::Printf(TEXT("시선   ·   동료를 공격해 %d 피해"),Event.Value);
+	default: return {};
+	}
+}
+
 void FBattlefront::TacticOrders(TArrayView<FFrontIntent> Orders,float Delta)
 {
 	for (auto& Link:Tactics)
@@ -159,6 +194,14 @@ void FBattlefront::TacticOrders(TArrayView<FFrontIntent> Orders,float Delta)
 			Link.Remaining-=Delta;
 			if (Link.Remaining>1.e-5f) continue;
 			Link.Done=true;
+			int Hits=0, Damage=0;
+			auto Repeat=[&](int J)
+			{
+				const int Before=Orders[J].Damage;
+				QueueDamage(Orders,Caster,J,Link.Power,ECitySkill::Echo);
+				const int Taken=FMath::Min(Orders[J].Damage,Units[J].HP)-FMath::Min(Before,Units[J].HP);
+				if (Taken>0) { ++Hits; Damage+=Taken; }
+			};
 			int Nearest=INDEX_NONE;
 			double Distance=FMath::Square(FCityTactic::EchoReach);
 			for (int J=0;J<Units.Num();++J)
@@ -168,11 +211,12 @@ void FBattlefront::TacticOrders(TArrayView<FFrontIntent> Orders,float Delta)
 				const double D=(Other.At()-Link.Point).SizeSquared();
 				if (Link.Radius>0)
 				{
-					if (D<=FMath::Square(Link.Radius)) QueueDamage(Orders,Caster,J,Link.Power,ECitySkill::Echo);
+					if (D<=FMath::Square(Link.Radius)) Repeat(J);
 				}
 				else if (D<=Distance) { Nearest=J; Distance=D; }
 			}
-			if (Nearest>=0) QueueDamage(Orders,Caster,Nearest,Link.Power,ECitySkill::Echo);
+			if (Nearest>=0) Repeat(Nearest);
+			RecordFeat(Link.Allied,ECitySkill::Echo,Hits,Damage);
 		}
 		else if (Link.Skill==ECitySkill::Sway)
 		{
@@ -302,6 +346,7 @@ void FBattlefront::ReturnAshes(float Delta)
 		if (U.Friendly()) { AlliedLosses-=Restored; Fallen[U.Origin]-=Restored; }
 		else EnemyLosses-=Restored;
 		Strikes.Add({Units[I].At(),U.At(),0,Link.Allied,true,0,ECompany::Regular,false,Restored,false,false,ECitySkill::Rekindle});
+		RecordFeat(Link.Allied,ECitySkill::Rekindle,1,Restored);
 		Units.Add(U);
 	}
 }
