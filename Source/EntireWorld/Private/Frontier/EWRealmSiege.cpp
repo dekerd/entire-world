@@ -132,6 +132,8 @@ void FRealm::DeployFormation(FDefense& Encounter,const FRealmArmy& Formation) co
 
 void FRealm::ReturnCompany(FDefense& Fight)
 {
+	const auto& Order=Fight.Battle.OpeningOrder();
+	Remember(ERealmWitness::Clash,Order.HomeClashCity,Order.Damage,Fight.Leader);
 	PayBounty(Fight);
 	FRealmArmy Party;
 	const auto& B=Fight.Battle;
@@ -204,6 +206,11 @@ void FRealm::ResolveDayBattle()
 	if (L.Won)
 	{
 		const bool First=!Works[L.Gate].EverHeld;
+		if (!First)
+		{
+			Remember(ERealmWitness::Return,L.Gate,1,L.Leader);
+			Remember(ERealmWitness::Rescue,L.Gate,L.StoodDown.Total(),L.Leader);
+		}
 		Liberate(L.Gate);
 		auto& H=Leaders[L.Leader];
 		H.Gain(2);

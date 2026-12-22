@@ -15,7 +15,10 @@
     "Run"
   ],
   "exports": [
-    "EWFrontierBoard.h"
+    "EWFrontierBoard.h",
+    "EWRealm.h",
+    "EWRealmLineage.h",
+    "EWRealmStories.h"
   ],
   "decisions": [
     {
@@ -88,7 +91,7 @@
         "EntireWorld/Private/Frontier/HUD/EWRealmGrowthChecks.cpp",
         "EntireWorld/Private/Frontier/HUD/EWRealmAdventureHUD.cpp",
         "EntireWorld/Private/Frontier/HUD/EWRealmStories.cpp",
-        "EntireWorld/Private/Frontier/HUD/EWRealmStories.h",
+        "EntireWorld/Public/EW/Frontier/EWRealmStories.h",
         "EntireWorld/Private/Frontier/HUD/EWRealmCityLore.h",
         "EntireWorld/Private/Frontier/HUD/EWRealmWitnesses.h",
         "EntireWorld/Private/Frontier/HUD/EWRealmHeroHUD.cpp",
