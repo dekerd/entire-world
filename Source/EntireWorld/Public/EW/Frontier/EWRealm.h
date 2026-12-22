@@ -44,7 +44,7 @@ struct FRealmArmy
 	FRealmStack Take(int Slot,int Count);
 	FRealmArmy Pick(int Count) const;
 	void Subtract(const FRealmArmy& Part);
-	bool Receive(const FRealmArmy& Part);
+	bool Receive(const FRealmArmy& Part,int ArrivalSlot=INDEX_NONE);
 };
 
 struct FStackMove
@@ -360,7 +360,7 @@ struct FProject
 	bool Matches(int Adopted) const { return School<0 || School==Adopted; }
 };
 
-enum class ERealmIntent : uint8 { Select, Command, Exchange, Learn, Offer, Appoint, Invoke, Siege, Reinforce, MoveStack, Engage, Withdraw, Choose, Hire, Settle, Ascend };
+enum class ERealmIntent : uint8 { Select, Command, Exchange, Learn, Offer, Appoint, Invoke, Siege, Reinforce, SendStack, MoveStack, Engage, Withdraw, Choose, Hire, Settle, Ascend };
 enum class ERealmEffect : uint8 { None, Focus, Inspect, SelectTown, Enter, Reinforce, Preview, AssaultPreview, Moving, Visiting, Done, Meeting };
 
 class FRealmObject
@@ -529,7 +529,11 @@ struct FRealm
 	bool CanStudy(int City,int Hero,int Spell) const;
 
 	int Wealth=162, Tokens[FRealmFunds::Schools]={2,1,0,3};
-	int Expedition=0, Source=2, Destination=1;
+	struct FDispatch
+	{
+		FRealmArmy Outbound,AfterArrival;
+	};
+	int Expedition=0, Source=2, Destination=1, ArrivalSlot=INDEX_NONE;
 	FRealmArmy Marching;
 	int Defender=0;
 	float March=0, NoticeTime=0;
@@ -595,8 +599,9 @@ struct FRealm
 	bool Explore(int Hero,int Site);
 	bool Offer(int Hero,int City=0);
 	static constexpr int Volunteers=3;
-	bool CanReinforce(int From,int Target,int Count) const;
-	bool Reinforce(int From,int Target,int Count);
+	TOptional<FDispatch> PlanReinforcement(int From,int Target,int Count,int FromSlot=INDEX_NONE,int ToSlot=INDEX_NONE) const;
+	bool CanReinforce(int From,int Target,int Count) const { return PlanReinforcement(From,Target,Count).IsSet(); }
+	bool Reinforce(int From,int Target,int Count,int FromSlot=INDEX_NONE,int ToSlot=INDEX_NONE);
 	bool Retreat();
 
 	bool Cast(int Front,int Page=0);
@@ -699,7 +704,7 @@ enum class ERealmAction : uint8
 	Map, Object, OpenCity, Plan, Offer, Stock, Back, Recruit, RecruitUnit, Slider, Order,
 	FindSource, SupplyHero, SupplyCity, SupplyAmount, BuyMarch, BuyMuster,
 	Tech, Node, School, Build, Districts, District, Exchange, GarrisonCard, ArmySlot, SplitBar, SplitAdjust, SplitCancel, Transfer, Magic, Learn, Next,
-	Assign, Deliver, Count, Reinforce, Assault, ViaBridge, Fight, Position, FirstTarget, BeginFight, Cast, Retreat, Organize, Restart,
+	Assign, Deliver, Count, Reinforce, SendSlot, Assault, ViaBridge, Fight, Position, FirstTarget, BeginFight, Cast, Retreat, Organize, Restart,
 	NewRun, Ledger, Province, Locate, OriginPage, Title, Settings, Controls, Volume, Resolution, Sensitivity, Quit, Confirm, Cancel, Finish,
 	Character, Item, InspectUnit, InspectColumn, Forecast, RaidGoal, Engage, Withdraw, Choose, March, Spell, Front, Origin, Reward, PickVisitor, HeroList, FocusHero, Tavern, Hire, Settle, Estates, EndDay, Ascend,
 	Lots, Landmark, Guilds, TradePage, Pact, Dissolve, Skyline, FieldSite, Develop, FieldOffice, RaidWatch, MusterWatch, ReadNote,
@@ -836,7 +841,9 @@ struct FRealmPanel
 	ERealmPage Previous=ERealmPage::Map;
 	ERealmPage RecruitParent=ERealmPage::City;
 	ERealmPage FieldParent=ERealmPage::City, BranchParent=ERealmPage::Tech;
-	int ExpeditionTarget=INDEX_NONE;
+	int ExpeditionTarget=INDEX_NONE, SendFrom=INDEX_NONE, SendTo=INDEX_NONE;
+	int DispatchLimit(const FRealm& M) const;
+	void DispatchAmount(const FRealm& M,int Value,bool Exact=false);
 	int VisitCity=INDEX_NONE, VisitHero=INDEX_NONE, MeetHero=INDEX_NONE;
 	FSlotTransfer Split;
 	FRealmObject Selected() const

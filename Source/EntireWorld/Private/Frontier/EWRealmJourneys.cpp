@@ -133,7 +133,7 @@ FJourneyChoice FRealm::JourneyChoice(int Hero,int Site) const
 		C.Source=ChooseTown([&](int I){return !Cities[I].Friendly;});
 		if (C.Source<0) C.Source=EstateRegion(S.At);
 		const auto Native=NativeStack(C.Source,Cities[C.Source].Population,1);
-		C.City=ChooseTown([&](int I){return Cities[I].Friendly && Works[I].Garrison.FindSlot(Native)>=0;});
+		C.City=ChooseTown([&](int I){return Cities[I].Friendly && !Contested(I) && Works[I].Garrison.FindSlot(Native)>=0;});
 		if (C.City<0) { C.Description=TEXT("주둔군 만원 · 훈련비 60골드 수령"); break; }
 		C.Slot=Works[C.City].Garrison.FindSlot(Native);
 		C.Count=Terrain.Ground(H.At)==ERealmGround::Forest ? 4 : 3;

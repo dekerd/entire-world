@@ -335,4 +335,97 @@ bool FEWCityResidentTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FEWCitySupplyTest,"EntireWorld.Map.CitySupply",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+// EW: DP-FRONTIERTEST
+bool FEWCitySupplyTest::RunTest(const FString& Parameters)
+{
+	using Command=ERealmIntent;
+	using Result=ERealmEffect;
+	using Town=FRealmObject;
+	auto M=GrowthFixture();
+	const int Harbor=M.Provinces.Slot(EProvince::Ocean,0);
+	if (!TestTrue(TEXT("Choose the actual slot of the otters in the shuffled province"),
+		M.Cities.IsValidIndex(Harbor) && M.Cities[Harbor].Family==10)) return false;
+	M.Liberate(Harbor);
+	auto& Source=M.Works[Harbor].Garrison;
+	auto& Home=M.Works[0].Garrison;
+	Source=Home={};
+	Source.Put(0,{Harbor,3,3,ECompany::Regular,0});
+	Source.Put(2,M.NativeStack(Harbor,2,3));
+	Source.Put(3,M.NativeStack(Harbor,2,1));
+	Home.Put(0,M.NativeStack(Harbor,2,4));
+	Home.Put(1,{Harbor,3,3,ECompany::Regular,1});
+	const FRealmPair Route{Town::Town(Harbor),Town::Town(0)};
+	const auto Old=M.PlanReinforcement(Harbor,0,2);
+	const auto Same=M.PlanReinforcement(Harbor,0,2,2);
+	TestTrue(TEXT("Automatic keeps tier priority, selecting the smaller group preserves its lineage"),
+		Old && Old->Outbound[0].Count==2 && Old->AfterArrival[2].School==0 &&
+		Same && Same->Outbound[2].Count==2 && Same->AfterArrival[0].Count==6);
+	TestTrue(TEXT("Different school, invalid slot, overdraw and ambiguous destination do not mutate armies"),
+		!M.Reinforce(Harbor,0,2,0,1) && !M.Reinforce(Harbor,0,2,2,1) &&
+		!M.Reinforce(Harbor,0,2,2,8) && !M.Reinforce(Harbor,0,1,8,0) &&
+		!M.Reinforce(Harbor,0,1,-2,0) && !M.Reinforce(Harbor,0,4,2,0) &&
+		!M.Reinforce(Harbor,0,2,INDEX_NONE,0) && !M.Reinforce(Harbor,0,0,2,3) &&
+		Source.Total()==7 && Home.Total()==7 && !M.Expedition && M.ArrivalSlot==INDEX_NONE);
+	HUD::FRealmPanel Panel;
+	Panel.City=Harbor;
+	Panel.SendFrom=3;
+	Panel.DispatchAmount(M,10,true);
+	TestEqual(TEXT("Single unit has no quantity choice"),Panel.Troops,1);
+	Panel.SendFrom=2;
+	Panel.DispatchAmount(M,-20);
+	TestEqual(TEXT("Wheel cannot select zero"),Panel.Troops,1);
+	Panel.DispatchAmount(M,20);
+	TestEqual(TEXT("Wheel stops at the selected stack"),Panel.Troops,3);
+	Panel.DispatchAmount(M,2,true); Panel.DispatchAmount(M,2,true);
+	TestEqual(TEXT("Repeated preset is exact"),Panel.Troops,2);
+
+	for (const bool Merge:{true,false})
+	{
+		auto W=M;
+		const int Drop=Merge ? 0 : FRealmArmy::Size-1;
+		const auto Preview=W.PlanReinforcement(Harbor,0,2,2,Drop);
+		const auto& Fort=W.Works[0].Garrison;
+		if (!TestTrue(TEXT("Commit the displayed route once through actual town commands"),Preview &&
+			W.Interact(Route,Command::SendStack,2,2,Drop)==Result::Done &&
+			W.Interact(Route,Command::SendStack,1,2,Drop)==Result::None)) return false;
+		W.Tick(11.f);
+		TestTrue(TEXT("Arrival stays reserved from recruitment and other orders"),W.Expedition==2 &&
+			W.ArrivalSlot==Drop && W.Marching[2].Count==2 && !W.MaxOrder(0) && !W.CanEndTurn() &&
+			W.Works[Harbor].Garrison[2].Count==1 && W.Works[Harbor].Garrison[0].Count==3 && Fort[0].Count==4);
+		const int Hunt=W.Sites.AddDefaulted();
+		W.Sites[Hunt].Discovery=EDiscovery::Hunt;
+		W.Sites[Hunt].At=W.Cities[0].At;
+		TestEqual(TEXT("A hunt cannot take the reserved slot"),W.JourneyChoice(0,Hunt).City,Harbor);
+		W.Tick(1.f);
+		for (int I=0;I<FRealmArmy::Size;++I)
+			TestTrue(TEXT("Arrival equals the preview in every slot"),Fort[I]==Preview->AfterArrival[I]);
+		if (!TestTrue(TEXT("Merge or split the same six otters, never duplicating reinforcements"),
+			!W.Expedition && W.ArrivalSlot==INDEX_NONE && !W.Marching.Total() && Fort.Total()==9 &&
+			Fort[0].Count==(Merge ? 6 : 4) && Fort[7].Count==(Merge ? 0 : 2))) return false;
+		TestEqual(TEXT("Hunting available here after arrival"),W.JourneyChoice(0,Hunt).City,0);
+
+		// Use the arrived otters against the same five raiders. Only their largest stack holds the rope.
+		FBattlefront Battle;
+		for (int I:{0,7}) if (Fort[I].Count)
+		{
+			const auto& S=Fort[I];
+			const auto Stats=W.UnitStats(S.City,S.Tier,true,S.Company,S.School);
+			Battle.Units.Add({S.City,S.Tier,I,ERaidKind::Raiders,Stats,300.f,S.Count*Stats.Health,I==0 ? 0.f : 170.f,S.Count});
+		}
+		Battle.Units.Add({INDEX_NONE,1,0,ERaidKind::Raiders,{100,5,80,1500},1100.f,500,0.f,5});
+		Battle.Units.Last().Cooldown=20;
+		Battle.FightSeconds=1.5f;
+		Battle.PrepareRanks();
+		Battle.Step(.05f);
+		const auto& Holder=Battle.Units[0];
+		const auto& Enemy=Battle.Units.Last();
+		UE_LOG(LogTemp,Display,TEXT("CITY-DISPATCH otters %d+%d vs 5; holder %.0f enemy %.0f"),Fort[0].Count,Fort[7].Count,Holder.X,Enemy.X);
+		TestTrue(TEXT("Six pull five, but four are pulled even when two more wait alongside"),
+			Merge ? Enemy.X<800 && Holder.X<380 : Holder.X>600 && Enemy.X>1000);
+	}
+	return true;
+}
+
 #endif

@@ -55,7 +55,7 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 	if (Key==EKeys::MouseScrollUp || Key==EKeys::MouseScrollDown)
 	{
 		const int Step=Key==EKeys::MouseScrollUp ? 1 : -1;
-		if (RealmUI.Page==RP::Reinforce) RealmUI.Troops=FMath::Clamp(RealmUI.Troops+Step,0,M.Guard(RealmUI.City));
+		if (RealmUI.Page==RP::Reinforce) RealmUI.DispatchAmount(M,Step);
 		else RealmAdjustQuantity(Step);
 		return;
 	}
@@ -104,6 +104,16 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 			break;
 		case Effect::Reinforce:
 			RealmUI.ExpeditionTarget=Id;
+			RealmUI.SendFrom=RealmUI.SendTo=INDEX_NONE;
+			RealmUI.DispatchAmount(M,12,true);
+			RealmUI.SourcePage=0;
+			if (M.Guard(RealmUI.City))
+			{
+				int Before=0;
+				for (int I=0;I<RealmUI.City;++I)
+					if (I!=Id && M.Cities[I].Friendly && M.Guard(I)) ++Before;
+				RealmUI.SourcePage=Before/FRealmPanel::SupplyPageSize;
+			}
 			RealmUI.Page=RP::Reinforce;
 			break;
 		case Effect::Preview: RealmUI.OpenExchange(RealmUI.Hero,Id); break;
@@ -228,7 +238,7 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 	if (Field && Hit.Action==RA::Object)
 		RealmUI.Targets.RemoveAll([](const FRealmHit& T){ return T.Action!=RA::Object; });
 	else if (Hit.Action!=RA::GarrisonCard && Hit.Action!=RA::ArmySlot && Hit.Action!=RA::Slider &&
-		Hit.Action!=RA::SplitAdjust && Hit.Action!=RA::SplitBar)
+		Hit.Action!=RA::SplitAdjust && Hit.Action!=RA::SplitBar && Hit.Action!=RA::Count)
 		RealmUI.Targets.Reset();
 	const int A=Hit.A;
 	M.Started=true;
@@ -440,7 +450,27 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 			RealmUI.Page=RP::Map;
 		break;
 	}
-	case RA::Origin: RealmUI.City=A; RealmUI.Troops=FMath::Min(RealmUI.Troops,M.Guard(A)); break;
+	case RA::Origin:
+		if (RealmUI.Page==RP::Reinforce && M.Cities.IsValidIndex(A) && M.Cities[A].Friendly && A!=RealmUI.ExpeditionTarget)
+		{
+			RealmUI.City=A;
+			RealmUI.SendFrom=RealmUI.SendTo=INDEX_NONE;
+			RealmUI.DispatchAmount(M,12,true);
+		}
+		break;
+	case RA::SendSlot:
+		if (RealmUI.Page!=RP::Reinforce || (A!=INDEX_NONE && !FRealmArmy::Valid(A)) || M.Expedition) break;
+		if (Hit.B)
+		{
+			if (RealmUI.SendFrom>=0) RealmUI.SendTo=A;
+		}
+		else
+		{
+			RealmUI.SendFrom=A;
+			RealmUI.SendTo=INDEX_NONE;
+			RealmUI.DispatchAmount(M,A==INDEX_NONE ? 12 : RealmUI.DispatchLimit(M),true);
+		}
+		break;
 	case RA::Spell: RealmUI.Spell=A; break;
 	case RA::PickVisitor: RealmUI.ActiveHero=A; break;
 	case RA::OpenCity: RealmUI.Page=RP::City; break;
@@ -635,7 +665,7 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 		if (M.Interact(RealmUI.VisitPair(),Intent::Offer)==Effect::Done) RealmUI.Page=RealmUI.ReturnTo;
 		break;
 	case RA::Count:
-		if (RealmUI.Page==RP::Reinforce) RealmUI.Troops=FMath::Clamp(RealmUI.Troops+A,0,M.Guard(RealmUI.City));
+		if (RealmUI.Page==RP::Reinforce) RealmUI.DispatchAmount(M,A,Hit.B!=0);
 		break;
 	case RA::ViaBridge:
 		if (RealmUI.Page==RP::Assault)
@@ -652,7 +682,14 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 			RealmUI.Page=RP::Map;
 		break;
 	case RA::Reinforce:
-		if (M.Interact({RealmUI.Selected(),Obj::Town(RealmUI.ExpeditionTarget)},Intent::Reinforce,RealmUI.Troops)==Effect::Done) RealmUI.Page=RP::Map;
+		if (RealmUI.Page==RP::Reinforce && M.Interact({Obj::Town(RealmUI.City),Obj::Town(RealmUI.ExpeditionTarget)},
+			RealmUI.SendFrom==INDEX_NONE ? Intent::Reinforce : Intent::SendStack,
+			RealmUI.Troops,RealmUI.SendFrom,RealmUI.SendTo)==Effect::Done)
+		{
+			RealmUI.SendFrom=RealmUI.SendTo=INDEX_NONE;
+			RealmUI.Page=RP::Map;
+			RealmUI.MarchSelected=true;
+		}
 		break;
 	case RA::Fight: if (RealmUI.Page==RP::Plan && M.WaveTonight()) M.EndDay(); break;
 	default: break;
@@ -1444,7 +1481,7 @@ void AEWFrontierHUD::RealmChecks()
 		CastChecked<AEWFrontierController>(PlayerOwner)->LookAtMap(M.Cities[1].At);
 		break;
 	case 83: Object(Ref::Town(1),EKeys::RightMouseButton); break;
-	case 85: Capture(TEXT("RealmSiege.png")); Click(778,480); break;
+	case 85: Capture(TEXT("RealmSiege.png")); Hit(RA::Count,M.Guard(RealmUI.City)); break;
 	case 87: Hit(RA::Reinforce); break;
 	case 88: M.Tick(5); RealmUI.MarchSelected=true; break;
 	case 89: Capture(TEXT("RealmMarch.png")); ensure(M.Expedition>=19); M.Tick(12); ensure(M.Cities[1].Friendly && M.Guard(1)>14); Hit(RA::Restart); break;

@@ -80,6 +80,7 @@ ERealmEffect FRealm::Interact(FRealmPair Pair,ERealmIntent Intent,int Amount,int
 	if (A.Kind==Kind::Town && Cities.IsValidIndex(I) && Cities[I].Friendly)
 	{
 		if (Intent==Action::Reinforce) return Apply(Reinforce(I,J,Amount));
+		if (Intent==Action::SendStack && FRealmArmy::Valid(Index)) return Apply(Reinforce(I,J,Amount,Index,Slot));
 		if (Command) return A==B || !C.Friendly ? Result::Enter : Result::Reinforce;
 	}
 	if (!Actor) return Result::None;
