@@ -40,9 +40,13 @@ struct FCommander
 	FString Name;
 	FVector2D At, From, To;
 	int Level=1, Site=-1, Assault=-1;
-	static constexpr double DailyMove=12., StepDistance=480.;
-	static constexpr double MovePerSecond=4.;
-	double Movement=DailyMove;
+	static constexpr int DailyMove=12, StepDistance=480, MovePerSecond=4;
+	int Movement=DailyMove;
+	// Carry unfinished ground distance across clicks without rounding each frame.
+	double StepProgress=0;
+	double Reach() const { return Movement*StepDistance-StepProgress; }
+	int MoveCost(double Distance) const { return FMath::Min(Movement,FMath::FloorToInt((StepProgress+Distance+.0001)/StepDistance)); }
+	void RefreshMovement() { Movement=DailyMove; StepProgress=0; }
 	uint32 Rested=0;
 	int Visiting=INDEX_NONE;
 	float Remaining=0, Duration=0;
@@ -86,8 +90,10 @@ struct FDefense
 
 struct FCityWorks
 {
+	static constexpr const TCHAR* BuiltText=TEXT("건설했음");
 	static constexpr int CivilianFloor=100;
-	static constexpr int RecruitGold=6;
+	static constexpr int RecruitGold=6, SpellGold=30;
+	int Income() const { return Residents/10; }
 	int Residents=120;
 	float Flash=0;
 	int FlashSlot=INDEX_NONE;
@@ -102,6 +108,7 @@ struct FProject
 {
 	FString Name;
 	int Gold, Turns, School;
+	bool Matches(int Adopted) const { return School<0 || School==Adopted; }
 };
 
 enum class ERealmIntent : uint8 { Select, Command, Exchange, Learn, Offer, Appoint, Invoke, Siege, MoveStack, Engage, Withdraw, Hire };
@@ -142,9 +149,10 @@ struct FRealmTransition
 	int Attacker=INDEX_NONE;
 	bool Offensive() const { return Attacker!=INDEX_NONE; }
 	float Elapsed=0;
-	bool Active() const { return City!=INDEX_NONE; }
-	float RevealAt() const { return Returning ? .40f : Offensive() ? 1.90f : 2.06f; }
-	float Duration() const { return RevealAt()+(Returning ? .44f : .54f); }
+	bool Sunrise=false;
+	bool Active() const { return Sunrise || City!=INDEX_NONE; }
+	float RevealAt() const { return Sunrise ? .43f : Returning ? .40f : Offensive() ? 1.90f : 2.06f; }
+	float Duration() const { return RevealAt()+(Sunrise ? .39f : Returning ? .44f : .54f); }
 };
 
 // Samples follow the projected road in travel order. X wraps at the globe seam.
@@ -163,7 +171,6 @@ struct FRealm
 	static constexpr double CityReach=610.;
 	bool AtCity(int City,FVector2D Point) const;
 	FVector2D Approach(int City,FVector2D From) const;
-	static double MoveCost(FVector2D From,FVector2D To) { return FGlobe::Distance(From,To)/FCommander::StepDistance; }
 	bool CanAssault(int Hero,int City) const;
 	bool Contested(int City) const;
 	const FDefense& Engagement() const { return Siege ? Siege.GetValue() : Defense; }
@@ -186,7 +193,7 @@ struct FRealm
 	ERealmEnding Ending=ERealmEnding::None;
 	int EncounterHero=-1, Wolves=6;
 	static constexpr int Den=3;
-	static constexpr FUnitProfile Wolf{18,4,75,1.1f};
+	static constexpr FUnitProfile Wolf{18,4,75,1100};
 	bool ResolveDen(int Hero,bool Fight);
 	int RewardHero=-1, RewardIcon=0;
 	float RewardTime=0;
@@ -205,13 +212,12 @@ struct FRealm
 	FRealmArmy Marching;
 	int Defender=0;
 	float March=0, NoticeTime=0;
-	double Taxes=0;
 	FString Notice;
 	bool Started=false;
 	ERoundStage Phase=ERoundStage::Manage;
 	ERealmEffect Interact(FRealmPair Pair,ERealmIntent Intent,int Amount=0,int Index=0,int Slot=-1);
 	int Owned() const;
-	double Income() const;
+	int Income() const;
 	int Guard(int City) const { return Works[City].Garrison.Total(); }
 	int RecruitSlot(int City,int Preferred=INDEX_NONE) const;
 	int MaxOrder(int City,int Preferred=INDEX_NONE) const;
@@ -227,8 +233,8 @@ struct FRealm
 	bool Learn(int City,int Hero,int Spell=-1);
 	static constexpr int DaysPerWeek=7;
 	int Week() const { return 1+(Round-1)/DaysPerWeek; }
-	int DaysToWave() const { return Week()*DaysPerWeek-Round; }
-	bool WaveTonight() const { return DaysToWave()==0; }
+	int TurnsToWave() const { return Week()*DaysPerWeek-Round+1; }
+	bool WaveTonight() const { return TurnsToWave()==1; }
 	bool CanEndTurn() const;
 	bool Visit(int Hero,int City);
 	bool Available(int Site) const;
@@ -272,11 +278,11 @@ private:
 
 namespace HUD
 {
-enum class ERealmPage : uint8 { Map, City, Plan, Offer, Siege, Assault, Stock, Exchange, Character, Encounter, InspectUnit, Recruit, Tavern, Tech, Status, Magic };
+enum class ERealmPage : uint8 { Map, City, Plan, Offer, Siege, Assault, Stock, Exchange, Character, Encounter, InspectUnit, Recruit, Tavern, Tech, Magic };
 enum class ERealmAction : uint8
 {
 	Map, Object, OpenCity, Plan, Offer, Stock, Back, Recruit, Quantity, Slider, Order,
-	Tech, Node, School, Build, Status, Exchange, GarrisonCard, ArmySlot, SplitBar, SplitAdjust, SplitCancel, Transfer, Magic, Learn, Next,
+	Tech, Node, School, Build, Exchange, GarrisonCard, ArmySlot, SplitBar, SplitAdjust, SplitCancel, Transfer, Magic, Learn, Next,
 	Assign, Deliver, Count, Attack, Assault, Fight, Position, BeginFight, Cast, Restart,
 	NewRun, Title, Settings, Controls, Volume, Resolution, Sensitivity, Quit, Confirm, Cancel, Finish,
 	Character, Item, InspectUnit, Engage, Withdraw, March, Spell, Front, Origin, Reward, PickVisitor, Tavern, Hire, EndDay
@@ -351,7 +357,6 @@ struct FRealmPanel
 		case P::Tavern:
 		case P::Recruit:
 		case P::Tech:
-		case P::Status:
 		case P::Magic: return P::City;
 		default: return P::Map;
 		}

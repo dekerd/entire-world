@@ -130,7 +130,7 @@ void FHeroState::Return(FMatch& Game,const FEncounter& Arena)
 		++Hero.Gear;
 		Game.Run->AddResource(EEWResourceType::Gold,20);
 		Game.Run->AddResource(FMatch::Currency(Game.Camps()[Arena.Site].Resource),2);
-		Game.Tell(TEXT("탐험 성공  ·  장비 +1  ·  자원 +2  ·  20 G"));
+		Game.Tell(TEXT("탐험 성공  ·  장비 +1  ·  자원 +2  ·  20골드"));
 	}
 	else Game.Tell(Hero.Name()+TEXT(" 승리  ·  경험치 +2"));
 }

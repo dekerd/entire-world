@@ -6,7 +6,7 @@ namespace EW::Frontier
 static void AddSoldiers(FEncounter& A,const FCity& C,const FCompany& G,int Slot,bool Ally)
 {
 	const auto Unit=C.Profile(G.Tier,G.School,Ally ? C.UnitRank : 1);
-	auto& Fighter=A.Units.Add_GetRef({C.Unit(G.Tier).Name,Ally,false,false,Slot,G.At,Unit.Health*G.Count,Unit.Health,Unit.Attack,Unit.Range,Unit.Interval});
+	auto& Fighter=A.Units.Add_GetRef({C.Unit(G.Tier).Name,Ally,false,false,Slot,G.At,Unit.Health*G.Count,Unit.Health,Unit.Attack,Unit.Range,Unit.AttackSeconds()});
 	Fighter.Origin=G.Origin;
 	Fighter.Tier=G.Tier;
 	Fighter.Rank=Ally ? C.UnitRank : 1;
@@ -79,7 +79,7 @@ void FBattleState::Open(FMatch& Game,EClash Kind,int32 Town,int32 Enemy,int32 Si
 			const int Count=G.Troops/N+(I<G.Troops%N);
 			const auto Unit=G.Raider();
 			Arena.Units.Add({FMatch::UnitName(G.Kind),false,false,false,I,{460.+(I-(N-1)*.5)*132.,195.},Count*Unit.Health,Unit.Health,
-				Unit.Attack,Unit.Range,Unit.Interval});
+				Unit.Attack,Unit.Range,Unit.AttackSeconds()});
 		}
 	}
 	Arena.Initial=Arena.Survivors(true);

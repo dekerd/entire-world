@@ -114,7 +114,7 @@ void FBattlefront::SpawnEnemies()
 	{
 		const bool Heavy=I==Groups;
 		const int Count=Heavy ? Breakers : Regular/Groups+(I<Regular%Groups);
-		const auto Stats=Heavy ? FUnitProfile{32,6,88,1.15f} : FUnitProfile{22,3,82,1.f};
+		const auto Stats=Heavy ? FUnitProfile{32,6,88,1150} : FUnitProfile{22,3,82,1000};
 		const auto P=Formation(I,EnemySlots,false,false);
 		Units.Add({INDEX_NONE,1,I,Heavy ? ERaidKind::Breakers : ERaidKind::Infantry,Stats,float(P.X),Count*Stats.Health,float(P.Y),Count});
 	}
@@ -196,7 +196,7 @@ EPhase FBattlefront::Tick()
 		if (NearestSquared<=FMath::Square(U.Stats.Range+.01))
 		{
 			if (U.Cooldown>1.e-5f) continue;
-			U.Cooldown=U.Stats.Interval;
+			U.Cooldown=U.Stats.AttackSeconds();
 			U.Swing=.25f;
 			const int Damage=U.Stats.Attack*U.Count();
 			Orders[Target].Damage+=Damage;

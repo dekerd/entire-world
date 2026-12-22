@@ -80,7 +80,7 @@ void FHeroState::StepHero(FMatch& Game,float Seconds)
 		++Hero.Gear;
 		Game.Run->AddResource(EEWResourceType::Gold,20);
 		Game.Run->AddResource(FMatch::Currency(S.Resource),2);
-		Game.Tell(FMatch::ResourceName(S.Resource) + TEXT(" +2  ·  장비 +1  ·  경험치 +2  ·  +20 G"));
+		Game.Tell(FMatch::ResourceName(S.Resource) + TEXT(" +2  ·  장비 +1  ·  경험치 +2  ·  +20골드"));
 		return;
 	}
 	if (Hero.Duel>=0) return;

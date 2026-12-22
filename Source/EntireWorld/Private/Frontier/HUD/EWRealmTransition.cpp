@@ -168,6 +168,36 @@ void AEWFrontierHUD::DrawRealmTransition()
 	using namespace EW::Frontier::HUD;
 	const auto& M=Board->Realm.GetValue();
 	const auto& Cue=M.Transition;
+	if (Cue.Sunrise)
+	{
+		const float T=Cue.Elapsed;
+		const float Rise=Ramp(T,.11f,.53f),Out=Ramp(T,Cue.RevealAt(),Cue.Duration());
+		const float Shade=Ramp(T,0,Cue.Cover)*(1-Out);
+		const float Alpha=Ramp(T,.04f,.24f)*(1-Out);
+		Rect(0,0,1600,900,Ink(0x06122c,.79f*Shade));
+		Fade(0,0,1600,440,Ink(0x080f21,.88f*Shade),Mist);
+		Fade(0,440,1600,460,Mist,Ink(0xffb05e,.30f*Rise*(1-Out)));
+		const float Y=401-52*Rise;
+		const auto Sun=Ink(0xffda8e,Alpha);
+		for (int I=0;I<12;++I)
+		{
+			const double A=I*UE_TWO_PI/12+T*.44;
+			const float X=FMath::Cos(A),V=FMath::Sin(A);
+			Line(800+X*29,Y+V*29,800+X*39,Y+V*39,Ink(0xffdc99,Alpha*Rise),2);
+		}
+		Disc(800,Y,22,Sun);
+		if (Rise<1) Disc(808+42*Rise,Y-6,21,Ink(0x0d1b36,Alpha*(1-Rise)));
+		const float Width=220*Ramp(T,.06f,.33f)*(1-Out);
+		const float Baseline=454-10*Rise;
+		for (int Side:{-1,1})
+		{
+			Line(800+Side*115,Baseline,800+Side*(115+Width),Baseline,Ink(0xffdb90,.7f*Alpha),1.4f);
+			Gem(800+Side*115,Baseline,6,Sun);
+		}
+		const int Day=M.Round+(T<Cue.Cover ? 1 : 0);
+		Label(800,Baseline,Num(Day)+TEXT("일차"),38,Ink(0xfff3ce,Alpha),1);
+		return;
+	}
 	const auto& City=M.Cities[Cue.City];
 	const bool Back=Cue.Returning;
 	const float T=Cue.Elapsed, Open=Cue.RevealAt();

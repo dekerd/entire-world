@@ -30,14 +30,14 @@ void AEWFrontierHUD::ManagePanel(float X,float W,const FManagement& View)
 		const auto A = I ? EOrder::Wall : EOrder::Grow;
 		const bool Max = I ? C.Fort>=View.WallLimit : C.Population>=View.PopulationLimit;
 		const int Price=I ? View.WallCost : View.GrowCost;
-		const FString Cost = Max ? TEXT("최대") : Num(Price)+TEXT(" G");
+		const FString Cost = Max ? TEXT("최대") : GoldCost(Price);
 		const float Y=View.Legion ? 690+I*63 : 715+I*56;
 		const FString Name = I ? TEXT("성벽  ")+Num(C.Fort) : TEXT("인구  ")+Num(C.Population);
-		Button(L,Y,Span,View.Legion ? 50 : 46,TEXT("    ")+Name+TEXT("     ·     ")+Cost,A,-1,
+		Button(L,Y,Span,View.Legion ? 50 : 46,TEXT("    ")+Name+TEXT(" ")+Cost,A,-1,
 			I ? TEXT("방어 +3   ·   성 체력 +25") : View.Legion ? TEXT("유닛 등급과 지도력 비용 증가") : TEXT("모집 속도 증가"),false,!Max && View.Gold>=Price);
 		Icon(10+I,L+21,Y+(View.Legion ? 25 : 22),24);
 	}
-	Button(L,View.Legion ? 816 : 823,Span,View.Legion ? 50 : 44,View.HasWatch ? TEXT("정찰망 가동 중") : TEXT("정찰망  ")+Num(View.WatchCost)+TEXT(" G"),
+	Button(L,View.Legion ? 816 : 823,Span,View.Legion ? 50 : 44,View.HasWatch ? TEXT("정찰망 가동 중") : TEXT("정찰망 ")+GoldCost(View.WatchCost),
 		EOrder::Watch,-1,View.Front ? TEXT("경영 중 이번 라운드의 적군 규모 표시") : TEXT("미니맵에 침공군 인원과 진군 경로 표시"),false,!View.HasWatch && View.Gold>=View.WatchCost);
 
 	X=View.Legion ? 1295 : X+615;
@@ -61,5 +61,5 @@ void AEWFrontierHUD::ManagePanel(float X,float W,const FManagement& View)
 		Icon(I,Slot+W/8,TopY+32,View.Legion ? 45 : 64,Active || Enabled || Hover ? 1.f : .66f);
 		Label(Slot+W/8,TopY+77,View.Schools[I].Name,18,Active || Enabled ? Paper : Muted,1);
 	}
-	Label(X+W/2,View.Legion ? 815 : 855,C.School<0 ? Num(View.SchoolCost)+TEXT(" G + 사상 자원 1") : View.Schools[C.School].Name+TEXT(" 채택"),15,Muted,1);
+	Label(X+W/2,View.Legion ? 815 : 855,C.School<0 ? TEXT("(")+GoldAmount(View.SchoolCost)+TEXT(" + 사상 자원 1)") : View.Schools[C.School].Name+TEXT(" 채택"),15,Muted,1);
 }

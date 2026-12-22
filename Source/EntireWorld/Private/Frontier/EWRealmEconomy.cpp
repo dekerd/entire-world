@@ -2,10 +2,10 @@
 
 namespace EW::Frontier
 {
-double FRealm::Income() const
+int FRealm::Income() const
 {
-	double Rate=0;
-	for (int I=0;I<Cities.Num();++I) if (Cities[I].Friendly) Rate+=Works[I].Residents*.1;
+	int Rate=0;
+	for (int I=0;I<Cities.Num();++I) if (Cities[I].Friendly) Rate+=Works[I].Income();
 	return Rate;
 }
 
@@ -60,13 +60,13 @@ FString FRealm::BuildBlock(int City,int Node,int School) const
 		Node<0 || Node>8 || School<0 || School>=4) return TEXT("건설 불가");
 	const auto& W=Works[City];
 	const auto& C=Cities[City];
+	const auto P=Project(City,Node,School);
+	if (W.Has(Node) && P.Matches(C.School)) return FCityWorks::BuiltText;
 	if (C.School>=0 && C.School!=School) return TEXT("다른 사상 미리보기");
-	if (W.Has(Node)) return TEXT("완공");
 	if (W.Building>=0) return TEXT("건설 중");
 	if ((Node+1)/2>C.Population) return TEXT("선행 건물 필요");
 	if (Node==6 && Owned()<2) return TEXT("도시 2곳 필요");
 	if (Node==8 && !W.Offered) return TEXT("성배 봉헌 필요");
-	const auto P=Project(City,Node,School);
 	if (Wealth<P.Gold) return TEXT("골드 부족");
 	if (P.School>=0 && !Tokens[P.School]) return TEXT("사상 자원 부족");
 	return {};
@@ -111,8 +111,8 @@ int FRealm::Visitor(int City,int Preferred) const
 bool FRealm::Learn(int City,int Hero,int Spell)
 {
 	if (Spell<0) Spell=City;
-	if (!CanStudy(City,Hero,Spell) || Wealth<30) return false;
-	Wealth-=30;
+	if (!CanStudy(City,Hero,Spell) || Wealth<FCityWorks::SpellGold) return false;
+	Wealth-=FCityWorks::SpellGold;
 	Leaders[Hero].Spells|=1<<Spell;
 	return true;
 }

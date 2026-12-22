@@ -39,7 +39,9 @@ struct FRepeatOrder
 struct FUnitProfile
 {
 	int32 Health, Attack, Range;
-	float Interval;
+	int32 IntervalMs;
+	float AttackSeconds() const { return IntervalMs/1000.f; }
+	void ScaleInterval(int32 Percent) { IntervalMs=(IntervalMs*Percent+50)/100; }
 };
 struct FUnitDefinition
 {
@@ -89,7 +91,7 @@ struct FColumn
 	int32 InitialTroops = Troops;
 	int32 WaveNumber = 0;
 	ERaidKind Kind = ERaidKind::Unknown;
-	FUnitProfile Raider() const { return {18+WaveNumber,Kind==ERaidKind::Breakers ? 6 : 3,82,Kind==ERaidKind::Raiders ? .75f : 1.f}; }
+	FUnitProfile Raider() const { return {18+WaveNumber,Kind==ERaidKind::Breakers ? 6 : 3,82,Kind==ERaidKind::Raiders ? 750 : 1000}; }
 	int32 MaxHealth() const { return InitialTroops*SoldierHP; }
 	int32 Health() const { return Troops*SoldierHP-Wounds; }
 };

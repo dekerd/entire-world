@@ -127,13 +127,14 @@ bool FRealm::Travel(int Hero,FVector2D Point)
 	if (Title || Phase!=ERoundStage::Manage || Transition.Active() || !HasHero(Hero) || EncounterHero==Hero || Point.ContainsNaN()) return false;
 	auto& H=Leaders[Hero];
 	Point=FGlobe::Canonical(Point);
-	const double Cost=MoveCost(H.At,Point);
-	if (Cost>.00001 && H.Movement<=0) { Notify(TEXT("이동력 소진")); return false; }
-	if (Cost>H.Movement && Cost>.00001) Point=FGlobe::Along(H.At,Point,H.Movement/Cost);
+	const double Distance=FGlobe::Distance(H.At,Point);
+	if (Distance>.0001 && !H.Movement) { Notify(TEXT("이동력 소진")); return false; }
+	const double TravelDistance=FMath::Min(Distance,H.Reach());
+	if (Distance>TravelDistance) Point=FGlobe::Along(H.At,Point,TravelDistance/Distance);
 	H.Site=H.Assault=H.Visiting=-1;
 	H.Delivering=false;
-		const double Spent=FMath::Min(Cost,H.Movement);
-	H.Move(Point,Spent<=.00001 ? 0.f : FMath::Max(.15f,float(Spent/FCommander::MovePerSecond)));
+	const float Duration=TravelDistance/(FCommander::StepDistance*FCommander::MovePerSecond);
+	H.Move(Point,TravelDistance<=.0001 ? 0.f : FMath::Max(.15f,Duration));
 	Started=true;
 	return true;
 }
@@ -143,11 +144,11 @@ void FRealm::Rest(int Hero)
 	auto& H=Leaders[Hero];
 	const int City=H.Visiting;
 	H.Visiting=INDEX_NONE;
-	if (!Cities.IsValidIndex(City) || !Cities[City].Friendly || !AtCity(City,H.At) || H.Movement>=FCommander::DailyMove) return;
+	if (!Cities.IsValidIndex(City) || !Cities[City].Friendly || !AtCity(City,H.At) || H.Reach()>=FCommander::DailyMove*FCommander::StepDistance) return;
 	const uint32 Bit=1u<<City;
 	if (H.Rested & Bit) return;
 	H.Rested|=Bit;
-	H.Movement=FCommander::DailyMove;
+	H.RefreshMovement();
 	Notify(H.Name+TEXT("   ·   이동력 회복"));
 }
 
@@ -221,13 +222,14 @@ void FRealm::UpdateHero(int Hero,float Seconds)
 	if (H.Remaining<=0) return;
 	const auto Before=H.At;
 	H.Remaining=FMath::Max(0.f,H.Remaining-Seconds);
-	H.At=FGlobe::Along(H.From,H.To,1.-H.Remaining/H.Duration);
-	H.Movement=FMath::Max(0.,H.Movement-MoveCost(Before,H.At));
-	if (H.Movement<.0001) H.Movement=0;
+	H.At=H.Remaining>.0001f ? FGlobe::Along(H.From,H.To,1.-H.Remaining/H.Duration) : H.To;
+	const double Distance=FGlobe::Distance(Before,H.At);
+	const int Cost=H.MoveCost(Distance);
+	H.Movement-=Cost;
+	H.StepProgress=H.Movement ? FMath::Max(0.,H.StepProgress+Distance-Cost*FCommander::StepDistance) : 0.;
 	Territory.Reveal(H.At,2200);
 	if (H.Remaining>.0001f) return;
 	H.Remaining=0;
-	H.At=H.To;
 	Rest(Hero);
 	if (H.Site>=0)
 	{
@@ -267,7 +269,7 @@ void FRealm::EndDay()
 	Started=true;
 	if (!WaveTonight())
 	{
-		Dawn();
+		Transition.Sunrise=true;
 		return;
 	}
 	Defense.Leader=Defender;
@@ -345,7 +347,7 @@ void FRealm::ApplyCommander(FDefense& Encounter)
 		if (!U.Friendly()) continue;
 		U.Stats.Attack+=Leader.Level/3+(Leader.Fang ? 1 : 0);
 		if (Leader.Spells & 2) U.Stats.Attack+=2;
-		if (Leader.Spells & 4) U.Stats.Interval*=.9f;
+		if (Leader.Spells & 4) U.Stats.ScaleInterval(90);
 		if (Leader.Spells & 1)
 		{
 			U.Stats.Health+=FMath::Max(1,U.Stats.Health/10);
@@ -365,7 +367,7 @@ bool FRealm::Cast(int Front)
 	for (auto& U : L.Battle.Units)
 	{
 		if (Slow && !U.Friendly()) U.Cooldown+=3;
-		if (!Slow && U.Friendly()) U.Stats.Interval*=.65f;
+		if (!Slow && U.Friendly()) U.Stats.ScaleInterval(65);
 	}
 	Notify(Caster.Name+(Slow ? TEXT("  ·  적 공격 3초 지연") : TEXT("  ·  아군 공격 간격 35% 감소")));
 	return true;
@@ -420,13 +422,10 @@ void FRealm::Dawn()
 	++Round;
 	for (int I=0;I<HeroCount;++I)
 	{
-		Leaders[I].Movement=FCommander::DailyMove;
+		Leaders[I].RefreshMovement();
 		Leaders[I].Rested=0;
 	}
-	Taxes+=Income();
-	const int Paid=FMath::FloorToInt(Taxes);
-	Wealth+=Paid;
-	Taxes-=Paid;
+	Wealth+=Income();
 	for (int I=0;I<Cities.Num();++I) if (Cities[I].Friendly) AdvanceCity(I);
 }
 
@@ -439,7 +438,8 @@ void FRealm::Tick(float Seconds)
 		Transition.Elapsed+=Seconds;
 		if (Before<FRealmTransition::Cover && Transition.Elapsed>=FRealmTransition::Cover)
 		{
-			if (Transition.Offensive())
+			if (Transition.Sunrise) Dawn();
+			else if (Transition.Offensive())
 			{
 				if (Transition.Returning)
 				{

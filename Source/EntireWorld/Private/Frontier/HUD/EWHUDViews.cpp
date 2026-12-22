@@ -168,7 +168,7 @@ TOptional<FUnitDetails> ReadUnit(const FSession& Session,const FUnitTarget& Targ
 		V.Portrait=ReadBattle(Session).Portraits[I];
 		V.Count=U.Count();
 		V.Health=U.HP;
-		V.Stats={U.Vitality,U.Attack,U.Range,U.Interval};
+		V.Stats={U.Vitality,U.Attack,U.Range,FMath::RoundToInt(U.Interval*1000.f)};
 		V.Status=A.Stage==EStage::Live ? TEXT("실시간 전투 진행 중") : TEXT("전장에서는 강화할 수 없습니다");
 		return V;
 	}
@@ -228,7 +228,7 @@ TOptional<FUnitDetails> ReadUnit(const FSession& Session,const FUnitTarget& Targ
 		{
 			V.Next=C.Profile(V.Tier,School,V.Rank+1);
 			if (M.Phase()==EPhase::Paused) V.Status=TEXT("일시정지 중");
-			else if (V.Gold<V.Cost) V.Status=Num(V.Cost-V.Gold)+TEXT(" G 부족");
+			else if (V.Gold<V.Cost) V.Status=GoldAmount(V.Cost-V.Gold)+TEXT(" 부족");
 			else V.CanBuy=true;
 		}
 	}

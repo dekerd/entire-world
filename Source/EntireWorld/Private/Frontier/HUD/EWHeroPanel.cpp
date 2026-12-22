@@ -69,7 +69,7 @@ void AEWFrontierHUD::HeroPanel(float X,float W,const FHeroPanel& View)
 	Stat(X,378,807,14,TEXT("교전 체력"),Num(H.Power()*SoldierHP-H.Wounds)+TEXT(" / ")+Num(H.Power()*SoldierHP));
 	const int Count=View.TrainCount, Cost=View.TrainCost;
 	const bool Ready=View.CanTrain;
-	Button(X,834,378,37,Count ? TEXT("직속대 +")+Num(Count)+TEXT("명     ")+Num(Cost)+TEXT(" G    [R]") : TEXT("직속대 최대 인원"),
+	Button(X,834,378,37,Count ? TEXT("직속대 +")+Num(Count)+TEXT("명 ")+GoldCost(Cost)+TEXT("    [R]") : TEXT("직속대 최대 인원"),
 		EOrder::Train,-1,{},Ready,Ready);
 	X+=450;
 	W-=450;
@@ -77,5 +77,5 @@ void AEWFrontierHUD::HeroPanel(float X,float W,const FHeroPanel& View)
 	Stat(X,W,707,9,TEXT("발견한 야영지"),Num(View.Known)+TEXT("곳"));
 	Stat(X,W,763,14,TEXT("토벌 완료"),Num(View.Cleared)+TEXT("곳"));
 	if (H.Recovery>0 || H.Fighting>=0)
-		Label(X+W/2,850,FString::Printf(TEXT("%.1f초"),H.Recovery>0 ? H.Recovery : H.BattleTime),17,Red,1);
+		Label(X+W/2,850,Tenths(H.Recovery>0 ? H.Recovery : H.BattleTime)+TEXT("초"),17,Red,1);
 }

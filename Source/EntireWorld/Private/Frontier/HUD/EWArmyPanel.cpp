@@ -51,7 +51,7 @@ void AEWFrontierHUD::ColumnPanel(float X, float W,const FArmyPanel& View)
 		const auto& Dest=*View.Target;
 		Rect(X,788,W,9,Rule);
 		Rect(X,788,W*(Siege ? 1.f : Known ? G.Progress : 0.f),9,Tint);
-		Label(X+W/2,812,G.Attacking() ? FString::Printf(TEXT("다음 공격까지 %.1f초"),StrikePeriod-G.Swing) :
+		Label(X+W/2,812,G.Attacking() ? TEXT("다음 공격까지 ")+Tenths(StrikePeriod-G.Swing)+TEXT("초") :
 			G.Halted ? FString(TEXT("명령 대기 중")) : Known ? FString::Printf(TEXT("경로 진행률  %d%%"),FMath::RoundToInt(100*G.Progress)) :
 			FString(TEXT("출발지 미확인")),17,Muted,1);
 		const float D=X+312;

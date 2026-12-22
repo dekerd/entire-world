@@ -60,8 +60,8 @@ void AEWFrontierHUD::TownScene(const FCityPanel& City)
 	Line(0,631,1600,631,Border);
 	Label(43,582,TEXT("성벽    ")+Num(C.Health)+TEXT(" / ")+Num(C.MaxHealth()),19,Paper);
 	Meter(44,605,253,6,float(C.Health)/C.MaxHealth(),Gold);
-	Label(1295,582,FString::Printf(TEXT("모집  1명 / %.1f초"),City.Period),17,Paper);
-	Label(1509,582,FString::Printf(TEXT("다음 %.1f초"),City.Remaining),16,Ally,1);
+	Label(1295,582,TEXT("모집  1명 / ")+Tenths(City.Period)+TEXT("초"),17,Paper);
+	Label(1509,582,TEXT("다음 ")+Tenths(City.Remaining)+TEXT("초"),16,Ally,1);
 	Meter(1295,605,259,6,1.f-City.Remaining/City.Period,Ally);
 }
 
@@ -133,7 +133,7 @@ void AEWFrontierHUD::CityPanel(float X,float W,const FCityPanel& View)
 	CityFrame(View.Id,View.Town);
 	Button(X,653,140,40,TEXT("병력 출정"),EOrder::Manage,0,{},!bRoadManagement);
 	Button(X+150,653,140,40,TEXT("도시 관리"),EOrder::Manage,1,{},bRoadManagement);
-	Label(1012,667,FString::Printf(TEXT("모집  +%.1f명 / 초"),1.f/View.Period),17,Paper,1);
+	Label(1012,667,TEXT("모집  +")+Tenths(1.f/View.Period)+TEXT("명 / 초"),17,Paper,1);
 	Rect(916,685,192,6,Ink(0xd2c1a2));
 	Rect(916,685,192*View.Town.Production,6,Ally);
 	const int Moving=View.Moving, Stopped=View.Halted;

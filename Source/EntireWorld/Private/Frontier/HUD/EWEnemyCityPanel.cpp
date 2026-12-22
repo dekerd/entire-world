@@ -23,7 +23,7 @@ void AEWFrontierHUD::EnemyPanel(float X,float W,int City,const FCity& C,const FE
 		Section(R,268,729,TEXT("점령 보상"));
 		Plate(R,754,303,114,Well,Border);
 		Icon(8,R+42,785,36);
-		Label(R+83,785,TEXT("+")+Num(View.CaptureGold)+TEXT(" G"),24,Gold);
+		Label(R+83,785,TEXT("+")+GoldAmount(View.CaptureGold),24,Gold);
 		Line(R+20,813,R+283,813,Rule);
 		Label(R+25,840,C.RecruitName()+TEXT("    ·    ")+C.Trait,17,Ally);
 		return;
@@ -40,7 +40,7 @@ void AEWFrontierHUD::EnemyPanel(float X,float W,int City,const FCity& C,const FE
 	Label(Reward+73,739,C.RecruitName(),20,Teal);
 	Label(Reward+73,773,C.Trait,16,Muted);
 	Icon(8,Reward+36,821,29);
-	Label(Reward+73,821,TEXT("+")+Num(View.CaptureGold)+TEXT(" G"),18,Dark);
+	Label(Reward+73,821,TEXT("+")+GoldAmount(View.CaptureGold),18,Dark);
 
 	X+=615;
 	W-=615;

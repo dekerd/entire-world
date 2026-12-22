@@ -300,7 +300,6 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 	case RA::Build:
 		if (M.Construct(RealmUI.City,A,Hit.B)) RealmUI.Page=RP::City;
 		break;
-	case RA::Status: RealmUI.Page=RP::Status; break;
 	case RA::Offer:
 	case RA::Magic:
 	case RA::Exchange:
@@ -421,6 +420,12 @@ void AEWFrontierHUD::RealmChecks()
 	if (M.Transition.Active())
 	{
 		const auto& T=M.Transition;
+		if (T.Sunrise)
+		{
+			ensure(RealmUI.Targets.IsEmpty() && M.Phase==ERoundStage::Manage && !M.CanEndTurn());
+			if (Frame==276 && T.Elapsed>.32f && T.Elapsed<.45f) Capture(TEXT("RealmSunrise.png"));
+			return;
+		}
 		if (!Record && !T.Offensive() && T.Elapsed>=.8f && T.Elapsed<1.0f && !T.Returning) Capture(TEXT("RealmInvasion.png"));
 		if (!Record && !T.Offensive() && T.Elapsed>T.RevealAt()+.16f && T.Elapsed<T.RevealAt()+.24f)
 			Capture(T.Returning ? TEXT("RealmReturn.png") : TEXT("RealmReveal.png"));
@@ -454,10 +459,12 @@ void AEWFrontierHUD::RealmChecks()
 	case 21: Hit(RA::Quantity,0); break;
 	case 23: ensure(RealmUI.Quantity==M.MaxOrder(0)); Capture(TEXT("RealmExtra.png")); Hit(RA::Back); break;
 	case 25: Hit(RA::Tech); break;
+	case 26: Hit(RA::Node,0); break;
+	case 27: ensure(RealmUI.Node==0); Capture(TEXT("RealmBuilt.png")); Hit(RA::Node,7); break;
 	case 28: Capture(TEXT("RealmTech.png")); Hit(RA::Build); break;
 	case 30: M.Tick(12); break;
-	case 32: ensure(M.Works[0].Building==7 && M.Guard(0)==52); Capture(TEXT("RealmBuilding.png")); Hit(RA::Status); break;
-	case 34: Capture(TEXT("RealmStatus.png")); Hit(RA::Back); break;
+	case 32: ensure(M.Works[0].Building==7 && M.Guard(0)==52); Capture(TEXT("RealmBuilding.png")); Hit(RA::Tech); break;
+	case 34: ensure(RealmUI.Page==RP::Tech && RealmUI.Node==7); Capture(TEXT("RealmCityProgress.png")); Hit(RA::Back); break;
 	case 35: ensure(RealmUI.Page==RP::City); Hit(RA::Recruit); break;
 	case 36:
 		ensure(RealmUI.Page==RP::Recruit && RealmUI.InCity());
@@ -465,7 +472,7 @@ void AEWFrontierHUD::RealmChecks()
 		ensure(RealmUI.Page==RP::Map && M.Guard(0)==52 && !RealmUI.Sliding);
 		break;
 	case 37:
-		for (int Day=4;Day<=6;++Day) M.EndDay();
+		for (int Day=4;Day<=6;++Day) { M.EndDay(); M.Tick(1); }
 		ensure(M.Round==7 && M.WaveTonight());
 		break;
 	case 38:
@@ -503,7 +510,7 @@ void AEWFrontierHUD::RealmChecks()
 	case 53: ensure(M.Phase==ERoundStage::Report && M.Defense.Sent()==M.Defense.Survivors(true)+M.Defense.Battle.AlliedLosses);
 		if (!Record) Capture(TEXT("RealmReport.png"));
 		Hit(RA::Next); break;
-	case 55: ensure(M.Round==8 && M.DaysToWave()==6); Hit(RA::Restart); break;
+	case 55: ensure(M.Round==8 && M.TurnsToWave()==7); Hit(RA::Restart); break;
 	case 57: ensure(!M.Started && M.Round==4 && M.Wealth==162); Object(Ref::Actor(0)); break;
 	case 59: ensure(RealmUI.Hero==0); Capture(TEXT("RealmHero.png")); M.Sites[2].At=M.Cities[0].At+FVector2D(1600,0); M.Explore(0,2); M.Tick(18); break;
 	case 60: ensure(M.Offer(0)); break;
@@ -715,14 +722,16 @@ void AEWFrontierHUD::RealmChecks()
 		M.Liberate(1); M.Liberate(2);
 		M.Leaders[0].At=M.Cities[0].At;
 		M.Interact({Ref::Town(0),Ref::Actor(0)},ERealmIntent::MoveStack,23,0,0);
-		for (int Day=1;Day<=7;++Day) M.EndDay();
+		for (int Day=1;Day<=6;++Day) { M.EndDay(); M.Tick(1); }
+		M.EndDay();
 		M.Tick(3); M.ConfirmDeployment(); M.Cast(0); M.Tick(61); break;
 	case 250: ensure(M.Ending==ERealmEnding::Victory && M.Defense.Won); Hit(RA::Finish); break;
 	case 251: ensure(bRealmFinish); Capture(TEXT("RealmVictory.png")); Hit(RA::Title); break;
 	case 254: Hit(RA::NewRun); break;
 	case 257:
 		ensure(M.Guard(0)==46);
-		for (int Day=1;Day<=7;++Day) M.EndDay();
+		for (int Day=1;Day<=6;++Day) { M.EndDay(); M.Tick(1); }
+		M.EndDay();
 		M.Tick(3); M.ConfirmDeployment(); M.Cast(0); M.Tick(61); break;
 	case 260:
 		ensure(M.Ending==ERealmEnding::Defeat && !M.Defense.Won && M.Defense.CityLost);
@@ -738,7 +747,8 @@ void AEWFrontierHUD::RealmChecks()
 		Capture(TEXT("RealmReach.png"));
 		M.Visit(0,0); M.Tick(12);
 		M.Interact({Ref::Town(0),Ref::Actor(0)},ERealmIntent::MoveStack,23,0,0);
-		for (int Day=1;Day<=7;++Day) M.EndDay();
+		for (int Day=1;Day<=6;++Day) { M.EndDay(); M.Tick(1); }
+		M.EndDay();
 		M.Tick(3); M.ConfirmDeployment(); M.Cast(0); M.Tick(61); break;
 	case 272:
 		ensure(M.Phase==ERoundStage::Report && M.Defense.Won && M.Guard(0)==23);
@@ -753,7 +763,7 @@ void AEWFrontierHUD::RealmChecks()
 		Hit(RA::EndDay);
 		break;
 	case 282:
-		ensure(M.Round==14 && M.WaveTonight() && M.PreviewInvasion().EnemyTotal==8);
+		ensure(M.Round==14 && M.TurnsToWave()==1 && M.WaveTonight() && M.PreviewInvasion().EnemyTotal==8);
 		Capture(TEXT("RealmWaveDay.png"));
 		Hit(RA::Plan);
 		break;

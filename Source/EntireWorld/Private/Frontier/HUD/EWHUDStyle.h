@@ -58,6 +58,13 @@ inline FBox2D UnitBounds(bool HasTiers)
 }
 inline const FLinearColor Schools[] = {Ink(0x8bcaff),Ink(0xffdb91),Ink(0xc8a0fe),Ink(0x96df99)};
 inline FString Num(int32 N) { return FString::FromInt(N); }
+inline FString GoldAmount(int32 N) { return Num(N)+TEXT("골드"); }
+inline FString GoldCost(int32 N) { return TEXT("(")+GoldAmount(N)+TEXT(")"); }
+inline FString Tenths(double Value)
+{
+	const int32 Scaled=FMath::RoundToInt(Value*10.);
+	return Scaled%10 ? Num(Scaled/10)+TEXT(".")+Num(Scaled%10) : Num(Scaled/10);
+}
 inline FString Clock(float T) { return FString::Printf(TEXT("%02d:%02d"),int32(T)/60,int32(T)%60); }
 inline bool Ended(EPhase P) { return P == EPhase::Won || P == EPhase::Lost; }
 }

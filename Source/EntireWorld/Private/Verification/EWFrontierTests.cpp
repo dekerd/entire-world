@@ -136,24 +136,24 @@ bool FEWFrontierTest::RunTest(const FString& Parameters)
 		Front.Units.IsEmpty() && Front.AlliedLosses==0 && Front.Strikes.IsEmpty() && M.Wave()==1 && M.Managing());
 	FBattlefront Duel;
 	Duel.Units.Add({0,1,0,ERaidKind::Unknown,M.Towns()[0].Recruits(),500,1});
-	Duel.Units.Add({INDEX_NONE,1,0,ERaidKind::Infantry,{22,3,82,1.f},580,1});
+	Duel.Units.Add({INDEX_NONE,1,0,ERaidKind::Infantry,{22,3,82,1000},580,1});
 	Duel.Step(1);
 	TestTrue(TEXT("Simultaneous lethal strikes clear both combatants"),Duel.AlliedLosses==1 && Duel.EnemyLosses==1 && Duel.Units.IsEmpty());
 	Duel=FBattlefront{};
 	Duel.Units.Add({1,1,0,ERaidKind::Unknown,M.Towns()[1].Recruits(),500,22});
-	Duel.Units.Add({INDEX_NONE,1,0,ERaidKind::Infantry,{22,3,82,1.f},780,22});
+	Duel.Units.Add({INDEX_NONE,1,0,ERaidKind::Infantry,{22,3,82,1000},780,22});
 	Duel.Step(.1f);
 	TestTrue(TEXT("Ranged unit hits before melee closes"),Duel.Units[0].HP==22 && Duel.Units[1].HP==18 && Duel.Units[1].X<780);
 	FBattlefront Stacks;
-	Stacks.Units.Add({0,1,0,ERaidKind::Unknown,{10,2,82,1.f},500,30,0,3});
-	Stacks.Units.Add({INDEX_NONE,1,0,ERaidKind::Infantry,{100,10,82,1.f},580,100});
+	Stacks.Units.Add({0,1,0,ERaidKind::Unknown,{10,2,82,1000},500,30,0,3});
+	Stacks.Units.Add({INDEX_NONE,1,0,ERaidKind::Infantry,{100,10,82,1000},580,100});
 	Stacks.Step(.1f);
 	TestTrue(TEXT("Three soldiers attack, one casualty"),Stacks.Units[1].HP==94 && Stacks.Units[0].Count()==2 && Stacks.Fallen[0]==1);
 	Stacks.Step(1.f);
 	TestTrue(TEXT("Two surviving soldiers deal four damage"),Stacks.Units[1].HP==90 && Stacks.Units[0].Count()==1);
 	FBattlefront Approach;
-	Approach.Units.Add({0,1,0,ERaidKind::Unknown,{22,3,82,1.f},310,22,-260});
-	Approach.Units.Add({INDEX_NONE,1,0,ERaidKind::Infantry,{22,3,82,1.f},900,22,220});
+	Approach.Units.Add({0,1,0,ERaidKind::Unknown,{22,3,82,1000},310,22,-260});
+	Approach.Units.Add({INDEX_NONE,1,0,ERaidKind::Infantry,{22,3,82,1000},900,22,220});
 	Approach.Step(1);
 	TestTrue(TEXT("Off-axis targets close the gap across the ground"),Approach.Units[0].Y>-260 && Approach.Units[1].Y<220);
 	TestTrue(TEXT("Path past rocks resolves"),Approach.Step(40)!=EPhase::Playing);
@@ -661,7 +661,7 @@ bool FEWLegionTest::RunTest(const FString& Parameters)
 			TestTrue(TEXT("Distinct unit identity"),!Name.IsEmpty() && !UnitNames.Contains(Name));
 			UnitNames.Add(Name);
 			TestTrue(TEXT("Increasing attack and HP, valid reach and interval"),
-				P.Health>Previous.Health && P.Attack>Previous.Attack && P.Range>0 && P.Interval>0);
+				P.Health>Previous.Health && P.Attack>Previous.Attack && P.Range>0 && P.IntervalMs>0);
 			Previous=P;
 		}
 	}
@@ -722,7 +722,7 @@ bool FEWLegionTest::RunTest(const FString& Parameters)
 		S.Garrison().recruitPeriod.value()<4.5);
 	TestTrue(TEXT("Distinct city units"),M.Towns()[0].Recruits().Range<M.Towns()[1].Recruits().Range &&
 		M.Towns()[2].Recruits().Health>M.Towns()[1].Recruits().Health &&
-		M.Towns()[3].Recruits().Interval<M.Towns()[5].Recruits().Interval);
+		M.Towns()[3].Recruits().IntervalMs<M.Towns()[5].Recruits().IntervalMs);
 	S.Restart(42);
 	TestFalse(TEXT("No road dispatch"),S.Dispatch(1,1) || S.SetRepeat(1,1));
 	TestTrue(TEXT("Enlist"),S.Exchange({0,0,true},12));
@@ -771,7 +771,7 @@ bool FEWLegionTest::RunTest(const FString& Parameters)
 	const auto Recruits=M.Towns()[1].Recruits();
 	TestTrue(TEXT("City preview matches actual garrison"),A.Units.ContainsByPredicate([&](const FFighter& U){
 		return !U.Ally && !U.Tower && U.Name==M.Towns()[1].RecruitName() && U.Attack==Recruits.Attack &&
-			U.Vitality==Recruits.Health && U.Range==Recruits.Range && U.Interval==Recruits.Interval;
+			U.Vitality==Recruits.Health && U.Range==Recruits.Range && U.Interval==Recruits.AttackSeconds();
 	}));
 	S.Tactical(EOrder::Magic,3,{460,60});
 	S.Advance(130);
@@ -905,17 +905,27 @@ bool FEWFrontierRealmTest::RunTest(const FString& Parameters)
 	M.Started=true;
 	M.Leaders[0].At=Cities[0].At;
 	M.Tick(1800);
+	TestTrue(TEXT("Built town hall cannot be billed again"),M.BuildBlock(0,0,0)==TEXT("건설했음") && !M.Construct(0,0,0));
 	TestTrue(TEXT("Day needs explicit end, no passive income"),M.CanEndTurn() && M.Wealth==162 && M.Round==1 && M.Works[0].Residents==120);
 	for (int Day=1;Day<7;++Day)
 	{
 		const auto Balance=M.Wealth;
 		const int Residents=M.Works[0].Residents;
-		TestTrue(TEXT("No early wave"),!M.WaveTonight() && M.DaysToWave()==7-Day && M.Week()==1);
+		TestTrue(TEXT("No early wave"),!M.WaveTonight() && M.TurnsToWave()==8-Day && M.Week()==1);
 		M.EndDay();
+		M.Tick(.12f);
+		M.EndDay();
+		TestTrue(TEXT("Dawn blocks repeat orders before settlement"),M.Transition.Sunrise && !M.CanEndTurn() &&
+			M.Round==Day && M.Wealth==Balance && !M.Recruit(0,1) && !M.Travel(0,{1500,0}));
+		M.Tick(.23f);
+		const int Paid=M.Wealth;
+		M.EndDay();
+		M.Tick(1);
+		TestTrue(TEXT("Dawn pays exactly once"),Paid==Balance+Residents/10 && M.Wealth==Paid);
 		TestTrue(TEXT("Ordinary day goes directly to dawn"),M.Phase==ERoundStage::Manage && M.Round==Day+1 &&
 			!M.Transition.Active() && M.Wealth>Balance && M.Works[0].Residents==Residents+3 && M.Defense.Battle.Units.IsEmpty());
 	}
-	TestTrue(TEXT("First assault falls on day seven"),M.WaveTonight() && M.DaysToWave()==0);
+	TestTrue(TEXT("First assault falls on day seven"),M.WaveTonight() && M.TurnsToWave()==1);
 	M.EndDay();
 	TestTrue(TEXT("No change to orders at night"),!M.CanEndTurn() && !Move(Home,0,Leon,0,10) && !M.Recruit(0,1));
 	M.Tick(3);
@@ -961,7 +971,7 @@ bool FEWFrontierRealmTest::RunTest(const FString& Parameters)
 	if (!TestTrue(TEXT("Opening party"),Opening.Interact({Home,Leon},Intent::MoveStack,23,0,0)==Effect::Done)) return false;
 	for (int Night=1;Night<=5;++Night)
 	{
-		for (int Day=1;Day<7;++Day) Opening.EndDay();
+		for (int Day=1;Day<7;++Day) { Opening.EndDay(); Opening.Tick(1); }
 		TestTrue(TEXT("Wave days are seven days apart"),Opening.Round==Night*7 && Opening.WaveTonight());
 		Opening.EndDay();
 		Opening.Tick(3);
@@ -1014,11 +1024,14 @@ bool FEWFrontierRealmTest::RunTest(const FString& Parameters)
 	M=FRealm(Cities,Camps,ERealmStart::Developed);
 	M.Wealth=500;
 	M.Leaders[0].At=Cities[0].At;
+	TestTrue(TEXT("School preview distinguishes shared and specific buildings"),
+		M.BuildBlock(0,1,0)==TEXT("건설했음") && M.BuildBlock(0,4,1)==TEXT("건설했음") && M.BuildBlock(0,4,0)!=TEXT("건설했음"));
 	TestTrue(TEXT("Begin multi-day project"),M.Construct(0,7,1) && Move(Home,0,Leon,2,29));
 	for (int Day=0;Day<2;++Day)
 	{
 		M.EndDay();
-		if (M.Transition.Active())
+		if (M.Transition.Sunrise) M.Tick(1);
+		else
 		{
 			M.Tick(3); M.ConfirmDeployment(); M.Cast(0); M.Tick(61);
 			M.NextWave(); M.Tick(2);
@@ -1031,7 +1044,8 @@ bool FEWFrontierRealmTest::RunTest(const FString& Parameters)
 	for (int Day=0;Day<3;++Day)
 	{
 		M.EndDay();
-		if (M.Transition.Active())
+		if (M.Transition.Sunrise) M.Tick(1);
+		else
 		{
 			M.Tick(3); M.ConfirmDeployment(); M.Cast(0); M.Tick(61);
 			M.NextWave(); M.Tick(2);
@@ -1043,8 +1057,8 @@ bool FEWFrontierRealmTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Full city rejects recruitment if no group can merge"),M.MaxOrder(0)==0 && !M.Recruit(0,1));
 
 	FBattlefront Mutual;
-	Mutual.Units.Add({0,1,0,ERaidKind::Unknown,{1,1,150,1.f},600,1});
-	Mutual.Units.Add({INDEX_NONE,1,0,ERaidKind::Infantry,{1,1,150,1.f},700,1});
+	Mutual.Units.Add({0,1,0,ERaidKind::Unknown,{1,1,150,1000},600,1});
+	Mutual.Units.Add({INDEX_NONE,1,0,ERaidKind::Infantry,{1,1,150,1000},700,1});
 	TestTrue(TEXT("Mutual elimination is not a victory"),Mutual.Step(.1f)==EPhase::Lost &&
 		Mutual.Units.IsEmpty() && Mutual.AlliedLosses==1 && Mutual.EnemyLosses==1);
 	M=FRealm(Cities,Camps,ERealmStart::Developed);
@@ -1053,7 +1067,7 @@ bool FEWFrontierRealmTest::RunTest(const FString& Parameters)
 	M.Leaders[0].At=Cities[0].At;
 	TestTrue(TEXT("Fill the defense party"),Move(Home,0,Leon,4,30));
 	TestTrue(TEXT("Conquest still needs the last defense"),M.Ending==ERealmEnding::None);
-	for (int Day=4;Day<7;++Day) M.EndDay();
+	for (int Day=4;Day<7;++Day) { M.EndDay(); M.Tick(1); }
 	TestTrue(TEXT("Even the final defense waits for the weekly date"),M.Round==7 && M.Phase==ERoundStage::Manage);
 	M.EndDay();
 	M.Tick(3);
@@ -1173,10 +1187,24 @@ bool FEWFrontierRealmTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Secured site only inspects"),M.Sites[0].Taken && M.Interact(SitePair,Intent::Command)==Effect::None &&
 		M.Interact(SitePair,Intent::Select)==Effect::Inspect);
 	M=FRealm(Cities,Camps,ERealmStart::Developed);
+	{
+		FRealm Partial(Cities,Camps);
+		auto& Runner=Partial.Leaders[0];
+		Runner.At={0,0};
+		Partial.Works[0].Residents=119;
+		TestTrue(TEXT("Only complete groups of ten pay gold"),Partial.Income()==11);
+		Partial.Travel(0,{200,0}); Partial.Tick(1);
+		TestTrue(TEXT("Short move carries progress"),Runner.Movement==12 && FMath::IsNearlyEqual(Runner.Reach(),5560.,.01));
+		Partial.Travel(0,{480,0}); Partial.Tick(1);
+		TestTrue(TEXT("Splitting a step consumes one point"),Runner.Movement==11 && Runner.StepProgress<.01);
+		Partial.EndDay(); Partial.Tick(1);
+		TestTrue(TEXT("Income uses pre-growth residents"),Partial.Wealth==173 && Partial.Income()==12 &&
+			Runner.Movement==12 && Runner.StepProgress==0);
+	}
 	const auto Start=M.Leaders[0].At;
 	TestTrue(TEXT("Free movement begins"),M.Travel(0,{3500,0}));
 	M.Tick(.25f);
-	TestTrue(TEXT("One movement point in a quarter second"),FMath::IsNearlyEqual(M.Leaders[0].Movement,11.,.001));
+	TestTrue(TEXT("One movement point in a quarter second"),M.Leaders[0].Movement==11 && M.Leaders[0].StepProgress<.01);
 	TestTrue(TEXT("Continuous progress without moving other leader"),M.Leaders[0].At.X>Start.X &&
 		M.Leaders[0].At.X<3500 && M.Leaders[1].Remaining==0);
 	TestTrue(TEXT("Redirect in flight"),M.Travel(0,{-1200,1000}));
@@ -1202,7 +1230,7 @@ bool FEWFrontierRealmTest::RunTest(const FString& Parameters)
 	M.Tick(12);
 	TestTrue(TEXT("Liberation retains attacking units"),M.Cities[1].Friendly && M.Guard(1)==9 && M.Works[1].Garrison[0].City==2);
 	TestTrue(TEXT("Choose only deputy"),M.Assign(1,0) && M.Defender==1);
-	for (int Day=4;Day<7;++Day) M.EndDay();
+	for (int Day=4;Day<7;++Day) { M.EndDay(); M.Tick(1); }
 	M.EndDay();
 	TestTrue(TEXT("End turn signals target"),M.Transition.Active() && M.Transition.City==M.Defense.Gate);
 	M.Tick(.15f);
@@ -1220,7 +1248,7 @@ bool FEWFrontierRealmTest::RunTest(const FString& Parameters)
 		M.Guard(0)==46 && M.Cities[0].Population==4 && M.Cities[2].Friendly && M.Ending==ERealmEnding::None);
 	M.NextWave();
 	M.Tick(1);
-	TestTrue(TEXT("Defense retargets a friendly city"),M.Cities[M.Defense.Gate].Friendly && M.Round==8 && M.CanEndTurn() && M.DaysToWave()==6);
+	TestTrue(TEXT("Defense retargets a friendly city"),M.Cities[M.Defense.Gate].Friendly && M.Round==8 && M.CanEndTurn() && M.TurnsToWave()==7);
 	return true;
 }
 #endif
