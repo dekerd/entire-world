@@ -367,6 +367,7 @@ struct FCityTactic
 	FVector2D Point=FVector2D::ZeroVector;
 	double Radius=0;
 	TOptional<FFrontUnit> Ash;
+	static constexpr int EmberMinimum=4;
 	static constexpr double LinkReach=260., LaneWidth=180., GazeReach=520., EchoReach=90.;
 	static constexpr float RideTime=1.5f, EchoWait=2.f, TurnTime=2.f;
 };

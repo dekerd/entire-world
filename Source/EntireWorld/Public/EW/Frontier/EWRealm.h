@@ -274,6 +274,7 @@ struct FRealm
 	Atlas::FPlan Provinces;
 	int Held(EProvince Province) const;
 	int UnionMask() const;
+	const Atlas::FDomain* ProvincePrize(int City) const;
 	FExploration Territory;
 	static constexpr double CityReach=610.;
 	bool AtCity(int City,FVector2D Point) const;
@@ -398,6 +399,7 @@ struct FRealm
 	FRealmStack Column;
 	FUnitProfile ColumnStats{};
 	int RaidCount() const;
+	const TCHAR* SiegeSpecialty(int City) const;
 	int ArrivalDay(int Hero,int City) const;
 	TOptional<FRealmCrossing> EarlierCrossing(int Hero,int City) const;
 	FBattlefront PreviewInvasion() const;

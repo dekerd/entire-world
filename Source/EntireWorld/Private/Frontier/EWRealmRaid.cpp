@@ -16,6 +16,35 @@ int NativeStack(const FRealmArmy& Army,int City,int Tier,bool Largest)
 	}
 	return Best;
 }
+
+void DetachColumn(FRealmArmy& Army,int City,int Tier,int Count)
+{
+	for (int I=0;I<Count;++I) Army.Take(NativeStack(Army,City,Tier,true),1);
+}
+
+bool HasEmberTarget(const FRealmArmy& Army)
+{
+	if (Army.Groups()<2) return false;
+	for (const auto& S:Army.Stacks)
+		if (S.Count>=FCityTactic::EmberMinimum) return true;
+	return false;
+}
+}
+
+const TCHAR* FRealm::SiegeSpecialty(int City) const
+{
+	if (!Cities.IsValidIndex(City)) return TEXT("");
+	const int Tier=Cities[City].Population;
+	const auto Profile=UnitStats(City,Tier,false);
+	if (Profile.Skill!=ECitySkill::Rekindle) return Profile.Specialty();
+	auto Army=Works[City].Garrison;
+	if (!HasEmberTarget(Army)) return TEXT("불씨 꺼짐  ·  불씨를 받을 부대가 없음  (최소 4명)");
+	if (City==RaidCity && !Column.Count && RaidCount())
+	{
+		DetachColumn(Army,City,Tier,RaidCount());
+		if (!HasEmberTarget(Army)) return TEXT("불씨  ·  4명 이상인 부대가 전멸하면 일부 복귀  ·  출병 후에는 불씨 꺼짐");
+	}
+	return Profile.Specialty();
 }
 
 void FRealm::PlanRaid(int First)
@@ -90,10 +119,9 @@ void FRealm::SendRaid()
 	const int Count=RaidCount();
 	if (!Count) return;
 	const int Tier=Cities[RaidCity].Population;
-	auto& Army=Works[RaidCity].Garrison;
 	Column={RaidCity,Tier,Count};
 	ColumnStats=UnitStats(RaidCity,Tier,false);
-	for (int I=0;I<Count;++I) Army.Take(NativeStack(Army,RaidCity,Tier,true),1);
+	DetachColumn(Works[RaidCity].Garrison,RaidCity,Tier,Count);
 }
 
 void FRealm::ResupplyRaid()

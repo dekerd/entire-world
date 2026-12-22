@@ -203,6 +203,14 @@ int FRealm::Held(EProvince Province) const
 	return N;
 }
 
+// The same two neighbouring keeps must be held both before the assault and after a successful capture.
+const Atlas::FDomain* FRealm::ProvincePrize(int City) const
+{
+	const auto Province=Provinces.RegionOf(City);
+	if (Province==EProvince::None || !Cities.IsValidIndex(City)) return nullptr;
+	return Held(Province)-int(Cities[City].Friendly)==2 ? &Atlas::Domain(Province) : nullptr;
+}
+
 int FRealm::UnionMask() const
 {
 	int Mask=0;
