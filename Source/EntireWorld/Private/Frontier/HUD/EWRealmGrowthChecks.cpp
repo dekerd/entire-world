@@ -174,8 +174,10 @@ void AEWFrontierHUD::RealmGrowthChecks()
 		M.Tick(4); RealmUI={}; RealmUI.Page=Page::City;
 		break;
 	case 94:
-		ensure(M.Works[0].Outskirts.Level==1 && M.Works[0].Available()>20);
-		Capture(TEXT("Growth20Harvest.png")); Hit(Action::FieldOffice); break;
+		ensure(M.Works[0].Outskirts.Level==1 && M.Works[0].Available()>20 &&
+			RealmUI.RevealLand && !M.Works[0].NewOutskirts);
+		RealmUI.RevealStart=FPlatformTime::Seconds()-.89; break;
+	case 95: Capture(TEXT("Growth20Harvest.png")); Hit(Action::FieldOffice); break;
 	case 96:
 		Capture(TEXT("Growth21Upgrade.png")); Hit(Action::Back); break;
 	case 98:
@@ -196,7 +198,8 @@ void AEWFrontierHUD::RealmGrowthChecks()
 		RealmUI={}; RealmUI.Page=Page::City; RealmUI.City=1;
 		break;
 	case 110:
-		ensure(!M.Cities[1].Friendly && !RealmUI.Targets.ContainsByPredicate([](const auto& Item)
+		ensure(!M.Cities[1].Friendly && RealmUI.Targets.ContainsByPredicate([](const auto& Item){return Item.Action==Action::Ledger;}) &&
+			!RealmUI.Targets.ContainsByPredicate([](const auto& Item)
 		{
 			return Item.Action==Action::Build || Item.Action==Action::Tech || Item.Action==Action::Guilds ||
 				Item.Action==Action::Pact || Item.Action==Action::Develop || Item.Action==Action::Landmark;

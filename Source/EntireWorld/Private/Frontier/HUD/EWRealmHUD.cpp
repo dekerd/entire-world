@@ -585,7 +585,10 @@ void AEWFrontierHUD::RealmPlan()
 	const bool Tonight=M.WaveTonight();
 	const bool Early=!M.TargetKnown();
 	const int Night=M.Week()*FRealm::DaysPerWeek;
-	const int Total=M.NightFormation(M.Defender).Total();
+	int OriginSlots[FRealmArmy::Size]{};
+	const int Total=M.NightFormation(M.Defender,OriginSlots).Total();
+	bool Resident=false;
+	for (int Source:OriginSlots) if (Source==FDefense::ResidentRank) Resident=true;
 	const int Reinforcements=Total-Hero.Total();
 	Label(313,163,Num(Night)+TEXT("일차 밤"),20,Gold);
 	Label(800,163,Tonight ? TEXT("적 군단의 공세가 시작되었습니다") : TEXT("이번 주 침공 예고"),30,Paper,1);
@@ -643,7 +646,8 @@ void AEWFrontierHUD::RealmPlan()
 	}
 	const FString Support=Early ? TEXT("목표 공개 후 주둔군 확인 가능") :
 		Hero.Remaining || !M.AtCity(L.Gate,Hero.At) ? TEXT("원정 중   ·   직속 부대만 참전") :
-		TEXT("직속 ")+Num(Hero.Total())+TEXT("   +   주둔군 ")+Num(Reinforcements);
+		TEXT("직속 ")+Num(Hero.Total())+TEXT("   +   주둔 ")+Num(Reinforcements-int(Resident))+
+		(Resident ? TEXT("   +   주민 1") : TEXT(""));
 	Label(875,497,Support,18,Reinforcements ? Ally : Muted,1);
 	Label(1140,497,Early ? TEXT("직속 부대") : TEXT("출전 병력"),18,Muted);
 	Label(1285,497,Num(Total),26,Total ? Ally : Enemy,1);

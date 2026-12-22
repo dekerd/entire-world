@@ -98,6 +98,7 @@ void FRealm::CollectFields(int City,FEstateYield& Totals) const
 		const auto Extra=Improvement(City,Site,Area.Use,Area.Level);
 		Totals.Growth+=Extra.Growth;
 		Totals.Harvest+=Extra.Growth;
+		if (Extra.Growth>0) Totals.Cultivated=true;
 		Totals.Gold+=Extra.Income;
 		Totals.Protection+=Extra.Protection;
 		if (Extra.Protection) ++Totals.Bastions;
@@ -147,6 +148,7 @@ void FRealm::AdvanceField(int City)
 	auto& Area=Crew.Site==INDEX_NONE ? W.Outskirts : Sites[Crew.Site].Development;
 	Area.Use=Crew.Use;
 	++Area.Level;
+	if (Crew.Site==INDEX_NONE) W.NewOutskirts=true;
 	const auto Done=Improvement(City,Crew.Site,Area.Use,Area.Level);
 	Notify(Cities[City].Name+TEXT("   ·   ")+Done.Name+TEXT(" 완공   ·   ")+Done.Effect());
 	Crew={};

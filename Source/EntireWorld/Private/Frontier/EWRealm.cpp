@@ -413,6 +413,7 @@ void FRealm::MarkLost(int City)
 	W.Building=-1;
 	W.Flash=0;
 	W.Unseen=0;
+	W.NewOutskirts=false;
 	Pacts.RemoveAll([City](const auto& Pact){ return Pact.Other(City)!=INDEX_NONE; });
 	Cities[City].Friendly=false;
 }

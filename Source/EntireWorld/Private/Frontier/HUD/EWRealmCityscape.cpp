@@ -132,6 +132,13 @@ void AEWFrontierHUD::CitySprite(int Set,int Tile,float X,float Bottom,float Widt
 		FLinearColor(Light,Light,Highlight ? 1.14f : 1.f,Alpha));
 }
 
+int AEWFrontierHUD::FieldArtTile(const FImprovement& Improvement)
+{
+	if (Improvement.Protection) return Improvement.Level==1 ? 6 : 1;
+	if (Improvement.Income) return Improvement.Level==1 ? 2 : 7;
+	return Improvement.Level==1 ? 4 : 5;
+}
+
 void AEWFrontierHUD::BlueprintIcon(int Family,int Node,int School,float X,float Bottom,float Width)
 {
 	const auto Sprite=TownArt::Model(Family,Node,School);
@@ -156,14 +163,18 @@ void AEWFrontierHUD::RealmCityscape()
 		RealmUI.RevealCity=Id;
 		RealmUI.RevealDay=M.Round;
 		RealmUI.RevealNode=W.RevealBuilding();
-		if (RealmUI.RevealNode>=0)
+		RealmUI.RevealLand=RealmUI.RevealNode<0 && W.NewOutskirts;
+		if (RealmUI.RevealLand) W.NewOutskirts=false;
+		if (RealmUI.RevealNode>=0 || RealmUI.RevealLand)
 		{
 			RealmUI.RevealStart=Now;
 			Celebrate(this,RealmVolume);
 		}
 	}
 	const float Elapsed=float(Now-RealmUI.RevealStart);
-	const int New=Active && RealmUI.RevealCity==Id && Elapsed<2.45f ? RealmUI.RevealNode : INDEX_NONE;
+	const bool Playing=Active && RealmUI.RevealCity==Id && Elapsed<2.45f;
+	const int New=Playing ? RealmUI.RevealNode : INDEX_NONE;
+	const bool LandReveal=Playing && RealmUI.RevealLand;
 	const bool Names=Active && RealmUI.ShowLots;
 	const auto NodeAt=[&W](int Key)
 	{
@@ -222,25 +233,19 @@ void AEWFrontierHUD::RealmCityscape()
 		Shade.BlendMode=SE_BLEND_Translucent;
 		Canvas->DrawItem(Shade);
 	};
-	for (const auto& Lot:Lots)
+	const auto Place=[&](FSprite Picture,float X,float Y,float Size,bool Building,bool Reveal,bool Lit)
 	{
-		const int Node=NodeAt(Lot.Node);
-		const bool Building=W.Building==Node;
-		if (!W.Has(Node) && !Building) continue;
-		const bool Reveal=Node==New;
 		const float Raw=Reveal ? FMath::Clamp(Elapsed/.68f,0.f,1.f) : 1.f;
 		const float Progress=Raw*Raw*(3.f-2.f*Raw);
-		const auto Picture=Model(Town.Family,Node,Town.School);
-		const float X=Lot.X,Y=Lot.Foot,Size=Lot.Width;
 		Shadow(X+Size*.065f,Y-Size*.078f,Size,1.f);
 		if (Building || Progress<1)
 			CitySprite(Branford,11,X,Y,Size*.86f,1.f-Progress*float(!Building));
 		if (!Building)
-			CitySprite(Picture.Sheet,Picture.Tile,X,Y,Size,1,Progress,Node==Hovered || (Reveal && Elapsed<.78f));
+			CitySprite(Picture.Sheet,Picture.Tile,X,Y,Size,1,Progress,Lit || (Reveal && Elapsed<.78f));
 		if (Reveal && Elapsed<1.6f)
 		{
 			const float Flare=FMath::Clamp(1.6f-Elapsed,0.f,1.f);
-			for (int I=0;I<26;++I)
+			for (int I=0;I<32;++I)
 			{
 				const float Age=FMath::Fmod(Elapsed*1.18f+I*.341f,1.f);
 				const float J=X+Size*.47f*FMath::Sin(8.3f*I+Age*.32f);
@@ -251,23 +256,44 @@ void AEWFrontierHUD::RealmCityscape()
 				if (!(I%3)) { Line(J-R*2,K,J+R*2,K,Glow,1); Line(J,K-R*2,J,K+R*2,Glow,1); }
 			}
 		}
+	};
+	int Draft=INDEX_NONE;
+	for (const auto& Lot:Lots)
+	{
+		const int Node=NodeAt(Lot.Node);
+		const bool Building=W.Building==Node;
+		if (!W.Has(Node) && !Building)
+		{
+			if (Active && Preview(Node) && Node<FCityBlueprint::Core && FVector2D::Distance(Mouse,{Lot.X,Lot.Foot-1})<=23)
+			{
+				Draft=Node;
+				const auto Plan=Model(Town.Family,Node,School);
+				CitySprite(Plan.Sheet,Plan.Tile,Lot.X,Lot.Foot,Lot.Width,.52f);
+			}
+			continue;
+		}
+		Place(Model(Town.Family,Node,Town.School),Lot.X,Lot.Foot,Lot.Width,Building,Node==New,Node==Hovered);
 	}
 	const bool RuralWork=W.Crew.Active() && W.Crew.Site==INDEX_NONE;
 	const auto& Frontier=W.Outskirts;
 	const bool HasField=Frontier.Level>0;
+	const bool RuralHover=Active && (HasField || RuralWork) && FBox2D({766,520},{914,660}).IsInside(Mouse);
+	const auto Farm=M.Improvement(Id,INDEX_NONE,Frontier.Use,Frontier.Level);
 	if (HasField || RuralWork)
 	{
-		const auto Farm=M.Improvement(Id,INDEX_NONE,Frontier.Use,Frontier.Level);
-		const int Tile=Farm.Protection ? (Frontier.Level==1 ? 6 : 1) : Farm.Income ? (Frontier.Level==1 ? 2 : 7) : (Frontier.Level==1 ? 4 : 5);
-		Shadow(846,632,150,1);
-		CitySprite(RuralWork ? Branford : Settlements,RuralWork ? 11 : Tile,841,650,156);
+		const FSprite LandArt={Settlements,FieldArtTile(Farm)};
+		Place(LandArt,841,650,156,RuralWork && !HasField,LandReveal,RuralHover);
+		if (RuralWork && HasField) CitySprite(Branford,11,884,657,82);
 		if (Active)
 		{
 			RealmButton(766,520,148,140,{},Action::FieldOffice,Id,INDEX_NONE);
-			if (Names || RuralWork || FBox2D({766,520},{914,660}).IsInside(Mouse))
+			if (Names || RuralWork || RuralHover || LandReveal)
 			{
-				Plate(752,641,177,34,Base,Border,6);
-				Label(840,658,RuralWork ? TEXT("외곽 공사  ·  ")+Num(W.Crew.Days)+TEXT("일") : Farm.Name,16,Gold,1);
+				const auto Text=RuralWork ? TEXT("외곽 공사  ·  ")+Num(W.Crew.Days)+TEXT("일") :
+					LandReveal ? Farm.Name+TEXT("  ·  완공") : Farm.Name;
+				const float Width=FMath::Max(158.f,Text.Len()*16.f+28);
+				Plate(841-Width*.5f,641,Width,34,Base,LandReveal ? Ally : Border,6);
+				Label(841,658,Text,16,LandReveal ? Ally : Gold,1);
 			}
 		}
 	}
@@ -316,12 +342,25 @@ void AEWFrontierHUD::RealmCityscape()
 	if (HasRegion) RealmButton(1102,94,134,43,TEXT("지역 장부"),Action::Ledger);
 	RealmButton(1245,94,155,43,TEXT("도시 이야기"),Action::Skyline);
 	RealmButton(1409,94,165,43,Names ? TEXT("이름표 숨기기") : TEXT("건물 이름표"),Action::Lots,0,0,0,true,Names);
-	const int Detail=New>=0 ? New : Hovered;
+	if (LandReveal || (New<0 && RuralHover))
+	{
+		const auto ActiveFarm=RuralWork ? M.Improvement(Id,INDEX_NONE,W.Crew.Use,Frontier.Level+1) : Farm;
+		const auto Edge=LandReveal ? Ally : Gold;
+		Plate(144,94,562,88,Ink(0x081825,.94f),Edge,9);
+		CitySprite(Settlements,FieldArtTile(ActiveFarm),193,173,76);
+		Label(248,121,ActiveFarm.Name,22,Paper);
+		Label(615,121,LandReveal ? TEXT("완공") : RuralWork ? TEXT("작업 중") : TEXT("근교"),16,Edge,1);
+		Label(248,155,ActiveFarm.Effect(),16,Edge);
+		RealmButton(144,94,562,88,{},Action::FieldOffice,Id,INDEX_NONE);
+		return;
+	}
+	const int Detail=New>=0 ? New : Draft>=0 ? Draft : Hovered;
 	if (Detail<0) return;
-	const FString Name=M.Project(Id,Detail,School).Name;
+	const auto Project=M.Project(Id,Detail,School);
+	const FString Name=Project.Name;
 	const bool Complete=Detail==New;
 	const bool Pending=Detail==W.Building;
-	const FString TopLine=Complete ? TEXT("완공") : Pending ? TEXT("건설 중") :
+	const FString TopLine=Complete ? TEXT("완공") : Detail==Draft ? GoldAmount(Project.Gold) : Pending ? TEXT("건설 중") :
 		W.Original(Detail) ? (Id==0 ? TEXT("기존 건물") : TEXT("점령 전 건물")) : TEXT("건설 완료");
 	const auto Edge=Complete ? Ally : Gold;
 	const auto ModelId=Model(Town.Family,Detail,School);
@@ -351,33 +390,36 @@ void AEWFrontierHUD::RealmSpoils()
 	const auto& Town=M.Cities[Id];
 	const auto& W=M.Works[Id];
 	const auto& Plan=M.Blueprint(Id);
-	constexpr float Y=570;
-	Fade(0,Y-62,1600,62,Ink(0x081320,0.f),Ink(0x081320,.88f),false);
-	Rect(0,Y,1600,156,Ink(0x081320,.88f));
-	UnitCard(UnitArt(Town.Family,Town.Population),81,Y+73,100,Enemy);
-	Label(149,Y+30,W.EverHeld ? TEXT("탈환하면 다시 모집") : TEXT("첫 점령 시 합류"),17,Gold);
-	const FString Count=W.EverHeld ? FString() : TEXT("   ")+Num(FRealm::Volunteers)+TEXT("명");
-	Label(149,Y+69,M.UnitName(Id,Town.Population,ECompany::Regular)+Count,22,Paper);
-	const FString Skill=Town.RealmProfile(Town.Population).Specialty();
-	Label(43,Y+122,Skill,Skill.Len()>33 ? 14 : 16,Ally);
-	Rect(549,Y+17,1,120,Border);
+	// AtlasTown owns the right side, including relic and regional ledger targets.
+	const bool HasRegion=M.Provinces.RegionOf(Id)!=EProvince::None;
+	const float Width=HasRegion ? (726.f-77.f)*1.5f : 1600.f;
+	constexpr float Y=551;
+	Fade(0,Y-52,Width,52,Ink(0x081320,0.f),Ink(0x081320,.88f),false);
+	Rect(0,Y,Width,726-Y,Ink(0x081320,.88f));
 	const int Chosen=W.GuildNode();
+	const auto Unit=M.UnitName(Id,Town.Population,ECompany::Regular);
+	const FString Prize=W.EverHeld ? TEXT("탈환 시   ·   ")+Unit+TEXT(" 모집 재개") :
+		TEXT("첫 점령 시   ·   ")+Unit+TEXT(" ")+Num(FRealm::Volunteers)+TEXT("명 귀순");
+	Label(35,Y+24,Prize,19,Gold);
+	Label(Width*.5f+22,Y+24,Chosen>=0 ? TEXT("기존 길드 복구") : TEXT("점령 후 길드 한 곳을 선택"),17,Paper);
+	Rect(29,Y+47,Width-58,1,Border);
+	Rect(Width*.5f,Y+62,1,94,Border);
 	for (int J=0;J<2;++J)
 	{
 		const int Node=FCityBlueprint::Guild+J;
 		const auto& Site=Plan.Choices[J];
 		const auto Building=TownArt::Model(Town.Family,Node,0);
-		const float X=575+505*J;
+		const float X=23+Width*.5f*J;
 		const bool Closed=Chosen>=0 && Chosen!=Node;
 		const auto Project=M.Project(Id,Node,0);
 		const FString How=Closed ? TEXT("다른 길드 선택됨") : W.Has(Node) ? TEXT("탈환하면 다시 사용") :
-			W.Has(Site.Prerequisite) ? TEXT("점령 후 건설   ·   ")+GoldAmount(Project.Gold) :
+			W.Has(Site.Prerequisite) ? TEXT("바로 건설 가능   ·   ")+GoldAmount(Project.Gold) :
 			FString(Plan.Buildings[Site.Prerequisite])+TEXT(" 건설 후 해금");
-		CitySprite(Building.Sheet,Building.Tile,X+49,Y+103,104,Closed ? .52f : 1.f);
-		Label(X+118,Y+30,How,16,Closed ? Muted : Gold);
-		Label(X+118,Y+69,Site.Name,22,Closed ? Muted : Paper);
-		const FString Text=FCityBlueprint::Benefit(Site.Craft);
-		Label(X,Y+122,Text,Text.Len()>28 ? 14 : 16,Closed ? Muted : Ally);
+		CitySprite(Building.Sheet,Building.Tile,X+53,Y+156,102,Closed ? .52f : 1.f);
+		Label(X+121,Y+75,Site.Name,21,Closed ? Muted : Paper);
+		const FString Description=FCityBlueprint::Benefit(Site.Craft);
+		Label(X+121,Y+110,Description,Description.Len()>24 ? 14 : 16,Closed ? Muted : Ally);
+		Label(X+121,Y+143,How,15,Closed ? Muted : Gold);
 	}
 }
 

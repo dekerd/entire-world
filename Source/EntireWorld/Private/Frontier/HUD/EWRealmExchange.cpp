@@ -53,7 +53,7 @@ void AEWFrontierHUD::RealmRoster(FRealmObject Holder,float X,float Y,float Width
 			{
 				Label(CX,Y+Height-41,M.UnitName(S.City,S.Tier,S.Company),16,Paper,1);
 				Label(L+8,Y+14,TEXT("T")+Num(S.Tier),13,Gold);
-				if (Reserves[I]) Label(L+W-8,Y+14,TEXT("주둔"),14,Ally,2);
+				if (Reserves[I]) Label(L+W-8,Y+14,Reserves[I]==FDefense::ResidentRank ? TEXT("주민") : TEXT("주둔"),14,Ally,2);
 			}
 			Label(CX,Y+Height-17,Num(S.Count)+(M.IsBeast(S.Company) ? TEXT("마리") : TEXT("명")),Detail ? 20 : 17,Hostile ? Enemy : Ally,1);
 		}
