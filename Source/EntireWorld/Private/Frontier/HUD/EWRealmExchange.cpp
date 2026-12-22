@@ -16,6 +16,13 @@ void AEWFrontierHUD::RealmRoster(FRealmObject Holder,float X,float Y,float Width
 	const auto& M=Board->Realm.GetValue();
 	const auto* Army=M.Roster(Holder);
 	if (!Army) return;
+	int Reserves[FRealmArmy::Size]{};
+	FRealmArmy Night;
+	if (RealmUI.Page==RP::Plan && Holder==FRealmObject::Actor(M.Defender))
+	{
+		Night=M.NightFormation(M.Defender,Reserves);
+		Army=&Night;
+	}
 	const auto& D=RealmUI.Split;
 	const bool City=Holder==FRealmObject::Town(RealmUI.City);
 	const bool Detail=Height>=130;
@@ -40,6 +47,7 @@ void AEWFrontierHUD::RealmRoster(FRealmObject Holder,float X,float Y,float Width
 			{
 				Label(CX,Y+Height-41,M.UnitName(S.City,S.Tier,S.Company),16,Paper,1);
 				Label(L+8,Y+14,TEXT("T")+Num(S.Tier),13,Gold);
+				if (Reserves[I]) Label(L+W-8,Y+14,TEXT("주둔"),14,Ally,2);
 			}
 			Label(CX,Y+Height-17,Num(S.Count)+TEXT("명"),Detail ? 20 : 17,Hostile ? Enemy : Ally,1);
 		}

@@ -1094,12 +1094,13 @@ bool FEWFrontierRealmTest::RunTest(const FString& Parameters)
 			!M.Transition.Active() && M.Wealth>Balance && M.Works[0].Residents==Residents+3 && M.Defense.Battle.Units.IsEmpty());
 	}
 	TestTrue(TEXT("First assault falls on day seven"),M.WaveTonight() && M.TurnsToWave()==1);
+	M.Leaders[0].At=Cities[1].At;
 	M.EndDay();
 	TestTrue(TEXT("No change to orders at night"),!M.CanEndTurn() && !Move(Home,0,Leon,0,10) && !M.Recruit(0,1));
 	M.Tick(3);
 	M.ConfirmDeployment();
 	M.Tick(61);
-	TestTrue(TEXT("Garrison alone cannot defend the last city"),M.Ending==ERealmEnding::Defeat && !M.Owned() &&
+	TestTrue(TEXT("A distant commander without troops cannot defend the last city"),M.Ending==ERealmEnding::Defeat && !M.Owned() &&
 		!M.Defense.Won && M.Defense.CityLost && M.Guard(0)==23 && !M.Defense.Sent());
 	M=FRealm(Cities,Camps);
 	auto& Hero=M.Leaders[0];
@@ -1150,7 +1151,8 @@ bool FEWFrontierRealmTest::RunTest(const FString& Parameters)
 		const auto& Defense=Opening.Defense;
 		UE_LOG(LogTemp,Display,TEXT("Realm opening day %d sent %d vs %d returned %d"),Opening.Round,Defense.Sent(),
 			Defense.Battle.EnemyTotal,Defense.Survivors(true));
-		if (Night<=3) TestTrue(TEXT("Starting militia can defend the first three nights unaided"),Defense.Won);
+		if (Night==1) TestTrue(TEXT("Starting militia survives the opening caster raid"),Defense.Won);
+		if (Night==2) TestFalse(TEXT("One depleted stack is vulnerable to a second-week stone raid"),Defense.Won);
 		if (!Defense.Won) break;
 		Opening.NextWave();
 		Opening.Tick(2);
@@ -1402,7 +1404,7 @@ bool FEWFrontierRealmTest::RunTest(const FString& Parameters)
 		!M.Defense.Battle.FightSeconds && !M.Cast(0));
 	M.Tick(1);
 	TestTrue(TEXT("Wave opens with no time lost"),!M.Transition.Active() && !M.Defense.Battle.FightSeconds);
-	TestTrue(TEXT("No automatic garrison draft"),M.Defense.Leader==1 && !M.Defense.Sent() && M.ConfirmDeployment());
+	TestTrue(TEXT("Commander away from target has no garrison support"),M.Defense.Leader==1 && !M.Defense.Sent() && M.ConfirmDeployment());
 	M.Tick(65);
 	TestTrue(TEXT("Loss flips target and keeps tier and troops"),!M.Defense.Won && !M.Cities[0].Friendly &&
 		M.Guard(0)==46 && M.Cities[0].Population==4 && M.Cities[2].Friendly && M.Ending==ERealmEnding::None);

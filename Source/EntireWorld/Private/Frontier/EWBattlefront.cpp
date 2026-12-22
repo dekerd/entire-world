@@ -105,17 +105,17 @@ void FBattlefront::Spawn(TConstArrayView<FCity> Cities)
 	SpawnEnemies();
 }
 
-void FBattlefront::SpawnEnemies()
+void FBattlefront::SpawnEnemies(int Reserved)
 {
 	const int Regular=EnemyTotal-Breakers;
-	const int Groups=FMath::Min(Slots-(Breakers>0),FMath::DivideAndRoundUp(Regular,4));
+	const int Groups=FMath::Min(Slots-Reserved-(Breakers>0),FMath::DivideAndRoundUp(Regular,4));
 	const int EnemySlots=Groups+(Breakers>0);
 	for (int I=0;I<EnemySlots;++I)
 	{
 		const bool Heavy=I==Groups;
 		const int Count=Heavy ? Breakers : Regular/Groups+(I<Regular%Groups);
 		const auto Stats=Heavy ? FUnitProfile{32,6,88,1150} : FUnitProfile{22,3,82,1000};
-		const auto P=Formation(I,EnemySlots,false,false);
+		const auto P=Formation(I,EnemySlots+Reserved,false,false);
 		Units.Add({INDEX_NONE,1,I,Heavy ? ERaidKind::Breakers : ERaidKind::Infantry,Stats,float(P.X),Count*Stats.Health,float(P.Y),Count});
 	}
 	Stage=ERoundStage::Fight;

@@ -44,6 +44,7 @@ FRealm::FRealm(TConstArrayView<FCity> Towns,TConstArrayView<FSite> Camps,ERealmS
 	BuildDiscoveries(Seed);
 	BuildShrines(Seed);
 	Defense.Name=Cities[0].Name+TEXT(" 방어전");
+	PlanRaid(1+(Seed&1));
 	RevealField();
 }
 
@@ -267,17 +268,6 @@ void FRealm::EndDay()
 	Transition={Defense.Gate};
 }
 
-FBattlefront FRealm::PreviewInvasion() const
-{
-	// Only the week advances the night army. Siege defenders remain local to the town.
-	FBattlefront Wave;
-	Wave.EnemyTotal=6+2*(Week()-1);
-	Wave.Breakers=Wave.EnemyTotal/10;
-	Wave.SpawnEnemies();
-	Wave.Stage=ERoundStage::Draft;
-	return Wave;
-}
-
 void FRealm::DeployDefense()
 {
 	FinalWave=Owned()==Cities.Num();
@@ -418,9 +408,14 @@ void FRealm::ResumeManagement()
 
 void FRealm::Dawn()
 {
+	if (TurnsToWave()==4) SendRaid();
 	++Round;
 	if ((Round-1)%DaysPerWeek==0)
+	{
+		ResupplyRaid();
+		PlanRaid(RaidCity+1);
 		for (auto& S:Sites) if (S.Camp() && S.Taken) S.Recruits=CompanyLimit;
+	}
 	for (int I=0;I<HeroCount;++I)
 	{
 		Leaders[I].Riding=0;

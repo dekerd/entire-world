@@ -1,0 +1,97 @@
+#include "EW/Frontier/EWRealm.h"
+
+namespace EW::Frontier
+{
+namespace
+{
+// Keep the enemy's formation intact as it supplies troops and grows.
+int NativeStack(const FRealmArmy& Army,int City,int Tier,bool Largest)
+{
+	int Best=INDEX_NONE;
+	for (int I=0;I<FRealmArmy::Size;++I)
+	{
+		const auto& S=Army[I];
+		if (!S.Count || !S.Fits(City,Tier)) continue;
+		if (Best==INDEX_NONE || (Largest ? S.Count>Army[Best].Count : S.Count<Army[Best].Count)) Best=I;
+	}
+	return Best;
+}
+}
+
+void FRealm::PlanRaid(int First)
+{
+	RaidCity=INDEX_NONE;
+	Column={};
+	for (int I=0;I<Cities.Num();++I)
+	{
+		const int Id=(First+I)%Cities.Num();
+		if (Cities[Id].Friendly) continue;
+		RaidCity=Id;
+		break;
+	}
+}
+
+int FRealm::RaidCount() const
+{
+	if (TurnsToWave()<=3) return Column.Count;
+	if (RaidCity<0 || Cities[RaidCity].Friendly) return 0;
+	int Available=0;
+	for (const auto& S:Works[RaidCity].Garrison.Stacks)
+		if (S.Count && S.Fits(RaidCity,Cities[RaidCity].Population)) Available+=S.Count;
+	// Never empty a keep, even after a costly siege. One marching stack takes one field slot.
+	return FMath::Clamp(Available-1,0,FMath::Min(2+Week(),FUnitProfile::FrontRank));
+}
+
+void FRealm::SendRaid()
+{
+	const int Count=RaidCount();
+	if (!Count) return;
+	const int Tier=Cities[RaidCity].Population;
+	auto& Army=Works[RaidCity].Garrison;
+	Column={RaidCity,Tier,Count};
+	ColumnStats=UnitStats(RaidCity,Tier,false);
+	for (int I=0;I<Count;++I) Army.Take(NativeStack(Army,RaidCity,Tier,true),1);
+}
+
+void FRealm::ResupplyRaid()
+{
+	if (RaidCity<0 || Cities[RaidCity].Friendly) return;
+	auto& Army=Works[RaidCity].Garrison;
+	const int Tier=Cities[RaidCity].Population;
+	const int Ranks=RaidCity==1 ? 4 : 3;
+	for (int I=0;I<=Column.Count;++I)
+	{
+		int Slot=NativeStack(Army,RaidCity,Tier,false);
+		if (Army.Groups()<Ranks)
+		{
+			for (int J=0;J<FRealmArmy::Size;++J)
+				if (!Army[J].Count) { Slot=J; break; }
+		}
+		if (Slot==INDEX_NONE) Slot=Army.FindSlot(RaidCity,Tier);
+		if (Slot==INDEX_NONE) break;
+		Army.Put(Slot,{RaidCity,Tier,1});
+	}
+}
+
+FBattlefront FRealm::PreviewInvasion() const
+{
+	FBattlefront Wave;
+	const int Total=6+2*(Week()-1);
+	const int Count=RaidCount();
+	Wave.EnemyTotal=Total-Count;
+	Wave.Breakers=Total/10;
+	Wave.SpawnEnemies(Count ? 1 : 0);
+	if (Count)
+	{
+		const int Tier=Column.Count ? Column.Tier : Cities[RaidCity].Population;
+		const auto Stats=Column.Count ? ColumnStats : UnitStats(RaidCity,Tier,false);
+		const int Slot=Wave.Units.Num();
+		const auto P=FBattlefront::Formation(Slot,Slot+1,false,Stats.Range>150);
+		Wave.Units.Add({INDEX_NONE,Tier,Slot,ERaidKind::Infantry,Stats,float(P.X),Count*Stats.Health,float(P.Y),Count});
+		Wave.Units.Last().EnemyFamily=RaidCity;
+	}
+	Wave.EnemyTotal=Total;
+	Wave.Stage=ERoundStage::Draft;
+	return Wave;
+}
+}

@@ -456,4 +456,64 @@ bool FEWCityConquestTest::RunTest(const FString& Parameters)
 		!W.Reinforce(0,0,1) && W.Guard(0)==23 && W.Guard(1)==18);
 	return true;
 }
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FEWCityRaidTest,"EntireWorld.Map.FrontierCityRaid",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FEWCityRaidTest::RunTest(const FString& Parameters)
+{
+	auto Dawn=[](FRealm& W) { W.EndDay(); W.Tick(2); };
+	auto W=RealmFixture();
+	auto& H=W.Leaders[0];
+	H.At=W.Cities[0].At;
+	const auto First=W.PreviewInvasion();
+	TestTrue(TEXT("Alarm draws three real casters without spending any in preview"),W.RaidCity==1 &&
+		First.EnemyTotal==6 && First.Units.Last().EnemyFamily==1 && First.Units.Last().Initial==3 &&
+		First.Units.Last().Stats.Skill==ECitySkill::Moonfall && !W.Column.Count && W.Guard(1)==14);
+	for (int I=0;I<3;++I) Dawn(W);
+	TestTrue(TEXT("Last day to intercept"),W.Round==4 && W.Guard(1)==14 && W.RaidCount()==3);
+	auto Early=W;
+	Early.Liberate(1);
+	Dawn(Early);
+	const auto Replaced=Early.PreviewInvasion();
+	TestTrue(TEXT("Capturing before muster prevents dispatch without cancelling the wave"),
+		Early.RaidCount()==0 && Replaced.EnemyTotal==6 && Replaced.Units.Last().EnemyFamily<0 && Early.Guard(1)==14);
+	Dawn(W);
+	TestTrue(TEXT("Depart once from the native ranks"),W.Round==5 && W.Guard(1)==11 && W.Column.Count==3 &&
+		W.Guard(1)+W.Column.Count==14 && W.Guard(2)==18);
+	auto Late=W;
+	Late.Liberate(1);
+	Late.Cities[1].Population=4;
+	Late.Cities[1].School=0;
+	const auto Due=Late.PreviewInvasion();
+	TestTrue(TEXT("Late capture cannot recall or upgrade the departed column"),Due.Units.Last().Tier==2 &&
+		Due.Units.Last().Stats.Attack==First.Units.Last().Stats.Attack && Late.RaidCount()==3 && Due.EnemyTotal==6);
+	Dawn(W); Dawn(W);
+	H.Army.Put(7,{1,2,3});
+	const auto Near=W.NightFormation(0);
+	TestTrue(TEXT("No transfer while planning"),Near.Total()==26 && H.Total()==3 && W.Guard(0)==23 && W.Guard(1)==11);
+	H.At=W.Cities[2].At;
+	TestEqual(TEXT("Distant leader has only their own soldiers"),W.NightFormation(0).Total(),3);
+	H.At=W.Cities[0].At;
+	auto Full=W;
+	for (int I=0;I<7;++I) Full.Leaders[0].Army.Put(I,{0,1,1});
+	TestEqual(TEXT("No ninth slot"),Full.NightFormation(0).Total(),10);
+	W.EndDay(); W.Tick(3);
+	TestTrue(TEXT("Actual invasion matches forecast, reinforces exactly once"),W.Defense.Sent()==Near.Total() &&
+		W.Defense.Battle.Units.Last().EnemyFamily==1 && W.Defense.Battle.Units.Last().Initial==3 &&
+		W.Defense.Battle.SlotSize[7]==3 && W.Defense.TownSlots[0]==1 && !W.Defense.TownSlots[7]);
+	if (!TestTrue(TEXT("No abandoning night defense"),W.ConfirmDeployment() && !W.Retreat())) return false;
+	W.Tick(61);
+	TestTrue(TEXT("Losses charged only to the source, original slots retained"),W.Defense.Won && H.Army[7].Count==H.Total() &&
+		W.Guard(0)==W.Works[0].Garrison[0].Count && H.Total()+W.Guard(0)+W.Defense.Battle.AlliedLosses==26);
+	W.NextWave(); W.Tick(2);
+	TestTrue(TEXT("Growth exceeds old dispatch, rotate to the other city"),W.Round==8 && W.Guard(1)==15 &&
+		W.RaidCity==2 && W.RaidCount()==4 && !W.Column.Count && W.PreviewInvasion().EnemyTotal==8);
+	auto Thin=RealmFixture();
+	Thin.Works[1].Garrison={};
+	Thin.Works[1].Garrison.Put(3,{1,2,2});
+	Thin.Works[1].Garrison.Put(6,{0,1,8});
+	for (int I=0;I<4;++I) Dawn(Thin);
+	TestTrue(TEXT("No ghost recruits and never empty a battered city"),Thin.Column.Count==1 &&
+		Thin.Works[1].Garrison[3].Count==1 && Thin.Works[1].Garrison[6].Count==8);
+	return true;
+}
 #endif

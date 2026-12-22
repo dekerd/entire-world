@@ -299,6 +299,7 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 	case RA::EndDay:
 		if (Field && !M.WaveTonight()) M.EndDay();
 		break;
+	case RA::Forecast: RealmUI.Page=RP::Plan; break;
 	case RA::Plan:
 		if (!M.WaveTonight()) break;
 		if (M.HasHero(RealmUI.Hero)) M.Interact({RealmUI.Selected(),Obj::Front()},Intent::Appoint);
@@ -580,7 +581,7 @@ void AEWFrontierHUD::RealmChecks()
 	case 41: Capture(TEXT("RealmPlan.png")); Hit(RA::Assign,0); break;
 	case 42: M.Tick(7); Hit(RA::Fight); break;
 	case 43:
-		ensure(M.Phase==ERoundStage::Draft && M.Defense.Sent()==30);
+		ensure(M.Phase==ERoundStage::Draft && M.Defense.Sent()==52 && M.Defense.TownSlots[2]==1);
 		M.Tick(120);
 		ensure(!M.Defense.Battle.FightSeconds && !M.Cast(0));
 		Hit(RA::Position,0);
@@ -592,7 +593,7 @@ void AEWFrontierHUD::RealmChecks()
 		Click(590,825);
 		RealmInput(EKeys::RightMouseButton);
 		Release(320,580);
-		ensure(M.Defense.Battle.Units[1].At().Equals(FBattlefront::Formation(1,2,true,false),.1));
+		ensure(M.Defense.Battle.Units[1].At().Equals(FBattlefront::Formation(1,3,true,false),.1));
 		Click(590,825);
 		Release(320,580);
 		ensure(M.Defense.Battle.Units[1].At().Equals(EW::Frontier::HUD::FRealmField::Unproject({320,580}),.1));
@@ -873,6 +874,7 @@ void AEWFrontierHUD::RealmChecks()
 	case 254: Hit(RA::NewRun); break;
 	case 257:
 		ensure(M.Guard(0)==23);
+		M.Leaders[0].At=M.Cities[1].At;
 		for (int Day=1;Day<=6;++Day) { M.EndDay(); M.Tick(1); }
 		M.EndDay();
 		M.Tick(3); M.ConfirmDeployment(); M.Cast(0); M.Tick(61); break;

@@ -136,6 +136,8 @@ struct FDefense
 	bool Won=false, CityLost=false, SpellUsed=false;
 	int Bounty=0, Recovered=0;
 	int Joined=0, Stationed=0;
+	// Each reinforcing battle slot remembers its original garrison slot plus one.
+	int TownSlots[FRealmArmy::Size]{};
 	int Sent() const;
 	int Survivors(bool Friendly) const;
 };
@@ -335,7 +337,12 @@ struct FRealm
 	bool Retreat();
 
 	bool Cast(int Front);
+	int RaidCity=INDEX_NONE;
+	FRealmStack Column;
+	FUnitProfile ColumnStats{};
+	int RaidCount() const;
 	FBattlefront PreviewInvasion() const;
+	FRealmArmy NightFormation(int Hero,int* TownSlots=nullptr) const;
 	void EndDay();
 	static FBox2D DeploymentArea() { return {{75,-FBattlefront::HalfDepth},{600,FBattlefront::HalfDepth}}; }
 	bool CanPlace(int Slot,FVector2D At) const;
@@ -344,6 +351,9 @@ struct FRealm
 	void Tick(float Seconds);
 	void Notify(FString Text);
 private:
+	void PlanRaid(int First);
+	void SendRaid();
+	void ResupplyRaid();
 	void JoinHero(int City);
 	void BuildRoads(int32 Seed);
 	void BuildEstates(int32 Seed);
@@ -389,7 +399,7 @@ enum class ERealmAction : uint8
 	Tech, Node, School, Build, Districts, District, Exchange, GarrisonCard, ArmySlot, SplitBar, SplitAdjust, SplitCancel, Transfer, Magic, Learn, Next,
 	Assign, Deliver, Count, Reinforce, Assault, Fight, Position, BeginFight, Cast, Retreat, Restart,
 	NewRun, Title, Settings, Controls, Volume, Resolution, Sensitivity, Quit, Confirm, Cancel, Finish,
-	Character, Item, InspectUnit, Engage, Withdraw, Choose, March, Spell, Front, Origin, Reward, PickVisitor, Tavern, Hire, Settle, Estates, EndDay
+	Character, Item, InspectUnit, Forecast, Engage, Withdraw, Choose, March, Spell, Front, Origin, Reward, PickVisitor, Tavern, Hire, Settle, Estates, EndDay
 };
 struct FRealmHit
 {

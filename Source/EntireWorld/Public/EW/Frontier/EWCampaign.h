@@ -362,7 +362,7 @@ struct FBattlefront
 	bool Adjust(TConstArrayView<FCity> Cities,int City,int Change);
 	bool Deploy(FCityState& City);
 	void Spawn(TConstArrayView<FCity> Cities);
-	void SpawnEnemies();
+	void SpawnEnemies(int Reserved=0);
 	EPhase Step(float Seconds);
 private:
 	double Pending=0;

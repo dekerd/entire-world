@@ -136,6 +136,9 @@ void AEWFrontierHUD::DrawRealm()
 			if (RealmUI.Page==RP::Map || RealmUI.Page==RP::City) RealmButton(12,6,614,64,{},RA::Stock);
 			if (RealmUI.Page==RP::Map)
 			{
+				const FString Source=M.RaidCount() ? M.Cities[M.RaidCity].Name+(M.Column.Count ? TEXT(" 출병") : TEXT(" 집결")) :
+					M.Owned()==M.Cities.Num() ? TEXT("최후의 공세") : TEXT("출병 차단");
+				RealmButton(645,14,166,47,Source+TEXT("  ›"),RA::Forecast);
 				Icon(5,850,37,35);
 				Label(878,38,Num(M.Round)+TEXT("일차"),22,Gold);
 				Label(1130,38,TEXT("다음 웨이브까지 ")+Num(M.TurnsToWave())+TEXT("턴"),20,M.WaveTonight() ? Enemy : Paper,1);
@@ -363,22 +366,41 @@ void AEWFrontierHUD::RealmPlan()
 	Sheet(211,108,1178,738,Gold);
 	Disc(277,163,19,Gold);
 	Disc(285,156,17,Base);
-	Label(313,163,Num(M.Round)+TEXT("일차 밤"),20,Gold);
-	Label(800,163,TEXT("적 군단의 공세가 시작되었습니다"),30,Paper,1);
+	const bool Tonight=M.WaveTonight();
+	const bool Early=M.TurnsToWave()>4;
+	const int Night=M.Week()*FRealm::DaysPerWeek;
+	const int Total=M.NightFormation(M.Defender).Total();
+	const int Reinforcements=Total-Hero.Total();
+	Label(313,163,Num(Night)+TEXT("일차 밤"),20,Gold);
+	Label(800,163,Tonight ? TEXT("적 군단의 공세가 시작되었습니다") : TEXT("이번 주 침공 예고"),30,Paper,1);
 	Label(1233,149,TEXT("방어 목표"),16,Muted,1);
-	Label(1233,178,M.Cities[L.Gate].Name,22,Gold,1);
+	Label(1233,178,Early ? Num(Night-3)+TEXT("일차 공개") : M.Cities[L.Gate].Name,22,Gold,1);
 	Rect(258,207,1084,1,Rule);
-	Label(258,239,M.Owned()==M.Cities.Num() ? TEXT("외부신 군단   ·   최후의 공세") : TEXT("외부신 군단"),22,Enemy);
-	Label(1285,239,Soldiers(Invasion.EnemyTotal),25,Enemy,1);
+	FString Forecast=M.Owned()==M.Cities.Num() ? TEXT("외부신 군단   ·   최후의 공세") : TEXT("출병 차단   ·   외부신 병사로 대체");
+	if (M.RaidCount())
+	{
+		const auto& Origin=M.Cities[M.RaidCity];
+		const FString Detail=Origin.Name+TEXT("의 ")+Origin.Unit(Enemies.Last().Tier).Name;
+		Forecast=M.Column.Count ? Detail+TEXT(" 출병 완료   ·   지금 점령해도 이번 침공에 참전") :
+			Detail+TEXT(" 집결   ·   ")+Num(Night-3)+TEXT("일차까지 점령하면 출병 차단");
+	}
+	Label(258,239,Forecast,21,Enemy);
+	Label(1285,239,Early ? TEXT("정찰 중") : Soldiers(Invasion.EnemyTotal),22,Enemy,1);
 	const float Pitch=1094.f/FRealmArmy::Size;
 	for (int I=0;I<Enemies.Num();++I)
 	{
 		const auto& U=Enemies[I];
 		const float X=800+(I-(Enemies.Num()-1)*.5f)*Pitch;
 		Plate(X-Pitch*.5f+4,267,Pitch-8,146,Ink(0x21151e),Ink(0x89433b),5);
-		UnitCard(RaidArt(U.Kind),X,319,84,Enemy);
-		Label(X,372,FMatch::UnitName(U.Kind),16,Paper,1);
-		Label(X,396,Soldiers(U.Initial),20,Enemy,1);
+		const bool Native=U.EnemyFamily>=0;
+		UnitCard(Native ? UnitArt(U.EnemyFamily,U.Tier) : RaidArt(U.Kind),X,319,84,Enemy);
+		Label(X,372,Native ? M.Cities[U.EnemyFamily].Unit(U.Tier).Name : FMatch::UnitName(U.Kind),16,Paper,1);
+		Label(X,396,Early ? TEXT("?") : Soldiers(U.Initial),20,Enemy,1);
+		if (Native)
+		{
+			RealmButton(X-Pitch*.5f+4,267,Pitch-8,146,{},RA::InspectUnit,U.EnemyFamily,U.Tier);
+			Label(X,283,M.Cities[U.EnemyFamily].Name,14,Gold,1);
+		}
 	}
 	Rect(258,436,1084,1,Rule);
 	for (int I=0;I<M.HeroCount;++I)
@@ -389,15 +411,24 @@ void AEWFrontierHUD::RealmPlan()
 		Label(X+59,497,M.Leaders[I].Name,22,Picked ? Ally : Muted);
 		RealmButton(X-44,450,187,94,{},RA::Assign,I);
 	}
+	const FString Support=Hero.Remaining || !M.AtCity(L.Gate,Hero.At) ? TEXT("원정 중   ·   직속 부대만 참전") :
+		TEXT("직속 ")+Soldiers(Hero.Total())+TEXT("   +   주둔군 ")+Soldiers(Reinforcements);
+	Label(875,497,Support,18,Reinforcements ? Ally : Muted,1);
 	Label(1140,497,TEXT("출전 병력"),18,Muted);
-	Label(1285,497,Soldiers(Hero.Total()),26,Hero.Total() ? Ally : Enemy,1);
+	Label(1285,497,Soldiers(Total),26,Total ? Ally : Enemy,1);
 	RealmRoster(FRealmObject::Actor(M.Defender),253,555,1094,146,false);
 	Rect(258,725,1084,1,Rule);
 	RealmButton(257,753,216,60,TEXT("돌아가기"),RA::Map);
-	const FString Caption=!M.CanEndTurn() ? TEXT("이동 중") : Hero.Total() ?
+	if (!Tonight)
+	{
+		Label(925,781,Early ? Num(Night-3)+TEXT("일차에 목표와 병력 공개   ·   ")+Num(Night-2)+TEXT("일차 아침에 출병") :
+			TEXT("목표 성에 있는 영웅은 직속 부대의 빈칸에 높은 단계의 주둔군부터 합류합니다"),18,Muted,1);
+		return;
+	}
+	const FString Caption=!M.CanEndTurn() ? TEXT("이동 중") : Total ?
 		TEXT("영웅 ")+Hero.Name+TEXT("을 출전시켜 방어하기") : TEXT("병력 없이 턴 종료");
-	RealmButton(830,753,512,60,Caption,RA::Fight,0,0,0,M.CanEndTurn(),Hero.Total()>0);
-	if (!Hero.Total()) Label(650,783,M.Cities[L.Gate].Name+TEXT(" 함락 확정"),20,Enemy,1);
+	RealmButton(830,753,512,60,Caption,RA::Fight,0,0,0,M.CanEndTurn(),Total>0);
+	if (!Total) Label(650,783,M.Cities[L.Gate].Name+TEXT(" 함락 확정"),20,Enemy,1);
 }
 
 void AEWFrontierHUD::RealmDialog()

@@ -65,9 +65,29 @@ void FRealm::DeploySiege(int Hero,int City)
 	ApplyCommander(L);
 }
 
+FRealmArmy FRealm::NightFormation(int Hero,int* TownSlots) const
+{
+	const auto& H=Leaders[Hero];
+	auto Formation=H.Army;
+	if (H.Remaining || !AtCity(Defense.Gate,H.At)) return Formation;
+	const auto& Garrison=Works[Defense.Gate].Garrison;
+	int Slot=0;
+	for (int Tier=FCity::Tiers;Tier>0;--Tier)
+		for (int I=0;I<FRealmArmy::Size;++I)
+		{
+			const auto& U=Garrison[I];
+			if (!U.Count || U.Tier!=Tier) continue;
+			while (Slot<FRealmArmy::Size && Formation[Slot].Count) ++Slot;
+			if (Slot==FRealmArmy::Size) return Formation;
+			Formation[Slot]=U;
+			if (TownSlots) TownSlots[Slot]=I+1;
+		}
+	return Formation;
+}
+
 void FRealm::DeployParty(FDefense& Encounter)
 {
-	const auto& Army=Leaders[Encounter.Leader].Army;
+	const auto Army=(&Encounter==&Defense) ? NightFormation(Encounter.Leader,Encounter.TownSlots) : Leaders[Encounter.Leader].Army;
 	for (const auto& Stack:Army.Stacks)
 	{
 		if (!Stack.Count) continue;
@@ -100,16 +120,14 @@ void FRealm::DeployFormation(FDefense& Encounter,const FRealmArmy& Formation) co
 void FRealm::ReturnCompany(FDefense& Fight)
 {
 	PayBounty(Fight);
-	auto& Party=Leaders[Fight.Leader].Army;
-	Party={};
+	FRealmArmy Party;
 	const auto& B=Fight.Battle;
 	for (const auto& U:B.Units)
 		if (U.Friendly()) Party.Put(U.Slot,{U.Origin,U.Tier,U.Count(),U.Company});
-	if (!Fight.Won) return;
 	// Pool casualties by training town, so splitting one unit across slots
 	// neither increases nor suppresses the number saved by its infirmary.
 	int Lost[FCity::Families]={};
-	for (int I=0;I<FRealmArmy::Size;++I)
+	for (int I=0;Fight.Won && I<FRealmArmy::Size;++I)
 	{
 		if (!B.SlotSize[I]) continue;
 		const int City=B.SlotOrigin[I];
@@ -120,6 +138,13 @@ void FRealm::ReturnCompany(FDefense& Fight)
 		if (!Returned) continue;
 		Party.Put(I,{City,B.SlotTier[I],Returned,B.SlotCompany[I]});
 		Fight.Recovered+=Returned;
+	}
+	auto& Hero=Leaders[Fight.Leader].Army;
+	for (int I=0;I<FRealmArmy::Size;++I)
+	{
+		if (const int Slot=Fight.TownSlots[I])
+			Works[Fight.Gate].Garrison[Slot-1]=Party[I];
+		else Hero[I]=Party[I];
 	}
 }
 
