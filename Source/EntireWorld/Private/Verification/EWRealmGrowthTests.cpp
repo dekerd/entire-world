@@ -292,4 +292,48 @@ bool FEWCityWatchTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FEWCityResidentTest,"EntireWorld.Map.CityResident",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+// EW: DP-FRONTIERTEST
+bool FEWCityResidentTest::RunTest(const FString& Parameters)
+{
+	auto M=GrowthFixture();
+	auto& W=M.Works[0];
+	M.Leaders[0].At=M.Cities[0].At;
+	if (!TestTrue(TEXT("Build the settlers guild and begin cultivating the outskirts"),
+		M.Construct(0,1,0) && M.Construct(0,FCityBlueprint::Guild,0) &&
+		M.Develop(0,INDEX_NONE,EDevelopment::Produce))) return false;
+	TestFalse(TEXT("No resident fighter before the first crop"),M.CanCallResident(0));
+	for (int Step=1;Step<FRealm::DaysPerWeek;++Step) { M.EndDay(); M.Tick(1); }
+	const int Residents=W.Residents;
+	const int ArmyCount=M.Guard(0);
+	int Reserve[FRealmArmy::Size]{};
+	const auto Defense=M.NightFormation(0,Reserve);
+	if (!TestTrue(TEXT("A single local resident takes the first free rank after the garrison"),
+		Defense.Total()==ArmyCount+1 && Defense[1].Count==1 && Defense[1].Tier==1 && Reserve[0]==1 &&
+		Reserve[1]==FDefense::ResidentRank)) return false;
+	TestTrue(TEXT("Opening the preview twice never spends a resident"),
+		M.NightFormation(0).Total()==Defense.Total() && W.Residents==Residents && !M.Leaders[0].Total());
+	auto Away=M;
+	Away.Leaders[0].At=Away.Cities[1].At;
+	TestEqual(TEXT("Residents stay home when the commander is away"),Away.NightFormation(0).Total(),0);
+	auto Full=M;
+	for (int I=0;I<FRealmArmy::Size-1;++I) Full.Leaders[0].Army.Put(I,{0,1,1});
+	TestEqual(TEXT("The professional garrison takes priority over volunteers"),
+		Full.NightFormation(0).Total(),Full.Leaders[0].Total()+Full.Guard(0));
+	auto Floor=M;
+	Floor.Works[0].Residents=FCityWorks::CivilianFloor;
+	TestEqual(TEXT("No fighter below the population floor"),Floor.NightFormation(0).Total(),ArmyCount);
+	M.EndDay(); M.Tick(3);
+	if (!TestTrue(TEXT("The actual muster matches the preview"),
+		M.Defense.Sent()==Defense.Total() && M.Defense.TownSlots[1]==FDefense::ResidentRank && M.ConfirmDeployment())) return false;
+	M.Tick(61); M.Tick(1);
+	int Survivors=0;
+	for (const auto& Unit:M.Defense.Battle.Units) if (Unit.Friendly() && Unit.Slot==1) Survivors+=Unit.Count();
+	TestTrue(TEXT("A survivor returns to civilian life. A casualty costs exactly one resident."),
+		M.Defense.Won && W.Residents==Residents-1+Survivors && !M.Leaders[0].Total() &&
+		M.Guard(0)+Survivors+M.Defense.Battle.AlliedLosses==Defense.Total());
+	return true;
+}
+
 #endif

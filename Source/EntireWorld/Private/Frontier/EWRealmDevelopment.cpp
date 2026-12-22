@@ -98,6 +98,7 @@ void FRealm::CollectFields(int City,FEstateYield& Totals) const
 		const auto Extra=Improvement(City,Site,Area.Use,Area.Level);
 		Totals.Growth+=Extra.Growth;
 		Totals.Harvest+=Extra.Growth;
+		if (Extra.Growth>0) Totals.Cultivated=true;
 		Totals.Gold+=Extra.Income;
 		Totals.Protection+=Extra.Protection;
 		if (Extra.Protection) ++Totals.Bastions;

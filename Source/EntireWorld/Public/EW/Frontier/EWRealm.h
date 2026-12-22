@@ -151,6 +151,7 @@ struct FEstateYield
 	int Counts[int(EEstate::Count)]={};
 	int Total=0, Growth=0, Gold=0;
 	int Bastions=0, Protection=0, Harvest=0;
+	bool Cultivated=false;
 	int Count(EEstate Kind) const { return Counts[int(Kind)]; }
 	bool Granary() const { return Count(EEstate::Wheat) && Count(EEstate::Mill); }
 	bool Arsenal() const { return Count(EEstate::Iron) && Count(EEstate::Forge); }
@@ -240,7 +241,9 @@ struct FDefense
 	int Joined=0, Stationed=0;
 	FRealmArmy StoodDown;
 	int Conscripted=0;
-	// Each reinforcing battle slot remembers its original garrison slot plus one.
+	// Positive values identify garrison slots plus one. A temporary citizen
+	// returns to town life and must never be written into an army slot.
+	static constexpr int ResidentRank=-1;
 	int TownSlots[FRealmArmy::Size]{};
 	int Sent() const;
 	int Survivors(bool Friendly) const;
@@ -570,6 +573,7 @@ struct FRealm
 		int CanSave=0;
 	};
 	FSiegePlan SiegePlan(int Hero,int City,bool AfterDispatch=false) const;
+	bool CanCallResident(int City) const;
 	FRealmArmy NightFormation(int Hero,int* TownSlots=nullptr) const;
 	void EndDay();
 	static FBox2D DeploymentArea() { return {{75,-FBattlefront::HalfDepth},{600,FBattlefront::HalfDepth}}; }
