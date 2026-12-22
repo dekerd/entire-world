@@ -8,7 +8,9 @@ public class EntireWorld : ModuleRules
 	{
 		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
 		bEnableExceptions = true;
-		PrivateIncludePaths.Add(System.IO.Path.Combine(ModuleDirectory, "..", "..", "Intermediate", "Blueprint"));
+		// UBT filters nonexistent include paths before the pre-build generator runs.
+		string BlueprintDirectory = System.IO.Path.Combine(ModuleDirectory, "..", "..", "Intermediate", "Blueprint");
+		PrivateIncludePaths.Add(System.IO.Directory.CreateDirectory(BlueprintDirectory).FullName);
 	
 		PublicDependencyModuleNames.AddRange(new string[] {
 			"Core", "CoreUObject", "Engine", "InputCore",
@@ -18,10 +20,11 @@ public class EntireWorld : ModuleRules
 			"DeveloperSettings", "Foliage"
 		});
 
-		PrivateDependencyModuleNames.AddRange(new string[] { "Slate", "SlateCore", "RenderCore" });
+		PrivateDependencyModuleNames.AddRange(new string[] { "Slate", "SlateCore", "RenderCore", "ImageCore" });
 		
 		RuntimeDependencies.Add("$(ProjectDir)/Resources/Realm/field.png", StagedFileType.UFS);
 		RuntimeDependencies.Add("$(ProjectDir)/Resources/Realm/Atlas/*.png", StagedFileType.UFS);
+		RuntimeDependencies.Add("$(ProjectDir)/Resources/Realm/Cities/*.png", StagedFileType.UFS);
 
 		// Uncomment if you are using online features
 		// PrivateDependencyModuleNames.Add("OnlineSubsystem");
