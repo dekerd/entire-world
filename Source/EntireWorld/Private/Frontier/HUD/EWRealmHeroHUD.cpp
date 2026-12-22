@@ -105,8 +105,9 @@ void AEWFrontierHUD::RealmHeroList()
 			else if (!From.Movement) Status=TEXT("이동력 소진");
 			else
 			{
-				Ready=M.TravelCost(From.At,H.At)<=From.Reach()+.0001;
-				Status=Ready ? TEXT("오늘 합류") : TEXT("도중까지 이동");
+				const auto Path=M.RouteTo(RealmUI.Hero,H.At);
+				Ready=Path.Reachable && Path.Cost()<=From.Reach()+.0001;
+				Status=!Path.Reachable ? TEXT("통행 불가") : Ready ? TEXT("오늘 합류") : TEXT("도중까지 이동");
 			}
 		}
 		Label(X+269,Y+57,Status,16,Ready ? Ally : Muted);

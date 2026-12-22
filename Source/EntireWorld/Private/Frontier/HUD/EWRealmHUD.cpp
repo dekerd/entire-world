@@ -730,11 +730,12 @@ void AEWFrontierHUD::RealmMap()
 			if (Town>=0 && !H.Remaining)
 			{
 				const auto& C=M.Cities[Town];
-				const double Cost=M.TravelCost(H.At,M.Approach(Town,H.At));
-				const bool Reachable=Cost<=H.Reach()+.0001;
+				const auto Path=M.RouteTo(Id,M.Approach(Town,H.At),Town);
+				const double Cost=Path.Cost();
+				const bool Reachable=Path.Reachable && Cost<=H.Reach()+.0001;
 				CastleView(C.Family,762,770,106,76);
 				Label(885,792,C.Name+TEXT("   ·   주둔 ")+Soldiers(M.Guard(Town)),22,Paper);
-				Label(885,828,Cost<.0001 ? TEXT("방문 중") : TEXT("방문에 필요한 이동력  ")+Tenths(Cost/FCommander::StepDistance),18,Reachable ? Ally : Gold);
+				Label(885,828,!Path.Reachable ? TEXT("통행 불가") : Cost<.0001 ? TEXT("방문 중") : TEXT("방문에 필요한 이동력  ")+Tenths(Cost/FCommander::StepDistance),18,Reachable ? Ally : Gold);
 				if (Reachable)
 				{
 					RealmButton(1242,778,290,61,Cost<.0001 ? TEXT("병력 교환") : TEXT("방문해서 병력 받기"),RA::VisitTown,Town,0,0,true,true);
@@ -1060,12 +1061,13 @@ void AEWFrontierHUD::RealmAssault()
 		Label(800,605,Detail,18,Saved ? Ally : Gold,1);
 	}
 	Rect(172,622,1256,1,Rule);
-	const double Distance=M.RouteTo(I,M.Approach(J,H.At),J).Cost();
+	const auto Path=M.RouteTo(I,M.Approach(J,H.At),J);
+	const double Distance=Path.Cost();
 	const FString Cost=Tenths(Distance/FCommander::StepDistance);
 	const bool Exhausted=Distance>.0001 && !H.Movement;
 	const FString Action=M.Works[J].EverHeld ? TEXT("탈환") : TEXT("공성");
 	const FString Caption=!H.Total() ? TEXT("병력 없음") : M.Contested(J) ? TEXT("공격 진행 중") :
-		Exhausted ? TEXT("이동력 소진") : Distance>H.Reach()+.0001 ? TEXT("오늘 갈 수 있는 곳까지 이동") :
+		!Path.Reachable ? TEXT("통행 불가") : Exhausted ? TEXT("이동력 소진") : Distance>H.Reach()+.0001 ? TEXT("오늘 갈 수 있는 곳까지 이동") :
 		Distance<=.0001 ? Action+TEXT(" 시작") : Action+TEXT(" 출발   ·   이동력 ")+Cost;
 	if (const auto Via=M.EarlierCrossing(I,J))
 	{
@@ -1074,7 +1076,7 @@ void AEWFrontierHUD::RealmAssault()
 		Label(800,697,TEXT("도착 후 성을 다시 우클릭"),18,Muted,1);
 		RealmButton(1068,649,358,63,TEXT("다리 경유   ·   성 도착 ")+Num(Via->Day)+TEXT("일차"),RA::ViaBridge);
 	}
-	else RealmButton(600,650,400,64,Caption,RA::Assault,0,0,0,!Exhausted && M.CanAssault(I,J),true);
+	else RealmButton(600,650,400,64,Caption,RA::Assault,0,0,0,Path.Reachable && !Exhausted && M.CanAssault(I,J),true);
 }
 
 UTexture2D* AEWFrontierHUD::RealmFieldArt(int Site) const
