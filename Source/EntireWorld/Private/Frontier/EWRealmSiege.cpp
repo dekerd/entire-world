@@ -140,8 +140,18 @@ void FRealm::ResolveDayBattle()
 		if (!U.Friendly()) Army.Put(U.Slot,{U.EnemyFamily,U.Tier,U.Count(),U.Company});
 	if (L.Won)
 	{
+		const bool First=!Works[L.Gate].EverHeld;
 		Liberate(L.Gate);
 		H.Gain(2);
+		if (First)
+		{
+			const int Tier=Cities[L.Gate].Population;
+			const int Slot=H.Army.FindSlot(L.Gate,Tier);
+			L.Joined=Slot==INDEX_NONE ? 0 : FMath::Clamp(H.Capacity()-H.Total(),0,Volunteers);
+			L.Stationed=Volunteers-L.Joined;
+			if (L.Joined) H.Army.Put(Slot,{L.Gate,Tier,L.Joined});
+			if (L.Stationed) Army.Put(0,{L.Gate,Tier,L.Stationed});
+		}
 	}
 }
 

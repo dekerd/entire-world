@@ -84,8 +84,8 @@ bool FEWRealmCompaniesTest::RunTest(const FString& Parameters)
 			World.MaxOrder(1,-1,Kind)==2 && !World.Recruit(1,3,-1,Kind) && World.Recruit(1,2,-1,Kind) &&
 			!World.MaxOrder(0,-1,Kind) && !World.Recruit(0,1,-1,Kind));
 		TestTrue(TEXT("Exact cost, no merge with regulars"),World.Wealth==Gold-6*World.UnitCost(Kind) &&
-			World.Works[0].Residents==People-4 && World.Works[0].Garrison[0].Count==46 &&
-			World.Works[0].Garrison[1].Company==Kind && World.Works[1].Garrison[1].Tier==2);
+			World.Works[0].Residents==People-4 && World.Works[0].Garrison[0].Count==23 &&
+			World.Works[0].Garrison[1].Company==Kind && World.Works[1].Garrison[4].Tier==2 && World.Works[1].Garrison[4].Company==Kind);
 		H.At=World.Cities[0].At;
 		H.Army={};
 		H.Army.Put(0,{0,1,16});
@@ -388,6 +388,72 @@ bool FEWCityAbilityTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Crush rewards striking a dense formation"),Hit(12)>Hit(6) && Hit(6)>Hit(3));
 
 
+	return true;
+}
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FEWCityConquestTest,"EntireWorld.Map.FrontierCityConquest",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FEWCityConquestTest::RunTest(const FString& Parameters)
+{
+	using O=FRealmObject;
+	const FRealmPair Target{O::Actor(0),O::Town(1)};
+	const auto Siege=[&](FRealm& M)
+	{
+		M.Leaders[0].At=M.Cities[1].At;
+		M.RevealField();
+		M.Interact(Target,ERealmIntent::Siege);
+		M.Tick(3);
+		return M.DayBattle && M.ConfirmDeployment();
+	};
+	auto M=RealmFixture();
+	auto& H=M.Leaders[0];
+	TestTrue(TEXT("One starting army, two distinct defending formations"),M.Guard(0)==H.Capacity() &&
+		M.Works[1].Garrison.Groups()==4 && M.Works[2].Garrison.Groups()==3 && !M.Retreat());
+	H.Army.Put(0,{0,2,20});
+	if (!TestTrue(TEXT("First siege"),Siege(M))) return false;
+	const auto EnemySpell=M.Engagement().Battle.Units.Last().Stats;
+	M.Tick(4);
+	TestTrue(TEXT("Withdrawal takes time and cannot restart"),M.Retreat() && !M.Retreat());
+	M.Tick(2);
+	TestTrue(TEXT("Still exposed"),M.Phase==ERoundStage::Fight && M.Engagement().RetreatLeft==1);
+	M.Tick(2);
+	TestTrue(TEXT("Return living units only, no rewards, one final spell"),M.Phase==ERoundStage::Report &&
+		M.Engagement().Retreated && M.Engagement().Battle.AlliedLosses>0 && H.Total()>0 &&
+		H.Total()+M.Engagement().Battle.AlliedLosses==20 && M.Guard(1)+M.Engagement().Battle.EnemyLosses==14 &&
+		!M.Works[1].EverHeld && !M.Cities[1].Friendly && !H.Experience && !M.Engagement().Joined);
+	M.ResumeDayBattle(); M.Tick(2);
+	TestTrue(TEXT("Same day"),M.Round==1 && H.Total()==H.Army[0].Count);
+	for (const int Groups:{1,8})
+	{
+		auto W=RealmFixture();
+		auto& Hero=W.Leaders[0];
+		for (int Slot=0;Slot<Groups;++Slot) Hero.Army.Put(Slot,{0,4,Groups==1 ? 18 : 2});
+		if (!TestTrue(TEXT("Veterans can take the city"),Siege(W))) return false;
+		W.Tick(61);
+		const auto& L=W.Engagement();
+		const int Joined=Groups==1 ? 3 : 0;
+		TestTrue(TEXT("First conquest grants three, overflow stays in a garrison"),L.Won && W.Works[1].EverHeld &&
+			L.Joined==Joined && L.Stationed==3-Joined && Hero.Total()==L.Survivors(true)+Joined &&
+			W.Guard(1)==3-Joined && Hero.Total()<=Hero.Capacity() && W.HeroCount==2 && !W.MaxOrder(1));
+		const auto& Stack=Joined ? Hero.Army[1] : W.Works[1].Garrison[0];
+		const auto AllySpell=W.UnitStats(Stack.City,Stack.Tier,true);
+		TestTrue(TEXT("The recruited caster retains the enemy spell"),Stack.City==1 && Stack.Tier==2 && Stack.Count==3 &&
+			AllySpell.Skill==ECitySkill::Moonfall && AllySpell.IntervalMs==EnemySpell.IntervalMs);
+		W.ResumeDayBattle(); W.Tick(2);
+		TestTrue(TEXT("Recruit volunteers' unit on returning to the map"),W.MaxOrder(1)>0);
+		W.Cities[1].Friendly=false;
+		W.Works[1].Garrison={};
+		W.Works[1].Garrison.Put(0,{1,2,1});
+		TestTrue(TEXT("Losing a town locks recruitment"),!W.MaxOrder(1));
+		if (!TestTrue(TEXT("Reconquest"),Siege(W))) return false;
+		W.Tick(61);
+		TestTrue(TEXT("No repeat volunteers"),W.Cities[1].Friendly && !W.Engagement().Joined &&
+			!W.Engagement().Stationed && !W.Guard(1) && Hero.Total()==W.Engagement().Survivors(true));
+	}
+	auto W=RealmFixture();
+	W.Liberate(1);
+	for (int Slot=4;Slot<8;++Slot) W.Works[1].Garrison.Put(Slot,{1,2,1});
+	TestTrue(TEXT("Support cannot erase troops from a full garrison"),!W.Reinforce(0,1,20) &&
+		!W.Reinforce(0,0,1) && W.Guard(0)==23 && W.Guard(1)==18);
 	return true;
 }
 #endif

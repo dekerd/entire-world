@@ -1059,12 +1059,16 @@ bool FEWFrontierRealmTest::RunTest(const FString& Parameters)
 	M=FRealm(Cities,Camps);
 	M.Started=true;
 	M.Territory.Reveal(Cities[1].At,1100);
-	TestTrue(TEXT("Dispatch from the capital"),M.Attack(0,1,16));
+	TestTrue(TEXT("Town orders cannot capture an enemy by headcount"),!M.Reinforce(0,1,16) &&
+		M.Interact({Home,Obj::Town(1)},Intent::Siege,16)==Effect::None && M.Guard(0)==23 && M.Guard(1)==14);
+	M.Liberate(1);
+	TestTrue(TEXT("Send support to liberated ally"),M.Interact({Home,Obj::Town(1)},Intent::Command)==Effect::Reinforce &&
+		M.Interact({Home,Obj::Town(1)},Intent::Reinforce,16)==Effect::Done && !M.MaxOrder(1));
 	M.Tick(6);
 	TestTrue(TEXT("Expedition follows the road"),M.MarchRoad() && M.MarchPoint().Equals(M.Roads[0].At(.5),.01));
-	TestTrue(TEXT("March advances on the world"),M.Owned()==1 && FGlobe::Distance(M.MarchPoint(),Cities[1].At)>3000);
+	TestTrue(TEXT("March advances on the world"),M.Owned()==2 && M.Guard(0)==7 && M.Guard(1)==14 && FGlobe::Distance(M.MarchPoint(),Cities[1].At)>3000);
 	M.Tick(6);
-	TestTrue(TEXT("First liberation recruits a second commander"),M.HeroCount==2 && M.Cities[1].Friendly && M.Owned()==2 && M.Visitor(1,1)==1);
+	TestTrue(TEXT("First liberation recruits a second commander"),M.HeroCount==2 && M.Cities[1].Friendly && M.Owned()==2 && M.Guard(1)==30 && M.Visitor(1,1)==1);
 	M=FRealm(Cities,Camps);
 	M.Started=true;
 	M.Leaders[0].At=Cities[0].At;
@@ -1096,7 +1100,7 @@ bool FEWFrontierRealmTest::RunTest(const FString& Parameters)
 	M.ConfirmDeployment();
 	M.Tick(61);
 	TestTrue(TEXT("Garrison alone cannot defend the last city"),M.Ending==ERealmEnding::Defeat && !M.Owned() &&
-		!M.Defense.Won && M.Defense.CityLost && M.Guard(0)==46 && !M.Defense.Sent());
+		!M.Defense.Won && M.Defense.CityLost && M.Guard(0)==23 && !M.Defense.Sent());
 	M=FRealm(Cities,Camps);
 	auto& Hero=M.Leaders[0];
 	Hero.At={0,0};
@@ -1174,7 +1178,7 @@ bool FEWFrontierRealmTest::RunTest(const FString& Parameters)
 		Deployed.Units[0].At().Equals({320,40}));
 	TestTrue(TEXT("Only chosen hero fights, even when away"),M.Defense.Sent()==23 && M.Defense.Battle.SlotSize[7]==23 && M.Cast(0));
 	M.Tick(61);
-	TestTrue(TEXT("First night survives, casualties return to original slots"),M.Defense.Won && M.Guard(0)==23 &&
+	TestTrue(TEXT("First night survives, casualties return to original slots"),M.Defense.Won && M.Guard(0)==0 &&
 		Hero.Army[7].Count+M.Defense.Battle.AlliedLosses==23 && Hero.Total()==M.Defense.Survivors(true));
 	M.NextWave();
 	M.Tick(2);
@@ -1282,7 +1286,7 @@ bool FEWFrontierRealmTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Distinct stacks for siege"),Move(Home,0,Leon,3,12) && Move(Home,0,Leon,7,15));
 	TestTrue(TEXT("Preview never moves"),M.Interact(Raid,Intent::Select)==Effect::SelectTown && M.Interact(Raid,Intent::Command)==Effect::AssaultPreview && M.Leaders[0].Assault<0);
 	M.Leaders[0].At=Cities[1].At+FVector2D(1700,0);
-	TestTrue(TEXT("Orders prevent duplicate attacks"),M.Interact(Raid,Intent::Siege)==Effect::Moving && !M.Attack(0,1,5));
+	TestTrue(TEXT("Orders prevent duplicate attacks"),M.Interact(Raid,Intent::Siege)==Effect::Moving && !M.Reinforce(0,1,5));
 	TestTrue(TEXT("Redirect cancels siege"),M.Travel(0,{0,900}) && M.Leaders[0].Assault<0);
 	TestTrue(TEXT("Hero can launch from preview"),M.Interact(Raid,Intent::Siege)==Effect::Moving);
 	M.Tick(30);
@@ -1301,8 +1305,8 @@ bool FEWFrontierRealmTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Independent hero spell"),M.Interact({Obj::Actor(0),Obj::Front()},Intent::Invoke)==Effect::Done && !M.Cast(0) && !M.Defense.SpellUsed);
 	M.Tick(65);
 	TestTrue(TEXT("Capture preserves commander survivors and pauses wave"),M.Phase==ERoundStage::Report && M.Cities[1].Friendly &&
-		M.Guard(1)==0 && M.Leaders[0].Total()+M.DayBattle->Battle.AlliedLosses==27 && M.Leaders[0].Movement==TimeLeft &&
-		M.Leaders[0].Army[3].Count+M.Leaders[0].Army[7].Count==M.Leaders[0].Total());
+		M.Guard(1)==0 && M.DayBattle->Joined==3 && M.Leaders[0].Army[0].City==1 && M.Leaders[0].Total()+M.DayBattle->Battle.AlliedLosses==30 && M.Leaders[0].Movement==TimeLeft &&
+		M.Leaders[0].Army[3].Count+M.Leaders[0].Army[7].Count+M.DayBattle->Joined==M.Leaders[0].Total());
 	M.ResumeDayBattle();
 	TestTrue(TEXT("Return keeps victorious pair"),M.DayBattle.IsSet() && M.Transition.Attacker==0 && M.Transition.Returning && !M.Transition.Lost);
 	M.Tick(1);
@@ -1377,13 +1381,14 @@ bool FEWFrontierRealmTest::RunTest(const FString& Parameters)
 	M.Started=true;
 	TestTrue(TEXT("Send two explorers"),M.Explore(0,0) && M.Explore(1,1));
 	M.Tick(12);
-	TestFalse(TEXT("Undiscovered cities cannot be attacked"),M.Attack(2,1,20));
+	TestFalse(TEXT("Undiscovered cities cannot be attacked"),M.Reinforce(2,1,20));
 	M.Territory.Reveal(M.Cities[1].At,1100);
 	TestTrue(TEXT("Area discounts"),M.Project(0,7,1).Gold==48 && M.Project(0,7,1).Turns==1);
 	TestTrue(TEXT("One school per city"),!M.Construct(2,5,1) && M.Construct(2,5,0));
-	TestTrue(TEXT("No overbooking"),!M.Attack(2,1,33) && M.Attack(2,1,23) && !M.CanEndTurn());
+	M.Liberate(1);
+	TestTrue(TEXT("No overbooking"),!M.Reinforce(2,1,33) && M.Reinforce(2,1,23) && !M.CanEndTurn());
 	M.Tick(12);
-	TestTrue(TEXT("Liberation retains attacking units"),M.Cities[1].Friendly && M.Guard(1)==9 && M.Works[1].Garrison[0].City==2);
+	TestTrue(TEXT("Support retains both origins"),M.Cities[1].Friendly && M.Guard(1)==37 && M.Works[1].Garrison[1].City==2);
 	TestTrue(TEXT("Choose only deputy"),M.Assign(1,0) && M.Defender==1);
 	for (int Day=4;Day<7;++Day) { M.EndDay(); M.Tick(1); }
 	M.EndDay();

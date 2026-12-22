@@ -11,7 +11,7 @@ int FRealm::Income() const
 
 int FRealm::RecruitSlot(int City,int Preferred,ECompany Kind) const
 {
-	if (!Cities.IsValidIndex(City) || !Cities[City].Friendly) return INDEX_NONE;
+	if (!Cities.IsValidIndex(City) || !Cities[City].Friendly || (Expedition && Destination==City)) return INDEX_NONE;
 	const int Tier=Cities[City].Population;
 	const auto& Army=Works[City].Garrison;
 	if (Preferred==INDEX_NONE) return Army.FindSlot(City,Tier,Kind);

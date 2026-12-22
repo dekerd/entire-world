@@ -75,6 +75,20 @@ void FRealmArmy::Subtract(const FRealmArmy& Part)
 	}
 }
 
+bool FRealmArmy::Receive(const FRealmArmy& Part)
+{
+	auto Next=*this;
+	for (const auto& Stack:Part.Stacks)
+	{
+		if (!Stack.Count) continue;
+		const int Slot=Next.FindSlot(Stack.City,Stack.Tier,Stack.Company);
+		if (Slot==INDEX_NONE) return false;
+		Next.Put(Slot,Stack);
+	}
+	*this=Next;
+	return true;
+}
+
 int FRealm::MaxPickup(int City,int Hero) const
 {
 	if (Phase!=ERoundStage::Manage || !Cities.IsValidIndex(City) || !Cities[City].Friendly || !HasHero(Hero)) return 0;
@@ -127,7 +141,7 @@ FStackMove FRealm::PreviewMove(FRealmPair Pair,int From,int To) const
 	const bool FromTown=A.Kind==K::Town, ToTown=B.Kind==K::Town;
 	const int Town=FromTown ? A.Id : B.Id;
 	const int Hero=FromTown ? B.Id : A.Id;
-	if ((FromTown || ToTown) && !Cities[Town].Friendly) return {};
+	if ((FromTown || ToTown) && (!Cities[Town].Friendly || (Expedition && Destination==Town))) return {};
 	if (!Same && Visitor(Town,Hero)!=Hero) return {};
 
 	const auto& U=(*SourceArmy)[From];

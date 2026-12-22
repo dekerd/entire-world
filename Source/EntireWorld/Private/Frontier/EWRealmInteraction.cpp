@@ -44,9 +44,8 @@ ERealmEffect FRealm::Interact(FRealmPair Pair,ERealmIntent Intent,int Amount,int
 	if (Click) return Result::SelectTown;
 	if (A.Kind==Kind::Town && Cities.IsValidIndex(I) && Cities[I].Friendly)
 	{
-		if (Intent==Action::Siege) return Apply(Attack(I,J,Amount));
-		if (Command && A==B) return Result::Enter;
-		if (Command && !C.Friendly) return Result::Scout;
+		if (Intent==Action::Reinforce) return Apply(Reinforce(I,J,Amount));
+		if (Command) return A==B || !C.Friendly ? Result::Enter : Result::Reinforce;
 	}
 	if (!Actor) return Result::None;
 	if (!C.Friendly)

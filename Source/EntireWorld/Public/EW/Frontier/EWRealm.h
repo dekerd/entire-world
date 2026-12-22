@@ -28,6 +28,7 @@ struct FRealmArmy
 	FRealmStack Take(int Slot,int Count);
 	FRealmArmy Pick(int Count) const;
 	void Subtract(const FRealmArmy& Part);
+	bool Receive(const FRealmArmy& Part);
 };
 
 struct FStackMove
@@ -128,11 +129,13 @@ struct FDefense
 {
 	FString Name;
 	int Gate=0, Site=INDEX_NONE;
-	float LastStrike=0;
+	float LastStrike=0, RetreatLeft=0;
+	bool Retreated=false;
 	FBattlefront Battle;
 	int Leader=-1;
 	bool Won=false, CityLost=false, SpellUsed=false;
 	int Bounty=0, Recovered=0;
+	int Joined=0, Stationed=0;
 	int Sent() const;
 	int Survivors(bool Friendly) const;
 };
@@ -158,7 +161,7 @@ struct FCityWorks
 	int FlashSlot=INDEX_NONE;
 	int Built=1, Building=-1;
 	int BuildLeft=0;
-	bool Offered=false;
+	bool Offered=false, EverHeld=false;
 	FRealmArmy Garrison;
 	bool Has(int Node) const { return (Built & (1<<Node))!=0; }
 	bool Has(EDistrict Kind) const { return Has(int(Kind)); }
@@ -176,8 +179,8 @@ struct FProject
 	bool Matches(int Adopted) const { return School<0 || School==Adopted; }
 };
 
-enum class ERealmIntent : uint8 { Select, Command, Exchange, Learn, Offer, Appoint, Invoke, Siege, MoveStack, Engage, Withdraw, Choose, Hire, Settle };
-enum class ERealmEffect : uint8 { None, Focus, Inspect, SelectTown, Enter, Scout, Preview, AssaultPreview, Moving, Visiting, Done };
+enum class ERealmIntent : uint8 { Select, Command, Exchange, Learn, Offer, Appoint, Invoke, Siege, Reinforce, MoveStack, Engage, Withdraw, Choose, Hire, Settle };
+enum class ERealmEffect : uint8 { None, Focus, Inspect, SelectTown, Enter, Reinforce, Preview, AssaultPreview, Moving, Visiting, Done };
 
 class FRealmObject
 {
@@ -326,7 +329,11 @@ struct FRealm
 	bool Assign(int Hero,int Front);
 	bool Explore(int Hero,int Site);
 	bool Offer(int Hero,int City=0);
-	bool Attack(int From,int Target,int Count);
+	static constexpr int Volunteers=3;
+	bool CanReinforce(int From,int Target,int Count) const;
+	bool Reinforce(int From,int Target,int Count);
+	bool Retreat();
+
 	bool Cast(int Front);
 	FBattlefront PreviewInvasion() const;
 	void EndDay();
@@ -375,12 +382,12 @@ private:
 
 namespace HUD
 {
-enum class ERealmPage : uint8 { Map, City, Plan, Offer, Siege, Assault, Stock, Exchange, Character, Encounter, InspectUnit, Recruit, Tavern, Tech, Magic, Estates, Districts };
+enum class ERealmPage : uint8 { Map, City, Plan, Offer, Reinforce, Assault, Stock, Exchange, Character, Encounter, InspectUnit, Recruit, Tavern, Tech, Magic, Estates, Districts };
 enum class ERealmAction : uint8
 {
 	Map, Object, OpenCity, Plan, Offer, Stock, Back, Recruit, RecruitUnit, Slider, Order,
 	Tech, Node, School, Build, Districts, District, Exchange, GarrisonCard, ArmySlot, SplitBar, SplitAdjust, SplitCancel, Transfer, Magic, Learn, Next,
-	Assign, Deliver, Count, Attack, Assault, Fight, Position, BeginFight, Cast, Restart,
+	Assign, Deliver, Count, Reinforce, Assault, Fight, Position, BeginFight, Cast, Retreat, Restart,
 	NewRun, Title, Settings, Controls, Volume, Resolution, Sensitivity, Quit, Confirm, Cancel, Finish,
 	Character, Item, InspectUnit, Engage, Withdraw, Choose, March, Spell, Front, Origin, Reward, PickVisitor, Tavern, Hire, Settle, Estates, EndDay
 };

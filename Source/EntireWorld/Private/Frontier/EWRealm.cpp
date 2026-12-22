@@ -5,7 +5,8 @@ namespace EW::Frontier
 FRealm::FRealm(TConstArrayView<FCity> Towns,TConstArrayView<FSite> Camps,ERealmStart Start,int32 Seed)
 {
 	check(Towns.Num()>=3 && Camps.Num()>=4);
-	auto Add=[this,Towns](FString Name,int Tier,int Guard,bool Friendly)
+	const bool Developed=Start==ERealmStart::Developed;
+	auto Add=[this,Towns](FString Name,int Tier,int Guard,bool Friendly,int Groups)
 	{
 		FCity City;
 		City.Name=Name;
@@ -14,17 +15,18 @@ FRealm::FRealm(TConstArrayView<FCity> Towns,TConstArrayView<FSite> Camps,ERealmS
 		City.Population=Tier;
 		auto& Work=Works[City.Family];
 		Work.Built=(1<<(Tier*2-1))-1;
-		Work.Garrison.Put(0,{City.Family,Tier,Guard});
+		Work.EverHeld=Friendly;
+		for (int I=0;I<Groups;++I)
+			Work.Garrison.Put(I,{City.Family,Tier,Guard/Groups+int(I<Guard%Groups)});
 		City.School=Tier<3 ? -1 : City.Family==0 ? 1 : 0;
 		City.Friendly=Friendly;
 		City.Fort=0;
 		City.Health=City.MaxHealth();
 		Cities.Add(City);
 	};
-	Add(TEXT("브랜포드"),Start==ERealmStart::Developed ? 4 : 1,46,true);
-	Add(TEXT("달샘"),2,14,false);
-	const bool Developed=Start==ERealmStart::Developed;
-	Add(TEXT("돌마루"),3,Developed ? 32 : 18,Developed);
+	Add(TEXT("브랜포드"),Developed ? 4 : 1,Developed ? 46 : 23,true,1);
+	Add(TEXT("달샘"),2,14,false,Developed ? 1 : 4);
+	Add(TEXT("돌마루"),3,Developed ? 32 : 18,Developed,Developed ? 1 : 3);
 	HeroCount=Developed ? 2 : 1;
 	Round=Developed ? 4 : 1;
 	Leaders[0]={TEXT("레온"),FGlobe::Canonical(Cities[0].At+FVector2D(FMatch::HeroOffset,0)),{},{},8};
@@ -66,11 +68,18 @@ int FDefense::Survivors(bool Friendly) const
 	return N;
 }
 
-bool FRealm::Attack(int From,int Target,int Count)
+bool FRealm::CanReinforce(int From,int Target,int Count) const
 {
-	if (Title || Transition.Active() || Phase!=ERoundStage::Manage || Expedition || Contested(Target) || !Cities.IsValidIndex(Target) || Cities[Target].Friendly || !Territory.Known(Cities[Target].At) ||
-		Count<=0) return false;
-	if (!Cities.IsValidIndex(From) || !Cities[From].Friendly || Count>Guard(From)) return false;
+	if (Title || Transition.Active() || Phase!=ERoundStage::Manage || Expedition || From==Target ||
+		!Cities.IsValidIndex(From) || !Cities[From].Friendly || !Cities.IsValidIndex(Target) || !Cities[Target].Friendly ||
+		Contested(Target) || Count<=0 || Count>Guard(From)) return false;
+	auto Receiving=Works[Target].Garrison;
+	return Receiving.Receive(Works[From].Garrison.Pick(Count));
+}
+
+bool FRealm::Reinforce(int From,int Target,int Count)
+{
+	if (!CanReinforce(From,Target,Count)) return false;
 	Source=From;
 	Destination=Target;
 	auto& Army=Works[Source].Garrison;
@@ -83,20 +92,9 @@ bool FRealm::Attack(int From,int Target,int Count)
 
 void FRealm::CompleteMarch()
 {
-	auto& C=Cities[Destination];
-	auto& Defenders=Works[Destination].Garrison;
-	if (Expedition>Defenders.Total())
-	{
-		Marching.Subtract(Marching.Pick(Defenders.Total()));
-		Defenders=Marching;
-		Liberate(Destination);
-		Notify(C.Name+TEXT(" 해방"));
-	}
-	else
-	{
-		Defenders.Subtract(Defenders.Pick(Expedition));
-		Notify(C.Name+TEXT(" 원정 실패"));
-	}
+	// The destination roster is reserved while travelling. The day cannot end in transit.
+	verify(Works[Destination].Garrison.Receive(Marching));
+	Notify(Cities[Destination].Name+FString::Printf(TEXT(" 증원군 %d명 도착"),Expedition));
 	Marching={};
 	Expedition=0;
 	March=0;
@@ -350,6 +348,14 @@ void FRealm::ApplyCommander(FDefense& Encounter)
 	}
 }
 
+bool FRealm::Retreat()
+{
+	if (!DayBattle || Phase!=ERoundStage::Fight || Transition.Active() || DayBattle->RetreatLeft>0 ||
+		DayBattle->Battle.Stage!=ERoundStage::Fight) return false;
+	DayBattle->RetreatLeft=3.f;
+	return true;
+}
+
 bool FRealm::Cast(int Front)
 {
 	if (Transition.Active() || Phase!=ERoundStage::Fight || Front!=0) return false;
@@ -472,8 +478,15 @@ void FRealm::Tick(float Seconds)
 			if (!L.LastStrike) ResolveDayBattle();
 			return;
 		}
-		const auto Result=L.Battle.Step(Seconds);
-		if (Result==EPhase::Playing && L.Battle.FightSeconds<60) return;
+		const bool Leaving=L.RetreatLeft>0;
+		const float Elapsed=Leaving ? FMath::Min(L.RetreatLeft,Seconds) : Seconds;
+		const auto Result=L.Battle.Step(Elapsed);
+		if (Leaving) L.RetreatLeft-=Elapsed;
+		if (Result==EPhase::Playing && L.Battle.FightSeconds<60)
+		{
+			if (!Leaving || L.RetreatLeft>0) return;
+			L.Retreated=true;
+		}
 		L.Won=Result==EPhase::Won;
 		L.Battle.Stage=ERoundStage::Report;
 		if (L.Site>=0) L.LastStrike=.55f;

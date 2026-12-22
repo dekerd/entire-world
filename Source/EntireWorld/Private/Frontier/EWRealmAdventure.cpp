@@ -6,6 +6,7 @@ void FRealm::Liberate(int City)
 {
 	auto& Town=Cities[City];
 	Town.Friendly=true;
+	Works[City].EverHeld=true;
 	Territory.Reveal(Town.At,3300);
 	if (const auto* Sanctum=ShrineFor(City); Sanctum && !Sanctum->Taken)
 		Territory.Reveal(Sanctum->At,995);

@@ -234,7 +234,7 @@ void AEWFrontierHUD::RealmMarch()
 	CastleView(M.Destination,1388,731,155,102);
 	Label(735,765,A.Name,24,Paper);
 	Label(1344,765,B.Name,24,Paper,2);
-	Label(1030,758,TEXT("원정대   ")+Num(M.Expedition)+TEXT("명     ·     ")+Num(FMath::CeilToInt(M.March))+TEXT("초"),21,Gold,1);
+	Label(1030,758,TEXT("증원군   ")+Num(M.Expedition)+TEXT("명     ·     ")+Num(FMath::CeilToInt(M.March))+TEXT("초"),21,Gold,1);
 	Meter(740,818,603,7,1-M.March/12,Ally);
 }
 
