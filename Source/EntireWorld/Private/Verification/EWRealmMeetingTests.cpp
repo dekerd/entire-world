@@ -46,6 +46,25 @@ bool FEWRealmMeetingTest::RunTest(const FString& Parameters)
 	if (!TestTrue(TEXT("Exact meeting paid actual movement, no visit or rest"),W.Together(0,1) && W.Together(1,0) &&
 		H.Movement<H.MaxMovement() && B.Movement==Unspent && H.Rested==1 && B.Rested==2)) return false;
 	const double Reach=H.Reach();
+	auto Third=W;
+	if (!TestTrue(TEXT("Hire a distinct third commander"),Third.Interact({O::Town(0),O::Actor(2)},A::Hire,
+		Third.Week(),Third.Taverns[0].Seats[0])==E::Done && Third.HeroCount==3)) return false;
+	auto& Sender=Third.Leaders[0];
+	auto& Receiver=Third.Leaders[1];
+	auto& Passerby=Third.Leaders[2];
+	Sender.Army.Put(4,{0,3,4,ECompany::Regular,1});
+	Receiver.Army.Put(6,{0,3,2,ECompany::Regular,3});
+	HUD::FSlotTransfer Transfer{Pair,4,6,4,Sender.Army[4],Receiver.Army[6]};
+	const int Gold=Third.Wealth;
+	Passerby.At=Sender.At+FVector2D(500,0);
+	if (!TestTrue(TEXT("Another commander joins the same point"),Third.Travel(2,Sender.At))) return false;
+	Third.Tick(4);
+	TestTrue(TEXT("The selected pair remains fixed and different schools swap in full"),
+		Third.Together(0,2) && Transfer.Preview(Third).Swap && Third.Interact(Transfer.Pair,A::MoveStack,
+			Transfer.Amount,Transfer.From,Transfer.To)==E::Done && Sender.Army[4].School==3 &&
+		Receiver.Army[6].School==1 && !Passerby.Total() && Third.Wealth==Gold && !Transfer.Preview(Third).Limit);
+	TestTrue(TEXT("Neither travel nor transfer refreshes rest or the partner's movement"),
+		Sender.Rested==1 && Receiver.Rested==2 && Sender.Reach()==Reach && Receiver.Movement==Unspent);
 	TestTrue(TEXT("Transfer a partial stack and preserve the original city"),W.Interact(Pair,A::MoveStack,4,0,1)==E::Done &&
 		H.Total()==5 && B.Total()==7 && B.Army[1].City==0 && B.Army[1].Count==4 && W.Guard(0)==Stock);
 	auto Rescue=W;

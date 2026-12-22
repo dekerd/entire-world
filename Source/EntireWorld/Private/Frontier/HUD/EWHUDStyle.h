@@ -28,7 +28,15 @@ inline constexpr int CompanyArtStart=CastleArtStart+FCity::Families;
 inline constexpr int CompanyArt(ECompany Kind) { return CompanyArtStart+int(Kind)-1; }
 inline constexpr int AtlasUnits=400;
 inline constexpr int AtlasCastles=460;
-inline constexpr bool LegendaryArt(int Id) { return Id>=AtlasUnits && Id<AtlasUnits+Atlas::Count*FCity::Tiers; }
+inline constexpr int AtlasOriginal=(AtlasCastles-AtlasUnits)/FCity::Tiers;
+inline constexpr int GroveStart=Atlas::First+AtlasOriginal;
+inline constexpr int GroveNatives=480, BranchArtStart=500;
+inline constexpr int BranchSize=Lineage::Schools*Lineage::Steps;
+inline constexpr bool LegendaryArt(int Id)
+{
+	return (Id>=AtlasUnits && Id<AtlasCastles) || (Id>=GroveNatives && Id<GroveNatives+2*(Atlas::End-GroveStart)) ||
+		(Id>=BranchArtStart && Id<BranchArtStart+Atlas::End*BranchSize);
+}
 inline FVector2D HavenUV(int Family,FVector2D UV)
 {
 	if (!Atlas::HasArt(Family)) return UV;
@@ -36,9 +44,16 @@ inline FVector2D HavenUV(int Family,FVector2D UV)
 	return {double(Tile%2)*.5+.002+FMath::Clamp(UV.X,0.,1.)*.496,
 		double(Tile/2)*.5+.002+FMath::Clamp(UV.Y,0.,1.)*.496};
 }
-inline constexpr int UnitArt(int Origin,int Tier,ECompany Kind=ECompany::Regular)
+inline constexpr int UnitArt(int Origin,int Tier,ECompany Kind=ECompany::Regular,int School=INDEX_NONE)
 {
 	if (Kind!=ECompany::Regular) return CompanyArt(Kind);
+	if (Origin>=0 && Origin<Atlas::End)
+	{
+		if (Origin>=GroveStart && Tier<Lineage::FirstTier) return GroveNatives+(Origin-GroveStart)*2+Tier-1;
+		if (Origin>=GroveStart && !Lineage::Valid(School)) School=Origin==19 ? 0 : Origin==20 ? 1 : 2;
+		const int Branch=Lineage::Bound(Tier,School);
+		if (Branch>=0) return BranchArtStart+Origin*BranchSize+(Tier-Lineage::FirstTier)*Lineage::Schools+Branch;
+	}
 	if (Atlas::HasArt(Origin)) return AtlasUnits+(Origin-Atlas::First)*FCity::Tiers+Tier-1;
 	return UnitArtStart+Origin*FCity::Tiers+Tier-1;
 }

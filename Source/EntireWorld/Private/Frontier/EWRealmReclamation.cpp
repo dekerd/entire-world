@@ -7,8 +7,8 @@ void FRealm::Occupy(FDefense& Loss)
 	const int City=Loss.Gate;
 	auto& W=Works[City];
 	auto& Army=W.Garrison;
-	const int Tier=Cities[City].Population;
-	const int Slot=Army.FindSlot(City,Tier);
+	const auto Recruit=NativeStack(City,Cities[City].Population,1);
+	const int Slot=Army.FindSlot(Recruit);
 	if (Slot==INDEX_NONE) return;
 
 	// A surviving invader takes the empty gate. Others can press one local
@@ -16,14 +16,14 @@ void FRealm::Occupy(FDefense& Loss)
 	int Invaders=Loss.Survivors(false);
 	if (!Army.Total() && Invaders>0)
 	{
-		Army.Put(Slot,{City,Tier,1});
+		Army.Put(Slot,Recruit);
 		--Invaders;
 	}
 	const int Vacancies=FUnitProfile::FrontRank-Army.Total();
 	Loss.Conscripted=FMath::Max(0,FMath::Min3(Invaders,Vacancies,W.Available()));
 	if (!Loss.Conscripted) return;
 	W.Residents-=Loss.Conscripted;
-	Army.Put(Slot,{City,Tier,Loss.Conscripted});
+	Army.Put(Slot,Recruit.WithCount(Loss.Conscripted));
 }
 
 FRealm::FSiegePlan FRealm::SiegePlan(int Hero,int City,bool AfterDispatch) const

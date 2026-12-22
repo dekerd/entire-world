@@ -5,21 +5,26 @@ namespace EW::Frontier
 namespace
 {
 // Keep the enemy's formation intact as it supplies troops and grows.
-int NativeStack(const FRealmArmy& Army,int City,int Tier,bool Largest)
+bool IsRecruit(const FRealmStack& S,const FRealmStack& Key)
+{
+	return S.Count>0 && S.Fits(Key);
+}
+
+int NativeSlot(const FRealmArmy& Army,const FRealmStack& Key,bool Largest)
 {
 	int Best=INDEX_NONE;
 	for (int I=0;I<FRealmArmy::Size;++I)
 	{
 		const auto& S=Army[I];
-		if (!S.Count || !S.Fits(City,Tier)) continue;
+		if (!IsRecruit(S,Key)) continue;
 		if (Best==INDEX_NONE || (Largest ? S.Count>Army[Best].Count : S.Count<Army[Best].Count)) Best=I;
 	}
 	return Best;
 }
 
-void DetachColumn(FRealmArmy& Army,int City,int Tier,int Count)
+void DetachColumn(FRealmArmy& Army,const FRealmStack& Key,int Count)
 {
-	for (int I=0;I<Count;++I) Army.Take(NativeStack(Army,City,Tier,true),1);
+	for (int I=0;I<Count;++I) Army.Take(NativeSlot(Army,Key,true),1);
 }
 
 bool HasEmberTarget(const FRealmArmy& Army)
@@ -35,7 +40,7 @@ FRealmArmy FRealm::SiegeGuard(int City,bool AfterDispatch) const
 {
 	auto Army=Works[City].Garrison;
 	if (AfterDispatch && City==RaidCity && !Column.Count)
-		DetachColumn(Army,City,Cities[City].Population,RaidCount());
+		DetachColumn(Army,NativeStack(City,Cities[City].Population,1),RaidCount());
 	return Army;
 }
 
@@ -116,9 +121,10 @@ int FRealm::RaidCount() const
 {
 	if (TurnsToWave()<=3) return Column.Count;
 	if (RaidCity<0 || Cities[RaidCity].Friendly) return 0;
+	const auto Native=NativeStack(RaidCity,Cities[RaidCity].Population,1);
 	int Available=0;
 	for (const auto& S:Works[RaidCity].Garrison.Stacks)
-		if (S.Count && S.Fits(RaidCity,Cities[RaidCity].Population)) Available+=S.Count;
+		if (IsRecruit(S,Native)) Available+=S.Count;
 	// Never empty a keep, even after a costly siege. One marching stack takes one field slot.
 	return FMath::Clamp(Available-1,0,FMath::Min(2+Week(),FUnitProfile::FrontRank));
 }
@@ -128,9 +134,9 @@ void FRealm::SendRaid()
 	const int Count=RaidCount();
 	if (!Count) return;
 	const int Tier=Cities[RaidCity].Population;
-	Column={RaidCity,Tier,Count};
-	ColumnStats=UnitStats(RaidCity,Tier,false);
-	DetachColumn(Works[RaidCity].Garrison,RaidCity,Tier,Count);
+	Column=NativeStack(RaidCity,Tier,Count);
+	ColumnStats=UnitStats(RaidCity,Tier,false,Column.Company,Column.School);
+	DetachColumn(Works[RaidCity].Garrison,Column,Count);
 }
 
 void FRealm::ResupplyRaid()
@@ -138,18 +144,19 @@ void FRealm::ResupplyRaid()
 	if (RaidCity<0 || Cities[RaidCity].Friendly) return;
 	auto& Army=Works[RaidCity].Garrison;
 	const int Tier=Cities[RaidCity].Population;
+	const auto Recruit=NativeStack(RaidCity,Tier,1);
 	const int Ranks=Atlas::Origin(Cities[RaidCity].Family).Groups;
 	for (int I=0;I<=Column.Count;++I)
 	{
-		int Slot=NativeStack(Army,RaidCity,Tier,false);
+		int Slot=NativeSlot(Army,Recruit,false);
 		if (Army.Groups()<Ranks)
 		{
 			for (int J=0;J<FRealmArmy::Size;++J)
 				if (!Army[J].Count) { Slot=J; break; }
 		}
-		if (Slot==INDEX_NONE) Slot=Army.FindSlot(RaidCity,Tier);
+		if (Slot==INDEX_NONE) Slot=Army.FindSlot(Recruit);
 		if (Slot==INDEX_NONE) break;
-		Army.Put(Slot,{RaidCity,Tier,1});
+		Army.Put(Slot,Recruit);
 	}
 }
 

@@ -79,6 +79,15 @@ bool FEWReclaimLossTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("No citizens below the floor"),Thin.Guard(1)==1 && !Thin.Defense.Conscripted && Thin.Works[1].Residents==100);
 	ResumeAfterLoss(Thin);
 	TestTrue(TEXT("Lone sentry leaves dispatch to another city"),Thin.RaidCity==2 && Thin.RaidCount()==4);
+	auto Building=ReclaimWorld();
+	Building.Works[1].Residents=105;
+	Building.Works[1].Crew.People=4;
+	Building.Cities[1].Population=3;
+	Building.Cities[1].School=2;
+	if (!TestTrue(TEXT("Occupation leaves construction crews alone"),LoseAtNight(Building))) return false;
+	TestTrue(TEXT("The single available resident and the occupier use the town's current school"),
+		Building.Works[1].Residents==104 && Building.Works[1].Crew.People==4 && Building.Defense.Conscripted==1 &&
+		Building.Works[1].Garrison[0]==Building.NativeStack(1,3,2));
 	auto Full=ReclaimWorld();
 	for (int I=0;I<FRealmArmy::Size;++I) Full.Works[1].Garrison.Put(I,{0,1,1});
 	TestTrue(TEXT("No replacement or press gang in a full foreign garrison"),LoseAtNight(Full) &&
@@ -169,6 +178,31 @@ bool FEWReclaimRiskTest::RunTest(const FString& Parameters)
 		W.Guard(1)+W.Engagement().Battle.EnemyLosses==11 && Guard[4]==P.StoodDown[4] && Guard[7].Company==ECompany::Ranger);
 	W.ResumeDayBattle(); W.Tick(3);
 	TestTrue(TEXT("Repeated preview creates no soldiers"),W.SiegePlan(0,1).StoodDown.Total()<=6 && W.Guard(1)<=11);
+
+	auto Orders=ReclaimWorld();
+	auto& Keep=Orders.Works[1];
+	Keep.Residents=100;
+	Keep.Garrison.Put(0,{0,1,1});
+	Keep.Garrison.Put(3,{1,3,2,ECompany::Regular,2});
+	Keep.Garrison.Put(7,{1,2,2});
+	if (!TestTrue(TEXT("Mixed guard is occupied"),LoseAtNight(Orders))) return false;
+	ResumeAfterLoss(Orders);
+	auto& Leader=Orders.Leaders[0];
+	Leader.At=Orders.Cities[1].At;
+	Leader.Army.Put(0,{0,2,10});
+	Leader.Army.Put(5,{1,2,2});
+	if (!TestTrue(TEXT("Return to the mixed guard"),Orders.Interact({FRealmObject::Actor(0),FRealmObject::Town(1)},
+		ERealmIntent::Siege)==ERealmEffect::Moving)) return false;
+	Orders.Tick(3);
+	if (!TestTrue(TEXT("The highest tier stands down and targeting uses the two remaining slots"),
+		Orders.DayBattle && Orders.DayBattle->StoodDown[3].School==2 && Orders.DayBattle->StoodDown[3].Count==2 &&
+		Orders.DayBattle->Battle.UnitAtSlot(false,3)==INDEX_NONE && !Orders.OrderOpening(5,3) &&
+		Orders.OrderOpening(5,7) && Orders.PlaceUnit(5,{600,80}) && Orders.ConfirmDeployment())) return false;
+	Orders.Tick(61);
+	const auto& Order=Orders.DayBattle->Battle.OpeningOrder();
+	TestTrue(TEXT("A real first strike reaches the selected hometown opponent while the saved school survives"),
+		Orders.DayBattle->Won && Order.HomeClashCity==1 && Order.Target==7 && Order.Damage>0 &&
+		Keep.Garrison[3]==Orders.DayBattle->StoodDown[3] && Keep.Garrison.Total()==2);
 	return true;
 }
 #endif

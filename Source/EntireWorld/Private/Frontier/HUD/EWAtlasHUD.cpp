@@ -1,6 +1,7 @@
 #include "EW/Frontier/EWFrontierBoard.h"
 #include "EWHUDStyle.h"
 #include "EWRealmStories.h"
+#include "EWLineageArt.h"
 #include "Engine/Texture2D.h"
 #include "ImageUtils.h"
 
@@ -21,7 +22,9 @@ constexpr const TCHAR* Maps[]={
 	TEXT("Journeys.png"),
 	TEXT("HavensA.png"),
 	TEXT("HavensB.png"),
-	TEXT("HavensC.png")
+	TEXT("HavensC.png"),
+	TEXT("HavensD.png"),
+	TEXT("Grove.png")
 };
 // Pixel coordinates on the original sheets. The monsters have unequal silhouettes.
 // Keep the actual spacing between wings, claws and neighbouring sprites.
@@ -65,9 +68,12 @@ constexpr HUD::FBodyTile BoundsById[]={
 	{13,627,304,929},{330,645,597,902},{630,646,932,903},{974,628,1244,939},
 	{0,939,317,1233},{355,940,609,1239},{632,952,927,1233},{962,939,1232,1240},
 };
-constexpr int SpeciesCells=Atlas::Count*FCity::Tiers;
-constexpr int KeepCells=Atlas::Count;
-constexpr int RelicCells=Atlas::End-3;
+constexpr int KeepCells=HUD::AtlasOriginal;
+constexpr int SpeciesCells=KeepCells*FCity::Tiers;
+constexpr int RelicCells=HUD::GroveStart-3;
+constexpr int ForestPage=13,BranchPage=UE_ARRAY_COUNT(Maps);
+static_assert(HUD::GroveStart+int(UE_ARRAY_COUNT(HUD::GroveTiles))/4==Atlas::End);
+static_assert(Atlas::RelicBase+Atlas::End-3<=FRealm::JourneyBase);
 static_assert(UE_ARRAY_COUNT(BoundsById)==SpeciesCells+KeepCells+RelicCells+2*FRealm::JourneyCount);
 constexpr int KeepPage=6,RelicPage=7,VisitPage=8,FirstView=9;
 int SheetOf(int Family) { return FirstView+(Family-Atlas::First)/4; }
@@ -85,7 +91,10 @@ constexpr FChronicle Chronicle[]={
 	{TEXT("언젠가 용의 목을 전부 베어 버린 날,"),TEXT("이 골짜기에 처음으로 산맥이 생겼다."),TEXT("여러 부대를 한꺼번에 붙이지 않는다.")},
 	{TEXT("가장 무서운 악몽일수록 비싸게 팔린다."),TEXT("잠에서 깬 맥의 입가에 별가루가 묻었다."),TEXT("약한 선제타로 꿈을 소진시킨다.")},
 	{TEXT("해가 질 때마다 저울 한쪽에 심장이 뜬다."),TEXT("추가 기울면 강에서 발소리가 들린다."),TEXT("부상자 곁에 치유와 호위를 붙인다.")},
-	{TEXT("나무 구멍 속 불빛이 한꺼번에 눈을 감았다."),TEXT("길 하나가 조용히 사라졌다."),TEXT("첫 불길을 피해 다른 길로 진입한다.")}
+	{TEXT("나무 구멍 속 불빛이 한꺼번에 눈을 감았다."),TEXT("길 하나가 조용히 사라졌다."),TEXT("첫 불길을 피해 다른 길로 진입한다.")},
+	{TEXT("발자국을 따라 숲으로 들어갔다가"),TEXT("십 년 전 제 집 현관으로 나왔다."),TEXT("먼 거리에서 쏘거나 먼저 끌어당긴다.")},
+	{TEXT("새가 자리를 뜨자 둥지가 꽃을 피웠다."),TEXT("어제 그곳에 쓰러진 이가 일어났다."),TEXT("씨앗이 떨어진 곳에서 벗어나 싸운다.")},
+	{TEXT("한 입은 이름, 한 입은 열쇠를 삼켰다."),TEXT("세 번째 입은 문 자체를 물고 있었다."),TEXT("작은 세 부대로 입을 먼저 소진시킨다.")}
 };
 static_assert(UE_ARRAY_COUNT(Chronicle)==Atlas::Count);
 
@@ -101,10 +110,10 @@ FString FeatureName(int Family)
 
 UTexture2D* AEWFrontierHUD::AtlasPage(int Id)
 {
-	if (AtlasPages.IsEmpty()) AtlasPages.SetNum(UE_ARRAY_COUNT(Maps));
+	if (AtlasPages.IsEmpty()) AtlasPages.SetNum(BranchPage+UE_ARRAY_COUNT(HUD::BranchSheets));
 	if (!ensure(AtlasPages.IsValidIndex(Id))) return nullptr;
 	if (!AtlasPages[Id])
-		AtlasPages[Id]=FImageUtils::ImportFileAsTexture2D(FPaths::ProjectDir()/TEXT("Resources/Realm/Atlas")/Maps[Id]);
+		AtlasPages[Id]=FImageUtils::ImportFileAsTexture2D(FPaths::ProjectDir()/TEXT("Resources/Realm/Atlas")/(Id<BranchPage ? Maps[Id] : HUD::BranchSheets[Id-BranchPage].File));
 	return AtlasPages[Id].Get();
 }
 
@@ -112,7 +121,40 @@ void AEWFrontierHUD::AtlasSprite(int Id,float X,float Y,float W,float H,bool Fli
 {
 	using namespace EW::Frontier::HUD;
 	int Page=INDEX_NONE,Index=INDEX_NONE;
-	if (LegendaryArt(Id)) { Index=Id-AtlasUnits; Page=Index/(2*FCity::Tiers); }
+	const FBodyTile* Tile=nullptr;
+	if (Id>=BranchArtStart && LegendaryArt(Id))
+	{
+		const int Family=(Id-BranchArtStart)/BranchSize;
+		const int Cell=(Id-BranchArtStart)%BranchSize;
+		const int SheetId=SheetIndex(Family);
+		if (SheetId<0)
+		{
+			const int BaseId=UnitArt(Family,Lineage::FirstTier+Cell/Lineage::Schools);
+			if (!ensure(BaseId<BranchArtStart)) return;
+			if (Grounded) DrawSoldier(BaseId,X,Y,H,Flip,Flash);
+			else DrawSoldier(BaseId,X,Y+H*.46f,FMath::Min(H*.92f,W*.86f),Flip,Flash);
+			return;
+		}
+		Page=BranchPage+SheetId;
+		Tile=&BranchSheets[SheetId].Cells[Cell];
+	}
+	else if (Id>=GroveNatives && LegendaryArt(Id))
+	{
+		Page=ForestPage;
+		const int Cell=Id-GroveNatives;
+		Tile=&GroveTiles[(Cell/2)*4+Cell%2];
+	}
+	else if (Id>=AtlasCastles+KeepCells && Id<AtlasCastles+Atlas::Count)
+	{
+		Page=ForestPage;
+		Tile=&GroveTiles[(Id-AtlasCastles-KeepCells)*4+2];
+	}
+	else if (Id>=Atlas::RelicBase+RelicCells && Id<Atlas::RelicBase+Atlas::End-3)
+	{
+		Page=ForestPage;
+		Tile=&GroveTiles[(Id-Atlas::RelicBase-RelicCells)*4+3];
+	}
+	else if (LegendaryArt(Id)) { Index=Id-AtlasUnits; Page=Index/(2*FCity::Tiers); }
 	else if (Id>=AtlasCastles && Id<AtlasCastles+KeepCells) { Index=SpeciesCells+Id-AtlasCastles; Page=KeepPage; }
 	else if (Id>=Atlas::RelicBase && Id<Atlas::RelicBase+RelicCells)
 	{
@@ -124,10 +166,10 @@ void AEWFrontierHUD::AtlasSprite(int Id,float X,float Y,float W,float H,bool Fli
 		Index=SpeciesCells+KeepCells+RelicCells+Id-FRealm::JourneyBase;
 		Page=VisitPage;
 	}
-	if (!ensure(Index>=0 && Index<int(UE_ARRAY_COUNT(BoundsById)))) return;
+	if (!Tile && !ensure(Index>=0 && Index<int(UE_ARRAY_COUNT(BoundsById)))) return;
 	auto* Texture=AtlasPage(Page);
 	if (!ensure(Texture)) return;
-	const auto& B=BoundsById[Index];
+	const auto& B=Tile ? *Tile : BoundsById[Index];
 	const float BW=B.Right-B.Left,BH=B.Bottom-B.Top;
 	const float Fit=FMath::Min(W/BW,H/BH);
 	const float Wide=BW*Fit,Tall=BH*Fit;

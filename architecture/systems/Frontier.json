@@ -42,6 +42,7 @@
         "EntireWorld/Private/Frontier/EWRealmGuilds.cpp",
         "EntireWorld/Private/Frontier/EWRealmDevelopment.cpp",
         "EntireWorld/Private/Frontier/EWRealmArmy.cpp",
+        "EntireWorld/Private/Frontier/EWRealmPromotion.cpp",
         "EntireWorld/Private/Frontier/EWRealmAdventure.cpp",
         "EntireWorld/Private/Frontier/EWRealmHeroes.cpp",
         "EntireWorld/Private/Frontier/EWRealmGrowth.cpp",
@@ -75,6 +76,7 @@
       "implementation": [
         "EntireWorld/Private/Frontier/HUD/EWRealmHUD.cpp",
         "EntireWorld/Private/Frontier/HUD/EWAtlasHUD.cpp",
+        "EntireWorld/Private/Frontier/HUD/EWLineageArt.h",
         "EntireWorld/Private/Frontier/HUD/EWAtlasChecks.cpp",
         "EntireWorld/Private/Frontier/HUD/EWRealmCity.cpp",
         "EntireWorld/Private/Frontier/HUD/EWRealmCityscape.cpp",
@@ -127,6 +129,8 @@
         "EntireWorld/Private/Frontier/EWOpeningTarget.cpp#FBattlefront::HasOpeningChoice",
         "EntireWorld/Private/Frontier/EWCityTactics.cpp#FBattlefront::PlanTactics",
         "EntireWorld/Private/Frontier/EWAtlasBattle.cpp",
+        "EntireWorld/Private/Frontier/EWLineageBattle.cpp",
+        "EntireWorld/Private/Frontier/EWForestBattle.cpp",
         "EntireWorld/Private/Frontier/EWArena.cpp"
       ]
     },
@@ -928,12 +932,15 @@
       },
       "tests": [
         "EntireWorld.Map.FrontierLegions",
-        "EntireWorld.Map.LegendLines"
+        "EntireWorld.Map.LegendLines",
+        "EntireWorld.Map.LegendForest",
+        "EntireWorld.Map.LegendBranches",
+        "EntireWorld.Map.LegendInheritance"
       ],
       "implementation": [
         "EntireWorld/Private/Frontier/EWFrontierCity.cpp#FCity::Unit",
         "EntireWorld/Public/EW/Frontier/EWRealmLineage.h",
-        "EntireWorld/Private/Frontier/EWRealmLineage.cpp#Lineage::Path"
+        "EntireWorld/Private/Frontier/EWRealmLineage.cpp#Path"
       ]
     },
     {

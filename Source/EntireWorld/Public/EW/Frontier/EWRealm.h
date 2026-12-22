@@ -2,6 +2,7 @@
 
 #include "EW/Frontier/EWCampaign.h"
 #include "EW/Frontier/EWRealmAtlas.h"
+#include "EW/Frontier/EWRealmLineage.h"
 #include "EW/Frontier/EWRealmTerrain.h"
 #include "EW/Frontier/EWRealmGrowth.h"
 
@@ -12,8 +13,16 @@ struct FRealmStack
 {
 	int City=INDEX_NONE, Tier=0, Count=0;
 	ECompany Company=ECompany::Regular;
+	// Only regulars of rank three or higher carry a school. This is a birth record.
+	int School=INDEX_NONE;
 	bool RegularFrom(int Origin) const { return Count>0 && City==Origin && Company==ECompany::Regular; }
-	bool Fits(int Origin,int Rank,ECompany Kind=ECompany::Regular) const { return !Count || (City==Origin && Tier==Rank && Company==Kind); }
+	bool Fits(int Origin,int Rank,ECompany Kind=ECompany::Regular,int Branch=INDEX_NONE) const
+	{
+		return !Count || (City==Origin && Tier==Rank && Company==Kind &&
+			(Kind!=ECompany::Regular || Rank<Lineage::FirstTier || School==Branch));
+	}
+	bool Fits(const FRealmStack& Other) const { return Fits(Other.City,Other.Tier,Other.Company,Other.School); }
+	FRealmStack WithCount(int Number) const { auto Copy=*this; Copy.Count=Number; return Copy; }
 	bool operator==(const FRealmStack&) const =default;
 };
 
@@ -28,8 +37,9 @@ struct FRealmArmy
 	int Fighters() const;
 	int Groups() const;
 	int RegularsFrom(int City) const;
-	bool Accepts(int Slot,int Origin,int Tier,ECompany Kind=ECompany::Regular) const;
-	int FindSlot(int Origin,int Tier,ECompany Kind=ECompany::Regular) const;
+	bool Accepts(int Slot,int Origin,int Tier,ECompany Kind=ECompany::Regular,int Branch=INDEX_NONE) const;
+	int FindSlot(int Origin,int Tier,ECompany Kind=ECompany::Regular,int Branch=INDEX_NONE) const;
+	int FindSlot(const FRealmStack& Key) const { return FindSlot(Key.City,Key.Tier,Key.Company,Key.School); }
 	void Put(int Slot,FRealmStack Stack);
 	FRealmStack Take(int Slot,int Count);
 	FRealmArmy Pick(int Count) const;
@@ -295,6 +305,7 @@ struct FCityWorks
 	}
 	int BuildLeft=0;
 	bool Offered=false, EverHeld=false;
+	bool InheritedSchool=false;
 	FRealmArmy Garrison;
 	bool Has(int Node) const { return Node>=0 && Node<FCityBlueprint::End && (Built & (1<<Node))!=0; }
 	bool Original(int Node) const { return Has(Node) && (Inherited & (1<<Node))!=0; }
@@ -412,7 +423,8 @@ struct FRealm
 	FOutskirtsRaid LastOutskirts;
 	static constexpr int RaidNight=3;
 	static constexpr int MaxBastions=2;
-	FUnitProfile UnitStats(int City,int Tier,bool Friendly,ECompany Kind=ECompany::Regular) const;
+	FRealmStack NativeStack(int City,int Tier,int Count,ECompany Kind=ECompany::Regular) const;
+	FUnitProfile UnitStats(int City,int Tier,bool Friendly,ECompany Kind=ECompany::Regular,int School=INDEX_NONE) const;
 	static constexpr int TreasureIcon=200, BellIcon=220, BellTop=3;
 	static constexpr int JourneyBase=320;
 	static constexpr int JourneyCount=int(EDiscovery::None)-int(EDiscovery::Ferry);
@@ -434,7 +446,7 @@ struct FRealm
 	bool OffersUnit(int City,ECompany Kind) const;
 	static const FCompanyProfile& CompanyInfo(ECompany Kind);
 	static int UnitCost(ECompany Kind);
-	FString UnitName(int City,int Tier,ECompany Kind) const;
+	FString UnitName(int City,int Tier,ECompany Kind,int School=INDEX_NONE) const;
 	const FRealmSite* CampFor(ECompany Kind) const;
 	bool CanSettle(int Site,int City) const;
 	FDefense Defense;
@@ -493,6 +505,12 @@ struct FRealm
 	int RecruitSlot(int City,int Preferred=INDEX_NONE,ECompany Kind=ECompany::Regular) const;
 	int MaxOrder(int City,int Preferred=INDEX_NONE,ECompany Kind=ECompany::Regular) const;
 	bool Recruit(int City,int Count,int Preferred=INDEX_NONE,ECompany Kind=ECompany::Regular);
+	bool TierOpen(int City,int Tier) const;
+	FRealmStack NextTier(const FRealmStack& Unit,bool AtAnvil=false) const;
+	int PromotionCost(int City,int Slot) const;
+	bool Promote(int City,int Slot,const FRealmStack& Expected);
+	bool CanAdopt(int City,int School) const;
+	bool Adopt(int City,int School);
 	static const FDistrictDefinition& DistrictInfo(int Node);
 	const FCityBlueprint& Blueprint(int City) const { return FCityBlueprint::For(Cities[City].Family); }
 	EGuild GuildCraft(int City) const;

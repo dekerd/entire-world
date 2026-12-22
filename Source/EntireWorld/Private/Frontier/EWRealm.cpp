@@ -33,7 +33,7 @@ FRealm::FRealm(Atlas::FPlan Plan,ERealmStart Start,int32 Seed)
 		Work.Inherited=Work.Built=(1<<(Tier*2-1))-1;
 		Work.EverHeld=City.Friendly;
 		for (int J=0;J<Groups;++J)
-			Work.Garrison.Put(J,{I,Tier,Soldiers/Groups+int(J<Soldiers%Groups)});
+			Work.Garrison.Put(J,NativeStack(I,Tier,Soldiers/Groups+int(J<Soldiers%Groups)));
 	}
 	HeroSeed=Seed;
 	Leaders.SetNum(2);
