@@ -280,6 +280,24 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FEWOpeningCoastTest,"EntireWorld.Map.FrontierOp
 // EW: DP-FRONTIERTEST
 bool FEWOpeningCoastTest::RunTest(const FString& Parameters)
 {
+	{
+		using namespace OpeningSpec;
+		auto Rope=Draft();
+		Rope.Units[0].Stats.Skill=ECitySkill::Hook;
+		Add(Rope,true,1,400,0,100,ECitySkill::Hook);
+		TestTrue(TEXT("Only one rope: the earlier slot has priority on a tie"),
+			Rope.HookTarget(Rope.Units[0])<0 && Rope.HookTarget(Rope.Units[3])==2);
+		Rope.Units[0].HP=200;
+		TestTrue(TEXT("First attack and the farthest hook opponent are different decisions"),
+			Rope.ToggleOpening(6,6) && Rope.TargetFor(Rope.Units[0])==1 &&
+			Rope.HookTarget(Rope.Units[0])==2 && Rope.HookTarget(Rope.Units[3])<0);
+		Rope.Units.RemoveAt(1);
+		TestTrue(TEXT("The holder finds the new index after compaction"),Rope.HookTarget(Rope.Units[0])==1);
+		Rope.Units[1].Company=ECompany::Warlord;
+		Rope.Units[0].HP=100*(2*FUnitProfile::FrontRank+1);
+		TestTrue(TEXT("A heavy warlord cannot be pulled even by a larger stack"),
+			FBattlefront::HookDirection(Rope.Units[0],Rope.Units[1])==0);
+	}
 	// Keep the real town rosters unchanged. The proposed mixed 15-defender siege
 	// is a battle fixture shared with the campaign design team.
 	for (const bool Matched:{false,true})
@@ -306,6 +324,8 @@ bool FEWOpeningCoastTest::RunTest(const FString& Parameters)
 			if (!TestTrue(TEXT("Actual otter and anglerfish abilities"),B.Units[2].Stats.Skill==ECitySkill::Hook &&
 				B.Units[3].Stats.Skill==ECitySkill::Maw && B.Units[4].Stats.Skill==ECitySkill::Maw)) return false;
 			if (MarkOtter) TestTrue(TEXT("The front militia may aim for the otters"),B.ToggleOpening(0,0));
+			TestTrue(TEXT("Count, direction and tie match the rear party before combat"),
+				B.HookTarget(B.Units[2])==1 && FBattlefront::HookDirection(B.Units[2],B.Units[1])==4-Back);
 			OpeningSpec::Begin(B);
 			for (int I=0;I<32 && !B.Monsters.Spent[0];++I) B.Step(.05f);
 			if (!TestTrue(TEXT("First pull happens before the first loss of a stack"),
