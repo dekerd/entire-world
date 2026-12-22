@@ -44,15 +44,15 @@ struct FExpansion
 		for (int Row:Rows)
 		{
 			const int N=FMath::Abs(Row)==1 ? 10 : 6;
-			const double Spacing=G::Circumference/double(N);
-			const double Start=Spacing*Stream.FRand();
+			const double RingStep=G::Circumference/double(N);
+			const double Start=RingStep*Stream.FRand();
 			TArray<FVector2D> Best;
 			for (int J=0;J<12;++J)
 			{
 				TArray<FVector2D> Open;
 				for (int I=0;I<N;++I)
 				{
-					const auto Place=G::Canonical({Start+(I+J/12.)*Spacing,3750.*Row});
+					const auto Place=G::Canonical({Start+(I+J/12.)*RingStep,3750.*Row});
 					bool Free=true;
 					for (int K=0;K<3;++K) Free&=G::Distance(Place,Plan.Places[K])>=Gap;
 					if (Free) Open.Add(Place);
