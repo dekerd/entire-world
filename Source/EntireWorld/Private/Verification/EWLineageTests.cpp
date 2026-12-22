@@ -260,7 +260,17 @@ bool FEWBranchFightTest::RunTest(const FString& Parameters)
 		Gate[2].Stats.Range=360;
 		Gate.Begin();
 		TestTrue(TEXT("An ancient gate repels the vanguard and pulls in the distant archer"),
-			FMath::Abs(Gate[1].X-Gate[0].X)>270 && FMath::Abs(Gate[2].X-Gate[0].X)<430 && Gate[0].Branch.Reload);
+			FMath::Abs(Gate[1].X-Gate[0].X)>270 && FMath::Abs(Gate[2].X-Gate[0].X)<430);
+		TestTrue(TEXT("A reach of 148 lets the gate strike first and reset the elapsed attack"),
+			Gate[0].Stats.Range==148 && Gate[0].Branch.Attacks==1 && Gate[0].Cooldown==0 && !Gate[0].Branch.Reload);
+
+		FLineageScene WaitingGate(Allied);
+		WaitingGate.Spawn(true,0,3,5,3,305);
+		WaitingGate.Spawn(false,-1,-1,1,2,470);
+		WaitingGate.Begin();
+		TestTrue(TEXT("Between weapon reach and the 175 gate radius the reset is kept for the next blow"),
+			WaitingGate[0].Branch.Attacks==0 && WaitingGate[0].Branch.Reload &&
+			FMath::Abs(WaitingGate[1].X-WaitingGate[0].X)>330);
 
 		FLineageScene Pair(Allied);
 		Pair.Spawn(true,0,3,3,6,350,-100);
@@ -357,6 +367,65 @@ bool FEWForestTest::RunTest(const FString& Parameters)
 		const int Once=Track[0].HP;
 		Track.Fight.Step(.5f);
 		TestEqual(TEXT("Repeated crossings never reopen the boon"),Track[0].HP,Once);
+	}
+	return true;
+}
+
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FEWLineageTimingTest,"EntireWorld.Map.LegendTiming",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+// EW: DP-FRONTIERTEST
+bool FEWLineageTimingTest::RunTest(const FString& Parameters)
+{
+	for (const bool Allied:{true,false})
+	{
+		const auto X=[Allied](float Value){return Allied ? Value : FBattlefront::Length-Value;};
+		FLineageScene Reunion(Allied);
+		Reunion.Spawn(true,11,1,4,3,350);
+		Reunion.Spawn(true,11,2,3,3,468);
+		Reunion.Spawn(false,-1,-1,1,1,550);
+		Reunion.Spawn(false,-1,-1,1,1,570,126);
+		const int Full=Reunion[1].HP;
+		Reunion[2].Cooldown=0;
+		Reunion.Begin();
+		TestTrue(TEXT("A veteran whale protects the anchorfish while the other path closes the trap"),
+			Reunion.Fight.Lineages.Fired(11,1,Allied) && Reunion.Fight.Lineages.Fired(11,2,Allied) &&
+			Reunion.Fight.Lineages.Events.Num()==2 && Reunion[1].Branch.Shield>0 && Reunion[2].Chilled>0);
+		TestTrue(TEXT("Healing and a shield on the same blow cannot create additional soldiers"),
+			Reunion[1].HP==Full && Reunion[1].Count()==3 && Reunion.Fight.AlliedLosses==0 && Reunion.Fight.EnemyLosses==0);
+
+		FLineageScene Tide(Allied);
+		Tide.Spawn(true,11,3,5,2,350);
+		Tide.Spawn(false,-1,-1,1,2,495);
+		Tide.Spawn(false,-1,-1,1,2,867);
+		Tide.Begin();
+		if (!TestTrue(TEXT("An open gate pulls two targets together before scheduling low tide"),
+			Tide.Fight.Lineages.Timers.Num()==1 && Tide.Fight.Lineages.Timers[0].Kind==Lineage::EAction::Ebb &&
+			FMath::Abs(Tide[2].X-Tide[1].X)<125)) return false;
+		Tide.Fight.Step(.9f);
+		const float Before=X(Tide[2].X);
+		TestTrue(TEXT("The flood waits at a fixed point for a full second"),Tide.Fight.Lineages.Timers.Num()==1);
+		Tide.Fight.Step(.15f);
+		TestTrue(TEXT("Low tide washes the caught unit away exactly once"),
+			Tide.Fight.Lineages.Timers.IsEmpty() && X(Tide[2].X)>Before+150);
+
+		for (const int Grade:{3,4})
+		{
+			FLineageScene Walk(Allied);
+			Walk.Spawn(true,19,3,Grade,2,420);
+			Walk.Spawn(false,-1,-1,1,2,1110);
+			Walk.Fight.PrepareRanks();
+			Walk[1].X=X(635);
+			Walk[1].Distance=475;
+			Walk[1].Cooldown=3;
+			Walk.Fight.Step(.05f);
+			TestTrue(TEXT("Backtrack delays the walker but never teleports twice on one frame"),
+				Walk[1].Cooldown>4 && X(Walk[1].X)>880 && X(Walk[1].X)<900 && Walk.Fight.Lineages.Timers.Num()==Grade-3);
+			Walk.Fight.Step(1.6f);
+			TestTrue(TEXT("Only the fourth rank sends the returning foe back a second time"),
+				Walk.Fight.Lineages.Timers.IsEmpty() && (Grade==4 ? X(Walk[1].X)>1030 : X(Walk[1].X)<785));
+		}
 	}
 	return true;
 }

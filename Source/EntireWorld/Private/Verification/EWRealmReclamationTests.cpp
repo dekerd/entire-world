@@ -1,7 +1,7 @@
 #if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
 
 #include "Misc/AutomationTest.h"
-#include "EW/Frontier/EWRealm.h"
+#include "EW/Frontier/EWFrontierBoard.h"
 
 using namespace EW::Frontier;
 

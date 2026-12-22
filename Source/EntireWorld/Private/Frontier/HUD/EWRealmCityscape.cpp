@@ -426,7 +426,7 @@ void AEWFrontierHUD::RealmSpoils()
 	Fade(0,Y-52,Width,52,Ink(0x081320,0.f),Ink(0x081320,.88f),false);
 	Rect(0,Y,Width,726-Y,Ink(0x081320,.88f));
 	const int Chosen=W.GuildNode();
-	const auto Unit=M.UnitName(Id,Town.Population,ECompany::Regular);
+	const auto Unit=M.UnitName(Id,Town.Population,ECompany::Regular,Town.School);
 	const FString Prize=W.EverHeld ? TEXT("탈환 시   ·   ")+Unit+TEXT(" 모집 재개") :
 		TEXT("첫 점령 시   ·   ")+Unit+TEXT(" ")+Num(FRealm::Volunteers)+TEXT("명 귀순");
 	Label(35,Y+24,Prize,19,Gold);

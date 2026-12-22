@@ -97,6 +97,7 @@
         "EntireWorld/Private/Verification/EWRealmGrowthTests.cpp#FEWCityWatchTest::RunTest",
         "EntireWorld/Private/Verification/EWRealmGrowthTests.cpp#FEWCityResidentTest::RunTest",
         "EntireWorld/Private/Verification/EWLineageTests.cpp#FEWLineageTest::RunTest",
+        "EntireWorld/Private/Verification/EWLineageTests.cpp#FEWLineageTimingTest::RunTest",
         "EntireWorld/Private/Verification/EWRealmHeroTests.cpp#FEWRealmTavernTest::RunTest",
         "EntireWorld/Private/Verification/EWRealmHeroTests.cpp#FEWRealmSignaturesTest::RunTest",
         "EntireWorld/Private/Verification/EWRealmHeroTests.cpp#FEWRealmGrowthTest::RunTest",

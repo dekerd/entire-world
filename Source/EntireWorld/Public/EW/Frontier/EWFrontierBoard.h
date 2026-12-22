@@ -139,6 +139,21 @@ public:
 	void RealmInput(FKey Key,TOptional<FVector2D> Pointer={});
 	void DrawRealm();
 	void RealmMap();
+	void RealmHeader();
+	void RealmLayer();
+	void RealmTooltip(float X,float Y,float W,float H,FString Title,FString Body={},FString Action={});
+	void RealmDrawTooltip();
+	void RealmMapTooltip(const EW::Frontier::HUD::FRealmHit& Hit);
+	float LabelWidth(const FString& Text,float Size) const;
+	TArray<FString> RealmLines(const FString& Text,float Size,float Width) const;
+	void RealmCopy(float X,float Y,float Width,const FString& Text,float Size,FLinearColor Tint,float Align=0);
+	struct FRealmTooltip
+	{
+		FBox2D Bounds{ForceInit};
+		FString Title, Body, Action;
+	};
+	FRealmTooltip RealmTip;
+	void RealmInterfaceChecks();
 	void RealmRouteGuide();
 	void RealmCharacter();
 	void RealmJournal();
@@ -161,6 +176,7 @@ public:
 	static int FieldArtTile(const EW::Frontier::FImprovement& Improvement);
 	void RealmOutskirtsAlert();
 	void RealmUnitInfo();
+	void RealmLineage();
 	void RealmSystem();
 	void AtlasLedger();
 	void AtlasTown(int City,float Rail,float Header,float Height);
@@ -187,6 +203,9 @@ public:
 	void RealmRoster(EW::Frontier::FRealmObject Owner,float X,float Y,float Width,float Height,bool Editable,bool Hostile=false);
 	void RealmRelease(FVector2D Pixel);
 	void RealmSplitAmount(double X);
+	void RealmAdjustQuantity(int Amount,bool Exact=false);
+	void RealmQuantityButtons(float BarX,float BarY,float Width,int Value,int Limit);
+	void RealmQuantityPresets(float X,float Y,int Value,int Limit);
 	void RealmSplitDialog();
 	void RealmTech();
 	void RealmGuilds();
@@ -216,6 +235,7 @@ public:
 	void RealmHeroChecks();
 	void OpeningChecks();
 	void AtlasChecks();
+	void LineageChecks();
 	void RealmArt(UTexture2D* Art,float X=0,float Y=0,float W=1600,float H=900);
 	void RealmButton(float X,float Y,float W,float H,FString Text,EW::Frontier::HUD::ERealmAction Action,
 		int A=0,int B=0,int C=0,bool Active=true,bool Primary=false);
