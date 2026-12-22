@@ -33,7 +33,7 @@ struct FCampaignRoute
 	using O=FRealmObject;
 	FRealm& M;
 	const O Hero=O::Actor(0), Home=O::Town(0);
-	int Battles=0;
+	int Battles=0, Lost=0;
 	int Acquired=0, Without=INDEX_NONE, WithoutSkill=INDEX_NONE, Spread=INDEX_NONE;
 	enum class EPlan { NoRecruits, NoAbility, MoveCasters };
 	// Two controls isolate the benefit of conquest. A third replay uses the player's deployment tool.
@@ -78,6 +78,7 @@ struct FCampaignRoute
 		M.Interact({Hero,O::Front()},A::Invoke);
 		M.Tick(60); M.Tick(1);
 		if (M.Phase!=ERoundStage::Report || !M.Engagement().Won) return false;
+		Lost+=M.Engagement().Battle.AlliedLosses-M.Engagement().Recovered;
 		if (M.Ending!=ERealmEnding::None) return M.Ending==ERealmEnding::Victory;
 		if (M.DayBattle) M.ResumeDayBattle();
 		else M.NextWave();
@@ -316,14 +317,35 @@ bool FEWRealmHabitatRouteTest::RunTest(const FString& Parameters)
 		for (int Day=1;Day<7;++Day)
 			if (!TestTrue(TEXT("Do not replenish the local supply before the next week"),
 				Route.Rest() && W.Round==Day+1 && !W.WeeklyStock(0,Beast))) return false;
-		W.EndDay(); W.Tick(3);
-		if (!TestTrue(TEXT("Three tamed creatures and the surviving militia defend without the garrison"),
-			W.Phase==ERoundStage::Draft && W.Defense.Battle.SlotCompany[1]==Beast &&
-			W.Defense.Battle.SlotSize[1]==3 && W.Defense.Sent()==Before)) return false;
-		if (!TestTrue(TEXT("Win the first defense and refresh the habitat on day eight"),
-			Route.Fight() && Route.Battles==2 && W.Round==8 && W.WeeklyStock(0,Beast)==3)) return false;
-		UE_LOG(LogTemp,Display,TEXT("Realm habitat route seed %d recruited day 1 spent %d field losses %d defenders %d returned %d next stock %d"),
-			Seed,3*W.UnitCost(Beast),21-Before,Before,W.Leaders[0].Total(),W.WeeklyStock(0,Beast));
+		// The garrison can fill an empty rank only if the commander is at the threatened town.
+		const int Reserve=W.Guard(0);
+		for (const bool Stay:{true,false})
+		{
+			auto Night=W;
+			FCampaignRoute Defense{Night};
+			if (!Stay)
+			{
+				if (!TestTrue(TEXT("Scout beyond town on day seven"),
+					Night.Interact({Route.Hero,O::Field(Night.Sites[Id].At)},A::Command)==E::Moving)) return false;
+				Night.Tick(4);
+				if (!TestTrue(TEXT("Departed before nightfall"),Night.Visitor(0,0)<0)) return false;
+			}
+			Night.EndDay(); Night.Tick(3);
+			const auto& Battle=Night.Defense.Battle;
+			const int Sent=Night.Defense.Sent();
+			if (!TestTrue(TEXT("Three beasts stay with their commander. Only local defense brings the reserve"),
+				Night.Phase==ERoundStage::Draft && Battle.SlotCompany[1]==Beast && Battle.SlotSize[1]==3 &&
+				!Night.Defense.TownSlots[1] && Sent==Before+(Stay ? Reserve : 0) &&
+				(Stay ? Night.Defense.TownSlots[2]==1 && Battle.SlotSize[2]==Reserve : !Battle.SlotSize[2]))) return false;
+			if (!TestTrue(TEXT("Win the first defense and refresh the habitat on day eight"),
+				Defense.Fight() && Route.Battles+Defense.Battles==2 && Night.Round==8 && Night.WeeklyStock(0,Beast)==3)) return false;
+			const int Returned=Night.Leaders[0].Total(), Remaining=Night.Guard(0);
+			TestTrue(TEXT("Returning the borrowed stack never duplicates troops"),
+				Returned+Remaining+Defense.Lost==Before+Reserve &&
+				Returned<=Before && (Stay ? Remaining<=Reserve : Remaining==Reserve));
+			UE_LOG(LogTemp,Display,TEXT("Realm habitat route seed %d home %d spent %d field losses %d defenders %d returned %d garrison %d next stock %d"),
+				Seed,Stay,3*W.UnitCost(Beast),21-Before,Sent,Returned,Remaining,Night.WeeklyStock(0,Beast));
+		}
 	}
 	return true;
 }
