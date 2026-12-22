@@ -101,6 +101,7 @@
         "EntireWorld/Private/Frontier/HUD/EWRealmWitnesses.h",
         "EntireWorld/Private/Frontier/HUD/EWRealmHeroHUD.cpp",
         "EntireWorld/Private/Frontier/HUD/EWRealmGrowthHUD.cpp",
+        "EntireWorld/Private/Frontier/HUD/EWRealmGearIndex.cpp",
         "EntireWorld/Private/Frontier/HUD/EWRealmHeroChecks.cpp",
         "EntireWorld/Private/Frontier/HUD/EWRealmBelfryHUD.cpp",
         "EntireWorld/Private/Frontier/HUD/EWRealmWonderHUD.cpp",

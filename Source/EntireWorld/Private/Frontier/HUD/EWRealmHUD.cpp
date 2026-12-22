@@ -250,6 +250,7 @@ void AEWFrontierHUD::DrawRealm()
 				else if (RealmUI.Page==RP::Character) RealmCharacter();
 				else if (RealmUI.Page==RP::Journal) RealmJournal();
 				else if (RealmUI.Page==RP::Armory) RealmArmory();
+				else if (RealmUI.Page==RP::GearIndex) RealmGearIndex();
 				else if (RealmUI.Page==RP::HeroBook) RealmHeroBook();
 				else if (RealmUI.Page==RP::HeroGifts) RealmGiftCards();
 				else if (RealmUI.Page==RP::Encounter) RealmEncounter();
@@ -279,8 +280,19 @@ void AEWFrontierHUD::DrawRealm()
 		}
 		if (M.NoticeTime>0 && !RealmUI.Split.Amount && RealmUI.Page!=RP::Stock)
 		{
-			// Keep a previous movement message out of subsequent dialogs.
-			if (Managing && RealmUI.InCity())
+			const bool HeroPage=RealmUI.Page==RP::Armory || RealmUI.Page==RP::HeroBook || RealmUI.Page==RP::GearIndex ||
+				RealmUI.Page==RP::HeroGifts || RealmUI.Page==RP::Character;
+			if (Managing && HeroPage)
+			{
+				Plate(522,841,556,45,Base,Border,8);
+				RealmCopy(800,863,520,M.Notice,18,Gold,1);
+			}
+			else if (Managing && RealmUI.Page==RP::Plan)
+			{
+				Plate(522,80,556,45,Base,Border,8);
+				RealmCopy(800,102,520,M.Notice,18,Gold,1);
+			}
+			else if (Managing && RealmUI.InCity())
 				RealmCopy(1118,38,274,M.Notice,18,Gold,1);
 			else if ((Managing && RealmUI.Page==RP::Map) || M.Phase==ERoundStage::Fight)
 			{
@@ -467,6 +479,7 @@ void AEWFrontierHUD::RealmMap()
 			}
 		}
 	}
+	const FRealmVisitors Visitors(M);
 	for (int I=0;I<M.Cities.Num();++I)
 	{
 		const auto& C=M.Cities[I];
@@ -580,6 +593,7 @@ void AEWFrontierHUD::RealmMap()
 			Label(Place.X,835,H.Name,18,Active ? Ally : Paper,1);
 			RealmUI.Targets.Add({FBox2D({Place.X-40,743},{Place.X+40,846}),RA::Object,I,0,0,FRealmObject::Actor(I)});
 		}
+		if (Visitors.InGroup(I)) continue;
 		if (P.Y>97 && P.Y<688 && P.X>=0 && P.X<1600)
 		{
 			int Group=0,Position=0;
@@ -594,6 +608,21 @@ void AEWFrontierHUD::RealmMap()
 			CommanderPortrait(I,X,Y,20,Edge);
 			if (Group>1) RealmObjectHit(X-23,Y-22,46,44,FRealmObject::Actor(I),I);
 			else RealmObjectHit(P.X-33,P.Y-85,66,99,FRealmObject::Actor(I),I);
+		}
+	}
+	for (int City=0;City<M.Cities.Num();++City)
+	{
+		if (!Visitors.Grouped(City)) continue;
+		const auto P=Screen(M.Cities[City].At);
+		if (P.X<0 || P.X>1600 || P.Y<84 || P.Y>676) continue;
+		const float X=FMath::Clamp(float(P.X),81.f,1519.f), Y=P.Y>593 ? P.Y-168 : P.Y+73;
+		const bool Picked=M.IsVisitor(City,RealmUI.Hero);
+		RealmButton(X-77,Y-20,154,40,TEXT("방문 영웅   ")+Num(Visitors.AtTown(City))+TEXT("명"),RA::CityHeroes,City,0,0,true,Picked);
+		if (Picked)
+		{
+			const float Face=X+(X>1460 ? -103 : 103);
+			CommanderPortrait(RealmUI.Hero,Face,Y,20,Ally);
+			RealmObjectHit(Face-22,Y-22,44,44,FRealmObject::Actor(RealmUI.Hero),RealmUI.Hero);
 		}
 	}
 	if (M.Provinces.Size()>3)
@@ -616,6 +645,7 @@ void AEWFrontierHUD::RealmMap()
 	Minimap({Markers,FWaveForecast{},Home,EPhase::Playing});
 	for (int I=2;I<M.HeroCount;++I)
 	{
+		if (Visitors.InGroup(I) && I!=RealmUI.ActiveHero) continue;
 		const auto At=M.Leaders[I].At;
 		const auto P=MiniCenter+FVector2D(FRealmGlobe::Longitude(At.X-Home),At.Y)*(MiniWidth/FRealmGlobe::Circumference);
 		Disc(P.X,P.Y,5,Dark);

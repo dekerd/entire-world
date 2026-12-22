@@ -107,6 +107,24 @@ bool FEWRealmTavernTest::RunTest(const FString& Parameters)
 		!HeroHire(All,0,0,1) && All.Wealth==2500-16*All.HireGold);
 	TestTrue(TEXT("Last commander can defend and visit"),All.Assign(All.HeroCount-1,0) && All.Visitor(1,All.Defender)==All.Defender &&
 		All.NextVisitor(1,All.Defender)>=0 && All.NextVisitor(1,All.Defender)!=All.Defender);
+	const FRealmVisitors Parties(All);
+	TestTrue(TEXT("Two separate visitor lists, first hero outside the gate"),Parties.Grouped(0) && Parties.Grouped(1) &&
+		Parties.AtTown(0)+Parties.AtTown(1)==All.HeroCount-1 && !Parties.InGroup(0) && Parties.InGroup(All.Defender));
+	auto City=All;
+	const int Leaving=All.Defender;
+	City.Leaders[Leaving].Remaining=2;
+	const FRealmVisitors Departing(City);
+	TestTrue(TEXT("Travellers retain their own marker"),!Departing.InGroup(Leaving) &&
+		Departing.AtTown(1)==Parties.AtTown(1)-1 && Departing.AtTown(0)==Parties.AtTown(0));
+	City.Cities[1].Friendly=false;
+	const FRealmVisitors Lost(City);
+	TestTrue(TEXT("An occupied keep has no visitor button"),!Lost.Grouped(1) && !Lost.InGroup(1) && Lost.Grouped(0));
+	City.HeroCount=7;
+	for (int I=0;I<City.HeroCount;++I) City.Leaders[I].At=I<3 ? City.Cities[0].At : City.Cities[1].At;
+	City.Cities[1].Friendly=true;
+	const FRealmVisitors Split(City);
+	TestTrue(TEXT("Three markers stay visible, four visitors share a button"),!Split.Grouped(0) &&
+		Split.AtTown(0)==3 && !Split.InGroup(2) && Split.Grouped(1) && Split.InGroup(3));
 	All.Leaders[All.Defender].Site=FRealm::Den;
 	TestFalse(TEXT("A late hire also reserves an expedition site"),All.Available(FRealm::Den));
 	return true;
@@ -143,6 +161,7 @@ bool FEWRealmSignaturesTest::RunTest(const FString& Parameters)
 		auto& U=B.Units;
 		if (!TestTrue(*FString::Printf(TEXT("Only %s can command this army once"),Info.Name),
 			!M.Cast(1) && M.Cast(0) && L.SpellUsed && !M.Cast(0) && L.LastPower==Info.Spell)) return false;
+		TestTrue(TEXT("Only the combatant announces the spell"),L.PowerFlash>0 && M.NoticeTime==0);
 		bool Effect=false;
 		switch (Id)
 		{
@@ -263,6 +282,25 @@ bool FEWRealmArmoryTest::RunTest(const FString& Parameters)
 	auto M=HeroTestWorld();
 	auto& H=M.Leaders[0];
 	H.Relics=5;
+	const auto Beacon=FHeroCard::Find(EDiscovery::Beacon);
+	const int Place=M.GearSite(Beacon);
+	const int Tower=M.GearSite(G::EchoBell);
+	if (!TestTrue(TEXT("A fixed item links to its own location"),M.Sites.IsValidIndex(Place) &&
+		M.Sites[Place].Discovery==EDiscovery::Beacon && M.GearSite(G::Fang)==FRealm::Den &&
+		M.Sites.IsValidIndex(Tower) && M.Sites[Tower].Belfry())) return false;
+	TestTrue(TEXT("No fake map pins for random or absent rewards"),M.GearSite(G::Windbow)==INDEX_NONE &&
+		!M.CanLocateGear(G::Watch) && M.GearSite(FHeroCard::Find(EDiscovery::Ferry))==INDEX_NONE &&
+		!M.CanLocateGear(G::Count) && FHeroCard::FindAt(G::Count).IsEmpty());
+	M.Territory={};
+	TestFalse(TEXT("Catalog does not reveal an undiscovered beacon"),M.CanLocateGear(Beacon));
+	M.Territory.Reveal(M.Sites[Place].At,600);
+	TestTrue(TEXT("A discovered beacon can be shown"),M.CanLocateGear(Beacon));
+	M.Sites[Place].Taken=true;
+	TestFalse(TEXT("Already spent rewards cannot be targeted"),M.CanLocateGear(Beacon));
+	M.Sites[Place].Taken=false;
+	M.Sites[Place].Reopens=M.Round+1;
+	TestFalse(TEXT("A closed location is not a live target"),M.CanLocateGear(Beacon));
+	M.Sites[Place].Reopens=0;
 	const G Slots[]={G::OwlMask,G::Windbow,G::TideScale,G::Boots,G::Watch,G::EchoBell};
 	for (int I=0;I<int(S::Count);++I)
 	{
@@ -297,6 +335,7 @@ bool FEWRealmArmoryTest::RunTest(const FString& Parameters)
 	H.Id=EHeroId::Noa;
 	TestTrue(TEXT("Study discounts combine"),M.ToggleGear(0,G::GearCrown) && M.StudyCost(0)==12);
 	M.Phase=ERoundStage::Draft;
+	TestFalse(TEXT("The catalog cannot leave deployment for the map"),M.CanLocateGear(Beacon));
 	TestTrue(TEXT("Deployment freezes all effects"),!M.ToggleGear(0,G::RedHelm) && H.Wears(G::GearCrown));
 	TSet<FString> Names;
 	int Distribution[int(S::Count)]={};
@@ -305,6 +344,7 @@ bool FEWRealmArmoryTest::RunTest(const FString& Parameters)
 		const auto Item=G(I);
 		const auto Card=FHeroCard::Gear(Item);
 		Names.Add(Card.Title());
+		TestFalse(TEXT("Every item has acquisition instructions"),FHeroCard::FindAt(Item).IsEmpty());
 		TestTrue(TEXT("All items have full text and a real slot"),!Card.Category().IsEmpty() && !Card.Hint().IsEmpty() &&
 			!Card.Effect().IsEmpty() && FHeroCard::Slot(Item)<S::Count);
 		if (Item<G::Discovery) ++Distribution[int(FHeroCard::Slot(Item))];

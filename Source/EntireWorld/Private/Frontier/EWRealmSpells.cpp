@@ -261,7 +261,6 @@ bool FRealm::Cast(int Front,int Page)
 	const auto& Caster=Leaders[L.Leader];
 	if (!L.CastPower(Caster,Page)) return false;
 	Review.Record(L.Battle.FightSeconds,Page);
-	Notify(Caster.Name+TEXT("  ·  ")+L.LastPower);
 	return true;
 }
 

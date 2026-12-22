@@ -71,16 +71,22 @@ void AEWFrontierHUD::RealmHeroList()
 	const int Current=Assign ? M.Defender : RealmUI.ActiveHero;
 	const bool Meet=!Assign && RealmUI.ReturnTo==ERealmPage::Map && M.HasHero(RealmUI.Hero);
 	Sheet(94,110,1412,708,Gold);
-	Label(138,164,Assign ? TEXT("방어 지휘관 선택") : TEXT("영웅 명단"),28,Gold);
-	Label(900,165,Assign ? FString(TEXT("병력과 주둔군을 확인하려면 지휘관을 선택하세요")) :
+	const bool Filtered=!Assign && M.Cities.IsValidIndex(RealmUI.ListTown);
+	const FString Caption=Filtered ? M.Cities[RealmUI.ListTown].Name+TEXT(" 방문 영웅") :
+		FString(Assign ? TEXT("방어 지휘관 선택") : TEXT("영웅 명단"));
+	Label(138,164,Caption,28,Gold);
+	Label(935,165,Assign ? FString(TEXT("병력과 주둔군을 확인하려면 지휘관을 선택하세요")) :
 		Meet ? M.Leaders[RealmUI.Hero].Name+TEXT(" 선택 중   ·   좌클릭으로 위치 확인   ·   우클릭으로 만나서 병력 교환") :
 		FString(TEXT("영웅을 선택하면 지도로 돌아가 위치를 표시합니다")),18,Muted,1);
 	RealmButton(1405,139,55,48,TEXT("×"),A::Back);
 	Rect(134,211,1332,1,Rule);
+	int Shown=0;
 	for (int I=0;I<M.HeroCount;++I)
 	{
+		if (Filtered && !M.IsVisitor(RealmUI.ListTown,I)) continue;
 		const auto& H=M.Leaders[I];
-		const float X=133+(I%3)*448,Y=233+(I/3)*94;
+		const float X=133+(Shown%3)*448,Y=233+(Shown/3)*94;
+		++Shown;
 		const bool Picked=I==Current;
 		const bool Hover=FBox2D({X,Y},{X+432,Y+84}).IsInside(Mouse);
 		Plate(X,Y,432,84,Picked ? Ink(0x153333) : Well,Hover ? Gold : Picked ? Ally : Border,8);

@@ -112,6 +112,8 @@ void AEWFrontierHUD::RealmArmory()
 	Label(244,167,H.Name+TEXT("의 장비"),28,Paper);
 	Label(533,168,TEXT("장착   ")+Num(H.WornCount())+TEXT(" / 6"),20,Ally);
 	Label(826,168,TEXT("최대 이동력   ")+Num(H.MaxMovement())+TEXT("      지도력   ")+Num(H.Capacity()),18,Muted,1);
+	const int FocusPart=RealmUI.GearPick>=0 ? int(FHeroCard::Slot(G(RealmUI.GearPick))) : 0;
+	RealmButton(1142,144,218,46,TEXT("부위별 장비 도감"),A::GearIndex,FocusPart);
 	RealmButton(1392,144,57,46,TEXT("×"),A::Back);
 	Rect(147,221,1303,1,Rule);
 	Rect(965,247,1,529,Rule);
@@ -121,16 +123,21 @@ void AEWFrontierHUD::RealmArmory()
 	{
 		const bool Slot=Part>=0, Empty=Item==G::Count;
 		const float W=Slot ? 253 : 70, Height=Slot ? 93 : 70;
-		const bool Over=!Empty && FBox2D({X,Y},{X+W,Y+Height}).IsInside(Mouse);
-		if (Over) Hover=Item;
+		const bool Over=FBox2D({X,Y},{X+W,Y+Height}).IsInside(Mouse);
+		if (Over && !Empty) Hover=Item;
 		const auto Edge=Over ? Ally : Empty ? Rule : Pinned==Item ? Gold : Border;
 		Plate(X,Y,W,Height,Over ? Ink(0x173642) : Well,Edge,6);
 		if (Slot)
 		{
 			Label(X+91,Y+28,FHeroCard::SlotName(EKitSlot(Part)),16,Empty ? Muted : Gold);
-			Label(X+91,Y+61,Empty ? FString(TEXT("비어 있음")) : FHeroCard::Gear(Item).Title(),17,Empty ? Muted : Paper);
+			Label(X+91,Y+61,Empty ? FString(TEXT("획득처 보기")) : FHeroCard::Gear(Item).Title(),17,Empty ? Muted : Paper);
 		}
-		if (Empty) { Gem(X+45,Y+46,9,Rule); return; }
+		if (Empty)
+		{
+			Gem(X+45,Y+46,9,Rule);
+			RealmButton(X,Y,W,Height,{},A::GearIndex,Part);
+			return;
+		}
 		HeroCardArt(FHeroCard::Gear(Item),X+(Slot ? 45 : 35),Y+Height/2,Slot ? 68 : 59);
 		RealmButton(X,Y,W,Height,{},A::PickGear,int(Item));
 	};
@@ -158,8 +165,8 @@ void AEWFrontierHUD::RealmArmory()
 	{
 		CommanderPortrait(RealmUI.Hero,Mid,379,90,Ally);
 		Label(Mid,526,H.Profile().Title,24,Gold,1);
-		Label(Mid,587,TEXT("장비에 마우스를 올려 효과를 비교하세요."),19,Paper,1);
-		Label(Mid,634,TEXT("클릭하면 설명이 고정됩니다."),18,Muted,1);
+		Label(Mid,587,TEXT("마우스를 올리면 효과를 비교합니다."),19,Paper,1);
+		Label(Mid,634,TEXT("빈 부위를 누르면 획득처가 보입니다."),18,Muted,1);
 		return;
 	}
 	const auto Card=FHeroCard::Gear(Shown);

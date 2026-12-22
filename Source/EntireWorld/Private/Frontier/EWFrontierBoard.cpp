@@ -329,8 +329,16 @@ void AEWFrontierBoard::Tick(float DeltaSeconds)
 		Realm->Tick((Realm->Transition.Active() || Realm->Phase==EW::Frontier::ERoundStage::Fight) ? FMath::Min(DeltaSeconds,.1f) : DeltaSeconds);
 		if (Realm->Phase!=EW::Frontier::ERoundStage::Manage) return;
 		UpdateCapital();
+		const EW::Frontier::FRealmVisitors Visitors(*Realm);
+		for (auto It=Pieces.CreateIterator();It;++It)
+		{
+			if (It.Key()>0 || (Realm->HasHero(-It.Key()) && !Visitors.InGroup(-It.Key()))) continue;
+			It.Value()->DestroyComponent();
+			It.RemoveCurrent();
+		}
 		for (int I=0;I<Realm->HeroCount;++I)
 		{
+			if (Visitors.InGroup(I)) continue;
 			const auto& Leader=Realm->Leaders[I];
 			Piece(-I,Leader.At,FRealmGlobe::Heading(Leader.At,Leader.Goal()),Leader.Remaining>0 ? 1 : 0);
 		}

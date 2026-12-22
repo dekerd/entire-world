@@ -42,7 +42,7 @@ constexpr FGiftText GearText[]={
 	{TEXT("갈고리 밧줄"),TEXT("공성전에서 적의 첫 공격 1.5초 지연"),TEXT("토란의 공성 부대와 함께 써 보세요.")},
 	{TEXT("제비꽃 연고"),TEXT("시전 시 아군 각 부대의 부상자 완치"),TEXT("전사자는 돌아오지 않습니다.")},
 	{TEXT("홍상단 주머니"),TEXT("지휘한 전투 승리 시 6골드 획득"),TEXT("공로금과 원정 계약을 함께 받을 수 있습니다.")},
-	{TEXT("붉은 깃 투구"),TEXT("근접 부대 공격 +1"),TEXT("보르의 방벽과 함께 앞줄을 강화합니다.")},
+	{TEXT("붉은 깃 투구"),TEXT("근접 부대 공격 +1"),TEXT("보르의 담금질과 함께 앞줄을 강화합니다.")},
 	{TEXT("올빼미 가면"),TEXT("정찰 시야 +600, 원거리 사거리 +15"),TEXT("정찰과 원거리 교전에 모두 유리합니다.")},
 	{TEXT("여덟 방울 두건"),TEXT("주문 시전 시 적 전체의 다음 공격 0.7초 지연"),TEXT("메아리 종으로 두 번 울릴 수 있습니다.")},
 	{TEXT("태엽 왕관"),TEXT("도시 주문 학습비 8골드 할인"),TEXT("노아의 할인도 함께 적용됩니다.")},
@@ -135,6 +135,36 @@ const TCHAR* FHeroCard::SlotName(EKitSlot Slot)
 	static_assert(UE_ARRAY_COUNT(Names)==int(EKitSlot::Count));
 	check(Slot<EKitSlot::Count);
 	return Names[int(Slot)];
+}
+
+EKitSlot FHeroCard::Favored(EHeroSource Cause)
+{
+	using S=EKitSlot;
+	static constexpr S Preferred[]={S::Count,S::Armor,S::Charm,S::Weapon,S::Boots,S::Helm};
+	static_assert(UE_ARRAY_COUNT(Preferred)==int(EHeroSource::Count));
+	return Cause<EHeroSource::Count ? Preferred[int(Cause)] : S::Count;
+}
+
+FString FHeroCard::FindAt(EHeroGear Item)
+{
+	if (Item>=EHeroGear::Count) return {};
+	if (Item==EHeroGear::Fang) return TEXT("늑대 소굴을 토벌하면 확정 획득");
+	if (Item==EHeroGear::EchoBell) return TEXT("검은 종탑 3층을 돌파하면 확정 획득");
+	if (Item>=EHeroGear::Discovery)
+	{
+		const auto& D=FRealm::DiscoveryInfo(EDiscovery(int(Item)-int(EHeroGear::Discovery)));
+		return FString(D.Place)+TEXT("에서 장비 선택");
+	}
+	const auto Part=Slot(Item);
+	for (int I=1;I<int(EHeroSource::Count);++I)
+	{
+		const auto Cause=EHeroSource(I);
+		if (Favored(Cause)!=Part) continue;
+		const auto Place=Cause==EHeroSource::Belfry ? TEXT("종탑 2층 이상 정산") : Cause==EHeroSource::Den ? TEXT("늑대 소굴 토벌") :
+			Cause==EHeroSource::Temple ? TEXT("성물 수호대 격파") : Source(Cause);
+		return FString(Place)+TEXT(" 시 ")+SlotName(Part)+TEXT(" 우선");
+	}
+	return TEXT("레벨업 또는 전투 전리품에서 무작위 등장");
 }
 
 FString FHeroCard::Category() const
