@@ -139,14 +139,22 @@ void FRealm::ReturnCompany(FDefense& Fight)
 		Party.Put(I,{City,B.SlotTier[I],Returned,B.SlotCompany[I]});
 		Fight.Recovered+=Returned;
 	}
-	if (Fight.Won && Leaders[Fight.Leader].Id==EHeroId::Rakan)
-		for (int I=0;I<FRealmArmy::Size;++I)
+	if (Fight.Won)
+	{
+		const auto& H=Leaders[Fight.Leader];
+		int Missing=0;
+		for (int I=0;I<FRealmArmy::Size;++I) Missing+=B.SlotSize[I]-Party[I].Count;
+		int Rescue=int(H.Id==EHeroId::Rakan)+int(H.Wears(EHeroGear::MercyPlate))+
+			(Missing/6)*H.Growth.Rank(EHeroTalent::Triage);
+		for (int I=0;Rescue>0 && I<FRealmArmy::Size;++I)
 		{
-			if (B.SlotSize[I]<=Party[I].Count) continue;
-			Party.Put(I,{B.SlotOrigin[I],B.SlotTier[I],1,B.SlotCompany[I]});
-			++Fight.Recovered;
-			break;
+			const int Saved=FMath::Min(Rescue,B.SlotSize[I]-Party[I].Count);
+			if (Saved<=0) continue;
+			Party.Put(I,{B.SlotOrigin[I],B.SlotTier[I],Saved,B.SlotCompany[I]});
+			Fight.Recovered+=Saved;
+			Rescue-=Saved;
 		}
+	}
 	auto& Hero=Leaders[Fight.Leader].Army;
 	for (int I=0;I<FRealmArmy::Size;++I)
 	{
@@ -178,6 +186,7 @@ void FRealm::ResolveDayBattle()
 		H.Gain(2);
 		if (First)
 		{
+			H.Growth.Add(EHeroSource::Keep,H.Level);
 			const int Tier=Cities[L.Gate].Population;
 			const int Slot=H.Army.FindSlot(L.Gate,Tier);
 			L.Joined=Slot==INDEX_NONE ? 0 : FMath::Clamp(H.Capacity()-H.Total(),0,Volunteers);
