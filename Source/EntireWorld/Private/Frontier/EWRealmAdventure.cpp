@@ -67,7 +67,6 @@ void FRealm::DeployEncounter(int Hero,int Site)
 		S.Guards=S.Guardians.Total();
 	}
 	const int Count=Site==Den ? Wolves : S.Guards;
-	const FUnitProfile Profile=S.Camp() ? CompanyInfo(S.Company).Grades[0] : S.Estate() ? FUnitProfile{18,3,82,1100} : Wolf;
 	auto& L=DayBattle.Emplace();
 	L.Leader=Hero;
 	L.Gate=INDEX_NONE;
@@ -82,10 +81,12 @@ void FRealm::DeployEncounter(int Hero,int Site)
 		ApplyCommander(L);
 		return;
 	}
+	const auto Kind=S.Estate() ? S.Habitat() : S.Company;
+	const auto Profile=Kind!=ECompany::Regular ? CompanyInfo(Kind).Grades[0] : Site==Den ? Wolf : FUnitProfile{18,3,82,1100};
 	const auto P=FBattlefront::Formation(0,1,false,Profile.Range>150);
 	L.Battle.EnemyTotal=Count;
 	L.Battle.Units.Add({INDEX_NONE,1,0,ERaidKind::Raiders,Profile,float(P.X),Count*Profile.Health,float(P.Y),Count});
-	L.Battle.Units.Last().Company=Site==Den ? ECompany::Wolf : S.Company;
+	L.Battle.Units.Last().Company=Site==Den ? ECompany::Wolf : Kind;
 	ApplyCommander(L);
 }
 

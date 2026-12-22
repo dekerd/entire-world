@@ -35,7 +35,14 @@ void AEWFrontierHUD::RealmSettlement(int Id)
 	const auto& M=Board->Realm.GetValue();
 	const auto& S=M.Sites[Id];
 	Label(544,747,S.Name,27,Gold);
-	Label(544,795,S.Benefit,19,Paper);
+	const bool Wild=M.IsBeast(S.Habitat());
+	Label(544,Wild && !S.Guards ? 782 : 795,S.Benefit,19,Paper);
+	if (Wild && !S.Guards)
+	{
+		UnitCard(CompanyArt(S.Habitat()),565,828,52,Gold);
+		const FString Stock=S.City<0 ? TEXT("이주 후 매주 ")+Num(M.HabitatLimit) : TEXT("이번 주 ")+Num(S.Recruits);
+		Label(599,829,FString(M.CompanyInfo(S.Habitat()).Name)+TEXT("   ")+Stock+TEXT("마리"),16,Ally);
+	}
 	Rect(904,732,1,117,Rule);
 	if (S.City>=0)
 	{
@@ -45,11 +52,22 @@ void AEWFrontierHUD::RealmSettlement(int Id)
 		Label(1134,818,TEXT("이주민  ")+Num(S.Settlers)+TEXT("명"),18,Paper);
 		return;
 	}
-	Label(544,841,TEXT("이주 인구  ")+Num(S.Settlers)+TEXT("명"),18,Muted);
+	if (!Wild || S.Guards) Label(544,841,TEXT("이주 인구  ")+Num(S.Settlers)+TEXT("명"),18,Muted);
 	if (S.Guards)
 	{
-		UnitCard(RaidArt(ERaidKind::Raiders),1040,793,119,Enemy);
-		Label(1134,792,TEXT("수비대   ")+Num(S.Guards)+TEXT("명"),24,Enemy);
+		const auto Kind=S.Habitat();
+		if (M.IsBeast(Kind))
+		{
+			const auto& Info=M.CompanyInfo(Kind);
+			UnitCard(CompanyArt(Kind),1000,793,119,Enemy);
+			Label(1080,770,FString(Info.Name)+TEXT("   ")+Num(S.Guards)+TEXT("마리"),23,Enemy);
+			Label(1080,815,Info.Skill,16,Paper);
+		}
+		else
+		{
+			UnitCard(RaidArt(ERaidKind::Raiders),1040,793,119,Enemy);
+			Label(1134,792,TEXT("수비대   ")+Num(S.Guards)+TEXT("명"),24,Enemy);
+		}
 		return;
 	}
 	const int Region=M.EstateRegion(S.At);
@@ -67,7 +85,7 @@ void AEWFrontierHUD::RealmSettlement(int Id)
 		return;
 	}
 	const int Available=FMath::Max(0,M.Works[Region].Residents-FCityWorks::CivilianFloor);
-	Label(1134,818,TEXT("이주 가능  ")+Num(Available)+TEXT("명"),17,Muted);
+	Label(1134,818,OK ? TEXT("이주 가능  ")+Num(Available)+TEXT("명") : TEXT("필요  ")+Num(S.Settlers)+TEXT("명"),17,Muted);
 	const bool OK=M.CanSettle(Id,Region);
 	RealmButton(1358,764,176,56,OK ? Num(S.Settlers)+TEXT("명 이주") : TEXT("인구 부족"),RA::Settle,Region,Id,0,OK,true);
 }

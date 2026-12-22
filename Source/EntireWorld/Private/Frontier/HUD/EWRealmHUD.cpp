@@ -71,6 +71,7 @@ void AEWFrontierHUD::DrawRealm()
 		StonehallArt=FImageUtils::ImportFileAsTexture2D(Path/TEXT("Stonehall.png"));
 		FellowshipArt=FImageUtils::ImportFileAsTexture2D(Path/TEXT("Fellowship.png"));
 		SchoolsArt=FImageUtils::ImportFileAsTexture2D(Path/TEXT("Schools.png"));
+		WildsArt=FImageUtils::ImportFileAsTexture2D(Path/TEXT("Wilds.png"));
 		SanctuariesArt=FImageUtils::ImportFileAsTexture2D(Path/TEXT("Sanctuaries.png"));
 		CompaniesArt=FImageUtils::ImportFileAsTexture2D(Path/TEXT("Companies.png"));
 		PlacesArt=FImageUtils::ImportFileAsTexture2D(Path/TEXT("Places.png"));
@@ -639,7 +640,7 @@ void AEWFrontierHUD::RealmBattle()
 			Label(800,411,M.Sites[L.Site].Name+Result,34,L.Won ? Ally : Enemy,1);
 			Label(800,477,H.Name+TEXT("    생존  ")+Soldiers(H.Total())+TEXT("     전사  ")+Soldiers(L.Battle.AlliedLosses-L.Recovered),21,Paper,1);
 			const FString Spoils=Site.Shrine() ? M.RelicName(Site.RelicCity)+TEXT("     유물 +1     경험치 +3") : Site.Camp() ? Site.Benefit+TEXT(" 해금     경험치 +2") : Den ? TEXT("늑대 송곳니     부적 +1     경험치 +3") : TEXT("경험치 +1");
-			Label(800,539,L.Won ? FString(Spoils) : TEXT("남은 적  ")+Num(Den ? M.Wolves : Site.Guards)+(Den ? TEXT("마리") : TEXT("명")),20,Gold,1);
+			Label(800,539,L.Won ? FString(Spoils) : TEXT("남은 적  ")+Num(Den ? M.Wolves : Site.Guards)+(Den || M.IsBeast(Site.Habitat()) ? TEXT("마리") : TEXT("명")),20,Gold,1);
 			RealmButton(598,610,404,60,L.Won && Site.Estate() ? TEXT("영지로 돌아가기") : TEXT("세계 지도로"),RA::Next,0,0,0,true,true);
 			return;
 		}
@@ -690,7 +691,7 @@ void AEWFrontierHUD::RealmBattle()
 	MoonWarning=Warning;
 	auto Field=ReadField(L.Battle,M.Cities);
 	Field.DayBattle=M.DayBattle.IsSet();
-	Field.Wolves=L.Site==FRealm::Den;
+	if (M.Sites.IsValidIndex(L.Site)) Field.Wildlife=L.Site==FRealm::Den ? ECompany::Wolf : M.Sites[L.Site].Habitat();
 	const bool Placing=M.Phase==ERoundStage::Draft;
 	if (Placing && Field.Allies)
 	{
@@ -722,7 +723,7 @@ void AEWFrontierHUD::RealmBattle()
 	Plate(408,13,784,78,Base,Gold);
 	RealmMark(434,45,9,true,M.DayBattle ? Enemy : Ally);
 	Label(452,45,M.DayBattle ? L.Name : (M.FinalWave ? TEXT("최후 · ") : TEXT("밤 · "))+L.Name,23,Paper);
-	Label(819,45,Soldiers(L.Survivors(true)+L.Recovered)+TEXT("   VS   ")+Num(L.Survivors(false))+(Field.Wolves ? TEXT("마리") : TEXT("명")),22,Paper,1);
+	Label(819,45,Soldiers(L.Survivors(true)+L.Recovered)+TEXT("   VS   ")+Num(L.Survivors(false))+(Field.Wildlife!=ECompany::Regular ? TEXT("마리") : TEXT("명")),22,Paper,1);
 	Label(1090,45,Placing ? TEXT("부대 배치") : Clock(L.Battle.FightSeconds),21,Gold,1);
 	if (!Placing) Meter(451,72,698,6,L.Battle.Position*.01,Ally);
 	else Label(800,76,FString::Printf(TEXT("부대마다 앞 %d명 공격   ·   부대에 마우스를 올려 표적 확인"),FUnitProfile::FrontRank),15,Muted,1);

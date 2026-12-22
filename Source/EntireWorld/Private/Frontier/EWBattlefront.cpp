@@ -24,9 +24,50 @@ int OathKeeper(TConstArrayView<FFrontUnit> Army,int Target)
 	return Keeper;
 }
 
-TOptional<FVector2D> RiftExit(const FFrontUnit& U,TConstArrayView<FFrontUnit> Army,TConstArrayView<FVector2D> Reserved)
+bool CanLand(const FVector2D& P,const FFrontUnit& U,TConstArrayView<FFrontUnit> Army,TConstArrayView<FVector2D> Reserved)
 {
 	using Field=FBattlefront;
+	if (P.X<75 || P.X>Field::Length-75 || FMath::Abs(P.Y)>Field::HalfDepth) return false;
+	for (int Side:{-1,1}) if ((P-Field::Boulder(Side)).SizeSquared()<FMath::Square(Field::RockClearance)) return false;
+	if (Reserved.ContainsByPredicate([&](auto At){ return (P-At).SizeSquared()<FMath::Square(Field::FriendlySpacing); })) return false;
+	return !Army.ContainsByPredicate([&](const auto& V){
+		return &V!=&U && (P-V.At()).SizeSquared()<FMath::Square(V.Friendly()==U.Friendly() ? double(Field::FriendlySpacing) : CombatSpacing);
+	});
+}
+
+// Pick the direction with the most space from the nearest enemy, including near walls.
+TOptional<FVector2D> MistExit(const FFrontUnit& U,TConstArrayView<FFrontUnit> Army,TConstArrayView<FVector2D> Reserved)
+{
+	TOptional<FVector2D> Best;
+	double Clearance=FMath::Square(150.);
+	for (int I=0;I<12;++I)
+	{
+		const double Angle=I*UE_DOUBLE_PI/6.;
+		const auto P=U.At()+FVector2D((U.Friendly() ? -1. : 1.)*FMath::Cos(Angle),FMath::Sin(Angle))*215.;
+		if (!CanLand(P,U,Army,Reserved)) continue;
+		double Nearest=DBL_MAX;
+		for (const auto& V:Army)
+			if (V.Friendly()!=U.Friendly()) Nearest=FMath::Min(Nearest,(V.At()-P).SizeSquared());
+		if (Nearest>Clearance) { Best=P; Clearance=Nearest; }
+	}
+	return Best;
+}
+
+int ArcTarget(TConstArrayView<FFrontUnit> Army,int Target)
+{
+	int Jump=INDEX_NONE;
+	double Best=FMath::Square(190.);
+	for (int I=0;I<Army.Num();++I)
+	{
+		if (I==Target || Army[I].Friendly()!=Army[Target].Friendly()) continue;
+		const auto D=(Army[Target].At()-Army[I].At()).SizeSquared();
+		if (D<=Best) { Jump=I; Best=D; }
+	}
+	return Jump;
+}
+
+TOptional<FVector2D> RiftExit(const FFrontUnit& U,TConstArrayView<FFrontUnit> Army,TConstArrayView<FVector2D> Reserved)
+{
 	const FFrontUnit* Last=nullptr;
 	for (const auto& Other:Army)
 		if (Other.Friendly()!=U.Friendly() && (!Last || (Other.At()-U.At()).SizeSquared()>(Last->At()-U.At()).SizeSquared()))
@@ -38,12 +79,7 @@ TOptional<FVector2D> RiftExit(const FFrontUnit& U,TConstArrayView<FFrontUnit> Ar
 		{
 			const double Angle=Index*UE_DOUBLE_PI/6.;
 			const auto P=Last->At()+FVector2D((U.Friendly() ? 1. : -1.)*FMath::Cos(Angle),FMath::Sin(Angle))*Radius;
-			if (P.X<75 || P.X>Field::Length-75 || FMath::Abs(P.Y)>Field::HalfDepth) continue;
-			if ((P-Field::Boulder(-1)).Size()<Field::RockClearance || (P-Field::Boulder(1)).Size()<Field::RockClearance) continue;
-			if (Reserved.ContainsByPredicate([&](auto At){ return (P-At).Size()<Field::FriendlySpacing; })) continue;
-			if (!Army.ContainsByPredicate([&](const auto& V){
-				return &V!=&U && (P-V.At()).Size()<(V.Friendly()==U.Friendly() ? Field::FriendlySpacing : CombatSpacing);
-			})) return P;
+			if (CanLand(P,U,Army,Reserved)) return P;
 		}
 	return {};
 }
@@ -266,10 +302,11 @@ EPhase FBattlefront::Tick()
 		const auto& Victim=Units[Target];
 		const double NearestSquared=(U.At()-Victim.At()).SizeSquared();
 		U.Turned=(Victim.X<U.X)==U.Friendly();
-		if (U.Company==ECompany::Riftblade && !U.Shifted && FightSeconds>=FFrontUnit::RiftDelay)
+		const bool Evade=U.Company==ECompany::MistStag && NearestSquared<=FMath::Square(132.);
+		if (!U.Shifted && (Evade || (U.Company==ECompany::Riftblade && FightSeconds>=FFrontUnit::RiftDelay)))
 		{
 			U.Shifted=true;
-			if (auto Exit=RiftExit(U,Units,Landings))
+			if (auto Exit=Evade ? MistExit(U,Units,Landings) : RiftExit(U,Units,Landings))
 			{
 				Orders[I].At=Exit.GetValue();
 				Landings.Add(Orders[I].At);
@@ -328,11 +365,12 @@ EPhase FBattlefront::Tick()
 			}
 			U.HasStruck=true;
 			const bool Ranged=U.Stats.Range>150;
+			const int Arc=U.Company==ECompany::StormHawk ? ArcTarget(Units,Target) : INDEX_NONE;
 			for (int J=0;J<Units.Num();++J)
 			{
 				const auto& Hit=Units[J];
 				if (Hit.Friendly()==U.Friendly()) continue;
-				if (J!=Target)
+				if (J!=Target && J!=Arc)
 				{
 					const bool Slam=U.Company==ECompany::Warlord;
 					const double Radius=Slam ? FFrontUnit::SlamRadius : Moon ? FUnitProfile::MoonRadius : U.Company==ECompany::Alchemist ? 145. : 0.;
@@ -343,8 +381,13 @@ EPhase FBattlefront::Tick()
 					for (const auto& Guard:Units)
 						if (Guard.Company==ECompany::Warden && Guard.Friendly()==Hit.Friendly() &&
 							(Guard.At()-Hit.At()).SizeSquared()<=175.*175.) { Shielded=true; break; }
-				const int Raw=J!=Target && U.Company==ECompany::Alchemist ? (Power+1)/2 : Power;
+				const int Raw=J==Arc || (J!=Target && U.Company==ECompany::Alchemist) ? (Power+1)/2 : Power;
 				int Damage=Shielded ? (Raw*3+2)/5 : Raw;
+				if (Ranged && Hit.Company==ECompany::QuartzGolem && Hit.HP*2>Hit.Initial*Hit.Stats.Health)
+				{
+					Damage=(Damage+1)/2;
+					Shielded=true;
+				}
 				// A single living guard takes a share. No recursion, immunity or extra HP.
 				const int Guard=Damage>=3 ? OathKeeper(Units,J) : INDEX_NONE;
 				if (Guard>=0)
@@ -358,9 +401,21 @@ EPhase FBattlefront::Tick()
 						Strikes.Add({Hit.At(),Knight.At(),Shared,U.Friendly(),false,0,Knight.Company,false,0,false,true});
 					}
 				}
+				// Only actual melee damage triggers thorns. Overkill and reflections never reflect again.
+				if (!Ranged && Hit.Company==ECompany::BriarBoar)
+				{
+					const int Contact=FMath::Min(Damage,FMath::Max(0,Hit.HP-Orders[J].Damage));
+					const int Thorns=(Contact+2)/5;
+					if (Thorns>0)
+					{
+						Orders[I].Damage+=Thorns;
+						Strikes.Add({Hit.At(),U.At(),Thorns,Hit.Friendly(),false,0,Hit.Company});
+						Strikes.Last().Thorns=true;
+					}
+				}
 				Orders[J].Damage+=Damage;
 				if (U.Company==ECompany::Frost) Orders[J].Frost=true;
-				Strikes.Add({U.At(),Hit.At(),Damage,U.Friendly(),Ranged,0,U.Company,Shielded,0,false,false,U.Stats.Skill});
+				Strikes.Add({J==Arc ? Victim.At() : U.At(),Hit.At(),Damage,U.Friendly(),Ranged,0,U.Company,Shielded,0,false,false,U.Stats.Skill});
 			}
 			continue;
 		}

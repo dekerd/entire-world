@@ -110,6 +110,7 @@ bool FRealm::Annex(int Site,int City)
 	auto& S=Sites[Site];
 	Works[City].Residents-=S.Settlers;
 	S.City=City;
+	if (IsBeast(S.Habitat())) S.Recruits=HabitatLimit;
 	ConnectEstate(Site,City);
 	Started=true;
 	return true;

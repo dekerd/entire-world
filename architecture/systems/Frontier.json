@@ -38,6 +38,7 @@
         "EntireWorld/Private/Frontier/EWRealmArmy.cpp",
         "EntireWorld/Private/Frontier/EWRealmAdventure.cpp",
         "EntireWorld/Private/Frontier/EWRealmCompanies.cpp",
+        "EntireWorld/Private/Frontier/EWRealmWilds.cpp",
         "EntireWorld/Private/Frontier/EWRealmDiscoveries.cpp",
         "EntireWorld/Private/Frontier/EWRealmRelics.cpp",
         "EntireWorld/Private/Frontier/EWRealmBelfry.cpp",

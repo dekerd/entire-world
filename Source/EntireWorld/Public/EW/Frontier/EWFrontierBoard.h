@@ -191,6 +191,7 @@ public:
 	UPROPERTY(Transient) TObjectPtr<UTexture2D> CompaniesArt;
 	UPROPERTY(Transient) TObjectPtr<UTexture2D> FellowshipArt;
 	UPROPERTY(Transient) TObjectPtr<UTexture2D> SchoolsArt;
+	UPROPERTY(Transient) TObjectPtr<UTexture2D> WildsArt;
 	UPROPERTY(Transient) TObjectPtr<UTexture2D> BelfryArt;
 	UPROPERTY(Transient) TObjectPtr<UTexture2D> BellChamberArt;
 	UPROPERTY(Transient) TObjectPtr<UTexture2D> SanctuariesArt;
