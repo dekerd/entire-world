@@ -15,6 +15,7 @@ ERealmEffect FRealm::Interact(FRealmPair Pair,ERealmIntent Intent,int Amount,int
 	const bool Click=Intent==Action::Select;
 	const bool Command=Intent==Action::Command;
 	auto Apply=[](bool Ok){return Ok ? Result::Done : Result::None;};
+	if (Intent==Action::Ascend && Actor && B.Kind==Kind::Site) return Apply(Ascend(I,J));
 	if (Intent==Action::Invoke && Actor && B.Kind==Kind::Front && Engagement().Leader==I) return Apply(Cast(J));
 	if (Phase!=ERoundStage::Manage) return Result::None;
 	if (Intent==Action::Hire)

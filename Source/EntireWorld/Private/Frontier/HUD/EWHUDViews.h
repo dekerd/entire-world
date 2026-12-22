@@ -32,7 +32,8 @@ struct FFieldView
 	TConstArrayView<FFrontStrike> Strikes;
 	int Allies=0, Enemies=0;
 	FSlot Roster[FBattlefront::Slots]{};
-	bool DayBattle=false, Wolves=false;
+	bool DayBattle=false;
+	ECompany Wildlife=ECompany::Regular;
 };
 FFieldView ReadField(const FMatch& Game);
 FFieldView ReadField(const FBattlefront& Front,TConstArrayView<FCity> Cities);

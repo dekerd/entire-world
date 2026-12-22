@@ -44,6 +44,7 @@ FRealm::FRealm(TConstArrayView<FCity> Towns,TConstArrayView<FSite> Camps,ERealmS
 	InviteEnvoys(Seed);
 	BuildDiscoveries(Seed);
 	BuildShrines(Seed);
+	BuildBelfry(Seed);
 	Defense.Name=Cities[0].Name+TEXT(" 방어전");
 	PlanRaid(1+(Seed&1));
 	RevealField();
@@ -176,7 +177,7 @@ bool FRealm::Visit(int Hero,int City)
 
 bool FRealm::Available(int Site) const
 {
-	return Sites.IsValidIndex(Site) && EncounterHero<0 && !Sites[Site].Taken &&
+	return Sites.IsValidIndex(Site) && EncounterHero<0 && !Sites[Site].Taken && Sites[Site].Reopens<=Round &&
 		(!Sites[Site].Estate() || Sites[Site].Guards>0) && Leaders[0].Site!=Site && Leaders[1].Site!=Site;
 }
 
@@ -187,7 +188,7 @@ bool FRealm::Explore(int Hero,int Site)
 	if (H.Site>=0 || H.Delivering || EncounterHero==Hero) return false;
 	const auto& S=Sites[Site];
 	const double Distance=FGlobe::Distance(S.At,H.At);
-	const auto Target=(S.Estate() || S.Camp() || S.OffersChoice() || (S.Shrine() && S.Guards)) ? (Distance>490 ? FGlobe::Along(S.At,H.At,490./Distance) : H.At) : S.At;
+	const auto Target=(S.Estate() || S.Camp() || S.OffersChoice() || ((S.Shrine() || S.Belfry()) && S.Guards)) ? (Distance>490 ? FGlobe::Along(S.At,H.At,490./Distance) : H.At) : S.At;
 	if (!Travel(Hero,Target)) return false;
 	if (FGlobe::Distance(H.Goal(),Target)<.01)
 	{
@@ -355,9 +356,10 @@ bool FRealm::Cast(int Front)
 {
 	if (Transition.Active() || Phase!=ERoundStage::Fight || Front!=0) return false;
 	auto& L=Engagement();
-	if (L.Battle.Stage!=ERoundStage::Fight || L.Leader<0 || L.SpellUsed) return false;
-	L.SpellUsed=true;
+	if (L.Battle.Stage!=ERoundStage::Fight || L.Leader<0 || L.Exhausted() || L.EchoWait()>0) return false;
 	const auto& Caster=Leaders[L.Leader];
+	L.EchoAt=Caster.EchoBell && !L.SpellUsed ? L.Battle.FightSeconds+EchoDelay : 0.f;
+	L.SpellUsed=true;
 	const bool Slow=Caster.Power==FCommander::EPower::Delay;
 	for (auto& U : L.Battle.Units)
 	{
@@ -420,7 +422,11 @@ void FRealm::Dawn()
 		Envoys.OpenWeek(Week());
 		ResupplyRaid();
 		PlanRaid(RaidCity+1);
-		for (auto& S:Sites) if (S.Camp() && S.Taken) S.Recruits=CompanyLimit;
+		for (auto& S:Sites)
+		{
+			if (S.Camp() && S.Taken) S.Recruits=CompanyLimit;
+			if (S.City>=0 && IsBeast(S.Habitat())) S.Recruits=HabitatLimit;
+		}
 	}
 	for (int I=0;I<HeroCount;++I)
 	{
@@ -452,6 +458,13 @@ void FRealm::Tick(float Seconds)
 			{
 				if (Transition.Returning)
 				{
+					if (Transition.Site>=0 && Sites[Transition.Site].Belfry() && !DayBattle->Won)
+					{
+						auto& Tower=Sites[Transition.Site];
+						Tower.BellFloor=1;
+						Tower.Guardians=BellGuard(1);
+						Tower.Guards=Tower.Guardians.Total();
+					}
 					DayBattle.Reset();
 					Phase=ERoundStage::Manage;
 				}

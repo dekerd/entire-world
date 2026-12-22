@@ -221,6 +221,12 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 		if (Hit.Action==RA::Cast) M.Interact({Obj::Actor(M.Engagement().Leader),Obj::Front()},Intent::Invoke);
 		return;
 	}
+	if (M.Phase==ERoundStage::Report && Hit.Action==RA::Ascend)
+	{
+		if (M.DayBattle && M.Interact({Obj::Actor(Hit.A),Obj::Site(Hit.B)},Intent::Ascend)==Effect::Done)
+			RealmUI.DeploySlot=INDEX_NONE;
+		return;
+	}
 	if (M.Phase==ERoundStage::Report && (Hit.Action==RA::Next || Hit.Action==RA::Organize))
 	{
 		if (M.DayBattle)
@@ -486,6 +492,8 @@ void AEWFrontierHUD::RealmChecks()
 	};
 	auto Release=[&](double X,double Y){ RealmRelease(FVector2D(Left,Top)+FVector2D(X,Y)*Scale); };
 	using Ref=FRealmObject;
+	const bool WildChecks=FParse::Param(FCommandLine::Get(),TEXT("EWWildsChecks"));
+	if (WildChecks && !Frame) Frame=465;
 	if (FParse::Param(FCommandLine::Get(),TEXT("EWConquestChecks")))
 	{
 		// Rehearse the same spell on opposite teams through the real plan and battle panels.
@@ -615,7 +623,11 @@ void AEWFrontierHUD::RealmChecks()
 		if (!Record && !T.Offensive() && T.Elapsed>=.8f && T.Elapsed<1.0f && !T.Returning) Capture(TEXT("RealmInvasion.png"));
 		if (!Record && !T.Offensive() && T.Elapsed>T.RevealAt()+.16f && T.Elapsed<T.RevealAt()+.24f)
 			Capture(T.Returning ? TEXT("RealmReturn.png") : TEXT("RealmReveal.png"));
-		ensure(!M.Engagement().Battle.FightSeconds || (T.Returning && M.Phase==ERoundStage::Report));
+		// The previous room stays on screen until the curtain covers the ascent.
+		const bool BetweenFloors=T.Offensive() && !T.Returning && T.Elapsed<EW::Frontier::FRealmTransition::Cover &&
+			M.DayBattle && M.DayBattle->Won && M.DayBattle->Site==T.Site && M.Sites.IsValidIndex(T.Site) &&
+			M.Sites[T.Site].Belfry() && M.Sites[T.Site].BellFloor<M.BellTop;
+		ensure(!M.Engagement().Battle.FightSeconds || ((T.Returning || BetweenFloors) && M.Phase==ERoundStage::Report));
 		ensure(RealmUI.Targets.IsEmpty());
 		return;
 	}
@@ -710,8 +722,11 @@ void AEWFrontierHUD::RealmChecks()
 		M.Tick(120);
 		ensure(!M.Defense.Battle.FightSeconds && !M.Cast(0));
 		Hit(RA::Position,0);
+		// The garrison now fills a third rank. Reject the occupied center before moving beyond it.
 		Release(550,417);
-		ensure(M.Defense.Battle.Units[0].At().Equals(EW::Frontier::HUD::FRealmField::Unproject({550,449}),.1));
+		ensure(M.Defense.Battle.Units[0].At().Equals(FBattlefront::Formation(0,3,true,false),.1));
+		Hit(RA::Position,0); Release(600,417);
+		ensure(M.Defense.Battle.Units[0].At().Equals(EW::Frontier::HUD::FRealmField::Unproject({600,449}),.1));
 		break;
 	case 44:
 		Capture(TEXT("RealmDeploy.png"));
@@ -990,7 +1005,12 @@ void AEWFrontierHUD::RealmChecks()
 		RealmUI.CloseWindow(true);
 		M.Liberate(1); M.Liberate(2);
 		M.Leaders[0].At=M.Cities[0].At;
-		M.Interact({Ref::Town(0),Ref::Actor(0)},ERealmIntent::MoveStack,23,0,0);
+		// Victory screen fixture after unification. The starting militia alone cannot beat the boss.
+		M.Leaders[0].Army={};
+		M.Leaders[0].Army.Put(0,{0,4,6});
+		M.Leaders[0].Army.Put(1,{2,3,6});
+		M.Leaders[0].Army.Put(2,{1,3,6});
+		M.Leaders[0].Army.Put(3,{0,4,5});
 		for (int Day=1;Day<=6;++Day) { M.EndDay(); M.Tick(1); }
 		M.EndDay();
 		M.Tick(3); M.ConfirmDeployment(); M.Cast(0); M.Tick(61); break;
@@ -1475,6 +1495,163 @@ void AEWFrontierHUD::RealmChecks()
 	case 433:
 		Capture(TEXT("RealmSchoolsBattle.png"));
 		UE_LOG(LogTemp,Display,TEXT("Realm schools preview, exclusive local recruitment and rift strike verified"));
+		break;
+	case 434: Hit(RA::Restart); break;
+	case 435:
+	{
+		ensure(BellChamberArt && BelfryArt);
+		M.Title=false;
+		M.Started=true;
+		M.Round=12;
+		const int Tower=M.Sites.IndexOfByPredicate([](const auto& S){return S.Belfry();});
+		RealmUI={};
+		RealmUI.Site=Tower;
+		auto& H=M.Leaders[0];
+		H.At=FGlobe::Canonical(M.Sites[Tower].At+FVector2D(1350,0));
+		H.Remaining=0;
+		H.RefreshMovement();
+		H.Army={};
+		H.Army.Put(0,{0,4,6}); H.Army.Put(1,{0,4,6});
+		H.Army.Put(2,{1,4,6}); H.Army.Put(3,{0,4,5,ECompany::Ranger});
+		M.RevealField();
+		CastChecked<AEWFrontierController>(PlayerOwner)->LookAtMap(M.Sites[Tower].At);
+		break;
+	}
+	case 438:
+	{
+		Capture(TEXT("RealmBelfryMap.png"));
+		const int Tower=RealmUI.Site;
+		RealmUI.Hero=0; RealmUI.Site=-1;
+		Object(Ref::Site(Tower),EKeys::RightMouseButton); M.Tick(3); break;
+	}
+	case 440:
+		ensure(M.EncounterHero==0 && M.Sites[M.EncounterSite].Belfry());
+		Capture(TEXT("RealmBelfryEnter.png")); Hit(RA::Engage); break;
+	case 441: case 447: case 453: M.Tick(2); break;
+	case 442: case 448: case 454:
+		ensure(M.DayBattle && M.Phase==ERoundStage::Draft && !M.Engagement().Battle.FightSeconds);
+		if (Frame==454) Capture(TEXT("RealmBelfryTop.png"));
+		Hit(RA::BeginFight); break;
+	case 443: case 449: case 455:
+		M.Tick(2.2f); Hit(RA::Cast); M.Tick(.18f); break;
+	case 444: case 450: case 456:
+		if (Frame==450) Capture(TEXT("RealmBelfryFight.png"));
+		M.Tick(61); M.Tick(1); break;
+	case 446: case 452:
+		ensure(M.Phase==ERoundStage::Report && M.Engagement().Won && !M.Leaders[0].EchoBell);
+		Capture(Frame==446 ? TEXT("RealmBelfryChoice.png") : TEXT("RealmBelfryGamble.png"));
+		Hit(RA::Ascend); break;
+	case 458:
+		ensure(M.Engagement().Won && M.Leaders[0].EchoBell);
+		Capture(TEXT("RealmBelfryPrize.png")); Hit(RA::Next); break;
+	case 459: M.Tick(2); break;
+	case 460:
+		ensure(M.Phase==ERoundStage::Manage && M.Round==12 && !M.DayBattle);
+		Capture(TEXT("RealmBelfryCleared.png"));
+		RealmUI={}; RealmUI.Page=RP::Character; RealmUI.Hero=0; RealmUI.Item=1;
+		break;
+	case 462:
+		Capture(TEXT("RealmEchoBell.png"));
+		RealmUI={}; M.Round=35; M.Defender=0; M.EndDay();
+		break;
+	case 463: ensure(M.Phase==ERoundStage::Draft); Hit(RA::BeginFight); break;
+	case 464: Hit(RA::Cast); break;
+	case 465:
+		ensure(M.Engagement().EchoAt>0 && !M.Cast(0));
+		Capture(TEXT("RealmEchoCast.png"));
+		UE_LOG(LogTemp,Display,TEXT("Realm belfry visit, three deployments, prize and echo spell verified"));
+		break;
+	case 466: Hit(RA::Restart); break;
+	case 467:
+	{
+		ensure(WildsArt);
+		M.Title=false; M.Started=true;
+		M.Round=14;
+		auto& H=M.Leaders[0];
+		M.Wealth=600;
+		H.Army={}; H.Army.Put(0,{0,1,23});
+		M.Works[0].Residents=180;
+		const int Id=M.Sites.IndexOfByPredicate([&](const auto& Site){
+			return Site.Habitat()==ECompany::BriarBoar && M.EstateRegion(Site.At)==0;
+		});
+		if (!ensure(Id>=0)) break;
+		const auto& S=M.Sites[Id];
+		H.At=S.At; H.Remaining=0; H.RefreshMovement();
+		M.RevealField();
+		CastChecked<AEWFrontierController>(PlayerOwner)->LookAtMap(S.At);
+		RealmUI={}; RealmUI.Site=Id;
+		break;
+	}
+	case 469:
+		Capture(TEXT("RealmWildGuard.png"));
+		ensure(M.Explore(0,RealmUI.Site)); M.Tick(1); break;
+	case 471:
+		ensure(M.EncounterHero==0 && M.Sites[M.EncounterSite].Habitat()==ECompany::BriarBoar);
+		Capture(TEXT("RealmWildEncounter.png")); Hit(RA::Engage); break;
+	case 472: Hit(RA::BeginFight); break;
+	case 473:
+		ensure(M.Phase==ERoundStage::Fight);
+		M.Tick(62); M.Tick(1); break;
+	case 474:
+		ensure(M.Engagement().Won && !M.OffersUnit(0,ECompany::BriarBoar));
+		Hit(RA::Next); break;
+	case 476:
+		Capture(TEXT("RealmHabitat.png")); Hit(RA::Settle,0); break;
+	case 477:
+		ensure(M.WeeklyStock(0,ECompany::BriarBoar)==M.HabitatLimit);
+		RealmUI={}; RealmUI.Page=RP::City; RealmUI.City=0;
+		break;
+	case 478: Hit(RA::Recruit); break;
+	case 479: Hit(RA::RecruitUnit,int(ECompany::BriarBoar)); break;
+	case 480:
+		Capture(TEXT("RealmTame.png")); Hit(RA::Order); break;
+	case 481:
+		ensure(M.WeeklyStock(0,ECompany::BriarBoar)==M.HabitatLimit-1);
+		Capture(TEXT("RealmTameGarrison.png"));
+		// Stress the longest recruitment menu independently of the seed's local geography.
+		for (auto& S:M.Sites)
+		{
+			if (S.Camp()) { S.Taken=true; S.Guards=0; S.Recruits=M.CompanyLimit; }
+			if (M.IsBeast(S.Habitat()) && !M.OffersUnit(0,S.Habitat()))
+			{
+				S.City=0; S.Guards=0; S.Recruits=M.HabitatLimit;
+			}
+		}
+		M.Works[0].Built|=1<<4;
+		M.Cities[0].Population=3; M.Cities[0].School=0;
+		break;
+	case 482: Hit(RA::Recruit); break;
+	case 483:
+		ensure(RealmUI.Targets.FilterByPredicate([](const auto& T){return T.Action==RA::RecruitUnit;}).Num()==10);
+		Hit(RA::RecruitUnit,int(ECompany::StormHawk)); break;
+	case 484:
+		Capture(TEXT("RealmWildRoster.png")); Hit(RA::Order); break;
+	case 485:
+	{
+		ensure(M.WeeklyStock(0,ECompany::StormHawk)==M.HabitatLimit-1);
+		RealmUI={};
+		auto& Army=M.Leaders[0].Army;
+		Army={};
+		for (int I=0;I<4;++I) Army.Put(I,{0,2,3,M.Beasts[I]});
+		M.Defender=0; M.Round=28; M.EndDay(); break;
+	}
+	case 487: Capture(TEXT("RealmBeastDraft.png")); Hit(RA::BeginFight); break;
+	case 488:
+		M.Tick(2.5f);
+		for (int K=0;K<70 && M.Phase==ERoundStage::Fight;++K)
+		{
+			if (M.Engagement().Battle.Strikes.ContainsByPredicate([](const auto& S){return S.Company==ECompany::StormHawk;})) break;
+			M.Tick(.05f);
+		}
+		break;
+	case 489:
+		ensure(M.Phase==ERoundStage::Fight && M.Engagement().Battle.Strikes.ContainsByPredicate([](const auto& S){return S.Company==ECompany::StormHawk;}));
+		Capture(TEXT("RealmBeastBattle.png")); break;
+	case 490:
+		UE_LOG(LogTemp,Display,TEXT("Realm habitat, local taming, ten recruitment options and wild combat verified"));
+		break;
+	case 494:
+		if (WildChecks) FPlatformMisc::RequestExit(false);
 		break;
 	case 185:
 		ensure(!M.DayBattle && M.Phase==ERoundStage::Manage && M.Round==4 && M.Visitor(1,0)==0 && RealmUI.Hero==0);

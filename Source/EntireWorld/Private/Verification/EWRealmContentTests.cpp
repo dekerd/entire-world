@@ -182,6 +182,121 @@ bool FEWRealmCompaniesTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FEWRealmWildsTest,"EntireWorld.Map.FrontierWilds",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+// EW: DP-FRONTIERTEST
+bool FEWRealmWildsTest::RunTest(const FString& Parameters)
+{
+	using C=ECompany;
+	using O=FRealmObject;
+	for (auto Kind:FRealm::Beasts)
+	{
+		auto W=RealmFixture(310);
+		const int Id=W.Sites.IndexOfByPredicate([Kind](const auto& S){ return S.Habitat()==Kind; });
+		if (!TestTrue(TEXT("Every species has a habitat"),Id>=0)) return false;
+		auto& S=W.Sites[Id];
+		auto& H=W.Leaders[0];
+		const int Town=W.EstateRegion(S.At);
+		if (Town) W.Liberate(Town);
+		const auto Source=O::Town(Town);
+		W.Works[Town].Residents=190;
+		W.Wealth=500;
+		W.Territory.Reveal(S.At,950);
+		H.At=S.At;
+		H.Army.Put(0,{0,1,23});
+		TestTrue(TEXT("Habitat is separate from mercenaries"),!S.Camp() && !W.OffersUnit(Town,Kind) && !W.CampFor(Kind));
+		TestTrue(TEXT("Only occupied estates supply units"),!W.Recruit(Town,1,-1,Kind) && !W.CanSettle(Id,Town));
+		if (!TestTrue(TEXT("Explore estate"),W.Explore(0,Id))) return false;
+		W.Tick(1);
+		if (!TestTrue(TEXT("Start encounter"),W.ResolveEncounter(0,true))) return false;
+		W.Tick(3);
+		if (!TestTrue(TEXT("Fight the actual local species"),W.Phase==ERoundStage::Draft && W.Engagement().Battle.Units.Last().Company==Kind))
+			return false;
+		PlayBattle(W);
+		if (!TestTrue(TEXT("Initial army can liberate this habitat"),W.Phase==ERoundStage::Report && W.Engagement().Won && !S.Guards))
+			return false;
+		W.ResumeDayBattle(); W.Tick(3);
+		TestFalse(TEXT("No recruits before settlers arrive"),W.Recruit(Town,1,-1,Kind));
+		if (!TestTrue(TEXT("Settling opens that town"),W.Interact({O::Site(Id),Source},ERealmIntent::Settle)==ERealmEffect::Done &&
+			W.WeeklyStock(Town,Kind)==W.HabitatLimit && W.OffersUnit(Town,Kind))) return false;
+		const int Other=Town ? 0 : 1;
+		if (!W.Cities[Other].Friendly) W.Liberate(Other);
+		TestTrue(TEXT("No shared source"),!W.OffersUnit(Other,Kind) && !W.Recruit(Other,1,-1,Kind));
+		const int People=W.Works[Town].Residents, Gold=W.Wealth, Slot=W.RecruitSlot(Town,-1,Kind);
+		if (!TestTrue(TEXT("Exact local cost and quota"),Slot>=0 && !W.Recruit(Town,4,-1,Kind) && W.Recruit(Town,3,-1,Kind) &&
+			W.Works[Town].Residents==People-3 && W.Wealth==Gold-3*W.UnitCost(Kind) && !W.Recruit(Town,1,-1,Kind) &&
+			W.Works[Town].Garrison[Slot].Company==Kind && W.WeeklyStock(Town,Kind)==0)) return false;
+		H.At=W.Cities[Town].At;
+		H.Army={};
+		H.Army.Put(0,{0,2,14});
+		TestTrue(TEXT("Beast joins hero without changing type"),W.Interact({Source,O::Actor(0)},ERealmIntent::MoveStack,3,Slot,1)==ERealmEffect::Done &&
+			H.Army[1].Company==Kind);
+		W.Round=6;
+		W.EndDay(); W.Tick(2);
+		TestEqual(TEXT("No daily refill"),W.WeeklyStock(Town,Kind),0);
+		W.EndDay(); W.Tick(3);
+		TestTrue(TEXT("Same creature defends at night"),W.Defense.Battle.SlotCompany[1]==Kind);
+		PlayBattle(W);
+		W.NextWave(); W.Tick(3);
+		TestTrue(TEXT("Weekly refill stays local"),W.WeeklyStock(Town,Kind)==3 && !W.WeeklyStock(Other,Kind));
+		W.Cities[Town].Friendly=false;
+		TestFalse(TEXT("Occupation closes local orders"),W.Recruit(Town,1,-1,Kind));
+	}
+	auto W=RealmFixture();
+	W.Wealth=500;
+	W.Works[0].Residents=180;
+	for (int I=0;I<2;++I)
+	{
+		FRealmSite S;
+		S.Kind=EEstate::Wheat; S.City=0; S.Recruits=W.HabitatLimit;
+		W.Sites.Add(S);
+	}
+	TestTrue(TEXT("Two sources spend across one boundary exactly once"),W.MaxOrder(0,-1,C::BriarBoar)==6 &&
+		W.Recruit(0,4,-1,C::BriarBoar) && W.WeeklyStock(0,C::BriarBoar)==2 &&
+		W.Recruit(0,2,-1,C::BriarBoar) && !W.WeeklyStock(0,C::BriarBoar));
+	auto Duel=[](C Attacker,C Defender,int Reach=98,int Gap=92)
+	{
+		FBattlefront B;
+		B.Stage=ERoundStage::Fight;
+		B.Units.Add({0,1,0,ERaidKind::Infantry,{100,20,Reach,1000},400,100,0,1});
+		B.Units[0].Company=Attacker;
+		B.Units.Add({-1,1,0,ERaidKind::Infantry,{100,1,95,1000},float(400+Gap),100,0,1,10});
+		B.Units[1].Company=Defender;
+		return B;
+	};
+	auto Contact=Duel(C::Regular,C::BriarBoar);
+	Contact.Step(.05f);
+	TestTrue(TEXT("Thorns reflect melee only"),Contact.Units[0].HP==96 && Contact.Units[1].HP==80);
+	auto Arrow=Duel(C::Regular,C::BriarBoar,330,250);
+	Arrow.Step(.05f);
+	TestTrue(TEXT("No thorns on arrows"),Arrow.Units[0].HP==100 && Arrow.Units[1].HP==80);
+	auto Shell=Duel(C::Regular,C::QuartzGolem,330,250);
+	Shell.Step(.05f);
+	TestEqual(TEXT("Quartz over half HP halves arrows"),Shell.Units[1].HP,90);
+	Shell.Units[1].HP=50; Shell.Units[0].Cooldown=0;
+	Shell.Step(.05f);
+	TestEqual(TEXT("Broken shell takes full damage"),Shell.Units[1].HP,30);
+	auto Arc=Duel(C::StormHawk,C::Regular,340,280);
+	for (int I=1;I<=2;++I)
+	{
+		auto Second=Arc.Units[1];
+		Second.Slot=I;
+		Second.Y=I==1 ? -120 : 164;
+		Arc.Units.Add(Second);
+	}
+	Arc.Step(.05f);
+	TestTrue(TEXT("Lightning hits only the closest secondary target"),Arc.Units[1].HP==80 && Arc.Units[2].HP==90 && Arc.Units[3].HP==100 &&
+		Arc.Strikes.ContainsByPredicate([](const auto& S){ return S.Damage==10 && S.From==FVector2D(680,0); }));
+	auto Mist=Duel(C::Regular,C::MistStag);
+	Mist.Step(.05f);
+	TestTrue(TEXT("Escape to a safe landing"),Mist.Units[1].Shifted && (Mist.Units[1].At()-Mist.Units[0].At()).Size()>210);
+	Mist.Units[1].X=492; Mist.Units[1].Y=0;
+	Mist.Step(.05f);
+	TestTrue(TEXT("Cannot chain escapes"),(Mist.Units[1].At()-Mist.Units[0].At()).Size()<120);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FEWRealmSchoolsTest,"EntireWorld.Map.FrontierSchools",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
@@ -262,6 +377,118 @@ bool FEWRealmSchoolsTest::RunTest(const FString& Parameters)
 	B.Units[0].X=340;
 	B.Step(1);
 	TestTrue(TEXT("One jump per battle"),B.Units[0].X<500);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FEWRealmBelfryTest,"EntireWorld.Map.FrontierBelfry",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+// EW: DP-FRONTIERTEST
+bool FEWRealmBelfryTest::RunTest(const FString& Parameters)
+{
+	using Obj=FRealmObject;
+	using Intent=ERealmIntent;
+	using Effect=ERealmEffect;
+	for (int Seed=0;Seed<32;++Seed)
+	{
+		const auto A=RealmFixture(Seed);
+		const auto I=A.Sites.IndexOfByPredicate([](const auto& S){return S.Belfry();});
+		if (!TestTrue(TEXT("Tower exists"),I>=0)) return false;
+		const auto& Tower=A.Sites[I];
+		TestTrue(TEXT("One tower outside the estate deck"),Tower.At==RealmFixture(Seed).Sites[I].At &&
+			!Tower.Camp() && !Tower.Shrine() && !Tower.Estate() && Tower.Guards==8 && Tower.Guardians.Total()==8);
+		for (const auto& S:A.Sites) if (&S!=&Tower) TestTrue(TEXT("Tower clear of other sites"),FGlobe::Distance(S.At,Tower.At)>800.);
+	}
+	auto Initial=RealmFixture();
+	Initial.Liberate(1);
+	Initial.Started=true;
+	const auto Id=Initial.Sites.IndexOfByPredicate([](const auto& S){return S.Belfry();});
+	const auto At=Initial.Sites[Id].At;
+	const FRealmPair Visit{Obj::Actor(0),Obj::Site(Id)};
+	auto& Leader=Initial.Leaders[0];
+	Leader.At=At;
+	Leader.Army={};
+	Leader.Army.Put(0,{0,4,6});
+	Leader.Army.Put(1,{0,4,6});
+	Leader.Army.Put(2,{1,4,6});
+	Leader.Army.Put(3,{0,4,5,ECompany::Ranger});
+	Initial.Territory.Reveal(At,900);
+	auto Enter=[&](FRealm& W)
+	{
+		if (W.Interact(Visit,Intent::Command)!=Effect::Moving) return false;
+		W.Tick(2);
+		return W.EncounterSite==Id && W.Interact(Visit,Intent::Engage)==Effect::Done;
+	};
+	const int Gold=Initial.Wealth;
+	{
+		auto W=Initial;
+		W.Leaders[0].Army={};
+		W.Explore(0,Id); W.Tick(2);
+		TestTrue(TEXT("Scout without commitment"),W.EncounterSite==Id && !W.ResolveEncounter(0,true) &&
+			W.ResolveEncounter(0,false) && W.Available(Id));
+	}
+	for (int Exit=1;Exit<=3;++Exit)
+	{
+		auto W=Initial;
+		if (!TestTrue(TEXT("Enter the tower"),Enter(W))) return false;
+		for (int Floor=1;Floor<=Exit;++Floor)
+		{
+			const auto Party=W.Leaders[0].Army;
+			W.Tick(2);
+			if (!TestTrue(TEXT("Every floor starts in deployment"),W.DayBattle.IsSet() && W.Phase==ERoundStage::Draft &&
+				W.Sites[Id].BellFloor==Floor && W.DayBattle->Battle.EnemyTotal==W.BellGuard(Floor).Total() &&
+				W.DayBattle->Sent()==Party.Total() && !W.CanEndTurn() && W.ConfirmDeployment())) return false;
+			W.Tick(2.3f); W.Cast(0); W.Tick(61); W.Tick(1);
+			UE_LOG(LogTemp,Display,TEXT("Realm tower stage %d survived %d won %d"),Floor,W.Leaders[0].Total(),W.DayBattle->Won);
+			if (!TestTrue(TEXT("Floor cleared"),W.DayBattle->Won && W.Phase==ERoundStage::Report)) return false;
+			TestTrue(TEXT("No replacement or unrelated interaction"),
+				W.Interact({Obj::Actor(1),Visit.To},Intent::Ascend)==Effect::None &&
+				W.Interact({Visit.From,Obj::Site(0)},Intent::Ascend)==Effect::None);
+			if (Floor<3) TestTrue(TEXT("No premature loot"),W.Wealth==Gold && !W.Sites[Id].Taken && !W.Leaders[0].EchoBell);
+			if (Floor<Exit)
+			{
+				if (!TestTrue(TEXT("Ascend once"),W.Interact(Visit,Intent::Ascend)==Effect::Done &&
+					W.Interact(Visit,Intent::Ascend)==Effect::None)) return false;
+				W.ResumeDayBattle();
+				TestEqual(TEXT("Cannot also cash out"),W.Wealth,Gold);
+			}
+		}
+		if (Exit==3) TestTrue(TEXT("No fourth floor"),W.Interact(Visit,Intent::Ascend)==Effect::None);
+		W.ResumeDayBattle(); W.ResumeDayBattle(); W.Tick(2);
+		TestTrue(TEXT("Pay once and seal tower"),W.Wealth==Gold+W.BellGold(Exit) &&
+			!W.Available(Id) && W.Sites[Id].Taken && W.Phase==ERoundStage::Manage && W.Round==Initial.Round &&
+			W.Leaders[0].EchoBell==(Exit==3) && !W.Leaders[1].EchoBell);
+		W.Phase=ERoundStage::Fight;
+		W.Defense.Leader=0;
+		W.Defense.Battle.Stage=ERoundStage::Fight;
+		TestTrue(TEXT("No instant duplicate cast"),W.Cast(0) && !W.Cast(0));
+		W.Defense.Battle.FightSeconds=4.99f;
+		TestFalse(TEXT("Echo not yet ready"),W.Cast(0));
+		W.Defense.Battle.FightSeconds=5;
+		TestTrue(TEXT("Only the bell owner receives one echo"),W.Cast(0)==(Exit==3) && !W.Cast(0));
+		W.Defense.Battle.FightSeconds=30;
+		TestFalse(TEXT("No third cast"),W.Cast(0));
+	}
+	for (bool FallBack:{false,true})
+	{
+		auto W=Initial;
+		if (!TestTrue(TEXT("Second floor attempt"),Enter(W))) return false;
+		PlayBattle(W);
+		if (!TestTrue(TEXT("Stake floor one"),W.Interact(Visit,Intent::Ascend)==Effect::Done)) return false;
+		W.Tick(2);
+		if (!FallBack)
+			for (auto& U:W.DayBattle->Battle.Units) if (U.Friendly()) { U.HP=1; U.Stats.Attack=1; U.Cooldown=45; }
+		if (!W.ConfirmDeployment()) return false;
+		if (FallBack) TestTrue(TEXT("Retreat from second floor"),W.Retreat());
+		W.Tick(60); W.Tick(1);
+		TestTrue(TEXT("Losing forfeits pending gold"),!W.DayBattle->Won && W.DayBattle->Retreated==FallBack &&
+			W.Wealth==Gold && !W.Leaders[0].EchoBell && W.Interact(Visit,Intent::Ascend)==Effect::None);
+		W.ResumeDayBattle(); W.Tick(2);
+		TestTrue(TEXT("Lost tower seals until next week"),W.Sites[Id].Reopens==8 && !W.Available(Id) && !W.Explore(0,Id));
+		W.Round=8;
+		TestTrue(TEXT("Tower resets without another payment"),W.Available(Id) && W.Sites[Id].BellFloor==1 &&
+			W.Sites[Id].Guardians.Total()==8 && W.Wealth==Gold);
+	}
 	return true;
 }
 
@@ -519,17 +746,24 @@ bool FEWCityAbilityTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Moonfall strikes exactly the two units in range"),Ring.Strikes.Num()==2 &&
 		Ring.Units[1].HP==Ring.Units[2].HP && Ring.Units[1].HP<Stone.Health*5 && Ring.Units[3].HP==Stone.Health*5);
 
-	auto Hit=[&](int Count)
+	auto Hit=[&](int Count,bool Lord=false)
 	{
 		FBattlefront B;
 		B.Units.Add({2,3,0,ERaidKind::Unknown,Stone,600,Stone.Health*12,0,12});
 		B.Units.Add({-1,2,0,ERaidKind::Infantry,Guard,684,Guard.Health*Count,0,Count});
+		if (Lord)
+		{
+			B.Units.Last().Company=ECompany::Warlord;
+			B.Units.Last().Stats.Health*=Count;
+			B.Units.Last().Initial=1;
+		}
 		B.PrepareRanks();
 		B.Step(.05f);
 		return Guard.Health*Count-B.Units.Last().HP;
 	};
 	TestEqual(TEXT("Front rank limits the strike"),Hit(6),Stone.Attack*FUnitProfile::FrontRank);
 	TestTrue(TEXT("Crush rewards striking a dense formation"),Hit(12)>Hit(6) && Hit(6)>Hit(3));
+	TestEqual(TEXT("The lord alone weighs as much as two full ranks"),Hit(24,true),Hit(12));
 
 	auto Magic=RealmFixture();
 	auto& Captain=Magic.Leaders[0];
@@ -843,13 +1077,21 @@ bool FEWRealmVanguardTest::RunTest(const FString& Parameters)
 		Field.Units.Add({0,1,Slot,ERaidKind::Unknown,{120,1,310,1000},Slot==0 ? 605.f : 695.f,120,Slot==0 ? 0.f : Slot==1 ? 135.f : -237.f});
 		Field.Units.Last().Cooldown=60;
 	}
-	Field.Units.Add({INDEX_NONE,1,0,ERaidKind::Raiders,{650,45,110,2900},695,650});
-	Field.Units.Last().Company=C::Warlord;
+	auto Unified=RealmFixture();
+	Unified.Liberate(1); Unified.Liberate(2);
+	const auto Wave=Unified.PreviewInvasion();
+	const auto* Boss=Wave.Units.FindByPredicate([](const auto& U){ return U.Company==C::Warlord; });
+	if (!TestNotNull(TEXT("Final wave contains the lord"),Boss)) return false;
+	TestTrue(TEXT("The lord can survive the opening volley and punish tightly packed ranks"),
+		Boss->Stats.Health==1200 && Boss->Stats.Attack==65);
+	Field.Units.Add(*Boss);
+	Field.Units.Last().X=695;
+	Field.Units.Last().Y=0;
 	Field.Step(.5f);
 	TestTrue(TEXT("Visible windup before damage"),Field.Units.Last().ChargingSlam() && Field.Strikes.IsEmpty());
 	Field.Step(1.1f);
 	TestTrue(TEXT("Slam hits two nearby squads and spares the distant squad"),Field.Strikes.Num()==2 &&
-		Field.Units[0].HP==75 && Field.Units[1].HP==75 && Field.Units[2].HP==120);
+		Field.Units[0].HP==55 && Field.Units[1].HP==55 && Field.Units[2].HP==120);
 	return true;
 }
 #endif

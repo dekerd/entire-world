@@ -28,12 +28,14 @@ void AEWFrontierHUD::RealmCharacter()
 	int Items=0,Spells=0;
 	auto Slot=[&](int Id,int IconId,bool Magic)
 	{
-		const float X=706+79*(Magic ? Spells++ : Items++), Y=Magic ? 463 : 369;
+		const float X=Magic ? 706+79*Spells++ : 692+74*Items++;
+		const float Y=Magic ? 463 : 369;
 		Plate(X,Y,70,70,Well,Item==Id ? Gold : Border,6);
 		RealmBadge(IconId,X+35,Y+35,60);
 		RealmButton(X,Y,70,70,{},RA::Item,Id);
 	};
 	if (H.Fang) Slot(0,FRealm::TreasureIcon+11,false);
+	if (H.EchoBell) Slot(1,FRealm::BellIcon,false);
 	for (int City=0;City<M.Cities.Num();++City)
 		if (H.Carries(City)) Slot(10+City,FRealm::TreasureIcon+8+City,false);
 	for (int I=0;I<int(EDiscovery::None);++I)
@@ -42,7 +44,14 @@ void AEWFrontierHUD::RealmCharacter()
 	Slot(2,SpellArt,true);
 	for (int I=0;I<3;++I) if (H.Spells & (1<<I)) Slot(3+I,I+4,true);
 	Rect(589,568,751,1,Rule);
-	if (Item<0 || Item==1) return;
+	if (Item<0) return;
+	if (Item==1)
+	{
+		if (!H.EchoBell) return;
+		Label(589,629,TEXT("메아리 종"),25,Gold);
+		Label(589,694,TEXT("첫 시전 5초 후 지휘 기술을 한 번 더 사용"),20,Paper);
+		return;
+	}
 	if (Item>=10)
 	{
 		const int City=Item-10;
@@ -61,7 +70,8 @@ void AEWFrontierHUD::RealmCharacter()
 	}
 	const FString Name=Item==0 ? TEXT("늑대 송곳니") : Item==2 ? H.PowerName() : FRealm::SpellName(Item-3);
 	const FString Effect=Item==0 ? TEXT("장착 중   ·   지휘하는 부대 공격력 +1") :
-		Item==2 ? (H.Power==FCommander::EPower::Delay ? TEXT("전투당 한 번   ·   적 공격 3초 지연") : TEXT("전투당 한 번   ·   공격 간격 35% 감소")) : FRealm::SpellEffect(Item-3);
+		Item==2 ? FString(H.EchoBell ? TEXT("전투당 두 번    ") : TEXT("전투당 한 번    "))+
+			(H.Power==FCommander::EPower::Delay ? TEXT("적 공격 3초 지연") : TEXT("공격 간격 35% 감소")) : FRealm::SpellEffect(Item-3);
 	Label(589,629,Name,25,Gold);
 	Label(589,694,Effect,20,Paper);
 }
@@ -102,7 +112,7 @@ void AEWFrontierHUD::RealmShrine()
 	const auto& Site=M.Sites[M.EncounterSite];
 	const auto& H=M.Leaders[M.EncounterHero];
 	Sheet(140,145,1320,609,Gold);
-	Label(800,201,Site.Name,31,Gold,1);
+	Label(800,201,Site.Belfry() ? Site.Name+TEXT("   1층") : Site.Name,31,Gold,1);
 	Rect(185,248,1230,1,Rule);
 	Portrait(M.EncounterHero,414,392,80,Ally);
 	Label(414,522,H.Name+TEXT("   ")+Num(H.Total())+TEXT("명"),25,Ally,1);
@@ -118,9 +128,18 @@ void AEWFrontierHUD::RealmShrine()
 		Label(X,519,Num(U.Count)+TEXT("명"),22,Enemy,1);
 	}
 	Rect(185,568,1230,1,Rule);
-	RealmBadge(FRealm::TreasureIcon+8+Site.RelicCity,239,656,90);
-	Label(310,635,TEXT("승리 보상"),16,Muted);
-	Label(310,671,M.RelicName(Site.RelicCity),22,Gold);
+	if (Site.Belfry())
+	{
+		RealmTile(BelfryArt,3,240,655,83,2,2);
+		Label(302,633,TEXT("1층   ")+GoldAmount(M.BellGold(1)),21,Gold);
+		Label(302,674,TEXT("최상층   메아리 종"),17,Muted);
+	}
+	else
+	{
+		RealmBadge(FRealm::TreasureIcon+8+Site.RelicCity,239,656,90);
+		Label(310,635,TEXT("승리 보상"),16,Muted);
+		Label(310,671,M.RelicName(Site.RelicCity),22,Gold);
+	}
 	RealmButton(735,624,276,63,TEXT("이탈"),RA::Withdraw);
 	RealmButton(1039,624,340,63,H.Total() ? TEXT("교전") : TEXT("병력 없음"),RA::Engage,0,0,0,H.Total()>0,true);
 }
@@ -133,7 +152,7 @@ void AEWFrontierHUD::RealmEncounter()
 	if (!M.HasHero(Id)) { RealmUI.Page=RP::Map; return; }
 	const auto& H=M.Leaders[Id];
 	if (M.Sites[M.EncounterSite].OffersChoice()) { RealmDiscovery(); return; }
-	if (M.Sites[M.EncounterSite].Shrine()) { RealmShrine(); return; }
+	if (M.Sites[M.EncounterSite].Shrine() || M.Sites[M.EncounterSite].Belfry()) { RealmShrine(); return; }
 	Sheet(171,184,1258,531,Gold);
 	const auto& Site=M.Sites[M.EncounterSite];
 	Label(800,249,Site.Name,30,Gold,1);
@@ -142,15 +161,17 @@ void AEWFrontierHUD::RealmEncounter()
 	Label(562,405,H.Name,26,Paper,1);
 	Label(562,456,Num(H.Total())+TEXT("명"),28,Ally,1);
 	Label(800,431,TEXT("VS"),30,Gold,1);
-	const int Art=Site.Camp() ? CompanyArt(Site.Company) : Site.Estate() ? RaidArt(ERaidKind::Raiders) : CompanyArt(ECompany::Wolf);
+	const auto Kind=Site.Camp() ? Site.Company : Site.Habitat();
+	const bool Wild=M.IsBeast(Kind);
+	const int Art=Kind!=ECompany::Regular ? CompanyArt(Kind) : Site.Estate() ? RaidArt(ERaidKind::Raiders) : CompanyArt(ECompany::Wolf);
 	UnitCard(Art,1020,423,143,Enemy);
-	const auto* Name=Site.Camp() ? M.CompanyInfo(Site.Company).Name : Site.Estate() ? TEXT("영지 수비대") : TEXT("잿빛 늑대");
+	const auto* Name=Kind!=ECompany::Regular ? M.CompanyInfo(Kind).Name : Site.Estate() ? TEXT("영지 수비대") : TEXT("잿빛 늑대");
 	Label(1202,397,Name,24,Paper,1);
-	Label(1202,450,M.EncounterSite==FRealm::Den ? Num(M.Wolves)+TEXT("마리") : Num(Site.Guards)+TEXT("명"),28,Enemy,1);
-	if (Site.Camp())
+	Label(1202,450,M.EncounterSite==FRealm::Den ? Num(M.Wolves)+TEXT("마리") : Num(Site.Guards)+(Wild ? TEXT("마리") : TEXT("명")),28,Enemy,1);
+	if (Site.Camp() || Wild)
 	{
-		Label(475,530,TEXT("승리 시  ")+Site.Benefit+TEXT(" 해금"),18,Ally,1);
-		Label(1132,530,M.CompanyInfo(Site.Company).Skill,17,Gold,1);
+		Label(475,530,Wild ? Site.Benefit : TEXT("승리 시  ")+Site.Benefit+TEXT(" 해금"),18,Ally,1);
+		Label(1132,530,M.CompanyInfo(Kind).Skill,17,Gold,1);
 	}
 	Rect(212,563,1176,1,Rule);
 	RealmButton(361,605,418,61,TEXT("이탈"),RA::Withdraw);
@@ -269,6 +290,7 @@ void AEWFrontierHUD::RealmMark(float X,float Y,float Radius,bool Target,FLinearC
 void AEWFrontierHUD::RealmBadge(int Index,float X,float Y,float Size)
 {
 	using namespace EW::Frontier::HUD;
+	if (Index==FRealm::BellIcon) { RealmTile(BelfryArt,2,X,Y,Size,2,2); return; }
 	if (Index>=FRealm::TreasureIcon)
 	{
 		RealmTile(TreasuresArt,Index-FRealm::TreasureIcon,X,Y,Size);

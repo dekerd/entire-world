@@ -63,12 +63,15 @@ void AEWFrontierHUD::DrawRealm()
 	{
 		const auto Path=FPaths::ProjectDir()/TEXT("Resources/Realm");
 		FieldArt=FImageUtils::ImportFileAsTexture2D(Path/TEXT("field.png"));
+		BelfryArt=FImageUtils::ImportFileAsTexture2D(Path/TEXT("Belfry.png"));
+		BellChamberArt=FImageUtils::ImportFileAsTexture2D(Path/TEXT("BellChamber.png"));
 		LandmarksArt=FImageUtils::ImportFileAsTexture2D(Path/TEXT("Landmarks.png"));
 		GreenwayArt=FImageUtils::ImportFileAsTexture2D(Path/TEXT("Greenway.png"));
 		MooncourtArt=FImageUtils::ImportFileAsTexture2D(Path/TEXT("Mooncourt.png"));
 		StonehallArt=FImageUtils::ImportFileAsTexture2D(Path/TEXT("Stonehall.png"));
 		FellowshipArt=FImageUtils::ImportFileAsTexture2D(Path/TEXT("Fellowship.png"));
 		SchoolsArt=FImageUtils::ImportFileAsTexture2D(Path/TEXT("Schools.png"));
+		WildsArt=FImageUtils::ImportFileAsTexture2D(Path/TEXT("Wilds.png"));
 		SanctuariesArt=FImageUtils::ImportFileAsTexture2D(Path/TEXT("Sanctuaries.png"));
 		CompaniesArt=FImageUtils::ImportFileAsTexture2D(Path/TEXT("Companies.png"));
 		PlacesArt=FImageUtils::ImportFileAsTexture2D(Path/TEXT("Places.png"));
@@ -226,11 +229,12 @@ void AEWFrontierHUD::RealmMap()
 		const auto P=Screen(S.At);
 		if (P.X<0 || P.X>1600 || P.Y<103 || P.Y>665) continue;
 		if (S.Estate()) { RealmEstateMarker(I,P); continue; }
-		if (S.Camp() || S.OffersChoice())
+		if (S.Camp() || S.OffersChoice() || S.Belfry())
 		{
 			const bool Hovered=FVector2D::Distance(Mouse,P)<58 || RealmUI.Site==I;
 			const auto Edge=S.Taken ? Ally : S.OffersChoice() ? Gold : Enemy;
-			if (S.Camp() && S.Company>=ECompany::Priest)
+			if (S.Belfry()) RealmTile(BelfryArt,S.Taken ? 1 : 0,P.X,P.Y-29,Hovered ? 122 : 112,2,2);
+			else if (S.Camp() && S.Company>=ECompany::Priest)
 			{
 				const int Cell=int(S.Company)-int(ECompany::Priest);
 				const float Size=Hovered ? 90 : 81;
@@ -323,6 +327,21 @@ void AEWFrontierHUD::RealmMap()
 				Label(690,812,Info.Immediate,19,Paper);
 				RealmBadge(FRealm::TreasureIcon+int(S.Discovery),1140,787,78);
 				Label(1209,787,Info.Item,22,Paper);
+			}
+			return;
+		}
+		if (S.Belfry())
+		{
+			RealmTile(BelfryArt,S.Taken ? 1 : 0,586,787,134,2,2);
+			Label(678,760,S.Name,26,Gold);
+			const bool Closed=S.Reopens>M.Round;
+			Label(678,814,S.Taken ? S.Benefit : Closed ? Num(S.Reopens-M.Round)+TEXT("턴 후 개방") :
+				TEXT("1층 수비대  ")+Soldiers(S.Guards),21,S.Taken ? Ally : Closed ? Muted : Enemy);
+			if (!S.Taken)
+			{
+				RealmTile(BelfryArt,2,1089,787,96,2,2);
+				Label(1167,761,TEXT("3층   메아리 종"),22,Gold);
+				Label(1167,811,TEXT("지휘 기술 추가 시전"),19,Paper);
 			}
 			return;
 		}
@@ -421,7 +440,8 @@ void AEWFrontierHUD::RealmPlan()
 		}
 		if (!Normal && FBox2D({X-Pitch*.5f+4,267},{X+Pitch*.5f-4,413}).IsInside(Mouse))
 		{
-			const auto Tip=Boss ? TEXT("내려찍기   붉은 원 안의 모든 부대에 피해") : M.CompanyInfo(U.Company).Skill;
+			const FString Tip=Boss ? FString::Printf(TEXT("내려찍기   원 안의 각 부대에 %d 피해   ·   중갑   분쇄에 %d명으로 계산"),
+				U.Stats.Attack,2*FUnitProfile::FrontRank) : FString(M.CompanyInfo(U.Company).Skill);
 			Plate(253,213,954,44,Well,Border,4);
 			Label(730,235,Tip,17,Gold,1);
 		}
@@ -580,6 +600,7 @@ UTexture2D* AEWFrontierHUD::RealmFieldArt(int Site) const
 {
 	const auto& M=Board->Realm.GetValue();
 	if (!M.Sites.IsValidIndex(Site)) return FieldArt.Get();
+	if (M.Sites[Site].Belfry() && BellChamberArt) return BellChamberArt.Get();
 	const int City=M.Sites[Site].RelicCity;
 	if (City==1 && MooncourtArt) return MooncourtArt.Get();
 	if (City==2 && StonehallArt) return StonehallArt.Get();
@@ -600,6 +621,7 @@ void AEWFrontierHUD::RealmBattle()
 	if (M.Phase==ERoundStage::Report)
 	{
 		Rect(0,0,1600,900,Ink(0x06121c,.73f));
+		if (L.Site>=0 && M.Sites[L.Site].Belfry()) { RealmBelfryReport(); return; }
 		Sheet(385,166,830,564,Gold);
 		if (L.Recovered)
 		{
@@ -621,7 +643,7 @@ void AEWFrontierHUD::RealmBattle()
 			Label(800,411,M.Sites[L.Site].Name+Result,34,L.Won ? Ally : Enemy,1);
 			Label(800,477,H.Name+TEXT("    생존  ")+Soldiers(H.Total())+TEXT("     전사  ")+Soldiers(L.Battle.AlliedLosses-L.Recovered),21,Paper,1);
 			const FString Spoils=Site.Shrine() ? M.RelicName(Site.RelicCity)+TEXT("     유물 +1     경험치 +3") : Site.Camp() ? Site.Benefit+TEXT(" 해금     경험치 +2") : Den ? TEXT("늑대 송곳니     부적 +1     경험치 +3") : TEXT("경험치 +1");
-			Label(800,539,L.Won ? FString(Spoils) : TEXT("남은 적  ")+Num(Den ? M.Wolves : Site.Guards)+(Den ? TEXT("마리") : TEXT("명")),20,Gold,1);
+			Label(800,539,L.Won ? FString(Spoils) : TEXT("남은 적  ")+Num(Den ? M.Wolves : Site.Guards)+(Den || M.IsBeast(Site.Habitat()) ? TEXT("마리") : TEXT("명")),20,Gold,1);
 			RealmButton(598,610,404,60,L.Won && Site.Estate() ? TEXT("영지로 돌아가기") : TEXT("세계 지도로"),RA::Next,0,0,0,true,true);
 			return;
 		}
@@ -672,7 +694,7 @@ void AEWFrontierHUD::RealmBattle()
 	MoonWarning=Warning;
 	auto Field=ReadField(L.Battle,M.Cities);
 	Field.DayBattle=M.DayBattle.IsSet();
-	Field.Wolves=L.Site==FRealm::Den;
+	if (M.Sites.IsValidIndex(L.Site)) Field.Wildlife=L.Site==FRealm::Den ? ECompany::Wolf : M.Sites[L.Site].Habitat();
 	const bool Placing=M.Phase==ERoundStage::Draft;
 	if (Placing && Field.Allies)
 	{
@@ -704,7 +726,7 @@ void AEWFrontierHUD::RealmBattle()
 	Plate(408,13,784,78,Base,Gold);
 	RealmMark(434,45,9,true,M.DayBattle ? Enemy : Ally);
 	Label(452,45,M.DayBattle ? L.Name : (M.FinalWave ? TEXT("최후 · ") : TEXT("밤 · "))+L.Name,23,Paper);
-	Label(819,45,Soldiers(L.Survivors(true)+L.Recovered)+TEXT("   VS   ")+Num(L.Survivors(false))+(Field.Wolves ? TEXT("마리") : TEXT("명")),22,Paper,1);
+	Label(819,45,Soldiers(L.Survivors(true)+L.Recovered)+TEXT("   VS   ")+Num(L.Survivors(false))+(Field.Wildlife!=ECompany::Regular ? TEXT("마리") : TEXT("명")),22,Paper,1);
 	Label(1090,45,Placing ? TEXT("부대 배치") : Clock(L.Battle.FightSeconds),21,Gold,1);
 	if (!Placing) Meter(451,72,698,6,L.Battle.Position*.01,Ally);
 	else Label(800,76,FString::Printf(TEXT("부대마다 앞 %d명 공격   ·   부대에 마우스를 올려 표적 확인"),FUnitProfile::FrontRank),15,Muted,1);
@@ -716,7 +738,17 @@ void AEWFrontierHUD::RealmBattle()
 		if (M.DayBattle && !Placing && !L.LastStrike)
 			RealmButton(38,34,205,54,L.RetreatLeft>0 ? TEXT("퇴각 중  ")+SecondsLeft(L.RetreatLeft) : TEXT("퇴각  ·  3초"),RA::Retreat,0,0,0,L.RetreatLeft<=0);
 		if (Placing) RealmButton(1333,800,239,64,TEXT("배치 완료 · 전투 시작"),RA::BeginFight,0,0,0,true,true);
-		else if (!L.LastStrike) RealmButton(1333,800,239,64,L.SpellUsed ? TEXT("시전 완료") : H.PowerName(),RA::Cast,0,0,0,!L.SpellUsed,true);
+		else if (!L.LastStrike)
+		{
+			const float Wait=L.EchoWait();
+			const auto Text=L.Exhausted() ? FString(TEXT("시전 완료")) : Wait>0 ? TEXT("메아리  ")+SecondsLeft(Wait) : H.PowerName();
+			RealmButton(1333,800,239,64,Text,RA::Cast,0,0,0,!L.Exhausted() && Wait<=0,true);
+			if (L.EchoAt>0)
+			{
+				RealmTile(BelfryArt,2,1358,831,37,2,2);
+				Meter(1341,864,223,5,1-Wait/FRealm::EchoDelay,Ally);
+			}
+		}
 	}
 	else Label(138,831,TEXT("지휘관 없음"),19,Paper,1);
 }

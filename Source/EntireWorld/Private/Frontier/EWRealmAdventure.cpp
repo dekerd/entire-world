@@ -60,33 +60,44 @@ bool FRealm::ResolveEncounter(int Hero,bool Fight)
 
 void FRealm::DeployEncounter(int Hero,int Site)
 {
-	const auto& S=Sites[Site];
+	auto& S=Sites[Site];
+	if (S.Belfry() && DayBattle && DayBattle->Site==Site)
+	{
+		S.Guardians=BellGuard(++S.BellFloor);
+		S.Guards=S.Guardians.Total();
+	}
 	const int Count=Site==Den ? Wolves : S.Guards;
-	const FUnitProfile Profile=S.Camp() ? CompanyInfo(S.Company).Grades[0] : S.Estate() ? FUnitProfile{18,3,82,1100} : Wolf;
 	auto& L=DayBattle.Emplace();
 	L.Leader=Hero;
 	L.Gate=INDEX_NONE;
 	L.Site=Site;
-	L.Name=S.Name+TEXT(" 교전");
+	L.Name=S.Belfry() ? FString::Printf(TEXT("%s %d층"),*S.Name,S.BellFloor) : S.Name+TEXT(" 교전");
 	L.Battle.Stage=Phase=ERoundStage::Draft;
 	NoticeTime=RewardTime=0;
 	DeployParty(L);
-	if (S.Shrine())
+	if (S.Shrine() || S.Belfry())
 	{
 		DeployGuardians(L.Battle,S);
 		ApplyCommander(L);
 		return;
 	}
+	const auto Kind=S.Estate() ? S.Habitat() : S.Company;
+	const auto Profile=Kind!=ECompany::Regular ? CompanyInfo(Kind).Grades[0] : Site==Den ? Wolf : FUnitProfile{18,3,82,1100};
 	const auto P=FBattlefront::Formation(0,1,false,Profile.Range>150);
 	L.Battle.EnemyTotal=Count;
 	L.Battle.Units.Add({INDEX_NONE,1,0,ERaidKind::Raiders,Profile,float(P.X),Count*Profile.Health,float(P.Y),Count});
-	L.Battle.Units.Last().Company=Site==Den ? ECompany::Wolf : S.Company;
+	L.Battle.Units.Last().Company=Site==Den ? ECompany::Wolf : Kind;
 	ApplyCommander(L);
 }
 
 void FRealm::FinishEncounter(const FDefense& Fight)
 {
 	auto& Site=Sites[Fight.Site];
+	if (Site.Belfry())
+	{
+		SettleBelfry(Fight);
+		return;
+	}
 	int& Count=Fight.Site==Den ? Wolves : Site.Guards;
 	Count=Fight.Won ? 0 : FMath::Max(1,Fight.Survivors(false));
 	if (Site.Shrine())

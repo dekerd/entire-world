@@ -23,16 +23,27 @@ int FRealm::MaxOrder(int City,int Preferred,ECompany Kind) const
 	if (Phase!=ERoundStage::Manage || Transition.Active() || Title ||
 		RecruitSlot(City,Preferred,Kind)==INDEX_NONE || Works[City].Building>=0) return 0;
 	if (!OffersUnit(City,Kind)) return 0;
-	const auto* Camp=CampFor(Kind);
+	const int Stock=WeeklyStock(City,Kind);
 	const int Limit=FMath::Clamp(Works[City].Residents-FCityWorks::CivilianFloor,0,Wealth/UnitCost(Kind));
-	return Camp ? FMath::Min(Limit,Camp->Recruits) : Limit;
+	return Stock==INDEX_NONE ? Limit : FMath::Min(Limit,Stock);
 }
 
 bool FRealm::Recruit(int City,int Count,int Preferred,ECompany Kind)
 {
 	if (Count<=0 || Count>MaxOrder(City,Preferred,Kind)) return false;
-	if (Kind>=ECompany::Ranger && Kind<=ECompany::Hunter)
-		for (auto& S:Sites) if (S.Company==Kind) { S.Recruits-=Count; break; }
+	if (Kind!=ECompany::Regular && !IsAcademy(Kind))
+	{
+		int Remaining=Count;
+		for (auto& S:Sites)
+		{
+			if (!S.Supplies(City,Kind)) continue;
+			const int Used=FMath::Min(Remaining,S.Recruits);
+			S.Recruits-=Used;
+			Remaining-=Used;
+			if (!Remaining) break;
+		}
+		check(!Remaining);
+	}
 	Raise(City,Count,Preferred,Kind);
 	return true;
 }

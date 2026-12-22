@@ -300,7 +300,7 @@ public:
 };
 
 // Specialty travels with a stack. Origin identifies only the town that trained it.
-enum class ECompany : uint8 { Regular, Ranger, Warden, Alchemist, Shade, Priest, Lancer, Frost, Hunter, Astronomer, Vowguard, Medium, Riftblade, Wolf, Warlord };
+enum class ECompany : uint8 { Regular, Ranger, Warden, Alchemist, Shade, Priest, Lancer, Frost, Hunter, Astronomer, Vowguard, Medium, Riftblade, BriarBoar, QuartzGolem, StormHawk, MistStag, Wolf, Warlord };
 
 struct FFrontUnit
 {
@@ -339,6 +339,7 @@ struct FFrontStrike
 	int Restored=0;
 	bool Warp=false, Shared=false;
 	ECitySkill Skill=ECitySkill::None;
+	bool Thorns=false;
 };
 
 enum class ERoundStage : uint8 { Manage, Draft, Fight, Report };
