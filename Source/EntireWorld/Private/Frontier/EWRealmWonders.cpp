@@ -184,6 +184,7 @@ void FRealm::ClaimWonder(int Hero,int Site,bool Alternate)
 		S.Benefit=Cities[S.Ends.X].Name+TEXT(" ↔ ")+Cities[S.Ends.Y].Name+TEXT(" 개통");
 		break;
 	case EWonder::Ark:
+		S.Sailed=Alternate;
 		if (Alternate)
 		{
 			Gold=0;
@@ -207,6 +208,7 @@ void FRealm::ClaimWonder(int Hero,int Site,bool Alternate)
 	case EWonder::Observatory:
 	{
 		const int N=LitStars();
+		S.StarOrder=N;
 		for (const auto& Other:Sites)
 			if (Other.ExpeditionSite() && (N==3 || Other.Wonder==S.Wonder)) Territory.Reveal(Other.At,720);
 		if (N<3)
@@ -228,7 +230,7 @@ void FRealm::ClaimWonder(int Hero,int Site,bool Alternate)
 	}
 	Wealth+=Gold;
 	if (Gold) S.Benefit+=FString::Printf(TEXT(" · %d골드"),Gold);
-	Award(Hero,WonderIcon+int(S.Wonder),XP,S.Benefit);
+	Award(Hero,Site,WonderIcon+int(S.Wonder),XP,S.Benefit);
 }
 
 void FRealm::SettleWonder(const FDefense& Fight)

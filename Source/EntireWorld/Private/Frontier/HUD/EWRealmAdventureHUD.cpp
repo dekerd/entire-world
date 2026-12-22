@@ -72,7 +72,7 @@ void AEWFrontierHUD::RealmCharacter()
 		const auto Kind=EWonder(I);
 		if (!H.Gift(Kind)) continue;
 		const auto& Info=M.WonderInfo(Kind);
-		Pack.Add({FRealmPanel::WonderId(Kind),FRealm::WonderIcon+I,Info.Name,Info.Prize});
+		Pack.Add({FRealmPanel::WonderId(Kind),FRealm::WonderIcon+I,Info.Name,Info.Prize,Info.Tale});
 	}
 	const bool Dense=Pack.Num()>9 || Magic.Num()>8;
 	const FEntry* Selected=&Magic[0];
@@ -159,6 +159,7 @@ void AEWFrontierHUD::RealmJournal()
 		RealmBadge(M.RelicIcon(S.RelicCity),800,555,115);
 		Caption=M.RelicName(S.RelicCity)+(M.Works[S.RelicCity].Offered ? TEXT("   ·   봉헌 완료") : TEXT("   ·   소지 중"));
 	}
+	else if (S.ExpeditionSite()) WonderPortrait(S.Wonder,S.Stone,800,555,115);
 	else if (S.Belfry()) RealmTile(BelfryArt,S.BellFloor==FRealm::BellTop ? 2 : 3,800,555,115,2,2);
 	else if (S.Camp()) UnitCard(CompanyArt(S.Company),800,555,106,Ally);
 	else if (Entry.Site==FRealm::Den)

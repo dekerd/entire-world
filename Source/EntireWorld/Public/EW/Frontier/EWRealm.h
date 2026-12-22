@@ -152,7 +152,7 @@ struct FCommander
 	int EchoSeconds() const;
 	float RetreatSeconds() const { return Equipped(EDiscovery::Sleep) || Wears(EHeroGear::ShadowBoots) || Id==EHeroId::Nisha ? 1.f : 3.f; }
 	int Total() const { return Army.Total(); }
-	int Capacity() const { return 22+Level+(Gift(EWonder::Crown) ? 4 : 0)+Growth.Rank(EHeroTalent::Column)*2+(Id==EHeroId::Somok ? 4 : 0)+(Equipped(EDiscovery::Beacon) ? 3 : 0); }
+	int Capacity() const { return 22+Level+4*int(Gift(EWonder::Crown))+Growth.Rank(EHeroTalent::Column)*2+(Id==EHeroId::Somok ? 4 : 0)+(Equipped(EDiscovery::Beacon) ? 3 : 0); }
 	FRealmRoute Route, Onward;
 	int OnwardCity=INDEX_NONE, OnwardSite=INDEX_NONE, OnwardVersion=0;
 	double Spent=0;
@@ -259,6 +259,8 @@ struct FRealmSite
 	FDevelopment Development;
 	EWonder Wonder=EWonder::None;
 	int Stone=0, Chamber=1, Twin=INDEX_NONE;
+	int StarOrder=0;
+	bool Sailed=false;
 	FIntPoint Ends=FIntPoint(INDEX_NONE,INDEX_NONE);
 	bool ExpeditionSite() const { return Wonder!=EWonder::None; }
 	bool HasDepth() const { return Wonder==EWonder::Nest && Chamber==1; }
