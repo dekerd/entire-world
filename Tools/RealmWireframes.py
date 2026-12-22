@@ -9,7 +9,10 @@ for n,font in [('r','malgun'),('b','malgunbd'),('g','georgiab'),('i','georgiai')
  fm.registerFont(TTFont(n,'C:/Windows/Fonts/'+font+'.ttf'))
 parser=argparse.ArgumentParser(description='Entire World 화면 설계서')
 parser.add_argument('--captures',type=Path,help='UE -EWRealmChecks 실행으로 생성한 Saved 폴더')
-captures=parser.parse_args().captures
+parser.add_argument('--conquest',type=Path,help='UE -EWRealmChecks -EWConquestChecks로 기록한 Saved 폴더')
+parser.add_argument('--belfry',type=Path,help='UE -EWRealmChecks로 기록한 검은 종탑 화면의 Saved 폴더')
+args=parser.parse_args()
+captures,conquest,belfry=args.captures,args.conquest,args.belfry
 P=Path('output/pdf')
 P.mkdir(parents=True,exist_ok=True)
 W,H=1380,848
@@ -580,8 +583,19 @@ raw="""세계 필드|기본 화면|다음에 어디로 갈지 지형과 안개�
 도시 영지|도시 하위 창|같은 도시에 어느 영지를 더 편입할까?|도시별 합산|관할 영지의 효과만 합산한다. 성마다 가까운 곳 6개와 외곽 2개가 있다.|조합|왼쪽은 각 영지 한 곳의 효과, 오른쪽은 조합의 달성 조건과 추가 효과다.|함락|영지와 조합은 소속 도시에 남는다. 성을 되찾으면 보너스도 되찾는다.|성 병력 옆 영지 버튼으로 진입|05,36"""
 items=[r.split('|') for r in raw.splitlines()]
 assert len(items)==37
-base_count=len(items)
 photos={}
+galleries=[]
+def add_gallery(folder,prefix,samples,name,title,desc):
+ start=len(items)
+ for record in samples.splitlines():
+  key,*rest=record.split('|')
+  rest[-1]=','.join(str(start+1+int(v[1:])) if v.startswith('+') else v for v in rest[-1].split(','))
+  items.append(rest)
+  photos[len(items)]=folder/f'{prefix}{key}.png'
+  if not photos[len(items)].is_file(): raise FileNotFoundError(photos[len(items)])
+ galleries.append((name,title,desc,range(start+1,len(items)+1)))
+ return start
+
 if captures:
  samples="""CampEncounter|독립 거점의 수비대|필드 교전|지금 붉은 쌍검병을 상대할 수 있을까?|거점의 주인|수비대와 이긴 뒤 모집할 유닛이 같다. 도전 전에 특성을 확인하고 이탈할 수 있다.|첫 원정|한 판에 근접 둘과 원거리 둘이 등장한다. 첫 거점은 시작 시야 안에 있다.|승리|영웅이 이기면 소유한 도시 전체에서 해당 유닛을 모집할 수 있다.|지도에서 영웅을 고르고 거점을 우클릭|02,11,39
 CampRecruit|해방한 부대 모집|도시 창|이번 주 붉은 쌍검병 여섯 명을 어느 도시에서 뽑을까?|목록|해방한 부대만 도시의 모집 목록에 들어간다. 그림을 누르면 중앙의 비용과 수량 범위가 바뀐다.|공유 한도|도시마다 다른 주민 수와 모든 도시가 공유하는 골드, 유닛 종류별 주간 잔여 인원을 함께 확인한다.|편성|모집한 부대는 성에 남는다. 영웅이 방문하면 원하는 칸으로 옮겨 다음 원정에 데려간다.|다음 주 첫날에 여섯 명으로 회복|38,25,10,44
@@ -595,13 +609,29 @@ MoonOffering|성물을 들고 돌아온 영웅|도시 방문|이 영웅이 가�
 LastNight|최후 공세의 적 편성|야간 방어|잿빛 군주와 함께 어떤 유닛이 오는가?|조건|세 성을 차지한 다음 주간 방어전에서 최후 공세를 맞는다. 군주도 전체 공격 인원에 포함된다.|전력|위는 적 부대, 아래는 선택한 영웅이 보유한 부대다. 적 특수 부대에 포인터를 올려 특기를 확인한다.|결정|전투 전에 아군 부대를 드래그해 배치한다. 적이 뭉치면 투척병이, 군주를 상대로는 거인 사냥꾼이 유리하다.|직속 부대와 방어 지원군 출전|17,18,49
 Rift|전투 중 균열 이동|실시간 교전|후열로 들어간 검사가 적의 첫 사격을 흐트러뜨릴 수 있을까?|발동|균열 검사가 시작 직후 가장 멀리 있는 적 곁으로 한 번 이동한다. 전투 전 배치 중에는 이동하지 않는다.|표시|떠난 자리와 도착한 자리에 청록색 잔상이 남는다. 착지 후에는 가까운 적부터 공격한다.|조건|효과를 비교하기 위해 네 학파 유닛을 한 군대에 모은 검증 화면이다. 일반 플레이에서는 한 도시당 한 학파만 선택한다.|학파 넷을 함께 놓은 전투 테스트|43,44,18
 LastSlam|잿빛 군주의 내려찍기|실시간 교전|공격 예고 범위 안에 아군이 몇 부대나 있는가?|예고|공격 직전의 붉은 원이 실제 피해 반경이다. 부대 수가 많아도 원 밖에 있으면 내려찍기에 맞지 않는다.|대응|전투 전에 사수와 전열 사이에 간격을 둔다. 적의 공격을 지연하는 주문으로 시간을 벌 수 있다.|승패|모든 도시를 보유하고 최후 공세를 이기면 승리한다. 방어에 실패하면 목표 성을 잃는다.|군주가 있는 전투|47,18,19,20"""
- for record in samples.splitlines():
-  key,*rest=record.split('|')
-  items.append(rest)
-  photos[len(items)]=captures/f'Realm{key}.png'
-  if not photos[len(items)].is_file(): raise FileNotFoundError(photos[len(items)])
+ add_gallery(captures,'Realm',samples,'모집과 전투','필드에서 마주친 부대가 다음 원정의 아군이 된다','장면마다 다른 진행 상태와 시험용 편성을 사용했다. 장면을 누르면 전투 화면과 조건을 볼 수 있다.')
+conquest_start=len(items)
+if conquest:
+ samples="""Opening|집결 도시를 고르다|1일 · 침공 예고|가까운 영지를 먼저 볼까, 달샘으로 바로 갈까?|첫 단서|집결 도시와 병종은 첫날부터 알려 준다. 적 병사를 눌러 어디서 어떻게 얻을지 살펴본다.|시야|아직 발견하지 못한 성은 직접 선택할 수 없다. 레온을 기준으로 방향과 예상 도착일만 확인한다.|출병|4일차까지 점령하면 출병을 막을 수 있다. 기다리면 성의 수비대가 줄어든다.|시드 310에서 레온이 본 첫 단서|+1,01
+Unit|적의 능력을 탐내다|4일 · 적 유닛|저 주문을 아군으로 쓰려면 어디를 공격해야 할까?|출신|달샘에서 모집하는 2단계 달빛 술사다. 성을 처음 점령하면 바로 아군에 합류한다.|반경|달빛은 연속해서 쏘지 않는다. 원 안에 뭉친 부대를 함께 친다. 전열을 나누면 한 번에 맞는 부대가 줄어든다.|기회|오늘 성을 공격하면 14명, 출병을 기다렸다가 공격하면 11명이다.|지금 공성할지 하루 기다릴지 선택|+2,14,31
+Split|병력 수와 공격 인원|5일 · 편성|같은 23명으로 한 번에 더 많이 공격할 수 있을까?|전열|한 칸에서 최대 6명이 공격한다. 나머지는 전열이 쓰러질 때 그 자리를 메운다.|나누기|첫 칸에서 빈 두 번째 칸으로 끌고 11명을 고른다. 한 번에 공격할 수 있는 인원이 6명에서 12명이 된다.|위험|더 나누면 첫 공격 인원이 늘어도 적의 범위 공격에 여러 칸이 함께 맞을 수 있다.|수량을 확정하기 전 변화 비교|+3,30
+Siege|출병 직후의 공성|5일 · 달샘 성문|먼저 떠난 적이 돌아오기 전에 성을 빼앗을 수 있을까?|정찰|달샘을 지키던 14명 중 3명이 출병했다. 지금 남은 11명은 네 부대다.|편성|민병대 12명과 11명을 두 칸에 놓는다. 공성 버튼을 누르기 전에 적의 기술과 귀순할 인원을 볼 수 있다.|결정|출병 전에 잡으면 이번 주에 적 술사가 없다. 지금 잡으면 방어전에서 두 편이 같은 주문을 쓴다.|달빛 술사 3명을 얻는 전투|+4,31
+Enemy|적의 첫 달빛|5일 · 낮 전투|주문이 완성되기 전에 술사에게 닿을까?|예고|달빛이 차오르는 동안 부대는 계속 이동한다. 주문이 떨어질 무렵의 위치가 중요하다.|대응|미리 전열을 벌리거나 레온의 위압을 사용해 상대의 다음 공격을 3초 늦춘다.|철수|낮에는 퇴각할 수 있다. 3초간 전투가 계속되어 적의 주문이 철수보다 빨리 완성될 수 있다.|같은 준비음을 다음 전투에서 다시 듣는다|+5,32
+Reward|첫 점령과 귀순|5일 · 공성 승리|획득한 병사는 지금 어디에 있을까?|전사와 생존|민병대 23명 중 16명이 살아남았다. 7명은 전사했다. 귀순자는 전투 생존자와 구분해 표시한다.|귀순|달빛 술사 3명이 레온에게 합류한다. 칸이나 지도력이 부족했다면 남은 인원은 달샘에 남는다.|다음 행동|귀순 병력 편성으로 바로 이동한다. 한 번 잃었다가 되찾은 도시에서는 귀순자가 다시 나오지 않는다.|인솔 인원 16명에서 19명으로 증가|+6,33
+Organize|아군이 된 달빛 술사|5일 · 병력 교환|술사를 데리고 돌아갈까, 새 성에 남길까?|확인|달샘의 주둔군은 0명이다. 새로 얻은 세 명이 모두 레온의 세 번째 칸에 있다.|추가 모집|지도력은 네 명분이 남았다. 여유가 있으면 주민과 골드를 써서 술사를 더 모집할 수 있다.|귀환|이 장면에서는 추가 모집 없이 본성으로 돌아간다. 술사는 적일 때와 같은 방식으로 주문을 준비한다.|새 성과 영웅은 각각 8칸|+7,10
+Both|같은 도시에서 갈린 두 편|7일 · 야간 방어|내 술사가 주문을 준비하는 동안 누가 앞을 지킬까?|위쪽|점령 전에 출발한 적 술사 세 명은 그대로 침공군에 남았다. 영토의 소유권이 바뀌어도 돌아가지 않는다.|아래쪽|민병대는 각각 9명과 7명이다. 새로 합류한 술사 3명까지 19명이 싸운다.|첫 배치|근접 병력이 술사를 향하면 근처 보병이 대신 붙잡는다. 내 보병과 술사가 달빛에 함께 맞지 않도록 간격을 살핀다.|적과 아군에 달빛 술사가 세 명씩 있다|+8,17
+Impact|우리 편의 첫 달빛|7일 · 브랜포드 방어전|며칠 전 두려워하던 주문을 지금은 어떻게 살릴까?|동시 타격|보랏빛 궤적이 양방향으로 이어진다. 아군과 적군은 같은 주기와 판정을 사용한다.|결과|적 술사의 달빛은 앞줄 두 부대에 맞고, 내 술사는 적 술사를 맞힌다. 보병이 버티는 시간이 달빛 한 발의 차이를 만든다.|다음 원정|적의 대부대가 버틴다면 돌마루의 분쇄가 다음 목표다. 달샘을 잃으면 술사를 새로 모집할 수 없다.|정복한 기술로 첫 방어 성공|18,19,01"""
+ add_gallery(conquest,'Conquest',samples,'도시와 정복','달샘에서 맞은 첫 주문을 이틀 뒤 내 손으로 쓴다','한 원정에서 적 술사를 처음 발견한 순간부터 귀순한 술사가 본성을 지키는 순간까지 따라간다.')
+ galleries.insert(0,galleries.pop())
+belfry_start=len(items)
+if belfry:
+ samples="""BelfryEnter|검은 종탑의 입구|중립 던전|이번 주 군주를 맞기 전에 어디까지 올라갈 수 있을까?|진입|지도에서 영웅을 선택하고 종탑에 접근한다. 첫 수비대와 교전하기 전에 내 부대를 살핀다.|연전|각 층의 적은 새로 등장한다. 내 병력은 바로 전 층에서 살아남은 병사만 다음 층에 배치한다.|중단|교전에서 지거나 퇴각하면 이번 도전에서 아직 받지 않은 보상이 사라진다. 다음 주 첫날 다시 시작한다.|1층부터 3층까지 한 번의 원정|+1,11
+BelfryGamble|한 층 더 오를까|2층 승리|지금 100골드를 받는 것과 마지막 전투 중 어느 쪽이 나을까?|현재 보상|1층의 누적 보상은 40골드와 경험치 1이다. 두 번째 승리 후에는 100골드와 경험치 2가 된다.|선택|지금 보상을 받으면 이번 도전을 마친다. 더 올라가면 남은 병력으로 다시 배치한다.|위험|최상층에서 패배하면 2층까지의 미수령 보상도 잃는다. 이미 입은 병력 손실도 남는다.|층마다 보상을 받을지 새로 결정한다|+2,+0
+BelfryPrize|종탑에서 돌아오다|3층 승리|위험을 감수하고 세 번째 승리로 무엇을 얻었을까?|정산|최상층의 누적 보상은 180골드와 경험치 3이다. 각 층의 누적 금액을 모두 더해 받지 않는다.|전리품|전투를 마친 영웅이 메아리 종을 얻는다. 지휘 기술을 처음 쓴 뒤 5초가 지나면 한 번 더 쓸 수 있다.|귀환|병사 수를 확인하고 다음 공성에 나설지, 본성으로 돌아가 수비할지 결정한다.|골드와 경험치에 메아리 종을 더한다|+3,+1
+EchoBell|메아리 종|영웅 소지품|위압을 언제 써야 두 번째 효과까지 살릴 수 있을까?|시작|메아리 종을 가진 영웅이 지휘 기술을 처음 사용한다. 다음 시전까지 기다릴 시간은 5초다.|반복|전장이 열려 있으면 다시 활성화된 기술을 원하는 순간에 누른다. 세 번째 시전은 없다.|구분|메아리 종은 지휘 기술에 적용된다. 달빛 술사의 공격이나 석갑병의 분쇄를 복제하지 않는다.|전투가 끝나면 다음 전투로 이월되지 않는다|18,+0"""
+ add_gallery(belfry,'Realm',samples,'검은 종탑','마지막 층에 도전할까, 전리품을 챙겨 돌아갈까','한 번의 원정에서 남은 병력과 아직 받지 않은 보상을 함께 비교한다.')
 assert all(len(r)==11 for r in items)
-page_count=len(items)+12+int(bool(photos))
+page_count=len(items)+12+len(galleries)
 
 
 def new(key,title):
@@ -911,23 +941,40 @@ box(42,640,1296,114,ink,None,6)
 txt(74,677,'브랜포드',20,sand,'l','b');txt(260,677,'주민 114명 중 14명을 더 모집할 수 있다. 공유 골드는 126골드다.',19,wh)
 txt(74,719,'돌마루',20,sand,'l','b');txt(260,719,'돌마루에 주민 130명이 있다면 인구 한도는 30명이다. 남은 골드로는 최대 21명을 모집할 수 있다.',19,wh)
 foot(len(items)+7);end()
-if photos:
- new('changes','새 콘텐츠와 실제 게임 화면')
- head('PLAYTEST','필드에서 마주친 부대가 다음 원정의 아군이 된다','장면을 누르면 언리얼 검증 화면이 열린다. 각 화면은 서로 다른 진행 상태를 보여 준다.')
- for k in range(len(photos)):
-  i=base_count+1+k
-  x=42+439*(k%3);y=209+138*(k//3)
-  box(x,y,416,120,wh,soft,7)
-  c.drawImage(str(photos[i]),x+9,-y-114,width=192,height=108)
-  txt(x+220,y+32,f'{i:02d}',18,teal,'l','g')
-  txt(x+220,y+64,items[i-1][0],18,ink,'l','b',183)
-  txt(x+220,y+94,items[i-1][1],15,slate)
-  link('s'+str(i),x,y,416,120)
- foot(len(items)+8);end()
+for page,(name,title,desc,scenes) in enumerate(galleries):
+ key='changes' if page==0 else 'gallery'+str(page)
+ new(key,name)
+ head('PLAYTEST',title,desc)
+ for j,(label,*_) in enumerate(galleries):
+  x=1338-154*(len(galleries)-j)+8
+  b(x,86,146,label,j==page,45)
+  link('changes' if j==0 else 'gallery'+str(j),x,86,146,45)
+ cols=2 if len(scenes)<=4 else 3
+ rows=(len(scenes)+cols-1)//cols
+ pitch=1317/cols
+ step=552/rows
+ for k,i in enumerate(scenes):
+  x=42+pitch*(k%cols);y=209+step*(k//cols)
+  w=pitch-21;h=step-18
+  thumb=min(w*.59,(h-12)*16/9)
+  draw_h=thumb*9/16
+  box(x,y,w,h,wh,soft,7)
+  c.drawImage(str(photos[i]),x+9,-y-(h+draw_h)/2,width=thumb,height=draw_h)
+  tx=x+thumb+25
+  txt(tx,y+h/2-32,f'{i:02d}',18,teal,'l','g')
+  txt(tx,y+h/2,items[i-1][0],19,ink,'l','b',w-thumb-34)
+  txt(tx,y+h/2+30,items[i-1][1],16,slate,'l','r',w-thumb-34)
+  link('s'+str(i),x,y,w,h)
+ foot(len(items)+8+page);end()
 c.save()
 import pypdf
 doc=pypdf.PdfReader(P/'Entire-World-Wireframes.pdf')
 assert len(doc.pages)==page_count
+page_ids={p.indirect_reference.idnum for p in doc.pages}
+for p in doc.pages:
+ for a in p.get('/Annots',[]):
+  dest=a.get_object()['/Dest']
+  assert dest[0].idnum in page_ids, dest
 print(len(doc.pages), 'pages',sum(len(q.get('/Annots',[])) for q in doc.pages),'links')
 for i,r in enumerate(items):
  assert r[0] in doc.pages[i+11].extract_text(),r[0]
@@ -981,11 +1028,15 @@ for group in [cityrows,warrows]:
  for src,dest,detail,steps in group:
   table.append('| '+src+' | '+dest+' | '+detail+' | '+' → '.join(str(k)+' '+label for k,label in steps)+' |')
 table+=['','| 선택 | 대상 | 처리 | 화면 |','|---|---|---|---|','| 영웅 | 영지 수비대 | 우클릭으로 이동 후 교전 | 11 → 36 |','| 해방된 영지 | 아군 관할 성 | 주민 이주와 편입 | 36 → 37 |']
-if photos:
+if captures:
  table+=['| 영웅 | 독립 거점 | 수비대와 교전한 뒤 도시에서 모집 | 38 → 39 |','| 영웅 | 탐험지 | 한 가지 보상 선택 | 40 → 41 |','| 도시 | 발전 | 특화 건물 또는 학파 선택 | 42 → 43 → 44 |','| 영웅 | 성소와 도시 | 성물 획득 후 방문과 봉헌 | 45 → 46 |','| 출전 영웅 | 공세 | 배치와 실시간 교전 | 47 → 48, 49 |']
+if conquest:
+ table+=[f'| 레온 | 달샘 | 집결 예고부터 공성, 귀순과 야간 방어까지 | {conquest_start+1} → {conquest_start+6} → {conquest_start+9} |']
+if belfry:
+ table+=[f'| 영웅 | 검은 종탑 | 층별 교전과 보상 수령, 메아리 종 | {belfry_start+1} → {belfry_start+2} → {belfry_start+4} |']
 md[4:4]=table+['']
 for i,r in enumerate(items,1):md.append(f'| {i:02d} | {r[0]} | {r[1]} | {r[2]} |')
-md+=['','## 공통 표시 규칙','','- 미발견 대상은 지도, 미니맵, 클릭 영역, 목록, 금고에서 숨긴다. 잠긴 행이나 보상 문구로 존재를 알리지 않는다.','- 발견한 적 성은 좌클릭으로 정찰한다. 영웅을 선택하고 우클릭하면 공성, 아군 성을 선택하고 우클릭하면 원정을 준비한다. 점령한 뒤 방문하면 병력을 받을 수 있다.','- 시설은 발견할 때 지도에, 확보할 때 금고에 표시한다. 단순 획득은 플레이를 막지 않는다.','- 선택한 영웅과 아군 도시 한 쌍의 병력을 미리 확인하고, 도착 후에만 병력을 옮긴다. 시설은 자체 정보만 보인다. 개별 영웅의 파견 버튼은 두지 않는다.','- 낮에는 이동력으로 탐험을 제한한다. 턴 종료를 확정하면 밤이 되고 다음 날 아침에 이동력과 경제가 갱신된다.','- 설명은 설계 주석이다. 게임 화면은 위치, 초상화, 전신 그림, 수량, 진행도, 진영 변화로 의미를 전달한다.','']
+md+=['','## 공통 표시 규칙','','- 미발견 대상은 지도, 미니맵, 클릭 영역, 목록, 금고에서 숨긴다. 집결 도시만 이름과 부대, 방향을 예고한다. 이 예고로 시야가 열리지는 않는다.','- 발견한 적 성은 좌클릭으로 정찰한다. 영웅을 선택한 채 적 성을 우클릭하면 공성을 준비한다. 첫 점령 때 귀순자가 합류하고 방문하면 병력을 교환할 수 있다.','- 시설은 발견할 때 지도에, 확보할 때 금고에 표시한다. 단순 획득은 플레이를 막지 않는다.','- 선택한 영웅과 아군 도시 한 쌍의 병력을 미리 확인하고, 도착 후에만 병력을 옮긴다. 시설은 자체 정보만 보인다. 개별 영웅의 파견 버튼은 두지 않는다.','- 낮에는 이동력으로 탐험을 제한한다. 턴 종료를 확정하면 밤이 되고 다음 날 아침에 이동력과 경제가 갱신된다.','- 설명은 설계 주석이다. 게임 화면은 위치, 초상화, 전신 그림, 수량, 진행도, 진영 변화로 의미를 전달한다.','']
 for i,r in enumerate(items,1):
  md+=['## %02d   '%i+r[0],'',r[2],'']+['- **'+r[j]+'**  '+r[j+1] for j in (3,5,7)]+['','연결 장면  '+', '.join(f'{int(k):02d} {items[int(k)-1][0]}' for k in r[-1].split(',')),'']
 (P/'Entire-World-Screens.md').write_text('\n'.join(md),encoding='utf-8')

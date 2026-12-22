@@ -161,15 +161,17 @@ void AEWFrontierHUD::RealmEncounter()
 	Label(562,405,H.Name,26,Paper,1);
 	Label(562,456,Num(H.Total())+TEXT("명"),28,Ally,1);
 	Label(800,431,TEXT("VS"),30,Gold,1);
-	const int Art=Site.Camp() ? CompanyArt(Site.Company) : Site.Estate() ? RaidArt(ERaidKind::Raiders) : CompanyArt(ECompany::Wolf);
+	const auto Kind=Site.Camp() ? Site.Company : Site.Habitat();
+	const bool Wild=M.IsBeast(Kind);
+	const int Art=Kind!=ECompany::Regular ? CompanyArt(Kind) : Site.Estate() ? RaidArt(ERaidKind::Raiders) : CompanyArt(ECompany::Wolf);
 	UnitCard(Art,1020,423,143,Enemy);
-	const auto* Name=Site.Camp() ? M.CompanyInfo(Site.Company).Name : Site.Estate() ? TEXT("영지 수비대") : TEXT("잿빛 늑대");
+	const auto* Name=Kind!=ECompany::Regular ? M.CompanyInfo(Kind).Name : Site.Estate() ? TEXT("영지 수비대") : TEXT("잿빛 늑대");
 	Label(1202,397,Name,24,Paper,1);
-	Label(1202,450,M.EncounterSite==FRealm::Den ? Num(M.Wolves)+TEXT("마리") : Num(Site.Guards)+TEXT("명"),28,Enemy,1);
-	if (Site.Camp())
+	Label(1202,450,M.EncounterSite==FRealm::Den ? Num(M.Wolves)+TEXT("마리") : Num(Site.Guards)+(Wild ? TEXT("마리") : TEXT("명")),28,Enemy,1);
+	if (Site.Camp() || Wild)
 	{
-		Label(475,530,TEXT("승리 시  ")+Site.Benefit+TEXT(" 해금"),18,Ally,1);
-		Label(1132,530,M.CompanyInfo(Site.Company).Skill,17,Gold,1);
+		Label(475,530,Wild ? Site.Benefit : TEXT("승리 시  ")+Site.Benefit+TEXT(" 해금"),18,Ally,1);
+		Label(1132,530,M.CompanyInfo(Kind).Skill,17,Gold,1);
 	}
 	Rect(212,563,1176,1,Rule);
 	RealmButton(361,605,418,61,TEXT("이탈"),RA::Withdraw);

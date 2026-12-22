@@ -153,7 +153,8 @@ void AEWFrontierHUD::RealmRecruit()
 	const auto& C=M.Cities[Id];
 	const auto& W=M.Works[Id];
 	const auto Kind=RealmUI.Recruiting;
-	const auto* Contract=M.CampFor(Kind);
+	const int Stock=M.WeeklyStock(Id,Kind);
+	const auto* Counter=M.IsBeast(Kind) ? TEXT("마리") : TEXT("명");
 	const int Slot=M.RecruitSlot(Id,RealmUI.RecruitAt,Kind);
 	const int Limit=M.MaxOrder(Id,RealmUI.RecruitAt,Kind);
 	if (!PlayerOwner->IsInputKeyDown(EKeys::LeftMouseButton)) RealmUI.Sliding=false;
@@ -161,27 +162,34 @@ void AEWFrontierHUD::RealmRecruit()
 	if (RealmUI.Sliding) RealmUI.Quantity=FRealmPanel::SliderCount(Mouse.X,Limit);
 	RealmUI.Quantity=Limit ? FMath::Clamp(RealmUI.Quantity,1,Limit) : 0;
 	const int Q=RealmUI.Quantity, Cost=Q*M.UnitCost(Kind);
-	TArray<ECompany,TInlineAllocator<6>> Offers={ECompany::Regular};
+	TArray<ECompany,TInlineAllocator<10>> Offers={ECompany::Regular};
 	if (const auto Local=M.Graduate(Id); Local!=ECompany::Regular) Offers.Add(Local);
 	for (auto Option:FRealm::Companies)
 		if (M.OffersUnit(Id,Option)) Offers.Add(Option);
-	Sheet(256,189,1088,Offers.Num()>1 ? 615 : 522,Gold);
+	for (auto Option:FRealm::Beasts)
+		if (M.OffersUnit(Id,Option)) Offers.Add(Option);
+	const bool TwoRows=Offers.Num()>6;
+	Sheet(256,189,1088,TwoRows ? 672 : Offers.Num()>1 ? 615 : 522,Gold);
 	if (Offers.Num()>1)
 	{
 		Rect(308,686,984,1,Rule);
 		for (int I=0;I<Offers.Num();++I)
 		{
-			const float Pitch=Offers.Num()>5 ? 168.f : 195.f;
-			const float X=800+Pitch*(I-(Offers.Num()-1)*.5f), LeftX=X-Pitch*.5f+4;
-			const float TextX=X+28;
+			const int Columns=TwoRows ? (Offers.Num()+1)/2 : Offers.Num();
+			const float Pitch=Columns>5 ? 168.f : 195.f;
+			const float X=800+Pitch*((I%Columns)-(Columns-1)*.5f), LeftX=X-Pitch*.5f+4;
+			const float TopY=TwoRows ? 698.f+(I/Columns)*77.f : 703.f;
+			const float Height=TwoRows ? 68 : 80;
+			const float MidY=TopY+Height*.5f;
 			const auto U=Offers[I];
 			const bool Chosen=U==Kind;
 			const auto Tint=Chosen ? Ally : Border;
-			Plate(LeftX,703,Pitch-8,80,Chosen ? Teal : Well,Tint,5);
-			UnitCard(UnitArt(Id,C.Population,U),LeftX+33,743,68,Tint);
-			Label(TextX,731,M.UnitName(Id,C.Population,U),15,Paper,1);
-			Label(TextX,756,GoldAmount(M.UnitCost(U)),15,Gold,1);
-			RealmButton(LeftX,703,Pitch-8,80,{},RA::RecruitUnit,int(U));
+			Plate(LeftX,TopY,Pitch-8,Height,Chosen ? Teal : Well,Tint,5);
+			UnitCard(UnitArt(Id,C.Population,U),LeftX+33,MidY,Height-10,Tint);
+			Label(X+28,MidY-12,M.UnitName(Id,C.Population,U),15,Paper,1);
+			const bool Empty=M.WeeklyStock(Id,U)==0;
+			Label(X+28,MidY+13,Empty ? FString(TEXT("다음 주")) : GoldAmount(M.UnitCost(U)),15,Empty ? Muted : Gold,1);
+			RealmButton(LeftX,TopY,Pitch-8,Height,{},RA::RecruitUnit,int(U));
 		}
 	}
 	Label(314,243,TEXT("병력 모집"),28,Gold);
@@ -201,14 +209,14 @@ void AEWFrontierHUD::RealmRecruit()
 		Icon(4+C.School,858,370,29);
 		Label(883,370,M.CompanyInfo(Kind).Camp,17,Gold);
 	}
-	if (Contract)
+	if (Stock>=0)
 	{
-		Label(895,370,TEXT("주간 잔여 ")+Num(Contract->Recruits)+TEXT("명"),16,Muted,1);
+		Label(902,370,(M.IsBeast(Kind) ? TEXT("영지 잔여 ") : TEXT("주간 잔여 "))+Num(Stock)+Counter,16,Muted,1);
 	}
 	Label(476,643,FString::Printf(TEXT("공격 %d     체력 %d     사거리 %d"),Stats.Attack,Stats.Health,Stats.Range),18,Paper,1);
 
-	Label(710,369,TEXT("모집 인원"),24,Paper);
-	Label(1150,367,Num(Q)+TEXT(" / ")+Num(Limit)+TEXT("명"),Limit<1000 ? 38 : 32,Limit ? Ally : Muted,1);
+	Label(710,369,M.IsBeast(Kind) ? TEXT("모집 수량") : TEXT("모집 인원"),24,Paper);
+	Label(1150,367,Num(Q)+TEXT(" / ")+Num(Limit)+Counter,Limit<1000 ? 36 : 32,Limit ? Ally : Muted,1);
 	if (Limit>1)
 	{
 		constexpr int BarY=FRealmPanel::RecruitBarY;
@@ -229,11 +237,11 @@ void AEWFrontierHUD::RealmRecruit()
 	else
 	{
 		const FString Why=Slot<0 ? TEXT("빈칸 없음") : W.Building>=0 ? TEXT("건설 중  ")+Num(W.BuildLeft)+TEXT("턴") :
-			Contract && !Contract->Recruits ? TEXT("다음 주에 모집 가능") :
+			Stock==0 ? TEXT("다음 주에 모집 가능") :
 			W.Residents<=FCityWorks::CivilianFloor ? TEXT("주민 ")+Num(FCityWorks::CivilianFloor)+TEXT("명 유지") : TEXT("골드 부족");
 		Label(990,482,Why,21,Enemy,1);
 	}
-	RealmButton(705,587,567,73,Q ? Num(Q)+TEXT("명 모집") : TEXT("모집 불가"),RA::Order,0,0,0,Q>0,true);
+	RealmButton(705,587,567,73,Q ? Num(Q)+Counter+TEXT(" 모집") : TEXT("모집 불가"),RA::Order,0,0,0,Q>0,true);
 }
 
 void AEWFrontierHUD::RealmTech()
