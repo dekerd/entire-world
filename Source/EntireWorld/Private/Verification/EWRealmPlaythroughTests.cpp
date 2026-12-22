@@ -151,6 +151,94 @@ struct FCampaignRoute
 };
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FEWRealmCrownTest,"EntireWorld.Map.FrontierCrown",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+// EW: DP-FRONTIERTEST
+bool FEWRealmCrownTest::RunTest(const FString& Parameters)
+{
+	constexpr int March=1<<int(EProvince::March), Crown=1<<int(EProvince::Crown);
+	// An already wounded squad crosses half health. Only the crossing hit may be healed.
+	auto Duel=[](int Mask)
+	{
+		FBattlefront B;
+		FCity Home;
+		Home.Family=0;
+		const auto Unit=Home.RealmProfile(2);
+		B.Units.Add({0,2,0,ERaidKind::Infantry,Unit,400,Unit.Health*2+1,0,4});
+		B.Units.Add({INDEX_NONE,2,0,ERaidKind::Infantry,Unit,475,Unit.Health*4,0,4});
+		B.Monsters.Boons=Mask;
+		B.PrepareRanks();
+		return B;
+	};
+	{
+		auto Base=Duel(0), Both=Duel(March|Crown);
+		const int Before=Base.Units[0].HP;
+		Base.Step(.05f); Both.Step(.05f);
+		const int Wound=Before-Base.Units[0].HP;
+		if (!TestTrue(TEXT("Only the last wound is halved, both regions can act on the same exchange"),
+			Wound>0 && Both.Monsters.Triggered==(March|Crown) && Both.Units[0].HP==Before-Wound/2 &&
+			Base.Units[1].HP==Both.Units[1].HP)) return false;
+		const int TargetHP=Both.Units[1].HP;
+		Base.Step(.05f); Both.Step(.05f);
+		TestTrue(TEXT("The king's order allows an immediate second hit against a target still in reach"),
+			TargetHP==Base.Units[1].HP && Both.Units[1].HP<TargetHP && Both.Units[0].Cooldown>0);
+		const int After=Both.Units[0].HP, Enemy=Both.Units[1].HP;
+		Both.Units[1].Cooldown=0;
+		const int NextHit=Both.Units[1].Count()*Both.Units[1].Stats.Attack;
+		Both.Step(.05f);
+		TestTrue(TEXT("Neither the bell nor the extra strike repeats"),
+			Both.Units[0].HP==After-NextHit && Both.Units[1].HP==Enemy);
+	}
+	auto* Level=UWorld::FindWorldInPackage(LoadPackage(nullptr,TEXT("/Game/Levels/Frontier"),LOAD_None));
+	if (!TestNotNull(TEXT("Crown map"),Level)) return false;
+	AEWFrontierBoard* Board=nullptr;
+	for (auto Actor:Level->PersistentLevel->Actors)
+		if (auto* Found=Cast<AEWFrontierBoard>(Actor)) Board=Found;
+	if (!TestNotNull(TEXT("Crown board"),Board)) return false;
+	auto* Run=NewObject<UEWRunStateSubsystem>(NewObject<UGameInstance>());
+	FSession Session;
+	if (!Session.Start(Run,Board->Places,Board->Sites,310,{},ERules::Legions,ELevelSource::Generated)) return false;
+	for (int Seed:{310,1948})
+	{
+		if (!Session.Restart(Seed)) return false;
+		FRealm Start(Session.View().Towns(),Session.View().Camps(),ERealmStart::NewGame,Seed,ERealmRegion::Crown);
+		FCampaignRoute Intro{Start};
+		if (!TestTrue(TEXT("Start with the normal camp and first defense"),Intro.Expedition())) continue;
+		for (int Order=0;Order<3;++Order)
+		{
+			auto W=Start;
+			FCampaignRoute Route{W};
+			auto& H=W.Leaders[0];
+			constexpr int Path[][6]={{1,3,4,2,5,6},{2,5,6,1,3,4},{1,2,5,6,3,4}};
+			int BoonDay=0;
+			auto MarchOn=[&]()
+			{
+				for (int City:Path[Order])
+				{
+					const bool Taken=Route.Conquer(City);
+					UE_LOG(LogTemp,Display,TEXT("CITY-CROWN seed %d order %d city %d day %d taken %d troops %d garrison %d mask %d"),
+						Seed,Order,City,W.Round,Taken,H.Total(),W.Guard(City),W.UnionMask());
+					if (!Taken || !Route.Visit(City) || !W.Learn(City,0)) return false;
+					if (!BoonDay && W.UnionMask()) BoonDay=W.Round;
+					const int Tier=W.Cities[City].Population, Dest=H.Army.FindSlot(City,Tier);
+					const int Count=FMath::Min(H.Capacity()-H.Total(),W.MaxOrder(City));
+					if (Dest>=0 && Count>0 && !Route.Enlist(City,Count,Dest)) return false;
+					if (H.Total()>H.Capacity()) return false;
+				}
+				while (W.Ending==ERealmEnding::None) if (!Route.Rest()) return false;
+				return W.Ending==ERealmEnding::Victory && W.Owned()==7 && W.FinalWave;
+			};
+			const bool Won=MarchOn();
+			UE_LOG(LogTemp,Display,TEXT("CITY-UNION seed %d order %d day %d first %d battles %d gold %d troops %d cities %d victory %d bonuses %d"),
+				Seed,Order,W.Round,BoonDay,Intro.Battles+Route.Battles,W.Wealth,H.Total(),W.Owned(),Won,W.Defense.Battle.Monsters.Triggered);
+			TestTrue(*FString::Printf(TEXT("Seed %d order %d unites all seven keeps before winning the final defense"),Seed,Order),
+				Won && BoonDay>0 && W.Defense.Battle.Monsters.Boons==(March|Crown));
+		}
+	}
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FEWRealmCampaignTest,"EntireWorld.Map.FrontierCampaign",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
