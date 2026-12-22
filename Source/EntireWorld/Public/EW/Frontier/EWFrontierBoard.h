@@ -180,6 +180,8 @@ public:
 	UPROPERTY(Transient) TObjectPtr<UTexture2D> FieldArt;
 	UPROPERTY(Transient) TObjectPtr<UTexture2D> CompaniesArt;
 	UPROPERTY(Transient) TObjectPtr<UTexture2D> PlacesArt;
+	UPROPERTY(Transient) TObjectPtr<UTexture2D> TreasuresArt;
+	void RealmDiscovery();
 	void PlaceArt(int Tile,float X,float Y,float Size);
 	float CityTop=622.f;
 	static constexpr float CityLeft = 310.f;

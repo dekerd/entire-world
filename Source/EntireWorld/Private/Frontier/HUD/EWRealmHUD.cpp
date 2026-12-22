@@ -58,6 +58,7 @@ void AEWFrontierHUD::DrawRealm()
 		FieldArt=FImageUtils::ImportFileAsTexture2D(Path/TEXT("field.png"));
 		CompaniesArt=FImageUtils::ImportFileAsTexture2D(Path/TEXT("Companies.png"));
 		PlacesArt=FImageUtils::ImportFileAsTexture2D(Path/TEXT("Places.png"));
+		TreasuresArt=FImageUtils::ImportFileAsTexture2D(Path/TEXT("Treasures.png"));
 	}
 	RealmUI.Targets.Reset();
 	if (M.Phase!=ERoundStage::Manage) Rect(0,0,1600,900,Dark);
@@ -204,11 +205,11 @@ void AEWFrontierHUD::RealmMap()
 		const auto P=Screen(S.At);
 		if (P.X<0 || P.X>1600 || P.Y<103 || P.Y>665) continue;
 		if (S.Estate()) { RealmEstateMarker(I,P); continue; }
-		if (S.Camp())
+		if (S.Camp() || S.OffersChoice())
 		{
 			const bool Hovered=FVector2D::Distance(Mouse,P)<58 || RealmUI.Site==I;
-			const auto Edge=S.Taken ? Ally : Enemy;
-			PlaceArt(int(S.Company)-1,P.X,P.Y-16,Hovered ? 99 : 91);
+			const auto Edge=S.Taken ? Ally : S.OffersChoice() ? Gold : Enemy;
+			PlaceArt(S.Camp() ? int(S.Company)-1 : 4+int(S.Discovery),P.X,P.Y-16,Hovered ? 99 : 91);
 			Plate(P.X-56,P.Y+16,112,26,Base,Hovered ? Paper : Edge,5);
 			Label(P.X,P.Y+29,S.Name,14,Edge,1);
 			RealmObjectHit(P.X-56,P.Y-56,112,98,FRealmObject::Site(I),I);
@@ -271,8 +272,8 @@ void AEWFrontierHUD::RealmMap()
 		const FString Task=H.Site>=0 ? M.Sites[H.Site].Name : H.Delivering ? TEXT("성배 운반") :
 			H.Assault>=0 ? M.Cities[H.Assault].Name+TEXT(" 공성") : H.Remaining>0 ? TEXT("이동 중") : TEXT("대기 중");
 		Label(535,777,Task+(H.Remaining>0 ? TEXT("  ")+SecondsLeft(H.Remaining) : TEXT("")),17,Ally);
-		Label(535,818,TEXT("이동력   ")+Num(H.Movement)+TEXT(" / ")+Num(FCommander::DailyMove),17,H.Movement>0 ? Gold : Enemy);
-		Meter(535,842,167,6,H.Reach()/(FCommander::DailyMove*FCommander::StepDistance),Gold);
+		Label(535,818,TEXT("이동력   ")+Num(H.Movement)+TEXT(" / ")+Num(H.MaxMovement()),17,H.Movement>0 ? Gold : Enemy);
+		Meter(535,842,167,6,H.Reach()/(H.MaxMovement()*FCommander::StepDistance),Gold);
 		Rect(729,719,1,150,Rule);
 		Label(755,730,TEXT("직속 부대"),18,Paper);
 		Label(1459,725,TEXT("지도력   ")+Num(H.Total())+TEXT(" / ")+Num(H.Capacity()),18,Ally,2);
@@ -283,6 +284,20 @@ void AEWFrontierHUD::RealmMap()
 	{
 		const auto& S=M.Sites[RealmUI.Site];
 		if (S.Estate()) { RealmSettlement(RealmUI.Site); return; }
+		if (S.OffersChoice())
+		{
+			const auto& Info=M.DiscoveryInfo(S.Discovery);
+			PlaceArt(4+int(S.Discovery),597,787,136);
+			Label(690,763,S.Name,26,Gold);
+			if (S.Taken) Label(690,812,S.Benefit,20,Ally);
+			else
+			{
+				Label(690,812,Info.Immediate,19,Paper);
+				RealmBadge(FRealm::TreasureIcon+int(S.Discovery),1140,787,78);
+				Label(1209,787,Info.Item,22,Paper);
+			}
+			return;
+		}
 		if (S.Camp())
 		{
 			const auto& Info=M.CompanyInfo(S.Company);
@@ -471,6 +486,11 @@ void AEWFrontierHUD::RealmBattle()
 	{
 		Rect(0,0,1600,900,Ink(0x06121c,.73f));
 		Sheet(385,166,830,564,Gold);
+		if (L.Bounty)
+		{
+			RealmBadge(FRealm::TreasureIcon+int(EDiscovery::Caravan),1032,212,46);
+			Label(1063,213,TEXT("+")+GoldAmount(L.Bounty),18,Gold);
+		}
 		if (L.Site>=0)
 		{
 			const bool Den=L.Site==FRealm::Den;

@@ -281,6 +281,10 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 	case RA::Settle:
 		if (RealmUI.Site==Hit.B) M.Interact({RealmUI.Selected(),Obj::Town(A)},Intent::Settle);
 		break;
+	case RA::Choose:
+		if (RealmUI.Page==RP::Encounter &&
+			M.Interact({RealmUI.Selected(),Obj::Site(Hit.B)},Intent::Choose,A)==Effect::Done) RealmUI.Page=RP::Map;
+		break;
 	case RA::Engage:
 	case RA::Withdraw:
 	{
@@ -1052,6 +1056,45 @@ void AEWFrontierHUD::RealmChecks()
 	case 339:
 		Capture(TEXT("RealmCompanyFight.png"));
 		UE_LOG(LogTemp,Display,TEXT("Realm company encounter, recruitment, roster and deployment verified")); break;
+	case 340: M.Tick(61); M.Tick(1); break;
+	case 341: ensure(M.Defense.Won); Hit(RA::Next); break;
+	case 342:
+	{
+		ensure(TreasuresArt);
+		const int Id=M.Sites.IndexOfByPredicate([](const auto& S){return S.Discovery==EDiscovery::Beacon;});
+		RealmUI={};
+		RealmUI.Site=Id;
+		auto& H=M.Leaders[0];
+		H.At=FGlobe::Canonical(M.Sites[Id].At+FVector2D(1040,0));
+		M.RevealField();
+		CastChecked<AEWFrontierController>(PlayerOwner)->LookAtMap(M.Sites[Id].At);
+		break;
+	}
+	case 346:
+	{
+		Capture(TEXT("RealmDiscoveryMap.png"));
+		const int Id=RealmUI.Site;
+		RealmUI.Hero=0; RealmUI.Site=-1;
+		Object(Ref::Site(Id),EKeys::RightMouseButton); M.Tick(4);
+		break;
+	}
+	case 348:
+		ensure(M.EncounterHero==0 && M.Sites[M.EncounterSite].OffersChoice());
+		Capture(TEXT("RealmDiscovery.png"));
+		Hit(RA::Choose,1); break;
+	case 350:
+		ensure(M.Leaders[0].Equipped(EDiscovery::Beacon));
+		Capture(TEXT("RealmGift.png")); Hit(RA::Reward); break;
+	case 352:
+		M.Leaders[0].Equipment=15;
+		M.Leaders[0].Spells=7;
+		M.Leaders[0].Fang=M.Leaders[0].Chalice=true;
+		Hit(RA::Item,7); break;
+	case 354:
+		ensure(RealmUI.Item==7 && RealmUI.Page==RP::Character);
+		Capture(TEXT("RealmTreasures.png"));
+		UE_LOG(LogTemp,Display,TEXT("Realm discovery, reward and equipment verified"));
+		break;
 	case 185:
 		ensure(!M.DayBattle && M.Phase==ERoundStage::Manage && M.Round==4 && M.Visitor(1,0)==0 && RealmUI.Hero==0);
 		Capture(TEXT("RealmConquest.png"));

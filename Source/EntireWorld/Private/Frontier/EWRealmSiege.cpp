@@ -101,6 +101,7 @@ void FRealm::ResolveDayBattle()
 {
 	auto& L=DayBattle.GetValue();
 	auto& H=Leaders[L.Leader];
+	PayBounty(L);
 	H.Army={};
 	for (const auto& U:L.Battle.Units)
 		if (U.Friendly()) H.Army[U.Slot]={U.Origin,U.Tier,U.Count(),U.Company};

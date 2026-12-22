@@ -39,6 +39,7 @@ FRealm::FRealm(TConstArrayView<FCity> Towns,TConstArrayView<FSite> Camps,ERealmS
 	BuildRoads(Seed);
 	BuildEstates(Seed);
 	BuildCamps(Seed);
+	BuildDiscoveries(Seed);
 	Defense.Name=Cities[0].Name+TEXT(" 방어전");
 	RevealField();
 }
@@ -147,7 +148,7 @@ void FRealm::Rest(int Hero)
 	auto& H=Leaders[Hero];
 	const int City=H.Visiting;
 	H.Visiting=INDEX_NONE;
-	if (!Cities.IsValidIndex(City) || !Cities[City].Friendly || !AtCity(City,H.At) || H.Reach()>=FCommander::DailyMove*FCommander::StepDistance) return;
+	if (!Cities.IsValidIndex(City) || !Cities[City].Friendly || !AtCity(City,H.At) || H.Reach()>=H.MaxMovement()*FCommander::StepDistance) return;
 	const uint32 Bit=1u<<City;
 	if (H.Rested & Bit) return;
 	H.Rested|=Bit;
@@ -181,7 +182,7 @@ bool FRealm::Explore(int Hero,int Site)
 	if (H.Site>=0 || H.Delivering || EncounterHero==Hero) return false;
 	const auto& S=Sites[Site];
 	const double Distance=FGlobe::Distance(S.At,H.At);
-	const auto Target=(S.Estate() || S.Camp()) ? (Distance>490 ? FGlobe::Along(S.At,H.At,490./Distance) : H.At) : S.At;
+	const auto Target=(S.Estate() || S.Camp() || S.OffersChoice()) ? (Distance>490 ? FGlobe::Along(S.At,H.At,490./Distance) : H.At) : S.At;
 	if (!Travel(Hero,Target)) return false;
 	if (FGlobe::Distance(H.Goal(),Target)<.01)
 	{
@@ -243,7 +244,7 @@ void FRealm::UpdateHero(int Hero,float Seconds)
 		const int Visited=H.Site;
 		H.Site=-1;
 		auto& S=Sites[Visited];
-		if (Visited==Den || S.Estate() || S.Camp())
+		if (Visited==Den || S.Estate() || S.Camp() || S.OffersChoice())
 		{
 			EncounterSite=Visited;
 			EncounterHero=Hero;
@@ -376,6 +377,7 @@ bool FRealm::Cast(int Front)
 	{
 		if (Slow && !U.Friendly()) U.Cooldown+=3;
 		if (!Slow && U.Friendly()) U.Stats.ScaleInterval(65);
+		if (U.Friendly() && Caster.Equipped(EDiscovery::Tablet)) U.Cooldown=0;
 	}
 	Notify(Caster.Name+(Slow ? TEXT("  ·  적 공격 3초 지연") : TEXT("  ·  아군 공격 간격 35% 감소")));
 	return true;
@@ -394,6 +396,7 @@ void FRealm::Settle()
 {
 	auto& L=Defense;
 	auto& H=Leaders[L.Leader];
+	PayBounty(L);
 	H.Army={};
 	for (const auto& U:L.Battle.Units)
 		if (U.Friendly()) H.Army.Put(U.Slot,{U.Origin,U.Tier,U.Count(),U.Company});

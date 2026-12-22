@@ -22,28 +22,67 @@ void AEWFrontierHUD::RealmCharacter()
 	Rect(528,194,1,537,Rule);
 	Label(589,192,TEXT("직속 부대"),22,Gold);
 	RealmRoster(FRealmObject::Actor(RealmUI.Hero),582,228,764,118,true);
-	Label(589,396,TEXT("장비"),20,Muted);
-	Label(781,396,TEXT("성물"),20,Muted);
-	Label(965,396,TEXT("마법"),20,Muted);
+	Label(589,404,TEXT("소지품"),20,Muted);
+	Label(589,498,TEXT("마법"),20,Muted);
 	const int Item=RealmUI.Item;
-	int Column=0;
-	for (int I=0;I<6;++I)
+	int Items=0,Spells=0;
+	auto Slot=[&](int Id,int IconId,bool Magic)
 	{
-		const bool Has=I==0 ? H.Fang : I==1 ? H.Chalice : I==2 || (H.Spells & (1<<(I-3)));
-		if (!Has && I>=2) continue;
-		const float X=I<2 ? 586+190*I : 960+100*Column++;
-		Plate(X,432,83,86,Well,Item==I ? Gold : Has ? Ally : Rule,6);
-		if (!Has) { Label(X+41,475,TEXT("—"),19,Muted,1); continue; }
-		RealmBadge(I==0 ? 100 : I==1 ? 0 : I==2 ? SpellArt : I+1,X+41,475,57);
-		RealmButton(X,432,83,86,{},RA::Item,I);
-	}
+		const float X=706+79*(Magic ? Spells++ : Items++), Y=Magic ? 463 : 369;
+		Plate(X,Y,70,70,Well,Item==Id ? Gold : Border,6);
+		RealmBadge(IconId,X+35,Y+35,60);
+		RealmButton(X,Y,70,70,{},RA::Item,Id);
+	};
+	if (H.Fang) Slot(0,FRealm::TreasureIcon+11,false);
+	if (H.Chalice) Slot(1,FRealm::TreasureIcon+8,false);
+	for (int I=0;I<int(EDiscovery::None);++I)
+		if (H.Equipped(EDiscovery(I))) Slot(6+I,FRealm::TreasureIcon+I,false);
+	if (!Items) Label(741,404,TEXT("—"),18,Muted,1);
+	Slot(2,SpellArt,true);
+	for (int I=0;I<3;++I) if (H.Spells & (1<<I)) Slot(3+I,I+4,true);
 	Rect(589,568,751,1,Rule);
 	if (Item<0) return;
+	if (Item>=6)
+	{
+		const auto& Info=M.DiscoveryInfo(EDiscovery(Item-6));
+		Label(589,629,Info.Item,25,Gold);
+		Label(589,694,Info.Passive,20,Paper);
+		return;
+	}
 	const FString Name=Item==0 ? TEXT("늑대 송곳니") : Item==1 ? TEXT("태양의 성배") : Item==2 ? H.PowerName() : FRealm::SpellName(Item-3);
 	const FString Effect=Item==0 ? TEXT("장착 중   ·   지휘하는 부대 공격력 +1") : Item==1 ? TEXT("브랜포드에 봉헌하면 전설 건물의 성물 조건 충족") :
 		Item==2 ? (H.Power==FCommander::EPower::Delay ? TEXT("전투당 한 번   ·   적 공격 3초 지연") : TEXT("전투당 한 번   ·   공격 간격 35% 감소")) : FRealm::SpellEffect(Item-3);
 	Label(589,629,Name,25,Gold);
 	Label(589,694,Effect,20,Paper);
+}
+
+void AEWFrontierHUD::RealmDiscovery()
+{
+	using namespace EW::Frontier::HUD;
+	const auto& M=Board->Realm.GetValue();
+	const auto& Site=M.Sites[M.EncounterSite];
+	const auto& Info=M.DiscoveryInfo(Site.Discovery);
+	const auto& H=M.Leaders[M.EncounterHero];
+	Sheet(240,166,1120,584,Gold);
+	PlaceArt(4+int(Site.Discovery),376,251,133);
+	Label(479,249,Site.Name,31,Gold);
+	Portrait(M.EncounterHero,1090,250,38,Ally);
+	Label(1147,250,H.Name,22,Paper);
+	RealmButton(1274,190,51,46,TEXT("×"),RA::Withdraw);
+	for (int Choice=0;Choice<2;++Choice)
+	{
+		const float X=537+526*Choice;
+		const bool Equip=Choice==1;
+		const bool Over=FBox2D({X-248,345},{X+248,695}).IsInside(Mouse);
+		const auto Tint=Equip ? Gold : Ally;
+		Plate(X-248,345,496,350,Over ? Ink(0x1a3b48) : Well,Over ? Paper : Tint,10);
+		RealmBadge(FRealm::TreasureIcon+int(Site.Discovery)+(Equip ? 0 : 4),X,439,132);
+		Label(X,538,Equip ? Info.Item : Info.Immediate,26,Paper,1);
+		Label(X,590,Equip ? Info.Passive : Info.Benefit,19,Tint,1);
+		Plate(X-166,627,332,47,Over ? Tint : Base,Tint,4);
+		Label(X,651,Equip ? TEXT("장착") : TEXT("사용"),20,Over ? Dark : Paper,1);
+		RealmButton(X-248,345,496,350,{},RA::Choose,Choice,M.EncounterSite);
+	}
 }
 
 void AEWFrontierHUD::RealmEncounter()
@@ -53,6 +92,7 @@ void AEWFrontierHUD::RealmEncounter()
 	const int Id=M.EncounterHero;
 	if (!M.HasHero(Id)) { RealmUI.Page=RP::Map; return; }
 	const auto& H=M.Leaders[Id];
+	if (M.Sites[M.EncounterSite].OffersChoice()) { RealmDiscovery(); return; }
 	Sheet(171,184,1258,531,Gold);
 	const auto& Site=M.Sites[M.EncounterSite];
 	Label(800,249,Site.Name,30,Gold,1);
@@ -180,6 +220,15 @@ void AEWFrontierHUD::RealmMark(float X,float Y,float Radius,bool Target,FLinearC
 void AEWFrontierHUD::RealmBadge(int Index,float X,float Y,float Size)
 {
 	using namespace EW::Frontier::HUD;
+	if (Index>=FRealm::TreasureIcon)
+	{
+		const int Tile=Index-FRealm::TreasureIcon;
+		if (!TreasuresArt || Tile>=12) return;
+		const int Col=Tile%4, Row=Tile/4;
+		DrawTexture(TreasuresArt,Left+(X-Size*.5f)*Scale,Top+(Y-Size*.5f)*Scale,Size*Scale,Size*Scale,
+			Col*.25f,Row/3.f,.25f,1.f/3);
+		return;
+	}
 	if (Index<100) { Icon(Index,X,Y,Size); return; }
 	const float S=Size/100;
 	auto Stroke=[&](float A,float B,float C,float D,FLinearColor Tint,float Weight)

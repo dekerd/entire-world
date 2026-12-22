@@ -47,7 +47,7 @@ bool FRealm::ResolveEncounter(int Hero,bool Fight)
 	if (Phase!=ERoundStage::Manage || !HasHero(Hero) || EncounterHero!=Hero || !Sites.IsValidIndex(EncounterSite)) return false;
 	if (Fight)
 	{
-		if (!Leaders[Hero].Total()) return false;
+		if (Sites[EncounterSite].OffersChoice() || !Leaders[Hero].Total()) return false;
 		Transition={INDEX_NONE,false,false,Hero};
 		Transition.Site=EncounterSite;
 	}

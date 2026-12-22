@@ -36,6 +36,16 @@ struct FStackMove
 	bool Swap=false;
 };
 
+enum class EDiscovery : uint8 { Spring, Beacon, Caravan, Tablet, None };
+struct FDiscoveryProfile
+{
+	const TCHAR* Place;
+	const TCHAR* Immediate;
+	const TCHAR* Benefit;
+	const TCHAR* Item;
+	const TCHAR* Passive;
+};
+
 struct FCommander
 {
 	FString Name;
@@ -47,7 +57,10 @@ struct FCommander
 	double StepProgress=0;
 	double Reach() const { return Movement*StepDistance-StepProgress; }
 	int MoveCost(double Distance) const { return FMath::Min(Movement,FMath::FloorToInt((StepProgress+Distance+.0001)/StepDistance)); }
-	void RefreshMovement() { Movement=DailyMove; StepProgress=0; }
+	int Equipment=0;
+	bool Equipped(EDiscovery Kind) const { return (Equipment & (1<<int(Kind)))!=0; }
+	int MaxMovement() const { return DailyMove+(Equipped(EDiscovery::Spring) ? 2 : 0); }
+	void RefreshMovement() { Movement=MaxMovement(); StepProgress=0; }
 	uint32 Rested=0;
 	int Visiting=INDEX_NONE;
 	float Remaining=0, Duration=0;
@@ -67,7 +80,7 @@ struct FCommander
 	EPower Power=EPower::Delay;
 	FString PowerName() const { return Power==EPower::Delay ? TEXT("위압") : TEXT("가속"); }
 	int Total() const { return Army.Total(); }
-	int Capacity() const { return 22+Level; }
+	int Capacity() const { return 22+Level+(Equipped(EDiscovery::Beacon) ? 3 : 0); }
 	void Move(FVector2D Destination,float Seconds);
 };
 
@@ -100,6 +113,8 @@ struct FRealmSite
 	int Settlers=0, Guards=0, City=INDEX_NONE;
 	ECompany Company=ECompany::Regular;
 	int Recruits=0;
+	EDiscovery Discovery=EDiscovery::None;
+	bool OffersChoice() const { return Discovery!=EDiscovery::None; }
 	bool Camp() const { return Company!=ECompany::Regular; }
 	bool Estate() const { return Kind!=EEstate::None; }
 };
@@ -112,6 +127,7 @@ struct FDefense
 	FBattlefront Battle;
 	int Leader=-1;
 	bool Won=false, CityLost=false, SpellUsed=false;
+	int Bounty=0;
 	int Sent() const;
 	int Survivors(bool Friendly) const;
 };
@@ -139,7 +155,7 @@ struct FProject
 	bool Matches(int Adopted) const { return School<0 || School==Adopted; }
 };
 
-enum class ERealmIntent : uint8 { Select, Command, Exchange, Learn, Offer, Appoint, Invoke, Siege, MoveStack, Engage, Withdraw, Hire, Settle };
+enum class ERealmIntent : uint8 { Select, Command, Exchange, Learn, Offer, Appoint, Invoke, Siege, MoveStack, Engage, Withdraw, Choose, Hire, Settle };
 enum class ERealmEffect : uint8 { None, Focus, Inspect, SelectTown, Enter, Scout, Preview, AssaultPreview, Moving, Visiting, Done };
 
 class FRealmObject
@@ -214,7 +230,9 @@ struct FRealm
 	int EstateRegion(FVector2D At) const;
 	FEstateYield Yield(int City) const;
 	FUnitProfile UnitStats(int City,int Tier,bool Friendly,ECompany Kind=ECompany::Regular) const;
+	static constexpr int TreasureIcon=200;
 	static constexpr int CompanyLimit=6;
+	static const FDiscoveryProfile& DiscoveryInfo(EDiscovery Kind);
 	static constexpr ECompany Companies[]={ECompany::Ranger,ECompany::Warden,ECompany::Alchemist,ECompany::Shade};
 	static const FCompanyProfile& CompanyInfo(ECompany Kind);
 	static int UnitCost(ECompany Kind);
@@ -299,6 +317,9 @@ private:
 	void BuildRoads(int32 Seed);
 	void BuildEstates(int32 Seed);
 	void BuildCamps(int32 Seed);
+	void BuildDiscoveries(int32 Seed);
+	bool ChooseGift(int Hero,int Site,int Option);
+	void PayBounty(FDefense& Fight);
 	FVector2D FindSite(FRandomStream& R,int City,bool Nearby) const;
 	void ConnectEstate(int Site,int City);
 	bool Annex(int Site,int City);
@@ -333,7 +354,7 @@ enum class ERealmAction : uint8
 	Tech, Node, School, Build, Exchange, GarrisonCard, ArmySlot, SplitBar, SplitAdjust, SplitCancel, Transfer, Magic, Learn, Next,
 	Assign, Deliver, Count, Attack, Assault, Fight, Position, BeginFight, Cast, Restart,
 	NewRun, Title, Settings, Controls, Volume, Resolution, Sensitivity, Quit, Confirm, Cancel, Finish,
-	Character, Item, InspectUnit, Engage, Withdraw, March, Spell, Front, Origin, Reward, PickVisitor, Tavern, Hire, Settle, Estates, EndDay
+	Character, Item, InspectUnit, Engage, Withdraw, Choose, March, Spell, Front, Origin, Reward, PickVisitor, Tavern, Hire, Settle, Estates, EndDay
 };
 struct FRealmHit
 {

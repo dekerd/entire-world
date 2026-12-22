@@ -31,6 +31,7 @@ ERealmEffect FRealm::Interact(FRealmPair Pair,ERealmIntent Intent,int Amount,int
 	if (B.Kind==Kind::Field && Command && Actor && Travel(I,B.At)) return Result::Moving;
 	if (B.Kind==Kind::Site && Sites.IsValidIndex(J) && Territory.Known(Sites[J].At))
 	{
+		if (Actor && Intent==Action::Choose) return Apply(ChooseGift(I,J,Amount));
 		if (Actor && J==EncounterSite && (Intent==Action::Engage || Intent==Action::Withdraw))
 			return Apply(ResolveEncounter(I,Intent==Action::Engage));
 		if (Actor && Command && Available(J) && Explore(I,J)) return Result::Moving;

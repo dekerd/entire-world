@@ -124,4 +124,64 @@ bool FEWRealmCompaniesTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Assassin targets back line"),Strike(C::Shade,C::Regular).Units[2].HP,90);
 	return true;
 }
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FEWRealmDiscoveriesTest,"EntireWorld.Map.FrontierDiscoveries",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+// EW: DP-FRONTIERTEST
+bool FEWRealmDiscoveriesTest::RunTest(const FString& Parameters)
+{
+	using D=EDiscovery;
+	using Obj=FRealmObject;
+	using Act=ERealmIntent;
+	using Result=ERealmEffect;
+	for (D Kind:{D::Spring,D::Beacon,D::Caravan,D::Tablet})
+	{
+		auto W=RealmFixture();
+		const int Id=W.Sites.IndexOfByPredicate([Kind](const auto& S){return S.Discovery==Kind;});
+		if (!TestTrue(TEXT("Site drawn"),Id>=0)) return false;
+		const FRealmPair Pair{Obj::Actor(0),Obj::Site(Id)};
+		auto& H=W.Leaders[0];
+		H.At=W.Sites[Id].At;
+		H.Movement=4;
+		W.Territory.Reveal(H.At,900);
+		const int Gold=W.Wealth;
+		TestTrue(TEXT("No remote reward"),W.Interact(Pair,Act::Choose,0)==Result::None);
+		TestTrue(TEXT("Approach without troops"),W.Interact(Pair,Act::Command)==Result::Moving);
+		W.Tick(2);
+		TestTrue(TEXT("Choice locks turn and rejects combat"),!W.CanEndTurn() && !W.ResolveEncounter(0,true) &&
+			W.Interact(Pair,Act::Choose,2)==Result::None);
+		TestTrue(TEXT("Withdraw safely"),W.Interact(Pair,Act::Withdraw)==Result::Done && W.Available(Id) && W.Explore(0,Id));
+		W.Tick(2);
+		W.Liberate(1);
+		TestTrue(TEXT("Only the visitor can choose"),W.Interact({Obj::Actor(1),Pair.To},Act::Choose,1)==Result::None);
+		auto Alt=W;
+		TestTrue(TEXT("Choose and close"),W.Interact(Pair,Act::Choose,0)==Result::Done && W.CanEndTurn() &&
+			!W.Available(Id) && W.Interact(Pair,Act::Choose,1)==Result::None && !H.Equipment);
+		if (Kind==D::Spring) TestEqual(TEXT("Restore fatigue"),H.Movement,FCommander::DailyMove);
+		if (Kind==D::Beacon) TestTrue(TEXT("Reveal another town"),W.Territory.Known(W.Cities[2].At));
+		if (Kind==D::Caravan) TestEqual(TEXT("One payment"),W.Wealth,Gold+60);
+		if (Kind==D::Tablet) TestTrue(TEXT("Four resources"),W.Tokens[0]==5 && W.Tokens[1]==4 && W.Tokens[2]==3 && W.Tokens[3]==6);
+		auto& Bearer=Alt.Leaders[0];
+		TestTrue(TEXT("Item bound to visitor"),Alt.Interact(Pair,Act::Choose,1)==Result::Done &&
+			Bearer.Equipped(Kind) && !Alt.Leaders[1].Equipped(Kind) && Alt.Wealth==Gold && Alt.Tokens[2]==0);
+		if (Kind==D::Spring)
+		{
+			Alt.EndDay(); Alt.Tick(2);
+			TestTrue(TEXT("Boots only affect bearer"),Bearer.Movement==14 && Alt.Leaders[1].Movement==12);
+		}
+		if (Kind==D::Beacon) TestEqual(TEXT("Horn grants 3 leadership"),Bearer.Capacity(),26);
+		Bearer.Army.Put(0,{0,2,20});
+		Alt.Round=7;
+		Alt.EndDay(); Alt.Tick(3);
+		TestTrue(TEXT("Begin defense"),Alt.ConfirmDeployment());
+		auto& Ally=Alt.Defense.Battle.Units[0];
+		Ally.Cooldown=.9f;
+		TestTrue(TEXT("Tablet readies allies on cast"),Alt.Cast(0) && Ally.Cooldown==(Kind==D::Tablet ? 0.f : .9f));
+		const int Before=Alt.Wealth;
+		Alt.Tick(60); Alt.Tick(1);
+		TestTrue(TEXT("Purse pays exactly once per victory"),Alt.Defense.Won && Alt.Wealth==Before+(Kind==D::Caravan ? 12 : 0));
+	}
+	return true;
+}
 #endif
