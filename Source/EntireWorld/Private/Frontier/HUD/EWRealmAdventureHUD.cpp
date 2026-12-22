@@ -71,8 +71,8 @@ void AEWFrontierHUD::RealmCharacter()
 	if (Dense)
 	{
 		const int Columns=FMath::Max(12,FMath::DivideAndRoundUp(Pack.Num(),3));
-		const float Spacing=FMath::Min(49.f,643.f/Columns);
-		DrawSlots(Pack,353,Columns,Spacing-4,4);
+		const float PackPitch=FMath::Min(49.f,643.f/Columns);
+		DrawSlots(Pack,353,Columns,PackPitch-4,4);
 		DrawSlots(Magic,508,FMath::Max(12,FMath::DivideAndRoundUp(Magic.Num(),2)),44,5);
 	}
 	else

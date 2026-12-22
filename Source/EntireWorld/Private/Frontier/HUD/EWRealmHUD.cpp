@@ -353,7 +353,7 @@ void AEWFrontierHUD::RealmMap()
 	}
 	if (M.Provinces.Size()>3)
 	{
-		const int Unified=FMath::CountBits(uint64(M.UnionMask()));
+		const int Unified=FMath::CountBits64(uint64(M.UnionMask()));
 		RealmButton(314,847,166,38,TEXT("지역 통일   ")+Num(Unified)+TEXT(" / ")+Num(ProvinceCount),RA::Ledger);
 	}
 	FHero First{},Second{};

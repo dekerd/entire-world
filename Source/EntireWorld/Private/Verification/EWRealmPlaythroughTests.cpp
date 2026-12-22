@@ -454,10 +454,10 @@ bool FEWRealmWholeWorldTest::RunTest(const FString& Parameters)
 	while (W.Ending==ERealmEnding::None)
 		if (!TestTrue(TEXT("Hold the map until the final defense"),Route.Rest())) return false;
 	UE_LOG(LogTemp,Display,TEXT("WORLD final day %d battles %d territories %d cities %d"),
-		W.Round,Route.Battles,FMath::CountBits(uint64(W.UnionMask())),W.Owned());
+		W.Round,Route.Battles,FMath::CountBits64(uint64(W.UnionMask())),W.Owned());
 	return TestTrue(TEXT("Every province and the final defense on a single board"),
 		W.Ending==ERealmEnding::Victory && W.FinalWave && W.Owned()==WorldCityCount &&
-		FMath::CountBits(uint64(W.UnionMask()))==ProvinceCount);
+		FMath::CountBits64(uint64(W.UnionMask()))==ProvinceCount);
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FEWRealmHabitatRouteTest,"EntireWorld.Map.FrontierHabitat",
