@@ -174,7 +174,11 @@ bool FEWFrontierTest::RunTest(const FString& Parameters)
 		if (!TestTrue(TEXT("Estate layout seed"),Session.Restart(Seed))) return false;
 		const FRealm World(M.Towns(),M.Camps(),ERealmStart::NewGame,Seed);
 		const auto* Early=World.Sites.FindByPredicate([](const auto& S){ return S.Camp() && S.Guards==6; });
-		TestTrue(TEXT("Opening lone camp is in sight"),Early && World.Territory.Known(Early->At));
+		if (!TestTrue(TEXT("Opening lone camp is in sight"),Early && World.Territory.Known(Early->At))) return false;
+		const auto Gate=World.Approach(0,World.Leaders[0].At), Stop=World.Contact(Early->At,Gate);
+		TestTrue(*FString::Printf(TEXT("Seed %d first camp round trip"),Seed),
+			World.TravelCost(Gate,Stop)+World.TravelCost(Stop,World.Approach(0,Stop))<=World.Leaders[0].Reach());
+		TestTrue(*FString::Printf(TEXT("Seed %d safe banks"),Seed),World.Terrain.Banks().Num()==2);
 		for (const auto& Town:World.Cities)
 		{
 			TSet<EEstate> Nearby;
@@ -1039,6 +1043,7 @@ bool FEWFrontierRealmTest::RunTest(const FString& Parameters)
 		M.Leaders[1].At==RecruitedAt && M.Leaders[1].Army[4].Count==10);
 	M=FRealm(Cities,Camps);
 	M.Sites[3].At={4000,1000};
+	M.Terrain.OpenRoad({0,-4,{Cities[0].At,M.Sites[3].At}});
 	TestTrue(TEXT("Only the capital and one hero explore on a new map"),M.Round==1 && M.Owned()==1 &&
 		M.HeroCount==1 && !M.Territory.Known(Cities[2].At) && !M.Travel(1,{0,0}) && !M.Assign(1,0));
 	M.Leaders[0].At=Cities[0].At;
@@ -1105,6 +1110,8 @@ bool FEWFrontierRealmTest::RunTest(const FString& Parameters)
 	M=FRealm(Cities,Camps);
 	auto& Hero=M.Leaders[0];
 	Hero.At={0,0};
+	// On a cleared road the full physical distance still equals twelve steps.
+	M.Terrain.OpenRoad({0,2,{Hero.At,{9000,0}}});
 	M.Round=7;
 	TestTrue(TEXT("Orders on a wave day"),M.Construct(0,1,0) && Move(Home,0,Leon,7,23) && M.Travel(0,{9000,0}) && !M.CanEndTurn());
 	TestTrue(TEXT("A full day of movement takes three seconds"),FMath::IsNearlyEqual(Hero.Duration,3.f));

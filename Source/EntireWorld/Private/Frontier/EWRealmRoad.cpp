@@ -1,4 +1,5 @@
 #include "EW/Frontier/EWRealm.h"
+#include "EWLevelLayout.h"
 
 namespace EW::Frontier
 {
@@ -60,6 +61,7 @@ void FRealm::ConnectEstate(int Site,int City)
 		Spur.Points.Add(EstateRegion(Q)==City ? Q : P);
 	}
 	Spur.Points.Add(End);
+	Terrain.OpenRoad(Spur);
 }
 
 // EW: DP-RANDOMMAP
@@ -87,11 +89,11 @@ void FRealm::BuildRoads(int32 Seed)
 			Offset*.5-Sign*Random.FRandRange(40.f,320.f),Offset,
 			Offset*.5+Sign*Random.FRandRange(130.f,520.f),Sign*Bend*.87,
 			Sign*Random.FRandRange(-190.f,330.f),0.,0.};
-		constexpr int Steps=96;
+		const int Steps=FMath::Max(96,8*FMath::CeilToInt(FGlobe::Distance(Start,End)/900.));
 		for (int I=0;I<Steps;++I)
 		{
 			const double T=double(I)/Steps;
-			const int K=1+I/12;
+			const int K=1+(I*8)/Steps;
 			const double S=FMath::CubicInterp(Knots[K],(Knots[K+1]-Knots[K-1])*.5,
 				Knots[K+1],(Knots[K+2]-Knots[K])*.5,T*8-(K-1));
 			const auto Base=FGlobe::Along(Start,End,T);
@@ -100,9 +102,26 @@ void FRealm::BuildRoads(int32 Seed)
 		}
 		Road.Points.Add(End);
 	};
-	Connect(0,1,2);
-	Connect(0,2,0);
+	// A construction discount or the first relic may justify taking the longer front.
+	FRandomStream Prize(Seed^0x2da4833);
+	const bool Reverse=Prize.RandRange(0,1)!=0;
+	if (Reverse) Swap(Sites[0].At,Sites[2].At);
+	Connect(0,1,Reverse ? 0 : 2);
+	Connect(0,2,Reverse ? 2 : 0);
 	// Nearby outer castles form a loop. A far pair stays connected via the capital.
 	if (FGlobe::Distance(Cities[1].At,Cities[2].At)<=FMatch::Reach) Connect(1,2,INDEX_NONE);
+	if (Cities.Num()==FCity::Families)
+	{
+		for (const auto& Region:FLevelLayout::Regions)
+		{
+			Connect(Region[0],Region[1],INDEX_NONE);
+			Connect(Region[1],Region[2],INDEX_NONE);
+		}
+		const int A=FLevelLayout::Regions[0][2], B=FLevelLayout::Regions[1][2];
+		if (FGlobe::Distance(Cities[A].At,Cities[B].At)<=FMatch::Reach) Connect(A,B,INDEX_NONE);
+	}
+	TArray<FVector2D> Land;
+	for (const auto& Site:Sites) Land.Add(Site.At);
+	Terrain=FRealmTerrain::Build(Seed,Cities,Land,Roads);
 }
 }
