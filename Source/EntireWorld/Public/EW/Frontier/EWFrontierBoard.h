@@ -55,7 +55,8 @@ public:
 	virtual void Tick(float DeltaSeconds) override;
 	EW::Frontier::FSession Session;
 	TOptional<EW::Frontier::FRealm> Realm;
-	EW::Frontier::ERealmRegion RegionChoice=EW::Frontier::ERealmRegion::West;
+	int WorldScale() const { return Realm ? EW::Frontier::FRealmGlobe::Scale : 1; }
+	int WorldWidth() const { return EW::Frontier::FGlobe::Circumference*WorldScale(); }
 	void Restart();
 	void StartRealm();
 	static FVector FieldPoint(FVector2D P) { return FVector(64000-P.Y*4,(P.X-692)*4,500); }
@@ -63,7 +64,7 @@ public:
 	UTexture2D* TerrainAtlas() const { return Atlas; }
 	double Meridian = 0, CenterY = 0;
 	uint32 Generation = 0;
-	FVector2D Display(FVector2D Point) const { return EW::Frontier::FGlobe::Near(Point,Meridian); }
+	FVector2D Display(FVector2D Point) const { return Realm ? EW::Frontier::FRealmGlobe::Near(Point,Meridian) : EW::Frontier::FGlobe::Near(Point,Meridian); }
 	static FVector Ground(FVector2D P, double Z = 0) { return FVector(-P.Y,P.X,Z); }
 private:
 	UPROPERTY(Transient) TMap<int32,TObjectPtr<USkeletalMeshComponent>> Pieces;
@@ -148,7 +149,6 @@ public:
 	void RealmEstates();
 	void RealmUnitInfo();
 	void RealmSystem();
-	void AtlasTitle();
 	void AtlasLedger();
 	void AtlasTown(int City,float Rail,float Header,float Height);
 	void AtlasEffects(const EW::Frontier::FBattlefront& Battle);

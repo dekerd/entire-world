@@ -2,10 +2,15 @@
 
 namespace EW::Frontier
 {
-FRealm::FRealm(TConstArrayView<FCity> Towns,TConstArrayView<FSite> Camps,ERealmStart Start,int32 Seed,ERealmRegion Choice)
-	: Scenario(Choice), Provinces(Atlas::Choose(Choice,Seed))
+FRealm::FRealm(TConstArrayView<FCity> Towns,TConstArrayView<FSite> Camps,ERealmStart Start,int32 Seed)
+	: FRealm(Atlas::Generate(Towns,Camps,Seed),Start,Seed)
 {
-	check(Towns.Num()>=Provinces.Size() && Camps.Num()>=4);
+}
+
+FRealm::FRealm(Atlas::FPlan Plan,ERealmStart Start,int32 Seed)
+	: Provinces(MoveTemp(Plan))
+{
+	check(Provinces.Places.Num()==Provinces.Size() && Provinces.Landmarks.Num()>=Landmarks);
 	const bool Developed=Start==ERealmStart::Developed;
 	for (int I=0;I<Provinces.Size();++I)
 	{
@@ -15,7 +20,7 @@ FRealm::FRealm(TConstArrayView<FCity> Towns,TConstArrayView<FSite> Camps,ERealmS
 		const bool Home=I==0;
 		City.Name=Type.Name;
 		City.Role=Type.Role;
-		City.At=Towns[I].At;
+		City.At=Provinces.Places[I];
 		const int Tier=Developed && Home ? 4 : Type.Tier;
 		const int Soldiers=Developed && Home ? 46 : Developed && I==2 ? 32 : Type.Soldiers;
 		const int Groups=Developed ? 1 : Type.Groups;
@@ -32,15 +37,15 @@ FRealm::FRealm(TConstArrayView<FCity> Towns,TConstArrayView<FSite> Camps,ERealmS
 	}
 	HeroCount=Developed ? 2 : 1;
 	Round=Developed ? 4 : 1;
-	Leaders[0]={TEXT("레온"),FGlobe::Canonical(Cities[0].At+FVector2D(FMatch::HeroOffset,0)),{},{},8};
-	Leaders[1]={TEXT("세린"),FGlobe::Canonical(Cities[2].At+FVector2D(-FMatch::HeroOffset,0)),{},{},6};
+	Leaders[0]={TEXT("레온"),FRealmGlobe::Canonical(Cities[0].At+FVector2D(FMatch::HeroOffset,0)),{},{},8};
+	Leaders[1]={TEXT("세린"),FRealmGlobe::Canonical(Cities[2].At+FVector2D(-FMatch::HeroOffset,0)),{},{},6};
 	if (!Developed) Leaders[0].Level=Leaders[1].Level=1;
 	Leaders[1].Power=FCommander::EPower::Haste;
 	Sites.SetNum(Landmarks);
-	Sites[0]={TEXT("제재소"),TEXT("건설 비용 20% 감소"),Camps[1].At};
-	Sites[1]={TEXT("채석장"),TEXT("2턴 공사 −6골드  ·  3턴 공사 −1턴"),Camps[2].At};
-	Sites[2]={Atlas::Origin(0).Sanctuary,RelicName(0)+TEXT("  ·  유물 +1"),Camps[0].At};
-	Sites[3]={TEXT("늑대 소굴"),TEXT("중립 몬스터"),Camps[3].At};
+	Sites[0]={TEXT("제재소"),TEXT("건설 비용 20% 감소"),Provinces.Landmarks[1]};
+	Sites[1]={TEXT("채석장"),TEXT("2턴 공사 −6골드  ·  3턴 공사 −1턴"),Provinces.Landmarks[2]};
+	Sites[2]={Atlas::Origin(0).Sanctuary,RelicName(0)+TEXT("  ·  유물 +1"),Provinces.Landmarks[0]};
+	Sites[3]={TEXT("늑대 소굴"),TEXT("중립 몬스터"),Provinces.Landmarks[3]};
 	BuildRoads(Seed);
 	FRandomStream Opening(Seed^0x542bad);
 	const auto Outpost=FindSite(Opening,0,true);
@@ -50,7 +55,7 @@ FRealm::FRealm(TConstArrayView<FCity> Towns,TConstArrayView<FSite> Camps,ERealmS
 	BuildShrines(Seed);
 	BuildBelfry(Seed);
 	PlaceDen(Seed);
-	if (Provinces.Size()>3) BuildJourneys(Seed);
+	if (Provinces.Size()==WorldCityCount) BuildJourneys(Seed);
 	Defense.Name=Cities[0].Name+TEXT(" 방어전");
 	PlanRaid(1+(Seed&1));
 	RevealField();
@@ -121,14 +126,14 @@ void FCommander::Move(FVector2D Destination,float Seconds,FRealmRoute Path)
 
 bool FRealm::AtCity(int City,FVector2D Point) const
 {
-	return Cities.IsValidIndex(City) && FGlobe::Distance(Cities[City].At,Point)<=CityReach+.01;
+	return Cities.IsValidIndex(City) && FRealmGlobe::Distance(Cities[City].At,Point)<=CityReach+.01;
 }
 
 FVector2D FRealm::Approach(int City,FVector2D From) const
 {
 	if (AtCity(City,From)) return From;
 	const auto Center=Cities[City].At;
-	return FGlobe::Along(Center,From,CityReach/FGlobe::Distance(Center,From));
+	return FRealmGlobe::Along(Center,From,CityReach/FRealmGlobe::Distance(Center,From));
 }
 
 void FRealm::RevealField()
@@ -141,13 +146,13 @@ bool FRealm::Travel(int Hero,FVector2D Point)
 {
 	if (Title || Phase!=ERoundStage::Manage || Transition.Active() || !HasHero(Hero) || EncounterHero==Hero || Point.ContainsNaN()) return false;
 	auto& H=Leaders[Hero];
-	Point=FGlobe::Canonical(Point);
-	const double Distance=FGlobe::Distance(H.At,Point);
+	Point=FRealmGlobe::Canonical(Point);
+	const double Distance=FRealmGlobe::Distance(H.At,Point);
 	if (Distance>.0001 && !H.Movement) { Notify(TEXT("이동력 소진")); return false; }
 	auto Route=Terrain.Trace(H.At,Point,H.Reach());
 	const double Effort=Route.Cost();
 	if (Effort>0 && Route.Sections.Last().Distance<Distance)
-		Point=FGlobe::Along(H.At,Point,Route.Sections.Last().Distance/Distance);
+		Point=FRealmGlobe::Along(H.At,Point,Route.Sections.Last().Distance/Distance);
 	H.Site=H.Assault=H.Visiting=-1;
 	H.Delivering=false;
 	const float Duration=Effort/(FCommander::StepDistance*FCommander::MovePerSecond);
@@ -194,8 +199,8 @@ bool FRealm::Available(int Site) const
 
 FVector2D FRealm::Contact(FVector2D Site,FVector2D From)
 {
-	const double Distance=FGlobe::Distance(Site,From);
-	return Distance>490 ? FGlobe::Along(Site,From,490./Distance) : From;
+	const double Distance=FRealmGlobe::Distance(Site,From);
+	return Distance>490 ? FRealmGlobe::Along(Site,From,490./Distance) : From;
 }
 
 FVector2D FRealm::ExplorePoint(int Site,FVector2D From) const
@@ -211,7 +216,7 @@ bool FRealm::Explore(int Hero,int Site)
 	if (H.Site>=0 || H.Delivering || EncounterHero==Hero) return false;
 	const auto Target=ExplorePoint(Site,H.At);
 	if (!Travel(Hero,Target)) return false;
-	if (FGlobe::Distance(H.Goal(),Target)<.01)
+	if (FRealmGlobe::Distance(H.Goal(),Target)<.01)
 	{
 		H.Site=Site;
 		if (!H.Remaining) H.Move(H.At,.01f);
@@ -232,7 +237,7 @@ void FRealm::UpdateHero(int Hero,float Seconds)
 	if (H.Remaining<=0) return;
 	H.Remaining=FMath::Max(0.f,H.Remaining-Seconds);
 	const double Spent=H.Route.Cost()*(H.Remaining>.0001f ? 1.-H.Remaining/double(H.Duration) : 1.);
-	H.At=H.Remaining>.0001f ? FGlobe::Along(H.From,H.To,H.Route.Fraction(Spent)) : H.To;
+	H.At=H.Remaining>.0001f ? FRealmGlobe::Along(H.From,H.To,H.Route.Fraction(Spent)) : H.To;
 	const double Effort=Spent-H.Spent;
 	H.Spent=Spent;
 	const int Cost=H.MoveCost(Effort);

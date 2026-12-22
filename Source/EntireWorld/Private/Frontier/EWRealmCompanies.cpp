@@ -82,10 +82,10 @@ const FRealmSite* FRealm::CampFor(ECompany Kind) const
 
 double FRealm::SiteSpace(FVector2D At,double CastleGap) const
 {
-	double Space=FGlobe::Pole-FMath::Abs(At.Y);
-	for (const auto& Town:Cities) Space=FMath::Min(Space,FGlobe::Distance(At,Town.At)-CastleGap);
-	for (const auto& S:Sites) Space=FMath::Min(Space,FGlobe::Distance(At,S.At));
-	for (const auto& H:Leaders) Space=FMath::Min(Space,FGlobe::Distance(At,H.At));
+	double Space=FRealmGlobe::Pole-FMath::Abs(At.Y);
+	for (const auto& Town:Cities) Space=FMath::Min(Space,FRealmGlobe::Distance(At,Town.At)-CastleGap);
+	for (const auto& S:Sites) Space=FMath::Min(Space,FRealmGlobe::Distance(At,S.At));
+	for (const auto& H:Leaders) Space=FMath::Min(Space,FRealmGlobe::Distance(At,H.At));
 	return Space;
 }
 
@@ -102,7 +102,7 @@ FVector2D FRealm::FindSite(FRandomStream& R,int City,bool Nearby) const
 		const double Radius=Local ? R.FRandRange(2060.f,3080.f) : R.FRandRange(3600.f,5650.f);
 		const FVector2D Offset(FMath::Cos(Angle)*Radius,FMath::Sin(Angle)*Radius);
 		if (Local && (Offset.Y<-1800 || Offset.Y>1080)) continue;
-		const auto P=FGlobe::Canonical(Center+Offset);
+		const auto P=FRealmGlobe::Canonical(Center+Offset);
 		if (EstateRegion(P)!=City || !Terrain.Dry(P,240)) continue;
 		double Space=FMath::Min(1800.,SiteSpace(P,620.));
 		if (Space<=Score) continue;
@@ -115,7 +115,7 @@ FVector2D FRealm::FindSite(FRandomStream& R,int City,bool Nearby) const
 		}
 		for (const auto& Road:Roads)
 			for (const auto& Point:Road.Points)
-				Space=FMath::Min(Space,1020.+FVector2D::Distance(P,FGlobe::Near(Point,P.X)));
+				Space=FMath::Min(Space,1020.+FVector2D::Distance(P,FRealmGlobe::Near(Point,P.X)));
 		if (Space>Score) { Best=P; Score=Space; }
 		if (Score>=1650 || (Local && Score>=1290)) break;
 	}

@@ -68,7 +68,7 @@ bool FRealm::ChooseGift(int Hero,int Site,int Option)
 			for (const auto& City:Cities)
 			{
 				if (City.Friendly) continue;
-				const double D=FGlobe::Distance(H.At,City.At)+(Territory.Known(City.At) ? FGlobe::Circumference : 0);
+				const double D=FRealmGlobe::Distance(H.At,City.At)+(Territory.Known(City.At) ? FRealmGlobe::Circumference : 0);
 				if (D<Best) { Best=D; Target=&City; }
 			}
 			Territory.Reveal(Target ? Target->At : S.At,5400);

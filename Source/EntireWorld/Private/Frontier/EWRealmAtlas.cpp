@@ -1,6 +1,5 @@
 #include "EW/Frontier/EWRealmAtlas.h"
 #include "EW/Frontier/EWRealm.h"
-#include "EWLevelLayout.h"
 
 namespace EW::Frontier
 {
@@ -136,13 +135,6 @@ const TCHAR* Specialty(ECitySkill Skill)
 	return Species.Specialty;
 }
 
-const TCHAR* RegionTitle(ERealmRegion Region)
-{
-	static const TCHAR* const Titles[]={TEXT("서부 변경"),TEXT("옛 왕도"),TEXT("괴수의 땅"),TEXT("두 세계")};
-	static_assert(UE_ARRAY_COUNT(Titles)==int(ERealmRegion::Count));
-	return Titles[int(Region)];
-}
-
 const FDomain& Domain(EProvince Province)
 {
 	static const FDomain Domains[]={
@@ -158,39 +150,14 @@ const FDomain& Domain(EProvince Province)
 	return Domains[int(Province)];
 }
 
-// Slots 1 and 2 are the two approaches. Roads lead onwards to 3,4 and 5,6 respectively.
 EProvince FPlan::RegionOf(int City) const
 {
-	if (City<=0 || City>=Size()) return EProvince::None;
-	for (int Id:FLevelLayout::Regions[0]) if (Id==City) return Left;
-	return Right;
-}
-
-int FPlan::OriginAt(int City) const
-{
-	check(City>=0 && City<Size());
-	const auto Province=RegionOf(City);
-	if (Province==EProvince::None) return City;
-	const auto& Road=FLevelLayout::Regions[Province==Left ? 0 : 1];
-	for (int Depth=0;Depth<UE_ARRAY_COUNT(Road);++Depth)
-		if (Road[Depth]==City) return Domain(Province).Families[Depth];
+	if (City<=0 || City>=Size() || Size()<First) return EProvince::None;
+	for (int I=1;I<=ProvinceCount;++I)
+		for (int Family:Domain(EProvince(I)).Families)
+			if (Family==OriginAt(City)) return EProvince(I);
 	checkNoEntry();
-	return 0;
-}
-
-FPlan Choose(ERealmRegion Region,int32 Seed)
-{
-	if (Region==ERealmRegion::West) return {};
-	if (Region==ERealmRegion::Crown) return {EProvince::March,EProvince::Crown};
-	FRandomStream Stream(Seed^0x4753af);
-	const int A=Stream.RandRange(int(EProvince::Peaks),int(EProvince::Night));
-	if (Region==ERealmRegion::World)
-	{
-		const auto Old=Stream.RandRange(0,1) ? EProvince::March : EProvince::Crown;
-		return Stream.RandRange(0,1) ? FPlan{EProvince(A),Old} : FPlan{Old,EProvince(A)};
-	}
-	const int B=Stream.RandRange(int(EProvince::Peaks),int(EProvince::Night)-1);
-	return {EProvince(A),EProvince(B>=A ? B+1 : B)};
+	return EProvince::None;
 }
 }
 
@@ -214,8 +181,8 @@ const Atlas::FDomain* FRealm::ProvincePrize(int City) const
 int FRealm::UnionMask() const
 {
 	int Mask=0;
-	for (auto RegionId:{Provinces.Left,Provinces.Right})
-		if (Held(RegionId)==3) Mask|=1<<int(RegionId);
+	for (int I=1;I<=ProvinceCount;++I)
+		if (Held(EProvince(I))==KeepsPerProvince) Mask|=1<<I;
 	return Mask;
 }
 }
