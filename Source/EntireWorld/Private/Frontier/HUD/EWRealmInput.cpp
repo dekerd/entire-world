@@ -103,10 +103,16 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 			RealmUI.Page=RP::Assault;
 			break;
 		case Effect::Visiting:
+			RealmUI.MeetHero=INDEX_NONE;
 			RealmUI.VisitCity=Id;
 			RealmUI.VisitHero=RealmUI.Hero;
 			break;
-		case Effect::Moving: RealmUI.VisitHero=RealmUI.VisitCity=-1; break;
+		case Effect::Meeting:
+			RealmUI.VisitCity=INDEX_NONE;
+			RealmUI.MeetHero=Id;
+			RealmUI.VisitHero=RealmUI.Hero;
+			break;
+		case Effect::Moving: RealmUI.VisitHero=RealmUI.VisitCity=RealmUI.MeetHero=INDEX_NONE; break;
 		default: return;
 		}
 		M.Started=true;
@@ -183,6 +189,13 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 		if (!Field)
 		{
 			RealmUI.CloseWindow();
+			return;
+		}
+		if (Index>=0 && RealmUI.Targets[Index].Action==RA::Object &&
+			RealmUI.Targets[Index].Object==Obj::Actor(RealmUI.Targets[Index].A))
+		{
+			const auto Hit=RealmUI.Targets[Index];
+			Interact(Hit.Object,Hit.A,Intent::Command);
 			return;
 		}
 		if (Mouse.X<0 || Mouse.X>1600 || Mouse.Y<78 || Mouse.Y>=692) return;
@@ -519,6 +532,100 @@ void AEWFrontierHUD::RealmChecks()
 	};
 	auto Release=[&](double X,double Y){ RealmRelease(FVector2D(Left,Top)+FVector2D(X,Y)*Scale); };
 	using Ref=FRealmObject;
+	if (FParse::Param(FCommandLine::Get(),TEXT("EWHomecoming")))
+	{
+		if (M.Transition.Active()) { M.Tick(3); return; }
+		switch (++Frame)
+		{
+		case 3:
+			ensure(M.Round==8 && M.RaidCity==0 && M.RaidCount()==4 && M.Guard(0)==6 && M.HeroCount==2);
+			Capture(TEXT("HomecomingStart.png")); Object(Ref::Actor(0)); break;
+		case 5: Object(Ref::Town(0),EKeys::RightMouseButton); break;
+		case 7:
+			ensure(RealmUI.Page==RP::Assault && !M.SiegePlan(0,0).StoodDown.Total());
+			Capture(TEXT("HomecomingBefore.png")); Hit(RA::Map); break;
+		case 9:
+			Object(Ref::Actor(1),EKeys::RightMouseButton);
+			M.Tick(4); break;
+		case 11:
+			ensure(RealmUI.Page==RP::Meeting && M.Together(0,1));
+			Capture(TEXT("HomecomingMeeting.png"));
+			Click(317,378); Release(455,683); break;
+		case 13:
+			ensure(RealmUI.Split.Amount==5);
+			Capture(TEXT("HomecomingGive.png")); Hit(RA::Transfer); break;
+		case 15:
+			ensure(M.Leaders[0].Total()==15 && !M.Leaders[1].Total());
+			RealmInput(EKeys::Escape); break;
+		case 17: Object(Ref::Town(0),EKeys::RightMouseButton); break;
+		case 19:
+			ensure(RealmUI.Page==RP::Assault && M.SiegePlan(0,0).StoodDown.Total()==5 &&
+				M.SiegePlan(0,0,true).StoodDown.Total()==1);
+			Capture(TEXT("HomecomingAfter.png")); Hit(RA::Assault); M.Tick(4); break;
+		case 21:
+			ensure(M.DayBattle && M.Engagement().Battle.EnemyTotal==1);
+			Capture(TEXT("HomecomingDraft.png")); Hit(RA::BeginFight); M.Tick(61); break;
+		case 23:
+			ensure(M.Phase==ERoundStage::Report && M.Cities[0].Friendly && M.Guard(0)==5 && !M.RaidCount());
+			Capture(TEXT("HomecomingVictory.png")); Hit(RA::Organize); break;
+		case 25:
+			ensure(RealmUI.Page==RP::Exchange && RealmUI.City==0 && RealmUI.Visitor==0);
+			Capture(TEXT("HomecomingSaved.png"));
+			UE_LOG(LogTemp,Display,TEXT("HOMECOMING-UI: received five home troops, spared five before dispatch"));
+			break;
+		case 28: FPlatformMisc::RequestExit(false); break;
+		}
+		return;
+	}
+	if (FParse::Param(FCommandLine::Get(),TEXT("EWMeetingChecks")))
+	{
+		switch (++Frame)
+		{
+		case 2:
+			RealmUI={};
+			M.Title=false;
+			M.Started=true;
+			M.Leaders[0].At=M.Cities[0].At;
+			M.Leaders[1].At=FGlobe::Canonical(M.Cities[0].At+FVector2D(1300,0));
+			M.Leaders[0].Army.Put(0,{0,2,9});
+			M.Leaders[1].Army.Put(0,{1,2,3});
+			M.RevealField();
+			break;
+		case 4: Object(Ref::Actor(0)); break;
+		case 6:
+			Object(Ref::Actor(1),EKeys::RightMouseButton);
+			ensure(M.Leaders[0].Remaining>0);
+			M.Tick(5);
+			break;
+		case 8:
+			ensure(RealmUI.Page==RP::Meeting && M.Together(0,1));
+			Capture(TEXT("MeetingArmies.png"));
+			Click(317,683); Release(455,378); break;
+		case 10:
+			ensure(RealmUI.Split.Amount==9);
+			Click(770,446); Release(770,446); break;
+		case 12:
+			ensure(RealmUI.Split.Amount==4);
+			Capture(TEXT("MeetingTransfer.png")); Hit(RA::Transfer); break;
+		case 14:
+			ensure(M.Leaders[1].Total()==7 && M.Leaders[0].Total()==5);
+			Capture(TEXT("MeetingReceived.png"));
+			Click(317,378); Release(317,683); break;
+		case 16:
+			ensure(RealmUI.Split.Preview(M).Swap);
+			Capture(TEXT("MeetingSwap.png")); Hit(RA::Transfer); break;
+		case 18:
+			ensure(M.Leaders[1].Total()==9 && M.Leaders[0].Total()==3 && M.Leaders[0].Army[0].City==1);
+			RealmInput(EKeys::Escape); break;
+		case 20:
+			ensure(RealmUI.Page==RP::Map && RealmUI.Hero==0 && RealmUI.Visitor==INDEX_NONE);
+			Capture(TEXT("MeetingTogether.png"));
+			UE_LOG(LogTemp,Display,TEXT("MEETING-UI: movement, transfer, swap, return"));
+			break;
+		case 24: FPlatformMisc::RequestExit(false); break;
+		}
+		return;
+	}
 	if (FParse::Param(FCommandLine::Get(),TEXT("EWReclaimChecks")))
 	{
 		if (M.Transition.Active()) { M.Tick(3); return; }

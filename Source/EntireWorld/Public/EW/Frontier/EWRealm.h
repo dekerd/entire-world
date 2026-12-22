@@ -213,7 +213,7 @@ struct FProject
 };
 
 enum class ERealmIntent : uint8 { Select, Command, Exchange, Learn, Offer, Appoint, Invoke, Siege, Reinforce, MoveStack, Engage, Withdraw, Choose, Hire, Settle, Ascend };
-enum class ERealmEffect : uint8 { None, Focus, Inspect, SelectTown, Enter, Reinforce, Preview, AssaultPreview, Moving, Visiting, Done };
+enum class ERealmEffect : uint8 { None, Focus, Inspect, SelectTown, Enter, Reinforce, Preview, AssaultPreview, Moving, Visiting, Done, Meeting };
 
 class FRealmObject
 {
@@ -377,6 +377,9 @@ struct FRealm
 	int MaxPickup(int City,int Hero) const;
 	const FRealmArmy* Roster(FRealmObject Owner) const;
 	FStackMove PreviewMove(FRealmPair Pair,int From,int To) const;
+	bool CanMeet(int From,int To) const;
+	bool MeetingPlanned(int From,int To) const;
+	bool Together(int From,int To) const;
 	bool Learn(int City,int Hero,int Spell=-1);
 	static constexpr int DaysPerWeek=7;
 	int Week() const { return 1+(Round-1)/DaysPerWeek; }
@@ -478,7 +481,7 @@ private:
 
 namespace HUD
 {
-enum class ERealmPage : uint8 { Map, Ledger, City, Plan, Offer, Reinforce, Assault, Stock, Exchange, Character, Encounter, InspectUnit, Recruit, Tavern, Tech, Magic, Estates, Districts };
+enum class ERealmPage : uint8 { Map, Ledger, City, Plan, Offer, Reinforce, Assault, Stock, Exchange, Character, Encounter, InspectUnit, Recruit, Tavern, Tech, Magic, Estates, Districts, Meeting };
 enum class ERealmAction : uint8
 {
 	Map, Object, OpenCity, Plan, Offer, Stock, Back, Recruit, RecruitUnit, Slider, Order,
@@ -529,11 +532,11 @@ struct FRealmPanel
 	ECompany UnitCompany=ECompany::Regular, Recruiting=ECompany::Regular;
 	int District=int(EDistrict::Granary);
 	int Item=-1, Spell=0, UnitCity=0, UnitTier=1;
-	bool EditingArmy() const { return Page==ERealmPage::Exchange || Page==ERealmPage::City || Page==ERealmPage::Character || Page==ERealmPage::Assault; }
+	bool EditingArmy() const { return Page==ERealmPage::Exchange || Page==ERealmPage::Meeting || Page==ERealmPage::City || Page==ERealmPage::Character || Page==ERealmPage::Assault; }
 	ERealmPage Previous=ERealmPage::Map;
 	ERealmPage RecruitParent=ERealmPage::City;
 	int ExpeditionTarget=INDEX_NONE;
-	int VisitCity=INDEX_NONE, VisitHero=INDEX_NONE;
+	int VisitCity=INDEX_NONE, VisitHero=INDEX_NONE, MeetHero=INDEX_NONE;
 	FSlotTransfer Split;
 	FRealmObject Selected() const
 	{
@@ -583,7 +586,7 @@ struct FRealmPanel
 		Split={};
 		if (Page==ERealmPage::Map)
 		{
-			Visitor=VisitHero=VisitCity=RecruitAt=INDEX_NONE;
+			Visitor=VisitHero=VisitCity=MeetHero=RecruitAt=INDEX_NONE;
 			Previous=ReturnTo=ERealmPage::Map;
 		}
 	}
@@ -602,7 +605,7 @@ struct FRealmPanel
 	}
 	void OpenExchange(int SelectedHero,int SelectedCity)
 	{
-		VisitCity=VisitHero=INDEX_NONE;
+		VisitCity=VisitHero=MeetHero=INDEX_NONE;
 		Split={};
 		ReturnTo=Page;
 		City=SelectedCity;

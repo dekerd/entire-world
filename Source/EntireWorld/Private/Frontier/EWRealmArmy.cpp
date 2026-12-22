@@ -151,12 +151,14 @@ FStackMove FRealm::PreviewMove(FRealmPair Pair,int From,int To) const
 	if (Title || Transition.Active() || Phase!=ERoundStage::Manage || !SourceArmy || !TargetArmy ||
 		!FRealmArmy::Valid(From) || !FRealmArmy::Valid(To)) return {};
 	const bool Same=A==B;
-	if (Same ? From==To : A.Kind==B.Kind) return {};
 	const bool FromTown=A.Kind==K::Town, ToTown=B.Kind==K::Town;
+	if (Same ? From==To : FromTown && ToTown) return {};
+	const bool Meeting=!Same && !FromTown && !ToTown;
+	if (Meeting && !Together(A.Id,B.Id)) return {};
 	const int Town=FromTown ? A.Id : B.Id;
 	const int Hero=FromTown ? B.Id : A.Id;
 	if ((FromTown || ToTown) && (!Cities[Town].Friendly || (Expedition && Destination==Town))) return {};
-	if (!Same && Visitor(Town,Hero)!=Hero) return {};
+	if (!Same && !Meeting && Visitor(Town,Hero)!=Hero) return {};
 
 	const auto& U=(*SourceArmy)[From];
 	const auto& V=(*TargetArmy)[To];
@@ -164,14 +166,14 @@ FStackMove FRealm::PreviewMove(FRealmPair Pair,int From,int To) const
 	const bool Swap=!V.Fits(U.City,U.Tier,U.Company);
 	if (Same) return {U.Count,Swap};
 
-	const int Space=Leaders[Hero].Capacity()-Leaders[Hero].Total();
+	const auto Room=[&](int Id){ return Leaders[Id].Capacity()-Leaders[Id].Total(); };
 	if (Swap)
 	{
-		const int ToHero=FromTown ? U.Count-V.Count : V.Count-U.Count;
-		if (ToHero>Space) return {};
+		if (!FromTown && V.Count-U.Count>Room(A.Id)) return {};
+		if (!ToTown && U.Count-V.Count>Room(B.Id)) return {};
 		return {U.Count,true};
 	}
-	return {FromTown ? FMath::Min(U.Count,Space) : U.Count,false};
+	return {ToTown ? U.Count : FMath::Clamp(Room(B.Id),0,U.Count),false};
 }
 
 void FRealm::FlashSlot(int City,int Slot)

@@ -2,6 +2,24 @@
 
 namespace EW::Frontier
 {
+bool FRealm::CanMeet(int From,int To) const
+{
+	return !Title && !Transition.Active() && Phase==ERoundStage::Manage && EncounterHero==INDEX_NONE &&
+		From!=To && HasHero(From) && HasHero(To) && !Leaders[To].Remaining &&
+		Leaders[To].Site==INDEX_NONE && Leaders[To].Assault==INDEX_NONE;
+}
+
+bool FRealm::MeetingPlanned(int From,int To) const
+{
+	return CanMeet(From,To) && FGlobe::Distance(Leaders[From].Goal(),Leaders[To].At)<.01;
+}
+
+bool FRealm::Together(int From,int To) const
+{
+	return MeetingPlanned(From,To) && !Leaders[From].Remaining &&
+		Leaders[From].Site==INDEX_NONE && Leaders[From].Assault==INDEX_NONE;
+}
+
 ERealmEffect FRealm::Interact(FRealmPair Pair,ERealmIntent Intent,int Amount,int Index,int Slot)
 {
 	using Kind=FRealmObject::EKind;
@@ -29,6 +47,16 @@ ERealmEffect FRealm::Interact(FRealmPair Pair,ERealmIntent Intent,int Amount,int
 	if (Intent==Action::MoveStack) return Apply(MoveStack(Pair,Index,Slot,Amount));
 	if (B.Kind==Kind::Front && Actor && Intent==Action::Appoint) return Apply(Assign(I,J));
 	if (B.Kind==Kind::Actor && Click && J>=0 && J<HeroCount) return Result::Focus;
+	if (Actor && Command && B.Kind==Kind::Actor && I!=J && HasHero(J))
+	{
+		if (!CanMeet(I,J))
+		{
+			if (Leaders[J].Remaining) Notify(Leaders[J].Name+TEXT(" 이동 중"));
+			return Result::None;
+		}
+		if (!Together(I,J) && !Travel(I,Leaders[J].At)) return Result::None;
+		return MeetingPlanned(I,J) ? Result::Meeting : Result::Moving;
+	}
 	if (B.Kind==Kind::Field && Command && Actor && Travel(I,B.At)) return Result::Moving;
 	if (B.Kind==Kind::Site && Sites.IsValidIndex(J) && Territory.Known(Sites[J].At))
 	{

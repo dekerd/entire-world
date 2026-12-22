@@ -96,6 +96,7 @@
         "EntireWorld/Private/Verification/EWRealmReclamationTests.cpp#FEWReclaimReturnTest::RunTest",
         "EntireWorld/Private/Verification/EWRealmReclamationTests.cpp#FEWReclaimRiskTest::RunTest",
         "EntireWorld/Private/Verification/EWRealmPlaythroughTests.cpp#FEWReclaimRouteTest::RunTest",
+        "EntireWorld/Private/Verification/EWRealmMeetingTests.cpp#FEWRealmMeetingTest::RunTest",
         "EntireWorld/Private/Verification/EWRealmContentTests.cpp#FEWCityRaidTest::RunTest",
         "EntireWorld/Private/Verification/EWRealmContentTests.cpp#FEWCityBalanceTest::RunTest",
         "EntireWorld/Private/Verification/EWCityTacticsTests.cpp#FEWCityTacticsTest::RunTest",
