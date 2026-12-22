@@ -295,7 +295,9 @@ EPhase FBattlefront::Tick()
 			if (Moon) Power=(Power*11+2)/5;
 			else if (U.Stats.Skill==ECitySkill::Crush)
 			{
-				const int Weight=Victim.Count()+((U.Stats.Empowered && !U.HasStruck) ? 3 : 0);
+				// The lord's plate weighs as much as two full ranks, even when he fights alone.
+				const int Mass=Victim.Company==ECompany::Warlord ? 2*FUnitProfile::FrontRank : Victim.Count();
+				const int Weight=Mass+((U.Stats.Empowered && !U.HasStruck) ? 3 : 0);
 				Power=(Power*(6+FMath::Min(24,Weight))+6)/12;
 			}
 			else

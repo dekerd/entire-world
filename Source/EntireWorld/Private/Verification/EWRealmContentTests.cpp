@@ -519,17 +519,24 @@ bool FEWCityAbilityTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Moonfall strikes exactly the two units in range"),Ring.Strikes.Num()==2 &&
 		Ring.Units[1].HP==Ring.Units[2].HP && Ring.Units[1].HP<Stone.Health*5 && Ring.Units[3].HP==Stone.Health*5);
 
-	auto Hit=[&](int Count)
+	auto Hit=[&](int Count,bool Lord=false)
 	{
 		FBattlefront B;
 		B.Units.Add({2,3,0,ERaidKind::Unknown,Stone,600,Stone.Health*12,0,12});
 		B.Units.Add({-1,2,0,ERaidKind::Infantry,Guard,684,Guard.Health*Count,0,Count});
+		if (Lord)
+		{
+			B.Units.Last().Company=ECompany::Warlord;
+			B.Units.Last().Stats.Health*=Count;
+			B.Units.Last().Initial=1;
+		}
 		B.PrepareRanks();
 		B.Step(.05f);
 		return Guard.Health*Count-B.Units.Last().HP;
 	};
 	TestEqual(TEXT("Front rank limits the strike"),Hit(6),Stone.Attack*FUnitProfile::FrontRank);
 	TestTrue(TEXT("Crush rewards striking a dense formation"),Hit(12)>Hit(6) && Hit(6)>Hit(3));
+	TestEqual(TEXT("The lord alone weighs as much as two full ranks"),Hit(24,true),Hit(12));
 
 	auto Magic=RealmFixture();
 	auto& Captain=Magic.Leaders[0];
@@ -843,13 +850,21 @@ bool FEWRealmVanguardTest::RunTest(const FString& Parameters)
 		Field.Units.Add({0,1,Slot,ERaidKind::Unknown,{120,1,310,1000},Slot==0 ? 605.f : 695.f,120,Slot==0 ? 0.f : Slot==1 ? 135.f : -237.f});
 		Field.Units.Last().Cooldown=60;
 	}
-	Field.Units.Add({INDEX_NONE,1,0,ERaidKind::Raiders,{650,45,110,2900},695,650});
-	Field.Units.Last().Company=C::Warlord;
+	auto Unified=RealmFixture();
+	Unified.Liberate(1); Unified.Liberate(2);
+	const auto Wave=Unified.PreviewInvasion();
+	const auto* Boss=Wave.Units.FindByPredicate([](const auto& U){ return U.Company==C::Warlord; });
+	if (!TestNotNull(TEXT("Final wave contains the lord"),Boss)) return false;
+	TestTrue(TEXT("The lord can survive the opening volley and punish tightly packed ranks"),
+		Boss->Stats.Health==1200 && Boss->Stats.Attack==65);
+	Field.Units.Add(*Boss);
+	Field.Units.Last().X=695;
+	Field.Units.Last().Y=0;
 	Field.Step(.5f);
 	TestTrue(TEXT("Visible windup before damage"),Field.Units.Last().ChargingSlam() && Field.Strikes.IsEmpty());
 	Field.Step(1.1f);
 	TestTrue(TEXT("Slam hits two nearby squads and spares the distant squad"),Field.Strikes.Num()==2 &&
-		Field.Units[0].HP==75 && Field.Units[1].HP==75 && Field.Units[2].HP==120);
+		Field.Units[0].HP==55 && Field.Units[1].HP==55 && Field.Units[2].HP==120);
 	return true;
 }
 #endif
