@@ -86,7 +86,7 @@ void AEWFrontierHUD::DrawField(const HUD::FFieldView& V)
 		for (const auto& Sheet : BodySheets) FieldSheets.Add(KeyForField(Sheet));
 		FieldSheets.Add(FootShadow());
 	}
-	const bool Placing=Board->Realm && Board->Realm->Phase==ERoundStage::Draft;
+	const bool Placing=Board->Realm && Board->Realm->DisplayBattle().Battle.Stage==ERoundStage::Draft;
 	auto ScreenAt=[&](FVector2D Pos)
 	{
 		if (Board->Realm) return FRealmField::Project(Pos);
@@ -146,8 +146,8 @@ void AEWFrontierHUD::DrawField(const HUD::FFieldView& V)
 	const FFrontUnit* Hovered=nullptr;
 	if (Board->Realm)
 	{
-		const auto& Battle=Board->Realm->Engagement().Battle;
-		AtlasEffects(Battle);
+		const auto& Battle=Board->Realm->DisplayBattle().Battle;
+		if (Battle.Stage!=ERoundStage::Report) AtlasEffects(Battle);
 		// A deployment drag recalculates links from the proposed formation. The fight locks those slots.
 		const auto Preview=Placing ? Battle.PlanTactics() : TArray<FCityTactic>{};
 		const auto& Links=Placing ? Preview : Battle.Tactics;
@@ -258,7 +258,7 @@ void AEWFrontierHUD::DrawField(const HUD::FFieldView& V)
 		}
 	}
 	Order.Sort([&](int A,int B){return V.Units[A].Y<V.Units[B].Y;});
-	const bool CanOrder=Placing && Board->Realm->Engagement().Battle.HasOpeningChoice();
+	const bool CanOrder=Placing && Board->Realm->DisplayBattle().Battle.HasOpeningChoice();
 	for (int I : Order)
 	{
 		const auto& U=V.Units[I];
@@ -287,7 +287,7 @@ void AEWFrontierHUD::DrawField(const HUD::FFieldView& V)
 		Oval(P.X,P.Y,R,13*Perspective,Ink(0x22190d,.75f),3);
 		Oval(P.X,P.Y,R,13*Perspective,Team,1.6f);
 	}
-	if (Board->Realm) DrawOpening(Board->Realm->Engagement().Battle);
+	if (Board->Realm) DrawOpening(Board->Realm->DisplayBattle().Battle);
 	for (int I : Order)
 	{
 		const auto& U=V.Units[I];

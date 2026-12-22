@@ -244,6 +244,36 @@ struct FDefense
 	int TownSlots[FRealmArmy::Size]{};
 	int Sent() const;
 	int Survivors(bool Friendly) const;
+	EPhase Advance(float Seconds) { return Battle.Step(Seconds,60.f); }
+};
+
+// One battle only. No realm, reward or travel state is available to a replay.
+class FBattleReview
+{
+public:
+	void Close() { Copy.Reset(); }
+	const FDefense* Current() const { return Copy ? &Copy.GetValue() : nullptr; }
+	bool Select(int Source,int Target) { return Copy && Copy->Battle.ToggleOpening(Source,Target); }
+	bool Play();
+	int CastCount() const { return Commands.Num(); }
+	int CastsReplayed() const { return Applied; }
+	bool Fast() const { return DoubleSpeed; }
+	void ToggleSpeed() { DoubleSpeed=!DoubleSpeed; }
+private:
+	friend struct FRealm;
+	void Capture(const FDefense& Draft,const FCommander& Leader);
+	void Record(float Seconds,int Page);
+	bool Available() const { return Start.IsValid(); }
+	bool Open();
+	void Advance(float Seconds);
+	struct FSnapshot { FDefense Fight; FCommander Leader; };
+	struct FCommand { float At; int Page; };
+	TSharedPtr<const FSnapshot> Start;
+	TArray<FCommand> Commands;
+	TOptional<FDefense> Copy;
+	double Pending=0;
+	int Next=0, Applied=0;
+	bool DoubleSpeed=false;
 };
 
 // Districts share the construction queue and cost modifiers with the main tree.
@@ -450,6 +480,14 @@ struct FRealm
 	const FRealmSite* CampFor(ECompany Kind) const;
 	bool CanSettle(int Site,int City) const;
 	FDefense Defense;
+	FBattleReview Review;
+	bool CanReview() const;
+	bool OpenReview() { return CanReview() && Review.Open(); }
+	const FDefense& DisplayBattle() const
+	{
+		if (const auto* Trial=Review.Current()) return *Trial;
+		return Engagement();
+	}
 	FRealmTransition Transition;
 	TOptional<FDefense> DayBattle;
 	FCityWorks Works[WorldCityCount];
@@ -652,6 +690,7 @@ enum class ERealmAction : uint8
 	Map, Object, OpenCity, Plan, Offer, Stock, Back, Recruit, RecruitUnit, Slider, Order,
 	Tech, Node, School, Build, Districts, District, Exchange, GarrisonCard, ArmySlot, SplitBar, SplitAdjust, SplitCancel, Transfer, Magic, Learn, Next,
 	Assign, Deliver, Count, Reinforce, Assault, ViaBridge, Fight, Position, FirstTarget, BeginFight, Cast, Retreat, Organize, Restart,
+	ReviewBattle, LeaveReview, ReviewSpeed,
 	NewRun, Ledger, Province, Locate, OriginPage, Title, Settings, Controls, Volume, Resolution, Sensitivity, Quit, Confirm, Cancel, Finish,
 	Character, Item, InspectUnit, InspectColumn, Forecast, RaidGoal, Engage, Withdraw, Choose, March, Spell, Front, Origin, Reward, PickVisitor, HeroList, FocusHero, Tavern, Hire, Settle, Estates, EndDay, Ascend,
 	Lots, Landmark, Guilds, TradePage, Pact, Dissolve, Skyline, FieldSite, Develop, FieldOffice, RaidWatch, MusterWatch, ReadNote,

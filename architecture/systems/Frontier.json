@@ -95,6 +95,7 @@
         "EntireWorld/Private/Frontier/HUD/EWRealmExchange.cpp",
         "EntireWorld/Private/Frontier/HUD/EWOpeningHUD.cpp#AEWFrontierHUD::DeploymentInput",
         "EntireWorld/Private/Frontier/HUD/EWOpeningChecks.cpp#AEWFrontierHUD::OpeningChecks",
+        "EntireWorld/Private/Frontier/HUD/EWBattleReviewHUD.cpp#AEWFrontierHUD::DrawBattleReview",
         "EntireWorld/Private/Frontier/HUD/EWRealmSystem.cpp",
         "EntireWorld/Private/Frontier/HUD/EWRealmTransition.cpp",
         "EntireWorld/Private/Frontier/HUD/EWRealmInput.cpp"
@@ -105,7 +106,7 @@
       "parent": "FR-RUN",
       "requirement": "경영으로 확보한 도시의 주둔군을 차출해 라운드별 공세를 막는다",
       "dp": "DP-BATTLEFRONT",
-      "choice": "경영과 방어전의 시간을 분리한다. 출전 확정 시에만 주둔군을 차감한다. 진영마다 최대 8개 부대로 나누고 0.05초마다 지형 회피와 동시 공격을 계산한다. 체력과 공격력은 병력에 따라 합산하며 생존자는 출신 도시로 복귀한다. 영웅의 전투 배치에서 적이 두 부대 이상이면 한 아군의 첫 공격 표적을 지정할 수 있다. 첫 타격과 양쪽 당사자의 전멸 중 먼저 일어난 사건으로 지정이 끝난다. 보호, 접전, 강제 전술은 그대로 적용한다.",
+      "choice": "경영과 방어전의 시간을 분리한다. 출전 확정 시에만 주둔군을 차감한다. 진영마다 최대 8개 부대로 나누고 0.05초마다 지형 회피와 동시 공격을 계산한다. 체력과 공격력은 병력에 따라 합산하며 생존자는 출신 도시로 복귀한다. 배치 중 적이 두 부대 이상이면 아군 한 부대의 첫 표적을 지정할 수 있다. 첫 공격을 하거나 어느 한쪽이 전멸하면 지시가 끝난다. 보호, 접전, 강제 전술은 그대로 적용한다. 전투 복기는 확정한 배치와 지휘관을 복제하고 성공한 주문을 같은 전투 시각에 다시 시도한다. 첫 표적만 바꿀 수 있으며 실전과 복기의 생존 수는 각각 치료와 보상 전 기준이다.",
       "related": [
         "DP-FRONTIER",
         "DP-HUD-RESOURCES",
@@ -113,7 +114,7 @@
       ],
       "contract": {
         "when": "경영 종료 후 차출을 확정하고 방어 결과를 확인한다",
-        "failure": "중복 출전과 복귀를 막는다. 방어 실패 시 패배하며 모든 도시를 확보하고 방어에 성공하면 승리한다.",
+        "failure": "중복 출전과 복귀를 막는다. 마지막 도시를 잃으면 패배하며 모든 도시를 확보하고 최종 방어에 성공하면 승리한다. 대상을 잃으면 자동 전투로 돌아간다. 실전과 복기 모두 60초 안에 승리하지 못하면 패배한다. 퇴각한 전투와 첫 표적을 선택할 수 없었던 전투는 복기할 수 없다. 복기 중에는 전리품 획득, 다음 층 도전, 영웅 지휘와 날짜 변경을 막는다.",
         "automated": true
       },
       "tests": [
@@ -122,11 +123,13 @@
         "EntireWorld.Map.FrontierOpeningCombat",
         "EntireWorld.Map.FrontierOpeningCampaign",
         "EntireWorld.Map.FrontierOpeningCoast",
+        "EntireWorld.Map.FrontierBattleReview",
         "EntireWorld.Map.Frontier"
       ],
       "implementation": [
         "EntireWorld/Private/Frontier/EWBattlefront.cpp",
         "EntireWorld/Private/Frontier/EWOpeningTarget.cpp#FBattlefront::HasOpeningChoice",
+        "EntireWorld/Private/Frontier/EWBattleReview.cpp#FBattleReview::Capture",
         "EntireWorld/Private/Frontier/EWCityTactics.cpp#FBattlefront::PlanTactics",
         "EntireWorld/Private/Frontier/EWAtlasBattle.cpp",
         "EntireWorld/Private/Frontier/EWLineageBattle.cpp",

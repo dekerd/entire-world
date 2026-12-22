@@ -367,6 +367,8 @@ bool FRealm::ConfirmDeployment()
 	}
 	B.PrepareRanks();
 	if (HasHero(Leader)) ApplyOpening(Leaders[Leader],Engagement());
+	if (HasHero(Leader)) Review.Capture(Engagement(),Leaders[Leader]);
+	else Review={};
 	B.Stage=Phase=ERoundStage::Fight;
 	return true;
 }
@@ -437,6 +439,7 @@ void FRealm::Settle()
 
 void FRealm::NextWave()
 {
+	if (Review.Current()) return;
 	if (Phase!=ERoundStage::Report || DayBattle || Ending!=ERealmEnding::None || !Owned() || Transition.Active()) return;
 	Transition={Defense.Gate,true,!Defense.Won};
 }
@@ -492,6 +495,8 @@ void FRealm::Dawn(int Fallen)
 void FRealm::Tick(float Seconds)
 {
 	if (Title || Seconds<=0 || EncounterHero>=0) return;
+	if (Phase==ERoundStage::Report && Review.Current()) { Review.Advance(Seconds); return; }
+	if (Phase==ERoundStage::Report && Transition.Active()) Review={};
 	if (Transition.Active())
 	{
 		const float Before=Transition.Elapsed;
@@ -546,9 +551,9 @@ void FRealm::Tick(float Seconds)
 		L.PowerFlash=FMath::Max(0.f,L.PowerFlash-Seconds);
 		const bool Leaving=L.RetreatLeft>0;
 		const float Elapsed=Leaving ? FMath::Min(L.RetreatLeft,Seconds) : Seconds;
-		const auto Result=L.Battle.Step(Elapsed);
+		const auto Result=L.Advance(Elapsed);
 		if (Leaving) L.RetreatLeft-=Elapsed;
-		if (Result==EPhase::Playing && L.Battle.FightSeconds<60)
+		if (Result==EPhase::Playing)
 		{
 			if (!Leaving || L.RetreatLeft>0) return;
 			L.Retreated=true;

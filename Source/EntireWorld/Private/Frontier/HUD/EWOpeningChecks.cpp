@@ -41,8 +41,13 @@ void AEWFrontierHUD::OpeningChecks()
 	{
 	case 2:
 	{
-		const auto& Map=Board->Session.View();
-		M=FRealm(Map.Towns(),Map.Camps(),ERealmStart::NewGame,310);
+		// Keep the original Moonwell control independent of the generated map.
+		// FrontierOpeningWorld covers the current full world and its shuffled cities.
+		TArray<FCity> Towns;
+		Towns.SetNum(3);
+		Towns[0].At={0,0}; Towns[1].At={-8200,1000}; Towns[2].At={8300,800};
+		const TArray<FSite> Camps={{{4000,0},0,0},{{1200,900},0,0},{{6300,600},0,0},{{6000,2000},0,0}};
+		M=FRealm(Towns,Camps,ERealmStart::NewGame,310);
 		RealmUI={};
 		FogRevision=0;
 		M.Visit(0,0); M.Tick(4);
@@ -68,6 +73,39 @@ void AEWFrontierHUD::OpeningChecks()
 		break;
 	case 6:
 		if (!ensureAlways(M.Phase==ERoundStage::Report && M.Engagement().Joined==3)) { FPlatformMisc::RequestExit(false); return; }
+		Capture(TEXT("OpeningResult.png"));
+		RealmInput(EKeys::LeftMouseButton,Find(A::ReviewBattle,0));
+		break;
+	case 8:
+		if (!ensureAlways(M.Review.Current() && M.Review.Current()->Battle.Stage==ERoundStage::Draft))
+			{ FPlatformMisc::RequestExit(false); return; }
+		Select(0,true);
+		RealmInput(EKeys::RightMouseButton,Find(A::FirstTarget,M.Review.Current()->Battle.Units.Last().Slot));
+		ensureAlways(M.Review.Current()->Battle.OpeningOrder().Active() && !M.Engagement().Battle.OpeningOrder().Active());
+		break;
+	case 9:
+		Capture(TEXT("OpeningReview.png"));
+		Start();
+		break;
+	case 10:
+		RealmInput(EKeys::LeftMouseButton,Find(A::ReviewSpeed,0));
+		ensureAlways(M.Review.Fast() && M.Phase==ERoundStage::Report);
+		M.Tick(31);
+		break;
+	case 12:
+		if (!ensureAlways(M.Review.Current() && M.Review.Current()->Battle.Stage==ERoundStage::Report))
+			{ FPlatformMisc::RequestExit(false); return; }
+		Capture(TEXT("OpeningCompare.png"));
+		UE_LOG(LogTemp,Display,TEXT("OPENING-REVIEW actual=%d replay=%d survivors with same formation"),
+			M.Engagement().Survivors(true),M.Review.Current()->Survivors(true));
+		RealmInput(EKeys::LeftMouseButton,Find(A::ReviewBattle,0));
+		break;
+	case 13:
+		ensureAlways(M.Review.Current() && !M.Review.Current()->Battle.OpeningOrder().Active());
+		RealmInput(EKeys::LeftMouseButton,Find(A::LeaveReview,0));
+		ensureAlways(!M.Review.Current() && M.Engagement().Joined==3 && M.Phase==ERoundStage::Report);
+		break;
+	case 15:
 		RealmInput(EKeys::LeftMouseButton,Find(A::Next,0)); M.Tick(2);
 		for (int Day=5;Day<=6;++Day)
 		{
@@ -75,7 +113,7 @@ void AEWFrontierHUD::OpeningChecks()
 		}
 		M.EndDay(); M.Tick(3);
 		break;
-	case 9:
+	case 18:
 	{
 		const int I=B.UnitAtSlot(true,2);
 		if (!ensureAlways(M.Phase==ERoundStage::Draft && M.Round==7 && I>=0 && !Order.Active() &&
@@ -112,8 +150,8 @@ void AEWFrontierHUD::OpeningChecks()
 		ensureAlways(B.Units[I].At().Equals({560,0},.01) && Order.Active() && Order.Source==2);
 		break;
 	}
-	case 11: Select(2); break;
-	case 13:
+	case 20: Select(2); break;
+	case 22:
 		Capture(TEXT("OpeningDraft.png"));
 		Start();
 		ensureAlways(M.Phase==ERoundStage::Fight && RealmUI.OpeningSlot<0 && Order.Active());
@@ -121,17 +159,32 @@ void AEWFrontierHUD::OpeningChecks()
 		ensureAlways(Order.Active() && Order.Target==B.Units.Last().Slot);
 		for (int I=0;I<300 && Order.Active() && M.Phase==ERoundStage::Fight;++I) M.Tick(.05f);
 		break;
-	case 14:
+	case 23:
 		ensureAlways(Order.Result==FOpeningOrder::EResult::Hit && Order.HomeClashCity==1 && Order.Damage>0);
 		Capture(TEXT("OpeningImpact.png"));
 		break;
-	case 17:
+	case 26:
 		M.Tick(61);
 		ensureAlways(M.Phase==ERoundStage::Report && M.Defense.Won && Order.HomeClashCity==1);
 		UE_LOG(LogTemp,Display,TEXT("OPENING-UI scale %.3f: clicked, replaced, cancelled, moved, confirmed, struck %d groups for %d, home city %d, survivors %d/%d"),
 			Scale,Order.Hits,Order.Damage,Order.HomeClashCity,M.Defense.Survivors(true),M.Defense.Sent());
 		break;
-	case 20: FPlatformMisc::RequestExit(false); break;
+	case 27:
+		RealmInput(EKeys::LeftMouseButton,Find(A::ReviewBattle,0));
+		break;
+	case 28:
+		if (!ensureAlways(M.Review.Current() && M.Review.Current()->Battle.OpeningOrder().Active()))
+			{ FPlatformMisc::RequestExit(false); return; }
+		RealmInput(EKeys::Escape);
+		ensureAlways(!M.Review.Current()->Battle.OpeningOrder().Active());
+		Start();
+		break;
+	case 29:
+		RealmInput(EKeys::Escape);
+		ensureAlways(!M.Review.Current() && M.Phase==ERoundStage::Report && Order.HomeClashCity==1);
+		UE_LOG(LogTemp,Display,TEXT("OPENING-EXIT review cancelled without changing the night result"));
+		break;
+	case 31: FPlatformMisc::RequestExit(false); break;
 	}
 }
 

@@ -203,6 +203,7 @@ public:
 	void RealmBattle();
 	void DeploymentInput(FKey Key,TOptional<FVector2D> Pointer);
 	void DrawOpening(const EW::Frontier::FBattlefront& Battle);
+	void DrawBattleReview(const EW::Frontier::FDefense& Trial);
 	void RealmBelfryReport();
 	void DrawRealmTransition();
 	void DrawSiegeTransition(const FTexture* Panorama,int Family=INDEX_NONE);
