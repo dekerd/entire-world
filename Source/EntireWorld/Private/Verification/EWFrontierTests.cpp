@@ -194,7 +194,7 @@ bool FEWFrontierTest::RunTest(const FString& Parameters)
 					Delta.Y>=-2370 && Delta.Y<1400 && (FMath::Abs(Delta.X)>850 || Delta.Y>900 || Delta.Y<-1540));
 				if (Town.Friendly) TestTrue(TEXT("Opening fog reveals nearby estates"),World.Territory.Known(Site.At));
 			}
-			TestEqual(TEXT("Seven estates in each catchment"),RegionCount,7);
+			TestEqual(TEXT("Eight estates in each catchment"),RegionCount,8);
 			TestTrue(*FString::Printf(TEXT("Seed %d, %s has six distinct nearby estates (%d / %d)"),
 				Seed,*Town.Name,Nearby.Num(),Count),Count==6 && Nearby.Num()==6);
 		}
@@ -1004,13 +1004,14 @@ bool FEWFrontierRealmTest::RunTest(const FString& Parameters)
 		}
 		const auto Y=Land.Yield(0);
 		const auto Knights=Land.UnitStats(0,4,true);
-		TestTrue(TEXT("Stacked local sets"),Y.Total==21 && Y.Granary() && Y.Cavalry() && Y.Arsenal() &&
+		TestTrue(TEXT("Stacked local sets"),Y.Total==24 && Y.Granary() && Y.Cavalry() && Y.Arsenal() &&
 			Y.Growth==(Land.Works[0].Rate()+32)*2 && Y.Gold==Land.Works[0].Income()+10 &&
 			Knights.Attack>M.UnitStats(0,4,true).Attack && !Land.Yield(1).Total);
 		const int People=Land.Works[0].Residents;
 		Land.EndDay(); Land.Tick(2);
 		TestTrue(TEXT("Daily settlement income"),Land.Wealth==162+Y.Gold && Land.Works[0].Residents==People+Y.Growth &&
-			Land.Tokens[1]==3 && Land.Tokens[0]==3);
+			Land.Tokens[1]==3 && Land.Tokens[0]==3 && Y.Count(EEstate::Shrine)>0 && Y.Count(EEstate::Ruins)>0 &&
+			Land.Tokens[2]==Y.Count(EEstate::Shrine) && Land.Tokens[3]==3+Y.Count(EEstate::Ruins));
 		Land.Cities[0].Friendly=false;
 		TestTrue(TEXT("Enemy inherits estates, former owner loses income and combat bonuses"),!Land.Income() &&
 			Land.UnitStats(0,4,false).Attack==Knights.Attack && Land.UnitStats(0,4,true).Attack==M.UnitStats(0,4,true).Attack);

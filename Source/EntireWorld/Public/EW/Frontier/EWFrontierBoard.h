@@ -163,6 +163,7 @@ public:
 	void RealmSplitAmount(double X);
 	void RealmSplitDialog();
 	void RealmTech();
+	void RealmDistricts();
 	void RealmRecruit();
 	void RealmMenu();
 	void RealmPlan();
@@ -181,6 +182,8 @@ public:
 	UPROPERTY(Transient) TObjectPtr<UTexture2D> CompaniesArt;
 	UPROPERTY(Transient) TObjectPtr<UTexture2D> PlacesArt;
 	UPROPERTY(Transient) TObjectPtr<UTexture2D> TreasuresArt;
+	UPROPERTY(Transient) TObjectPtr<UTexture2D> EstatesArt;
+	void RealmTile(UTexture2D* Atlas,int Tile,float X,float Y,float Size);
 	void RealmDiscovery();
 	void PlaceArt(int Tile,float X,float Y,float Size);
 	float CityTop=622.f;

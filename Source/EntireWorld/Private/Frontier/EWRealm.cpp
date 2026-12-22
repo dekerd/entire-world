@@ -148,10 +148,13 @@ void FRealm::Rest(int Hero)
 	auto& H=Leaders[Hero];
 	const int City=H.Visiting;
 	H.Visiting=INDEX_NONE;
-	if (!Cities.IsValidIndex(City) || !Cities[City].Friendly || !AtCity(City,H.At) || H.Reach()>=H.MaxMovement()*FCommander::StepDistance) return;
+	if (!Cities.IsValidIndex(City) || !Cities[City].Friendly || !AtCity(City,H.At)) return;
+	const bool Saddle=Works[City].Has(EDistrict::Stables) && !H.Riding;
+	if (!Saddle && H.Reach()>=H.MaxMovement()*FCommander::StepDistance) return;
 	const uint32 Bit=1u<<City;
 	if (H.Rested & Bit) return;
 	H.Rested|=Bit;
+	if (Saddle) H.Riding=3;
 	H.RefreshMovement();
 	Notify(H.Name+TEXT("   ·   이동력 회복"));
 }
@@ -396,10 +399,7 @@ void FRealm::Settle()
 {
 	auto& L=Defense;
 	auto& H=Leaders[L.Leader];
-	PayBounty(L);
-	H.Army={};
-	for (const auto& U:L.Battle.Units)
-		if (U.Friendly()) H.Army.Put(U.Slot,{U.Origin,U.Tier,U.Count(),U.Company});
+	ReturnCompany(L);
 	L.CityLost=!L.Won;
 	if (L.CityLost) MarkLost(L.Gate);
 	if (!Owned()) Ending=ERealmEnding::Defeat;
@@ -435,6 +435,7 @@ void FRealm::Dawn()
 		for (auto& S:Sites) if (S.Camp() && S.Taken) S.Recruits=CompanyLimit;
 	for (int I=0;I<HeroCount;++I)
 	{
+		Leaders[I].Riding=0;
 		Leaders[I].RefreshMovement();
 		Leaders[I].Rested=0;
 	}

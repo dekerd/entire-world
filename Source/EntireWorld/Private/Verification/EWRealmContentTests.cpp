@@ -184,4 +184,73 @@ bool FEWRealmDiscoveriesTest::RunTest(const FString& Parameters)
 	}
 	return true;
 }
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FEWRealmDistrictsTest,"EntireWorld.Map.FrontierDistricts",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+// EW: DP-FRONTIERTEST
+bool FEWRealmDistrictsTest::RunTest(const FString& Parameters)
+{
+	using D=EDistrict;
+	auto World=RealmFixture();
+	World.Wealth=200;
+	TestFalse(TEXT("Requires second tier"),World.Construct(0,int(D::Granary),0));
+	if (!TestTrue(TEXT("Unlocks at T2"),World.Construct(0,1,0) && World.Construct(0,2,0))) return false;
+	for (auto& S:World.Sites) if (S.Kind==EEstate::Wheat && S.City==-1) {S.City=0; S.Taken=true; break;}
+	const auto Base=World.Yield(0);
+	for (int N=int(D::Granary);N<int(D::End);++N)
+	{
+		auto W=World;
+		auto& City=W.Works[0];
+		const auto P=W.Project(0,N,0);
+		TestTrue(TEXT("Unique construction, once per city"),W.Construct(0,N,0) && City.District()==N &&
+			W.Wealth==World.Wealth-P.Gold && !W.Construct(0,N,0));
+		if (P.Turns==2)
+		{
+			TestTrue(TEXT("Shares queue, consumption and recruit lock"),!W.MaxOrder(0) && !City.Has(N) &&
+				City.BuildLeft==1 && !W.Construct(0,3,0));
+			W.EndDay(); W.Tick(2);
+		}
+		TestTrue(TEXT("Construction does not advance regular tier"),City.Has(N) && City.Building<0 &&
+			W.Cities[0].Population==2 && W.MaxOrder(0)>0 && !W.Construct(0,int(D::Exchange),2));
+		if (D(N)==D::Granary) TestEqual(TEXT("Farm synergy"),W.Yield(0).Growth,Base.Growth+6);
+		if (D(N)==D::Exchange) TestEqual(TEXT("Trade scales with estates"),W.Income(),City.Income()+6);
+		W.Liberate(1);
+		W.Sites[0].Taken=W.Sites[1].Taken=true;
+		W.Wealth=100;
+		TestTrue(TEXT("Independent specialization, both discounts"),W.Construct(1,int(D::Granary),0) &&
+			W.Works[1].Has(D::Granary) && W.Wealth==68);
+		if (D(N)==D::Stables)
+		{
+			auto& H=W.Leaders[0];
+			H.At=W.Cities[0].At;
+			H.Equipment|=1<<int(EDiscovery::Spring);
+			H.RefreshMovement();
+			TestTrue(TEXT("Boot and stable stack once"),W.Visit(0,0) && H.Movement==17);
+			H.Movement=1;
+			TestTrue(TEXT("No repeat visit exploit"),W.Visit(0,0) && H.Movement==1);
+			W.EndDay(); W.Tick(2);
+			TestTrue(TEXT("Borrowed horses return at dawn"),H.Movement==14 && !H.Riding);
+		}
+		if (D(N)==D::Infirmary)
+		{
+			auto& H=W.Leaders[0];
+			H.Army.Put(0,{0,2,3});
+			H.Army.Put(3,{0,2,5,ECompany::Warden});
+			H.Army.Put(4,{1,2,4});
+			H.Army.Put(7,{1,2,10,ECompany::Ranger});
+			W.Round=7;
+			W.EndDay(); W.Tick(3);
+			if (!TestTrue(TEXT("Deploy"),W.ConfirmDeployment())) return false;
+			auto& B=W.Defense.Battle;
+			B.Units.RemoveAll([](const auto& U){return !(U.Friendly() && U.Slot==7);});
+			B.AlliedLosses=12;
+			W.Tick(1); W.Tick(1);
+			TestTrue(TEXT("Only local losses recover in their original slot after victory"),
+				W.Defense.Won && W.Defense.Recovered==2 && H.Total()==12 && H.Army[3].Count==2 &&
+				H.Army[3].Company==ECompany::Warden && H.Army[4].Count==0);
+		}
+	}
+	return true;
+}
 #endif

@@ -1,5 +1,6 @@
 #include "EW/Frontier/EWFrontierBoard.h"
 #include "EWHUDStyle.h"
+#include "Engine/Texture2D.h"
 
 using namespace EW::Frontier;
 using RA=EW::Frontier::HUD::ERealmAction;
@@ -12,83 +13,20 @@ void AEWFrontierHUD::RealmEstateMarker(int Id,FVector2D At)
 	const auto Tint=S.City>=0 ? (M.Cities[S.City].Friendly ? Ally : Enemy) : S.Guards ? Enemy : Gold;
 	const bool Hover=RealmUI.Site==Id || FVector2D::Distance(At,Mouse)<50;
 	const float X=At.X,Y=At.Y-14;
-	Disc(X,Y,26,Dark);
-	Disc(X,Y,24,Hover ? Paper : Tint);
-	Disc(X,Y,22,Hover ? Teal : Base);
-	if (S.Kind==EEstate::Wheat)
-	{
-		Line(X,Y+15,X,Y-12,Gold,2);
-		for (int D:{-1,1}) for (int J=0;J<3;++J)
-			Line(X,Y+8-J*7,X+D*8,Y+1-J*7,Gold,4);
-	}
-	else if (S.Kind==EEstate::Mill)
-	{
-		for (int D:{-1,1})
-		{
-			Line(X+5*D,Y+14,X+2*D,Y-3,Paper,3);
-			for (int V:{-1,1}) Line(X,Y-3,X+11*D,Y-3+10*V,Gold,4);
-		}
-		Disc(X,Y-3,3,Base);
-	}
-	else if (S.Kind==EEstate::Pasture)
-	{
-		// The horseshoe is legible at map scale and cannot be mistaken for a hero.
-		for (int D:{-1,1})
-		{
-			Line(X+8*D,Y-13,X+12*D,Y+2,Gold,6);
-			Line(X+12*D,Y+2,X+8*D,Y+10,Gold,6);
-			Line(X+8*D,Y+10,X,Y+13,Gold,6);
-			Line(X+5*D,Y-12,X+12*D,Y-13,Paper,4);
-			Disc(X+10*D,Y-4,1.5,Dark);
-			Disc(X+10*D,Y+6,1.5,Dark);
-		}
-	}
-	else if (S.Kind==EEstate::Iron)
-	{
-		Line(X-11,Y+13,X+9,Y-11,Gold,5);
-		Line(X-13,Y-11,X,Y-12,Muted,3);
-		Line(X,Y-12,X+10,Y-4,Paper,6);
-		Line(X+10,Y-4,X+13,Y+9,Muted,3);
-	}
-	else if (S.Kind==EEstate::Forge)
-	{
-		Line(X-10,Y+14,X+5,Y-8,Gold,5);
-		Line(X-4,Y-14,X+14,Y-2,Paper,10);
-		Line(X-15,Y+11,X-2,Y+11,Muted,4);
-	}
-	else if (S.Kind==EEstate::Order)
-	{
-		for (int D:{-1,1})
-		{
-			Line(X,Y-15,X+13*D,Y-10,Gold,3);
-			Line(X+13*D,Y-10,X+10*D,Y+6,Gold,3);
-			Line(X+10*D,Y+6,X,Y+15,Gold,3);
-		}
-		Line(X,Y-9,X,Y+8,Paper,4);
-		Line(X-6,Y-4,X+6,Y-4,Paper,4);
-	}
-	else if (S.Kind==EEstate::Village)
-	{
-		Rect(X-10,Y-2,20,15,Paper);
-		Rect(X-3,Y+4,6,9,Dark);
-		for (int D:{-1,1}) Line(X+14*D,Y,X,Y-13,Gold,5);
-	}
-	else if (S.Kind==EEstate::GoldMine) Icon(8,X,Y,34);
-	else if (S.Kind==EEstate::Abbey) Icon(5,X,Y,34);
-	else if (S.Kind==EEstate::Academy) Icon(4,X,Y,34);
+	RealmTile(EstatesArt,int(S.Kind)-1,X,Y,Hover ? 89 : 80);
 	if (S.Guards)
 	{
-		Disc(X+19,Y+14,13,Dark);
-		Label(X+19,Y+14,Num(S.Guards),14,Enemy,1);
+		Disc(X+27,Y+19,13,Dark);
+		Label(X+27,Y+19,Num(S.Guards),14,Enemy,1);
 	}
 	if (Hover || !S.Guards)
 	{
 		const FString Title=S.City>=0 && Hover ? M.Cities[S.City].Name+TEXT("  ")+S.Name : S.Name;
 		const float Width=FMath::Max(84,Title.Len()*16+18);
-		Plate(X-Width/2,Y+28,Width,27,Base,Border,4);
-		Label(X,Y+41,Title,15,Tint,1);
+		Plate(X-Width/2,Y+32,Width,27,Base,Hover ? Tint : Border,4);
+		Label(X,Y+45,Title,15,Tint,1);
 	}
-	RealmObjectHit(X-38,Y-28,76,84,FRealmObject::Site(Id),Id);
+	RealmObjectHit(X-41,Y-38,82,96,FRealmObject::Site(Id),Id);
 }
 
 void AEWFrontierHUD::RealmSettlement(int Id)
@@ -154,7 +92,8 @@ void AEWFrontierHUD::RealmEstates()
 		if (!N) continue;
 		const auto* S=M.Sites.FindByPredicate([K](const auto& Land){ return int(Land.Kind)==K; });
 		const float RowY=305+45*Row++;
-		Label(222,RowY,S->Name,19,Paper);
+		RealmTile(EstatesArt,K-1,235,RowY,39);
+		Label(266,RowY,S->Name,18,Paper);
 		Label(399,RowY,TEXT("× ")+Num(N),18,Gold,2);
 		Label(435,RowY,S->Benefit,17,Muted);
 	}

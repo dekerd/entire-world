@@ -222,11 +222,7 @@ void AEWFrontierHUD::RealmBadge(int Index,float X,float Y,float Size)
 	using namespace EW::Frontier::HUD;
 	if (Index>=FRealm::TreasureIcon)
 	{
-		const int Tile=Index-FRealm::TreasureIcon;
-		if (!TreasuresArt || Tile>=12) return;
-		const int Col=Tile%4, Row=Tile/4;
-		DrawTexture(TreasuresArt,Left+(X-Size*.5f)*Scale,Top+(Y-Size*.5f)*Scale,Size*Scale,Size*Scale,
-			Col*.25f,Row/3.f,.25f,1.f/3);
+		RealmTile(TreasuresArt,Index-FRealm::TreasureIcon,X,Y,Size);
 		return;
 	}
 	if (Index<100) { Icon(Index,X,Y,Size); return; }

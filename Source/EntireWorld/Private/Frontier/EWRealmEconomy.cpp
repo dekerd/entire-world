@@ -43,6 +43,18 @@ bool FRealm::Recruit(int City,int Count,int Preferred,ECompany Kind)
 	return true;
 }
 
+const FDistrictDefinition& FRealm::DistrictInfo(int Node)
+{
+	static constexpr FDistrictDefinition Options[]={
+		{TEXT("곡물 창고"),TEXT("턴당 인구 +4명"),TEXT("밀밭마다 추가 +2명"),40,2},
+		{TEXT("교역소"),TEXT("턴당 골드 +4"),TEXT("영지마다 추가 +2골드"),50,2},
+		{TEXT("역참"),TEXT("방문 시 이동력 +3"),TEXT("방문한 날에만 적용"),45,1},
+		{TEXT("치유원"),TEXT("승리 시 부상병 복귀"),TEXT("이 도시 출신 손실 4명당 1명"),60,2}};
+	static_assert(UE_ARRAY_COUNT(Options)==int(EDistrict::End)-int(EDistrict::Granary));
+	check(Node>=int(EDistrict::Granary) && Node<int(EDistrict::End));
+	return Options[Node-int(EDistrict::Granary)];
+}
+
 FProject FRealm::Project(int City,int Node,int School) const
 {
 	static const TCHAR* const Common[]={TEXT("마을 회관"),TEXT("농장"),TEXT("훈련소"),TEXT("시장"),nullptr,
@@ -54,19 +66,35 @@ FProject FRealm::Project(int City,int Node,int School) const
 		{TEXT("공방"),TEXT("기관 공장"),TEXT("천공 조선소")}};
 	static constexpr int Gold[]={20,20,30,35,40,45,60,60,90};
 	static constexpr int Turns[]={1,1,1,1,2,2,2,2,3};
-	check(Node>=0 && Node<9 && School>=0 && School<4);
+	check(Node>=0 && Node<int(EDistrict::End) && School>=0 && School<4);
+	const auto Cost=[this](int Price){return Price*(Sites[0].Taken ? 4 : 5)/5;};
+	const auto Duration=[this](int Days){return FMath::Max(1,Days-int(Sites[1].Taken));};
+	if (Node>=int(EDistrict::Granary))
+	{
+		const auto& D=DistrictInfo(Node);
+		return {D.Name,Cost(D.Gold),Duration(D.Turns),-1};
+	}
 	return {Common[Node] ? Common[Node] : Paths[School][(Node-4)/2],
-		Gold[Node]*(Sites[0].Taken ? 4 : 5)/5,FMath::Max(1,Turns[Node]-int(Sites[1].Taken)),Common[Node] ? -1 : School};
+		Cost(Gold[Node]),Duration(Turns[Node]),Common[Node] ? -1 : School};
 }
 
 FString FRealm::BuildBlock(int City,int Node,int School) const
 {
 	if (Title || Transition.Active() || !Cities.IsValidIndex(City) || !Cities[City].Friendly || Phase!=ERoundStage::Manage ||
-		Node<0 || Node>8 || School<0 || School>=4) return TEXT("건설 불가");
+		Node<0 || Node>=int(EDistrict::End) || School<0 || School>=4) return TEXT("건설 불가");
 	const auto& W=Works[City];
 	const auto& C=Cities[City];
 	const auto P=Project(City,Node,School);
 	if (W.Has(Node) && P.Matches(C.School)) return FCityWorks::BuiltText;
+	if (Node>=int(EDistrict::Granary))
+	{
+		if (C.Population<2) return TEXT("도시 2단계 필요");
+		if (W.Building==Node) return TEXT("건설 중");
+		if (W.District()!=INDEX_NONE) return TEXT("다른 특화 건물 선택");
+		if (W.Building>=0) return TEXT("건설 중");
+		if (Wealth<P.Gold) return TEXT("골드 부족");
+		return {};
+	}
 	if (C.School>=0 && C.School!=School) return TEXT("다른 사상 미리보기");
 	if (W.Building>=0) return TEXT("건설 중");
 	if ((Node+1)/2>C.Population) return TEXT("선행 건물 필요");
@@ -110,6 +138,8 @@ void FRealm::AdvanceCity(int City)
 	W.Residents+=Daily.Growth;
 	Tokens[0]+=Daily.Count(EEstate::Academy);
 	Tokens[1]+=Daily.Count(EEstate::Abbey);
+	Tokens[2]+=Daily.Count(EEstate::Shrine);
+	Tokens[3]+=Daily.Count(EEstate::Ruins);
 	AdvanceConstruction(W,Cities[City]);
 }
 

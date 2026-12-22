@@ -52,14 +52,14 @@ struct FCommander
 	FVector2D At, From, To;
 	int Level=1, Site=-1, Assault=-1;
 	static constexpr int DailyMove=12, StepDistance=480, MovePerSecond=4;
-	int Movement=DailyMove;
+	int Movement=DailyMove, Riding=0;
 	// Carry unfinished ground distance across clicks without rounding each frame.
 	double StepProgress=0;
 	double Reach() const { return Movement*StepDistance-StepProgress; }
 	int MoveCost(double Distance) const { return FMath::Min(Movement,FMath::FloorToInt((StepProgress+Distance+.0001)/StepDistance)); }
 	int Equipment=0;
 	bool Equipped(EDiscovery Kind) const { return (Equipment & (1<<int(Kind)))!=0; }
-	int MaxMovement() const { return DailyMove+(Equipped(EDiscovery::Spring) ? 2 : 0); }
+	int MaxMovement() const { return DailyMove+Riding+(Equipped(EDiscovery::Spring) ? 2 : 0); }
 	void RefreshMovement() { Movement=MaxMovement(); StepProgress=0; }
 	uint32 Rested=0;
 	int Visiting=INDEX_NONE;
@@ -84,7 +84,7 @@ struct FCommander
 	void Move(FVector2D Destination,float Seconds);
 };
 
-enum class EEstate : uint8 { None, Wheat, Village, Pasture, Mill, GoldMine, Iron, Forge, Order, Abbey, Academy, Count };
+enum class EEstate : uint8 { None, Wheat, Village, Pasture, Mill, GoldMine, Iron, Forge, Order, Abbey, Academy, Shrine, Ruins, Count };
 struct FEstateYield
 {
 	int Counts[int(EEstate::Count)]={};
@@ -127,9 +127,19 @@ struct FDefense
 	FBattlefront Battle;
 	int Leader=-1;
 	bool Won=false, CityLost=false, SpellUsed=false;
-	int Bounty=0;
+	int Bounty=0, Recovered=0;
 	int Sent() const;
 	int Survivors(bool Friendly) const;
+};
+
+// Districts share the construction queue and cost modifiers with the main tree.
+enum class EDistrict : uint8 { Granary=9, Exchange, Stables, Infirmary, End };
+struct FDistrictDefinition
+{
+	const TCHAR* Name;
+	const TCHAR* Benefit;
+	const TCHAR* Condition;
+	int Gold, Turns;
 };
 
 struct FCityWorks
@@ -146,6 +156,12 @@ struct FCityWorks
 	bool Offered=false;
 	FRealmArmy Garrison;
 	bool Has(int Node) const { return (Built & (1<<Node))!=0; }
+	bool Has(EDistrict Kind) const { return Has(int(Kind)); }
+	int District() const
+	{
+		for (int I=int(EDistrict::Granary);I<int(EDistrict::End);++I) if (Has(I) || Building==I) return I;
+		return INDEX_NONE;
+	}
 	int Rate() const { return Has(7) ? 12 : Has(1) ? 6 : 3; }
 };
 struct FProject
@@ -281,6 +297,7 @@ struct FRealm
 	int RecruitSlot(int City,int Preferred=INDEX_NONE,ECompany Kind=ECompany::Regular) const;
 	int MaxOrder(int City,int Preferred=INDEX_NONE,ECompany Kind=ECompany::Regular) const;
 	bool Recruit(int City,int Count,int Preferred=INDEX_NONE,ECompany Kind=ECompany::Regular);
+	static const FDistrictDefinition& DistrictInfo(int Node);
 	FProject Project(int City,int Node,int School) const;
 	FString BuildBlock(int City,int Node,int School) const;
 	bool Construct(int City,int Node,int School);
@@ -320,6 +337,7 @@ private:
 	void BuildDiscoveries(int32 Seed);
 	bool ChooseGift(int Hero,int Site,int Option);
 	void PayBounty(FDefense& Fight);
+	void ReturnCompany(FDefense& Fight);
 	FVector2D FindSite(FRandomStream& R,int City,bool Nearby) const;
 	void ConnectEstate(int Site,int City);
 	bool Annex(int Site,int City);
@@ -347,11 +365,11 @@ private:
 
 namespace HUD
 {
-enum class ERealmPage : uint8 { Map, City, Plan, Offer, Siege, Assault, Stock, Exchange, Character, Encounter, InspectUnit, Recruit, Tavern, Tech, Magic, Estates };
+enum class ERealmPage : uint8 { Map, City, Plan, Offer, Siege, Assault, Stock, Exchange, Character, Encounter, InspectUnit, Recruit, Tavern, Tech, Magic, Estates, Districts };
 enum class ERealmAction : uint8
 {
 	Map, Object, OpenCity, Plan, Offer, Stock, Back, Recruit, RecruitUnit, Slider, Order,
-	Tech, Node, School, Build, Exchange, GarrisonCard, ArmySlot, SplitBar, SplitAdjust, SplitCancel, Transfer, Magic, Learn, Next,
+	Tech, Node, School, Build, Districts, District, Exchange, GarrisonCard, ArmySlot, SplitBar, SplitAdjust, SplitCancel, Transfer, Magic, Learn, Next,
 	Assign, Deliver, Count, Attack, Assault, Fight, Position, BeginFight, Cast, Restart,
 	NewRun, Title, Settings, Controls, Volume, Resolution, Sensitivity, Quit, Confirm, Cancel, Finish,
 	Character, Item, InspectUnit, Engage, Withdraw, Choose, March, Spell, Front, Origin, Reward, PickVisitor, Tavern, Hire, Settle, Estates, EndDay
@@ -396,6 +414,7 @@ struct FRealmPanel
 	int Quantity=1, RecruitAt=INDEX_NONE, Node=7, School=1, Visitor=-1;
 	bool FocusTown=false, MarchSelected=false;
 	ECompany UnitCompany=ECompany::Regular, Recruiting=ECompany::Regular;
+	int District=int(EDistrict::Granary);
 	int Item=-1, Spell=0, UnitCity=0, UnitTier=1;
 	bool EditingArmy() const { return Page==ERealmPage::Exchange || Page==ERealmPage::City || Page==ERealmPage::Character; }
 	ERealmPage Previous=ERealmPage::Map;
@@ -426,6 +445,7 @@ struct FRealmPanel
 		case P::Exchange:
 		case P::Stock:
 		case P::Offer: return ReturnTo;
+		case P::Districts: return P::Tech;
 		case P::Estates:
 		case P::Tavern:
 		case P::Recruit:

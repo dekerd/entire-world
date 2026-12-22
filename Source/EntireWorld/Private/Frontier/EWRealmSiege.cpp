@@ -97,14 +97,37 @@ void FRealm::DeployFormation(FDefense& Encounter,const FRealmArmy& Formation) co
 	}
 }
 
+void FRealm::ReturnCompany(FDefense& Fight)
+{
+	PayBounty(Fight);
+	auto& Party=Leaders[Fight.Leader].Army;
+	Party={};
+	const auto& B=Fight.Battle;
+	for (const auto& U:B.Units)
+		if (U.Friendly()) Party.Put(U.Slot,{U.Origin,U.Tier,U.Count(),U.Company});
+	if (!Fight.Won) return;
+	// Pool casualties by training town, so splitting one unit across slots
+	// neither increases nor suppresses the number saved by its infirmary.
+	int Lost[FCity::Families]={};
+	for (int I=0;I<FRealmArmy::Size;++I)
+	{
+		if (!B.SlotSize[I]) continue;
+		const int City=B.SlotOrigin[I];
+		if (!Cities[City].Friendly || !Works[City].Has(EDistrict::Infirmary)) continue;
+		Lost[City]+=B.SlotSize[I]-Party[I].Count;
+		const int Returned=Lost[City]/4;
+		Lost[City]%=4;
+		if (!Returned) continue;
+		Party.Put(I,{City,B.SlotTier[I],Returned,B.SlotCompany[I]});
+		Fight.Recovered+=Returned;
+	}
+}
+
 void FRealm::ResolveDayBattle()
 {
 	auto& L=DayBattle.GetValue();
 	auto& H=Leaders[L.Leader];
-	PayBounty(L);
-	H.Army={};
-	for (const auto& U:L.Battle.Units)
-		if (U.Friendly()) H.Army[U.Slot]={U.Origin,U.Tier,U.Count(),U.Company};
+	ReturnCompany(L);
 	Phase=ERoundStage::Report;
 	if (L.Site>=0)
 	{

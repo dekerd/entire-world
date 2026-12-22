@@ -29,10 +29,12 @@ void FRealm::BuildEstates(int32 Seed)
 		{E::Forge,TEXT("대장간"),TEXT("유닛 공격력 +1"),20,10},
 		{E::Order,TEXT("기사단 성채"),TEXT("4단계 이상 공격력 +3"),30,15},
 		{E::Abbey,TEXT("수도원"),TEXT("턴당 기적 +1"),15,8},
-		{E::Academy,TEXT("연구소"),TEXT("턴당 연구 +1"),15,8}
+		{E::Academy,TEXT("연구소"),TEXT("턴당 연구 +1"),15,8},
+		{E::Shrine,TEXT("당집"),TEXT("턴당 부적 +1"),15,10},
+		{E::Ruins,TEXT("발굴지"),TEXT("턴당 유물 +1"),15,10}
 	};
 	// Deal equal kinds together across different towns. Six distinct sites
-	// per town stay close, with one more per region beyond the initial fog.
+	// per town stay close, with two more per region beyond the initial fog.
 	FRandomStream Deal(Seed ^ 0x4ea37);
 	E Pairs[]={E::Village,E::Mill,E::GoldMine,E::Iron,E::Forge,E::Abbey};
 	for (int I=UE_ARRAY_COUNT(Pairs)-1;I>0;--I) Swap(Pairs[I],Pairs[Deal.RandRange(0,I)]);
@@ -46,6 +48,9 @@ void FRealm::BuildEstates(int32 Seed)
 	for (int I=UE_ARRAY_COUNT(Outer)-1;I>0;--I) Swap(Outer[I],Outer[Deal.RandRange(0,I)]);
 	const int NearCount=Deck.Num();
 	Deck.Append(Outer,UE_ARRAY_COUNT(Outer));
+	E Frontiers[]={E::Shrine,E::Ruins,Deal.RandRange(0,1) ? E::Shrine : E::Ruins};
+	for (int I=UE_ARRAY_COUNT(Frontiers)-1;I>0;--I) Swap(Frontiers[I],Frontiers[Deal.RandRange(0,I)]);
+	Deck.Append(Frontiers,UE_ARRAY_COUNT(Frontiers));
 
 	FRandomStream R(Seed ^ 0x754b1);
 	for (int I=0;I<Deck.Num();++I)
@@ -119,6 +124,8 @@ FEstateYield FRealm::Yield(int City) const
 	const int Agriculture=2*Y.Count(E::Wheat)+4*Y.Count(E::Village);
 	Y.Growth=(Works[City].Rate()+Agriculture*(2+Y.Count(E::Mill))/2)*(Y.Granary() ? 2 : 1);
 	Y.Gold=Works[City].Income()+5*Y.Count(E::GoldMine);
+	if (Works[City].Has(EDistrict::Granary)) Y.Growth+=4+2*Y.Count(E::Wheat);
+	if (Works[City].Has(EDistrict::Exchange)) Y.Gold+=4+2*Y.Total;
 	return Y;
 }
 

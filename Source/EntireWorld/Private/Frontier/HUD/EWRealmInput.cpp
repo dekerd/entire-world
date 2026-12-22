@@ -332,11 +332,24 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 			RealmUI.Page=RP::City;
 		}
 		break;
+	case RA::Districts:
+	{
+		const int Current=M.Works[RealmUI.City].District();
+		RealmUI.District=Current>=0 ? Current : int(EDistrict::Granary);
+		if (RealmUI.Page==RP::City)
+		{
+			RealmUI.Node=0;
+			RealmUI.School=FMath::Max(0,M.Cities[RealmUI.City].School);
+		}
+		RealmUI.Page=RP::Districts;
+		break;
+	}
+	case RA::District: RealmUI.District=A; break;
 	case RA::Tech:
 	{
 		const int City=RealmUI.City;
 		RealmUI.School=FMath::Max(0,M.Cities[City].School);
-		RealmUI.Node=M.Works[City].Building>=0 ? M.Works[City].Building : FMath::Min(8,M.Cities[City].Population*2-1);
+		RealmUI.Node=M.Works[City].Building>=0 && M.Works[City].Building<int(EDistrict::Granary) ? M.Works[City].Building : FMath::Min(8,M.Cities[City].Population*2-1);
 		if (M.Works[City].Has(RealmUI.Node)) RealmUI.Node=FMath::Min(8,RealmUI.Node+1);
 		RealmUI.Page=RP::Tech;
 		break;
@@ -963,7 +976,7 @@ void AEWFrontierHUD::RealmChecks()
 		CastChecked<AEWFrontierController>(PlayerOwner)->LookAtMap(M.Cities[0].At);
 		break;
 	case 308:
-		ensure(M.Yield(0).Total==7);
+		ensure(EstatesArt && M.Yield(0).Total==8);
 		Capture(TEXT("RealmEstateNetwork.png"));
 		break;
 	case 309:
@@ -1094,6 +1107,38 @@ void AEWFrontierHUD::RealmChecks()
 		ensure(RealmUI.Item==7 && RealmUI.Page==RP::Character);
 		Capture(TEXT("RealmTreasures.png"));
 		UE_LOG(LogTemp,Display,TEXT("Realm discovery, reward and equipment verified"));
+		break;
+	case 355:
+		RealmUI={}; RealmUI.Page=RP::City; M.Wealth=500;
+		if (M.Cities[0].Population==1) { M.Construct(0,1,0); M.Construct(0,2,0); }
+		M.Sites[1].Taken=false;
+		break;
+	case 357: Hit(RA::Tech); break;
+	case 358: Hit(RA::Districts); break;
+	case 359:
+		ensure(RealmUI.Page==RP::Districts && RealmUI.InCity());
+		Hit(RA::District,int(EDistrict::Exchange)); break;
+	case 360:
+		Capture(TEXT("RealmDistricts.png"));
+		Hit(RA::Build); break;
+	case 362:
+		ensure(M.Works[0].Building==int(EDistrict::Exchange) && M.Works[0].BuildLeft==1 && M.MaxOrder(0)==0);
+		Capture(TEXT("RealmDistrictProgress.png"));
+		Hit(RA::Districts); break;
+	case 363: Hit(RA::Back); break;
+	case 364:
+		ensure(RealmUI.Page==RP::Tech);
+		Hit(RA::Map); break;
+	case 365: Hit(RA::EndDay); break;
+	case 366:
+		ensure(M.Works[0].Has(EDistrict::Exchange) && M.MaxOrder(0)>0);
+		RealmUI.Page=RP::City; break;
+	case 368: Hit(RA::Tech); break;
+	case 370: Capture(TEXT("RealmDistrictTech.png")); Hit(RA::Districts); break;
+	case 372:
+		ensure(RealmUI.Page==RP::Districts);
+		Capture(TEXT("RealmDistrictBuilt.png"));
+		UE_LOG(LogTemp,Display,TEXT("Realm district selection, build lock and completion verified"));
 		break;
 	case 185:
 		ensure(!M.DayBattle && M.Phase==ERoundStage::Manage && M.Round==4 && M.Visitor(1,0)==0 && RealmUI.Hero==0);

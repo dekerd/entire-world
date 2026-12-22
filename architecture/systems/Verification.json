@@ -88,7 +88,8 @@
         "EntireWorld/Private/Verification/EWFrontierTests.cpp#FEWFrontierTest::RunTest",
         "EntireWorld/Private/Verification/EWFrontierTests.cpp#FEWFrontierRealmTest::RunTest",
         "EntireWorld/Private/Verification/EWRealmContentTests.cpp#FEWRealmCompaniesTest::RunTest",
-        "EntireWorld/Private/Verification/EWRealmContentTests.cpp#FEWRealmDiscoveriesTest::RunTest"
+        "EntireWorld/Private/Verification/EWRealmContentTests.cpp#FEWRealmDiscoveriesTest::RunTest",
+        "EntireWorld/Private/Verification/EWRealmContentTests.cpp#FEWRealmDistrictsTest::RunTest"
       ]
     }
   ]
