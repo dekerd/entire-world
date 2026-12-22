@@ -192,11 +192,11 @@ bool FEWFrontierTest::RunTest(const FString& Parameters)
 				if (!Site.Estate()) continue;
 				const int Region=World.EstateRegion(Site.At);
 				if (&Town==&World.Cities[Region]) ++RegionCount;
-				if (FGlobe::Distance(Site.At,Town.At)>3300) continue;
+				if (FRealmGlobe::Distance(Site.At,Town.At)>3300) continue;
 				TestTrue(TEXT("Nearby estate belongs to nearest castle"),&Town==&World.Cities[Region]);
 				Nearby.Add(Site.Kind);
 				++Count;
-				const auto Delta=FGlobe::Near(Site.At,Town.At.X)-Town.At;
+				const auto Delta=FRealmGlobe::Near(Site.At,Town.At.X)-Town.At;
 				TestTrue(TEXT("Fits above hero roster and clear of nameplate"),
 					Delta.Y>=-2370 && Delta.Y<1400 && (FMath::Abs(Delta.X)>850 || Delta.Y>900 || Delta.Y<-1540));
 				if (Town.Friendly) TestTrue(TEXT("Opening fog reveals nearby estates"),World.Territory.Known(Site.At));
@@ -207,7 +207,7 @@ bool FEWFrontierTest::RunTest(const FString& Parameters)
 		}
 		for (int I=FRealm::Landmarks;I<World.Sites.Num();++I)
 			for (int J=0;J<I;++J)
-				if (FGlobe::Distance(World.Sites[I].At,World.Sites[J].At)<=850)
+				if (FRealmGlobe::Distance(World.Sites[I].At,World.Sites[J].At)<=850)
 					return TestTrue(*FString::Printf(TEXT("Seed %d, overlapping sites %d and %d"),Seed,I,J),false);
 	}
 	for (int Seed : {0,311,1948,MAX_int32,310})
@@ -222,7 +222,7 @@ bool FEWFrontierTest::RunTest(const FString& Parameters)
 				FMath::Abs(S.At.Y-World.Cities[0].At.Y)<1200);
 			if (!S.Estate()) continue;
 			TestTrue(TEXT("Every estate begins guarded"),S.Guards>0 && S.Settlers>0 && S.City==INDEX_NONE);
-			for (int J=0;J<I;++J) TestTrue(TEXT("Distinct sites"),FGlobe::Distance(World.Sites[J].At,S.At)>850.);
+			for (int J=0;J<I;++J) TestTrue(TEXT("Distinct sites"),FRealmGlobe::Distance(World.Sites[J].At,S.At)>850.);
 		}
 		if (!TestTrue(TEXT("Both opening castles connected"),World.Roads.Num()>=2)) return false;
 		for (int I=0;I<World.Roads.Num();++I)
@@ -230,14 +230,14 @@ bool FEWFrontierTest::RunTest(const FString& Parameters)
 			const auto& Road=World.Roads[I];
 			const auto Start=World.Cities[Road.A].At, End=World.Cities[Road.B].At;
 			TestTrue(TEXT("Road ends at both castles"),Road.At(0).Equals(Start,.01) && Road.At(1).Equals(End,.01));
-			TestTrue(TEXT("Winding route"),FGlobe::Distance(Road.At(.25),FGlobe::Along(Start,End,.25))>100);
+			TestTrue(TEXT("Winding route"),FRealmGlobe::Distance(Road.At(.25),FRealmGlobe::Along(Start,End,.25))>100);
 			bool Continuous=true;
 			for (int J=1;J<Road.Points.Num();++J)
-				Continuous&=FGlobe::Distance(Road.Points[J-1],Road.Points[J])<320;
+				Continuous&=FRealmGlobe::Distance(Road.Points[J-1],Road.Points[J])<320;
 			TestTrue(TEXT("No breaks or long jumps"),Continuous);
 			if (I<2)
 			{
-				const double Offset=FGlobe::Distance(Road.At(.5),M.Camps()[I].At);
+				const double Offset=FRealmGlobe::Distance(Road.At(.5),World.Provinces.Landmarks[I]);
 				TestTrue(TEXT("Road passes within sight of a landmark"),Offset>220 && Offset<850);
 				if (Seed==310) TestTrue(TEXT("Deterministic road geometry"),Road.Points==Opening.Roads[I].Points);
 			}
@@ -992,7 +992,7 @@ bool FEWFrontierRealmTest::RunTest(const FString& Parameters)
 			const auto End=Junction+FVector2D(0,1550);
 			TestTrue(TEXT("Short spur from a local trunk"),Link(Id,End) &&
 				Fork.Roads[0].Points.Contains(Fork.Roads.Last().Points[0]) &&
-				FGlobe::Distance(Fork.Roads.Last().Points[0],End)<1650);
+				FRealmGlobe::Distance(Fork.Roads.Last().Points[0],End)<1650);
 			const auto Spur=Fork.Roads.Last();
 			TestTrue(TEXT("Second site can fork from first spur"),Link(Id+3,Spur.At(.6)+FVector2D(450,0)) &&
 				Spur.Points.Contains(Fork.Roads.Last().Points[0]));
@@ -1026,10 +1026,10 @@ bool FEWFrontierRealmTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("Recapture restores benefits without repaying"),Land.Yield(0).Total==Y.Total && Land.UnitStats(0,4,true).Attack==Knights.Attack);
 	}
 	auto AcrossSeam=Cities;
-	AcrossSeam[0].At={17800,500};
-	AcrossSeam[1].At={-13800,300};
+	AcrossSeam[0].At={FRealmGlobe::Circumference*.5-2000,500};
+	AcrossSeam[1].At={-FRealmGlobe::Circumference*.5+6000,300};
 	const FRealm Seam(AcrossSeam,Camps);
-	TestTrue(TEXT("Opening road takes the short arc across longitude 180"),FMath::Abs(Seam.Roads[0].At(.5).X)>15000);
+	TestTrue(TEXT("Opening road takes the short arc across longitude 180"),FMath::Abs(Seam.Roads[0].At(.5).X)>FRealmGlobe::Circumference*.5-4800);
 	const FRealmPair Hire{Home,Deputy};
 	TestTrue(TEXT("Only our town can hire an available hero"),M.Interact({Keep,Deputy},Intent::Hire)==Effect::None &&
 		M.Interact({Home,Leon},Intent::Hire)==Effect::None && M.Interact({Home,Obj::Actor(88)},Intent::Hire)==Effect::None);
@@ -1074,7 +1074,7 @@ bool FEWFrontierRealmTest::RunTest(const FString& Parameters)
 		M.Interact({Home,Obj::Town(1)},Intent::Reinforce,16)==Effect::Done && !M.MaxOrder(1));
 	M.Tick(6);
 	TestTrue(TEXT("Expedition follows the road"),M.MarchRoad() && M.MarchPoint().Equals(M.Roads[0].At(.5),.01));
-	TestTrue(TEXT("March advances on the world"),M.Owned()==2 && M.Guard(0)==7 && M.Guard(1)==14 && FGlobe::Distance(M.MarchPoint(),Cities[1].At)>3000);
+	TestTrue(TEXT("March advances on the world"),M.Owned()==2 && M.Guard(0)==7 && M.Guard(1)==14 && FRealmGlobe::Distance(M.MarchPoint(),Cities[1].At)>3000);
 	M.Tick(6);
 	TestTrue(TEXT("First liberation recruits a second commander"),M.HeroCount==2 && M.Cities[1].Friendly && M.Owned()==2 && M.Guard(1)==30 && M.Visitor(1,1)==1);
 	M=FRealm(Cities,Camps);
@@ -1122,7 +1122,7 @@ bool FEWFrontierRealmTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Movement exhausted, farm already finished"),!Hero.Movement && !M.Visit(0,0) && M.Works[0].Has(1) &&
 		M.Works[0].Building==INDEX_NONE && !M.Works[0].BuildLeft && M.Round==7 && M.Works[0].Residents==120 &&
 		M.Wealth==142 && M.Works[0].Rate()==6 && M.MaxOrder(0)>0 &&
-		FMath::IsNearlyEqual(FGlobe::Distance(Hero.At,Cities[0].At),FCommander::StepDistance*FCommander::DailyMove,.05));
+		FMath::IsNearlyEqual(FRealmGlobe::Distance(Hero.At,Cities[0].At),FCommander::StepDistance*FCommander::DailyMove,.05));
 	for (int Week=1;Week<=12;++Week)
 	{
 		FRealm Sample(Cities,Camps);
@@ -1287,12 +1287,12 @@ bool FEWFrontierRealmTest::RunTest(const FString& Parameters)
 		const auto Contact=M.Approach(0,From);
 		M.Leaders[0].At=Contact;
 		TestTrue(TEXT("Radial contact on shortest arc"),M.Visitor(0,0)==0 && !M.AtCity(0,From) &&
-			FMath::IsNearlyEqual(FGlobe::Distance(From,Contact)+FGlobe::Distance(Contact,Cities[0].At),FGlobe::Distance(From,Cities[0].At),.01) &&
-			FMath::IsNearlyEqual(FGlobe::Distance(Contact,Cities[0].At),FRealm::CityReach,.01) && M.Approach(0,Contact)==Contact);
+			FMath::IsNearlyEqual(FRealmGlobe::Distance(From,Contact)+FRealmGlobe::Distance(Contact,Cities[0].At),FRealmGlobe::Distance(From,Cities[0].At),.01) &&
+			FMath::IsNearlyEqual(FRealmGlobe::Distance(Contact,Cities[0].At),FRealm::CityReach,.01) && M.Approach(0,Contact)==Contact);
 	}
-	M.Cities[0].At={19700,1400};
-	const auto Across=M.Approach(0,{-18300,1400});
-	TestTrue(TEXT("Seam approach"),M.AtCity(0,Across) && Across.X<0 && FGlobe::Distance(Across,{-18300,1400})<1000);
+	M.Cities[0].At={FRealmGlobe::Circumference*.5-100,1400};
+	const auto Across=M.Approach(0,{-FRealmGlobe::Circumference*.5+1500,1400});
+	TestTrue(TEXT("Seam approach"),M.AtCity(0,Across) && Across.X<0 && FRealmGlobe::Distance(Across,{-FRealmGlobe::Circumference*.5+1500,1400})<1000);
 	M=FRealm(Cities,Camps,ERealmStart::Developed);
 	M.Territory.Reveal(Cities[1].At,1100);
 	TestTrue(TEXT("Empty party previews, never attacks"),M.Interact(Raid,Intent::Command)==Effect::AssaultPreview && !M.Leaders[0].Remaining);

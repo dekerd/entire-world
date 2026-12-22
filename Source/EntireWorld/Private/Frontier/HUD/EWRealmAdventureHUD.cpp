@@ -31,7 +31,7 @@ void AEWFrontierHUD::RealmCharacter()
 		int Id,Art;
 		FString Name,Effect,Tale;
 	};
-	TArray<FEntry,TInlineAllocator<21>> Pack,Magic;
+	TArray<FEntry,TInlineAllocator<WorldCityCount+int(EDiscovery::None)+2>> Pack,Magic;
 	if (H.Fang) Pack.Add({0,FRealm::TreasureIcon+11,TEXT("늑대 송곳니"),TEXT("장착 중   ·   지휘하는 부대 공격력 +1"),TEXT("송곳니 뿌리에 젖니 하나가 매달려 있다.")});
 	if (H.EchoBell) Pack.Add({1,FRealm::BellIcon,TEXT("메아리 종"),TEXT("첫 시전 5초 후 지휘 기술을 한 번 더 사용"),Stories::Hero(M,RealmUI.Hero)});
 	const auto Power=FString(H.EchoBell ? TEXT("전투당 두 번    ") : TEXT("전투당 한 번    "))+
@@ -42,22 +42,22 @@ void AEWFrontierHUD::RealmCharacter()
 	{
 		const auto& Town=M.Cities[City];
 		if (H.Carries(City))
-			Pack.Add({10+City,M.RelicIcon(City),M.RelicName(City),Town.Friendly || M.Territory.Known(Town.At) ?
+			Pack.Add({FRealmPanel::RelicId(City),M.RelicIcon(City),M.RelicName(City),Town.Friendly || M.Territory.Known(Town.At) ?
 				Town.Name+TEXT("에 봉헌해 5단계 건물을 해금") : TEXT("봉헌 도시 미발견"),Stories::City(Town.Family).Finding});
 		if (H.Spells & (1<<City))
-			Magic.Add({City<3 ? 3+City : 20+City,M.SpellIcon(City),M.SpellName(City),M.SpellEffect(City),Stories::City(Town.Family).Ally});
+			Magic.Add({FRealmPanel::SpellId(City),M.SpellIcon(City),M.SpellName(City),M.SpellEffect(City),Stories::City(Town.Family).Ally});
 	}
 	for (int I=0;I<int(EDiscovery::None);++I)
 	{
 		const auto Kind=EDiscovery(I);
 		if (!H.Equipped(Kind)) continue;
 		const auto& Info=M.DiscoveryInfo(Kind);
-		Pack.Add({Kind<EDiscovery::Ferry ? 6+I : 30+I,FRealm::GiftIcon(Kind,true),Info.Item,Info.Passive,Stories::Inscription(M,Kind)});
+		Pack.Add({FRealmPanel::GearId(Kind),FRealm::GiftIcon(Kind,true),Info.Item,Info.Passive,Stories::Inscription(M,Kind)});
 	}
-	const bool Dense=Pack.Num()>9;
-	Label(589,404,TEXT("소지품"),20,Muted);
-	Label(589,Dense ? 515 : 498,TEXT("마법"),20,Muted);
-	if (!Pack.Num()) Label(741,404,TEXT("—"),18,Muted,1);
+	const bool Dense=Pack.Num()>9 || Magic.Num()>8;
+	Label(589,396,TEXT("소지품"),20,Muted);
+	Label(589,Dense ? 552 : 490,TEXT("마법"),20,Muted);
+	if (!Pack.Num()) Label(741,396,TEXT("—"),18,Muted,1);
 	const FEntry* Selected=nullptr;
 	auto DrawSlots=[&](const auto& List,float TopY,int Cols,float Side,float Gap)
 	{
@@ -72,20 +72,29 @@ void AEWFrontierHUD::RealmCharacter()
 			RealmButton(X,Y,Side,Side,{},RA::Item,Entry.Id);
 		}
 	};
-	if (Dense) DrawSlots(Pack,357,11,52,5);
-	else DrawSlots(Pack,369,9,68,5);
-	DrawSlots(Magic,Dense ? 481 : 464,8,68,10);
-	Rect(589,568,751,1,Rule);
+	if (Dense)
+	{
+		const int Columns=FMath::Max(12,FMath::DivideAndRoundUp(Pack.Num(),3));
+		const float PackPitch=FMath::Min(49.f,643.f/Columns);
+		DrawSlots(Pack,353,Columns,PackPitch-4,4);
+		DrawSlots(Magic,508,FMath::Max(12,FMath::DivideAndRoundUp(Magic.Num(),2)),44,5);
+	}
+	else
+	{
+		DrawSlots(Pack,369,9,68,5);
+		DrawSlots(Magic,464,8,68,10);
+	}
+	Rect(589,610,751,1,Rule);
 	if (!Selected)
 	{
-		Label(589,620,H.Name+TEXT("의 말"),22,Gold);
-		Label(589,671,Stories::Hero(M,RealmUI.Hero),20,Paper);
+		Label(589,641,H.Name+TEXT("의 말"),22,Gold);
+		Label(589,687,Stories::Hero(M,RealmUI.Hero),20,Paper);
 		Label(589,730,TEXT("장비나 주문을 선택해 내력과 효과를 살펴보세요."),18,Muted);
 		return;
 	}
-	Label(589,615,Selected->Name,25,Gold);
-	Label(589,666,Selected->Tale,19,Paper);
-	Label(589,724,Selected->Effect,Selected->Effect.Len()>35 ? 17 : 20,Ally);
+	Label(589,641,Selected->Name,25,Gold);
+	Label(589,687,Selected->Tale,19,Paper);
+	Label(589,738,Selected->Effect,Selected->Effect.Len()>35 ? 17 : 20,Ally);
 }
 
 void AEWFrontierHUD::RealmJournal()
@@ -331,7 +340,7 @@ void AEWFrontierHUD::RealmMarch()
 		Label(P.X,P.Y-96,Num(M.Expedition)+TEXT("명"),18,Ally,1);
 		RealmButton(P.X-42,P.Y-115,84,144,{},RA::March);
 	}
-	const auto Pin=MiniCenter+FVector2D(FGlobe::Longitude(Here.X-M.Cities[0].At.X),Here.Y)*(MiniWidth/FGlobe::Circumference);
+	const auto Pin=MiniCenter+FVector2D(FRealmGlobe::Longitude(Here.X-M.Cities[0].At.X),Here.Y)*(MiniWidth/FRealmGlobe::Circumference);
 	Gem(Pin.X,Pin.Y,5,Gold);
 	if (!RealmUI.MarchSelected) return;
 	Sheet(500,705,1077,175,Ally);

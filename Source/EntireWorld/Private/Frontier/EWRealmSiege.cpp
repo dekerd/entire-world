@@ -127,7 +127,7 @@ void FRealm::ReturnCompany(FDefense& Fight)
 		if (U.Friendly()) Party.Put(U.Slot,{U.Origin,U.Tier,U.Count(),U.Company});
 	// Pool casualties by training town, so splitting one unit across slots
 	// neither increases nor suppresses the number saved by its infirmary.
-	int Lost[FCity::Families]={};
+	int Lost[WorldCityCount]={};
 	for (int I=0;Fight.Won && I<FRealmArmy::Size;++I)
 	{
 		if (!B.SlotSize[I]) continue;

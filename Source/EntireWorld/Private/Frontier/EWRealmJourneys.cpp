@@ -21,10 +21,10 @@ void FRealm::BuildJourneys(int32 Seed)
 		S.At=Point;
 		S.Landing=Landing;
 	};
-	const auto Banks=Terrain.Banks([this](FVector2D At){ return SiteSpace(At,620.)>=1000.; });
+	const auto Banks=FerryBanks();
 	if (Banks.Num()==2)
 	{
-		const int Entrance=FGlobe::Distance(Cities[0].At,Banks[0])<FGlobe::Distance(Cities[0].At,Banks[1]) ? 0 : 1;
+		const int Entrance=FRealmGlobe::Distance(Cities[0].At,Banks[0])<FRealmGlobe::Distance(Cities[0].At,Banks[1]) ? 0 : 1;
 		Put(D::Ferry,Banks[Entrance],Banks[1-Entrance]);
 	}
 
@@ -32,8 +32,8 @@ void FRealm::BuildJourneys(int32 Seed)
 	// nor a nearby keep is allowed to obscure a visit marker.
 	auto Clear=[&](FVector2D Point)
 	{
-		if (!Terrain.Dry(Point,200) || FMath::Abs(Point.Y)>7850.) return false;
-		for (auto P:Banks) if (FGlobe::Distance(Point,P)<1000.) return false;
+		if (!Terrain.Dry(Point,200) || FMath::Abs(Point.Y)>FRealmGlobe::Pole-2050.) return false;
+		for (auto P:Banks) if (FRealmGlobe::Distance(Point,P)<1000.) return false;
 		return SiteSpace(Point,620.)>=1020.;
 	};
 	FVector2D Post=FVector2D::ZeroVector;
@@ -44,7 +44,7 @@ void FRealm::BuildJourneys(int32 Seed)
 		for (int I=6;I<Road.Points.Num()-6;I+=2)
 		{
 			const auto P=Road.Points[I];
-			const double Longitude=FMath::Abs(FGlobe::Longitude(P.X));
+			const double Longitude=FMath::Abs(FRealmGlobe::Longitude(P.X));
 			if (Longitude>Best && Terrain.Ground(P)==ERealmGround::Road && Clear(P))
 			{
 				Post=P;
@@ -54,43 +54,25 @@ void FRealm::BuildJourneys(int32 Seed)
 	}
 	if (Best>=0) Put(D::Post,Post);
 
-	// A province brings its own discovery. The wandering third can come from a
-	// province missing on this roll, giving a reason to detour on a familiar route.
-	auto Home=[](EProvince Area)
-	{
-		switch (Area)
-		{
-		case EProvince::Ocean: return D::Light;
-		case EProvince::Foundry: return D::Anvil;
-		case EProvince::Night: return D::Sleep;
-		case EProvince::March: return D::Orchard;
-		default: return D::Shelf;
-		}
+	// Each discovery appears once. Hunt stays within riding distance of
+	// the capital. The rest draw the party into different provinces.
+	struct FVisit { D Kind; EProvince Area; };
+	const FVisit Visits[]={
+		{D::Hunt,EProvince::None},{D::Shelf,EProvince::Peaks},{D::Light,EProvince::Ocean},
+		{D::Anvil,EProvince::Foundry},{D::Sleep,EProvince::Night},{D::Orchard,EProvince::March}
 	};
-	TArray<D> Deck={D::Hunt,Home(Provinces.Left)};
-	Deck.AddUnique(Home(Provinces.Right));
-	TArray<D> Rest;
-	for (int I=int(D::Shelf);I<int(D::None);++I)
-		if (!Deck.Contains(D(I))) Rest.Add(D(I));
-	for (int I=Rest.Num()-1;I>0;--I) Swap(Rest[I],Rest[R.RandRange(0,I)]);
-	while (Deck.Num()<4) Deck.Add(Rest.Pop());
-	for (int N=0;N<Deck.Num();++N)
+	static_assert(UE_ARRAY_COUNT(Visits)+2==JourneyCount);
+	for (const auto& Visit:Visits)
 	{
-		const D Kind=Deck[N];
-		int Center=0;
-		if (N==1 || N==2)
-		{
-			const auto Area=N==1 ? Provinces.Left : Provinces.Right;
-			Center=Cities.IndexOfByPredicate([&](const FCity& C){ return C.Family==Atlas::Domain(Area).Families[1]; });
-		}
-		else if (N) Center=R.RandRange(1,Cities.Num()-1);
+		const D Kind=Visit.Kind;
+		const int Center=Visit.Area==EProvince::None ? 0 : Provinces.Slot(Visit.Area,R.RandRange(0,KeepsPerProvince-1));
 		Best=-DBL_MAX;
 		FVector2D Chosen=FVector2D::ZeroVector;
 		for (int I=0;I<144;++I)
 		{
 			const double T=(I%12+R.FRand())*UE_DOUBLE_PI/6.;
 			const double Distance=R.FRandRange(2450.f,I<72 ? 4950.f : 7200.f);
-			const auto P=FGlobe::Canonical(Cities[Center].At+FVector2D(FMath::Cos(T),FMath::Sin(T))*Distance);
+			const auto P=FRealmGlobe::Canonical(Cities[Center].At+FVector2D(FMath::Cos(T),FMath::Sin(T))*Distance);
 			const auto Ground=Terrain.Ground(P);
 			if (Kind==D::Hunt && Ground!=ERealmGround::Forest) continue;
 			if (Ground==ERealmGround::Road || !Clear(P)) continue;
@@ -135,7 +117,7 @@ FJourneyChoice FRealm::JourneyChoice(int Hero,int Site) const
 		for (int I=0;I<Cities.Num();++I)
 		{
 			if (!Eligible(I)) continue;
-			const double Dist=FGlobe::Distance(S.At,Cities[I].At)*(Farthest ? -1. : 1.);
+			const double Dist=FRealmGlobe::Distance(S.At,Cities[I].At)*(Farthest ? -1. : 1.);
 			if (Dist<Best) { Id=I; Best=Dist; }
 		}
 		return Id;

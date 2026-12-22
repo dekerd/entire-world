@@ -99,9 +99,9 @@ void FRealm::JoinHero(int City,EHeroId Id)
 	double Space=-1;
 	for (int Side=0;Side<18;++Side)
 	{
-		const auto At=FGlobe::Canonical(Center+FVector2D(550.,0).GetRotated(Side*20.));
+		const auto At=FRealmGlobe::Canonical(Center+FVector2D(550.,0).GetRotated(Side*20.));
 		double Nearest=DBL_MAX;
-		for (int I=0;I<HeroCount;++I) Nearest=FMath::Min(Nearest,FGlobe::Distance(At,Leaders[I].At));
+		for (int I=0;I<HeroCount;++I) Nearest=FMath::Min(Nearest,FRealmGlobe::Distance(At,Leaders[I].At));
 		if (Nearest>Space) { Space=Nearest; H.At=At; }
 	}
 	++HeroCount;
