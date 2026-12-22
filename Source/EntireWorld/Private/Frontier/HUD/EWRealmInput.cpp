@@ -118,6 +118,7 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 			RealmUI.VisitHero=RealmUI.Hero;
 			break;
 		case Effect::Meeting:
+			M.NoticeTime=0;
 			RealmUI.VisitCity=INDEX_NONE;
 			RealmUI.MeetHero=Id;
 			RealmUI.VisitHero=RealmUI.Hero;
@@ -828,7 +829,7 @@ void AEWFrontierHUD::RealmChecks()
 			Object(Ref::Actor(1),EKeys::RightMouseButton);
 			M.Tick(4); break;
 		case 11:
-			ensure(RealmUI.Page==RP::Meeting && M.Together(0,1));
+			ensure(RealmUI.Page==RP::Meeting && M.Together(0,1) && M.NoticeTime<=0);
 			Capture(TEXT("HomecomingMeeting.png"));
 			Click(317,378); Release(455,683); break;
 		case 13:

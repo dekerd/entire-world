@@ -95,9 +95,13 @@ void AEWFrontierHUD::RealmMapTooltip(const HUD::FRealmHit& Hit)
 			else if (!From.Movement) Body+=TEXT("\n")+From.Name+TEXT("  ·  이동력 소진");
 			else
 			{
-				const double Cost=M.TravelCost(From.At,H.At);
-				Body+=TEXT("\n합류에 필요한 이동력  ")+Tenths(Cost/FCommander::StepDistance);
-				Action=Cost<=From.Reach()+.0001 ? TEXT("우클릭  이동 후 병력 교환") : TEXT("우클릭  오늘 갈 수 있는 곳까지 이동");
+				const auto Path=M.RouteTo(RealmUI.Hero,H.At);
+				if (!Path.Reachable) Body+=TEXT("\n통행 불가   ·   다른 곳에서 만나세요.");
+				else
+				{
+					Body+=TEXT("\n합류에 필요한 이동력  ")+Tenths(Path.Cost()/FCommander::StepDistance);
+					Action=Path.Cost()<=From.Reach()+.0001 ? TEXT("우클릭  이동 후 병력 교환") : TEXT("우클릭  오늘 갈 수 있는 곳까지 이동");
+				}
 			}
 		}
 	}
