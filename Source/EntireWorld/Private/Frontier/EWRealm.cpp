@@ -336,6 +336,11 @@ bool FRealm::PlaceUnit(int Slot,FVector2D At)
 	return false;
 }
 
+bool FRealm::OrderOpening(int SourceSlot,int TargetSlot)
+{
+	return Phase==ERoundStage::Draft && !Transition.Active() && Engagement().Battle.ToggleOpening(SourceSlot,TargetSlot);
+}
+
 bool FRealm::ConfirmDeployment()
 {
 	if (Phase!=ERoundStage::Draft || Transition.Active()) return false;

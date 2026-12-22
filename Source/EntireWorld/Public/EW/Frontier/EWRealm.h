@@ -409,6 +409,7 @@ struct FRealm
 	static FBox2D DeploymentArea() { return {{75,-FBattlefront::HalfDepth},{600,FBattlefront::HalfDepth}}; }
 	bool CanPlace(int Slot,FVector2D At) const;
 	bool PlaceUnit(int Slot,FVector2D At);
+	bool OrderOpening(int SourceSlot,int TargetSlot);
 	bool ConfirmDeployment();
 	void Tick(float Seconds);
 	void Notify(FString Text);

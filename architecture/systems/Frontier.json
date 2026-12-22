@@ -82,7 +82,7 @@
       "parent": "FR-RUN",
       "requirement": "경영으로 확보한 도시의 주둔군을 차출해 라운드별 공세를 막는다",
       "dp": "DP-BATTLEFRONT",
-      "choice": "경영과 방어전의 시간을 분리한다. 출전 확정 시에만 주둔군을 차감한다. 진영마다 최대 8개 부대로 나누고 0.05초마다 지형 회피와 동시 공격을 계산한다. 체력과 공격력은 병력에 따라 합산하며 생존자는 출신 도시로 복귀한다.",
+      "choice": "경영과 방어전의 시간을 분리한다. 출전 확정 시에만 주둔군을 차감한다. 진영마다 최대 8개 부대로 나누고 0.05초마다 지형 회피와 동시 공격을 계산한다. 체력과 공격력은 병력에 따라 합산하며 생존자는 출신 도시로 복귀한다. 영웅의 전투 배치에서 적이 두 부대 이상이면 한 아군의 첫 공격 표적을 지정할 수 있다. 첫 타격과 양쪽 당사자의 전멸 중 먼저 일어난 사건으로 지정이 끝난다. 보호, 접전, 강제 전술은 그대로 적용한다.",
       "related": [
         "DP-FRONTIER",
         "DP-HUD-RESOURCES",
@@ -94,10 +94,15 @@
         "automated": true
       },
       "tests": [
+        "EntireWorld.Map.FrontierOpeningOrder",
+        "EntireWorld.Map.FrontierOpeningCombat",
+        "EntireWorld.Map.FrontierOpeningCampaign",
+        "EntireWorld.Map.FrontierOpeningCoast",
         "EntireWorld.Map.Frontier"
       ],
       "implementation": [
         "EntireWorld/Private/Frontier/EWBattlefront.cpp",
+        "EntireWorld/Private/Frontier/EWOpeningTarget.cpp#FBattlefront::HasOpeningChoice",
         "EntireWorld/Private/Frontier/EWCityTactics.cpp#FBattlefront::PlanTactics",
         "EntireWorld/Private/Frontier/EWAtlasBattle.cpp",
         "EntireWorld/Private/Frontier/EWArena.cpp"
