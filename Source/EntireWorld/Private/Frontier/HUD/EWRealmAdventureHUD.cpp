@@ -115,7 +115,7 @@ void AEWFrontierHUD::RealmShrine()
 	Label(800,201,Site.Belfry() ? Site.Name+TEXT("   1층") : Site.Name,31,Gold,1);
 	Rect(185,248,1230,1,Rule);
 	Portrait(M.EncounterHero,414,392,80,Ally);
-	Label(414,522,H.Name+TEXT("   ")+Num(H.Total())+TEXT("명"),25,Ally,1);
+	Label(414,522,H.Name+TEXT("   ")+TEXT("병력 ")+Num(H.Total()),25,Ally,1);
 	Label(689,417,TEXT("VS"),29,Gold,1);
 	int Order=0;
 	const int N=Site.Guardians.Groups();
@@ -159,7 +159,7 @@ void AEWFrontierHUD::RealmEncounter()
 	Rect(212,295,1176,1,Rule);
 	Portrait(Id,385,432,79,Ally);
 	Label(562,405,H.Name,26,Paper,1);
-	Label(562,456,Num(H.Total())+TEXT("명"),28,Ally,1);
+	Label(562,456,TEXT("병력 ")+Num(H.Total()),28,Ally,1);
 	Label(800,431,TEXT("VS"),30,Gold,1);
 	const auto Kind=Site.Camp() ? Site.Company : Site.Habitat();
 	const bool Wild=M.IsBeast(Kind);

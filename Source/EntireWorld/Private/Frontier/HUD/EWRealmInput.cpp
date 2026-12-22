@@ -1614,7 +1614,7 @@ void AEWFrontierHUD::RealmChecks()
 			}
 		}
 		M.Works[0].Built|=1<<4;
-		M.Cities[0].Population=3; M.Cities[0].School=0;
+		M.Cities[0].Population=4; M.Cities[0].School=0;
 		break;
 	case 482: Hit(RA::Recruit); break;
 	case 483:

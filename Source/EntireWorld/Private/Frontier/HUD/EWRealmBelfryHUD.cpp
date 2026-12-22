@@ -22,8 +22,8 @@ void AEWFrontierHUD::RealmBelfryReport()
 	const auto Result=Fight.Retreated ? TEXT("퇴각") : !Fight.Won ? TEXT("패배") : Choice ? TEXT("돌파") : TEXT("정복");
 	Label(402,201,Num(Floor)+TEXT("층   ")+Result,22,Paper);
 	Portrait(Fight.Leader,919,178,48,Ally);
-	Label(994,158,Hero.Name+TEXT("   ")+Num(Hero.Total())+TEXT("명"),23,Paper);
-	Label(994,201,TEXT("전사  ")+Num(Fight.Battle.AlliedLosses-Fight.Recovered)+TEXT("명"),18,Muted);
+	Label(994,158,Hero.Name+TEXT("   병력 ")+Num(Hero.Total()),23,Paper);
+	Label(994,201,TEXT("전사  ")+Num(Fight.Battle.AlliedLosses-Fight.Recovered),18,Muted);
 	if (Fight.Recovered) Label(1128,201,TEXT("치료  ")+Num(Fight.Recovered)+TEXT("명"),17,Ally);
 	if (Fight.Bounty) Label(1193,158,TEXT("+")+GoldAmount(Fight.Bounty),18,Gold);
 	Rect(258,257,1084,1,Rule);
