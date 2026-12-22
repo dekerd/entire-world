@@ -706,8 +706,11 @@ void AEWFrontierHUD::RealmChecks()
 		M.Tick(120);
 		ensure(!M.Defense.Battle.FightSeconds && !M.Cast(0));
 		Hit(RA::Position,0);
+		// The garrison now fills a third rank. Reject the occupied center before moving beyond it.
 		Release(550,417);
-		ensure(M.Defense.Battle.Units[0].At().Equals(EW::Frontier::HUD::FRealmField::Unproject({550,449}),.1));
+		ensure(M.Defense.Battle.Units[0].At().Equals(FBattlefront::Formation(0,3,true,false),.1));
+		Hit(RA::Position,0); Release(600,417);
+		ensure(M.Defense.Battle.Units[0].At().Equals(EW::Frontier::HUD::FRealmField::Unproject({600,449}),.1));
 		break;
 	case 44:
 		Capture(TEXT("RealmDeploy.png"));
@@ -986,7 +989,12 @@ void AEWFrontierHUD::RealmChecks()
 		RealmUI.CloseWindow(true);
 		M.Liberate(1); M.Liberate(2);
 		M.Leaders[0].At=M.Cities[0].At;
-		M.Interact({Ref::Town(0),Ref::Actor(0)},ERealmIntent::MoveStack,23,0,0);
+		// Victory screen fixture after unification. The starting militia alone cannot beat the boss.
+		M.Leaders[0].Army={};
+		M.Leaders[0].Army.Put(0,{0,4,6});
+		M.Leaders[0].Army.Put(1,{2,3,6});
+		M.Leaders[0].Army.Put(2,{1,3,6});
+		M.Leaders[0].Army.Put(3,{0,4,5});
 		for (int Day=1;Day<=6;++Day) { M.EndDay(); M.Tick(1); }
 		M.EndDay();
 		M.Tick(3); M.ConfirmDeployment(); M.Cast(0); M.Tick(61); break;
