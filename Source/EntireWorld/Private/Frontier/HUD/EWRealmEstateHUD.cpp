@@ -46,8 +46,15 @@ void AEWFrontierHUD::RealmSettlement(int Id)
 	const auto& M=Board->Realm.GetValue();
 	const auto& S=M.Sites[Id];
 	Label(544,747,S.Name,27,Gold);
+	if (!S.Guards && M.SupplySite(RealmUI.ActiveHero)==Id)
+		RealmButton(748,728,140,38,TEXT("원정 보급"),RA::Stock);
 	const bool Wild=M.IsBeast(S.Habitat());
-	RealmCopy(544,Wild && !S.Guards ? 784 : 795,344,S.Benefit,19,Paper);
+	if (S.Guards)
+	{
+		Label(544,788,TEXT("해방 시   ")+S.LiberationReward().RewardText(),19,Gold);
+		Label(544,826,TEXT("이주 ")+Num(S.Settlers)+TEXT("명   ·   ")+S.Benefit,16,Paper);
+	}
+	else RealmCopy(544,Wild && !S.Guards ? 784 : 795,344,S.Benefit,19,Paper);
 	if (Wild && !S.Guards)
 	{
 		UnitCard(CompanyArt(S.Habitat()),565,828,52,Gold);
@@ -72,7 +79,7 @@ void AEWFrontierHUD::RealmSettlement(int Id)
 		}
 		return;
 	}
-	if (!Wild || S.Guards) Label(544,841,TEXT("이주 인구  ")+Num(S.Settlers)+TEXT("명"),18,Muted);
+	if (!Wild && !S.Guards) Label(544,841,TEXT("이주 인구  ")+Num(S.Settlers)+TEXT("명"),18,Muted);
 	if (S.Guards)
 	{
 		const auto Kind=S.Habitat();
@@ -98,15 +105,22 @@ void AEWFrontierHUD::RealmSettlement(int Id)
 		return;
 	}
 	CastleView(M.Cities[Region].Family,955,742,146,98);
-	Label(1134,764,C.Name+TEXT(" 관할"),22,C.Friendly ? Ally : Enemy);
+	Label(1134,756,C.Name+TEXT(" 관할"),22,C.Friendly ? Ally : Enemy);
 	if (!C.Friendly)
 	{
 		Label(1134,818,TEXT("도시 점령 필요"),18,Muted);
 		return;
 	}
 	const int Available=M.Works[Region].Available();
-	Label(1134,818,TEXT("이주 가능  ")+Num(Available)+TEXT("명"),18,Muted);
 	const bool OK=M.CanSettle(Id,Region);
+	if (OK)
+	{
+		const auto Now=M.Yield(Region), After=M.Yield(Region,Id);
+		const int Coins=After.Gold-Now.Gold;
+		RealmCopy(1134,793,214,FString::Printf(TEXT("가용 %d → %d명"),Available,Available-S.Settlers),17,Paper);
+		RealmCopy(1134,829,218,FString::Printf(TEXT("내일 +%d명  ·  세입 %+d"),After.Growth,Coins),16,Coins<0 ? Gold : Ally);
+	}
+	else Label(1134,818,TEXT("이주 가능  ")+Num(Available)+TEXT("명"),18,Muted);
 	const int Missing=FMath::Max(0,S.Settlers-Available);
 	RealmButton(1358,764,176,56,OK ? Num(S.Settlers)+TEXT("명 이주") : Missing ? Num(Missing)+TEXT("명 부족") : TEXT("이주 불가"),RA::Settle,Region,Id,0,OK,true);
 	RealmTooltip(1358,764,176,56,S.Name+TEXT(" 편입"),C.Name+TEXT("에서 주민 ")+Num(S.Settlers)+TEXT("명이 이동합니다."),S.Benefit);

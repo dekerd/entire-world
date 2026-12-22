@@ -83,6 +83,7 @@ void FRealm::FinishEncounter(const FDefense& Fight)
 		return;
 	}
 	int& Count=Fight.Site==Den ? Wolves : Site.Guards;
+	const bool Liberated=Site.Estate() && Count>0 && Fight.Won;
 	Count=Fight.Won ? 0 : FMath::Max(1,Fight.Survivors(false));
 	if (Site.Shrine())
 	{
@@ -100,6 +101,8 @@ void FRealm::FinishEncounter(const FDefense& Fight)
 	if (!Fight.Won) return;
 	if (Site.Estate())
 	{
+		if (!Liberated) return;
+		Collect(Site.LiberationReward());
 		Leaders[Fight.Leader].Gain(1);
 		return;
 	}

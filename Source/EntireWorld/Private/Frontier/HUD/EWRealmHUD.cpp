@@ -12,8 +12,7 @@ using RP=EW::Frontier::HUD::ERealmPage;
 
 namespace
 {
-const TCHAR* const Funds[]={TEXT("연구"),TEXT("기적"),TEXT("부적"),TEXT("유물")};
-const TCHAR* const Doctrines[]={TEXT("마법"),TEXT("신앙"),TEXT("주술"),TEXT("고대")};
+constexpr auto& Funds=FRealmFunds::Names;
 FString SecondsLeft(float T) { return HUD::Num(FMath::CeilToInt(T))+TEXT("초"); }
 const TCHAR* GroundName(ERealmGround Ground)
 {
@@ -264,7 +263,7 @@ void AEWFrontierHUD::DrawRealm()
 			const auto& Stack=RealmUI.Split.Source;
 			UnitCard(UnitArt(M.Cities[Stack.City].Family,Stack.Tier,Stack.Company,Stack.School),Mouse.X+12,Mouse.Y-28,83,Gold);
 		}
-		if (M.NoticeTime>0 && !RealmUI.Split.Amount)
+		if (M.NoticeTime>0 && !RealmUI.Split.Amount && RealmUI.Page!=RP::Stock)
 		{
 			// Keep a previous movement message out of subsequent dialogs.
 			if (Managing && RealmUI.InCity())
@@ -335,6 +334,7 @@ void AEWFrontierHUD::DrawRealm()
 	else if (FParse::Param(FCommandLine::Get(),TEXT("EWGrowthChecks"))) RealmGrowthChecks();
 	else if (FParse::Param(FCommandLine::Get(),TEXT("EWHeroChecks"))) RealmHeroChecks();
 	else if (FParse::Param(FCommandLine::Get(),TEXT("EWLineageChecks"))) LineageChecks();
+	else if (FParse::Param(FCommandLine::Get(),TEXT("EWResourceChecks"))) RealmResourceChecks();
 	else if (FParse::Param(FCommandLine::Get(),TEXT("EWAtlasChecks"))) AtlasChecks();
 	else if (FParse::Param(FCommandLine::Get(),TEXT("EWRealmChecks"))) RealmChecks();
 #endif
@@ -381,9 +381,15 @@ void AEWFrontierHUD::RealmRouteGuide()
 	const double Effort=M.TravelCost(H.At,Goal);
 	const bool Today=Effort<=H.Reach()+.0001;
 	// Keep pointer previews inside the fixed information strip. Only an issued order gets a map marker.
-	const FString Arrival=Today ? (Meeting ? TEXT("합류 가능") : TEXT("오늘 도착")) : H.Movement ? TEXT("일부 이동") : TEXT("이동력 소진");
+	FString Arrival=Today ? (Meeting ? TEXT("합류 가능") : TEXT("오늘 도착")) : H.Movement ? TEXT("일부 이동") : TEXT("이동력 소진");
+	if (!Today)
+	{
+		const int Need=FMath::CeilToInt((Effort-H.Reach()-.0001)/FCommander::StepDistance);
+		const auto Extra=M.FieldOrder(RealmUI.Hero,EFieldService::March,INDEX_NONE,Need);
+		if (Extra.Ready()) Arrival=FString::Printf(TEXT("보급 +%d로 도착 (%d골드)"),Need,Extra.Gold);
+	}
 	Label(1112,730,FString(GroundName(Ground))+TEXT("  ×")+Tenths(FRealmTerrain::Resistance(Ground))+
-		TEXT("     이동력 ")+Tenths(Effort/FCommander::StepDistance)+TEXT("     ")+Arrival,18,Today ? Ally : Gold,1);
+		TEXT("     이동력 ")+Tenths(Effort/FCommander::StepDistance)+TEXT("     ")+Arrival,16,Today ? Ally : Gold,1);
 }
 
 void AEWFrontierHUD::RealmMap()
@@ -561,8 +567,12 @@ void AEWFrontierHUD::RealmMap()
 		const FString Task=H.Site>=0 ? M.Sites[H.Site].Name : H.Delivering ? TEXT("성물 운반") :
 			RealmUI.VisitHero==Id && M.HasHero(RealmUI.MeetHero) ? M.Leaders[RealmUI.MeetHero].Name+TEXT(" 합류") :
 			H.Assault>=0 ? M.Cities[H.Assault].Name+TEXT(" 공성") : H.Remaining>0 ? TEXT("이동 중") : TEXT("대기 중");
-		Label(535,777,Task+(H.Remaining>0 ? TEXT("  ")+SecondsLeft(H.Remaining) : TEXT("")),18,Ally);
-		Label(535,818,TEXT("이동력   ")+Tenths(H.Reach()/FCommander::StepDistance)+TEXT(" / ")+Num(H.MaxMovement()),18,H.Movement>0 ? Gold : Enemy);
+		const int Post=M.SupplySite(Id);
+		if (Post<0) Label(535,777,Task+(H.Remaining>0 ? TEXT("  ")+SecondsLeft(H.Remaining) : TEXT("")),17,Ally);
+		else if (H.SuppliedDay==M.Round || M.Sites[Post].SuppliedDay==M.Round)
+			Label(535,777,TEXT("오늘 보급 완료"),17,Muted);
+		else RealmButton(530,757,176,38,TEXT("원정 보급   ›"),RA::Stock);
+		Label(535,818,TEXT("이동력   ")+Tenths(H.Reach()/FCommander::StepDistance)+TEXT(" / ")+Num(H.MaxMovement()),17,H.Movement>0 ? Gold : Enemy);
 		Meter(535,842,167,6,H.Reach()/(H.MaxMovement()*FCommander::StepDistance),Gold);
 		Rect(729,719,1,150,Rule);
 		Label(755,730,TEXT("직속 부대"),18,Paper);
@@ -802,28 +812,10 @@ void AEWFrontierHUD::RealmDialog()
 {
 	using namespace EW::Frontier::HUD;
 	const auto& M=Board->Realm.GetValue();
+	if (RealmUI.Page==RP::Stock) { RealmTreasury(); return; }
 	Sheet(290,218,1020,497,Gold);
 	RealmButton(1237,239,48,42,TEXT("×"),RA::Back);
 	Rect(333,318,934,1,Rule);
-	if (RealmUI.Page==RP::Stock)
-	{
-		Label(345,272,TEXT("공유 금고"),29,Gold);
-		Icon(8,378,376,49);
-		Label(425,378,GoldAmount(M.Wealth)+TEXT("     턴당 +")+GoldAmount(M.Income()),23,Paper);
-		for (int I=0;I<4;++I)
-		{
-			const float X=445+235*I;
-			Icon(I+4,X,460,51);
-			Label(X,509,FString(Funds[I])+TEXT("   ")+Num(M.Tokens[I]),20,Schools[I],1);
-			Label(X,544,FString(Doctrines[I])+TEXT(" 사상"),18,Muted,1);
-		}
-		for (int I=0;I<2;++I)
-		{
-			const auto& S=M.Sites[I];
-			if (S.Taken) Label(350,608+42*I,S.Name+TEXT("      ")+S.Benefit,18,Ally);
-		}
-		return;
-	}
 	if (RealmUI.Page==RP::Offer)
 	{
 		const int Id=RealmUI.Visitor;
@@ -1012,7 +1004,7 @@ void AEWFrontierHUD::RealmBattle()
 			const auto Result=L.Retreated ? TEXT(" 퇴각") : !L.Won ? TEXT(" 패배") : Den ? TEXT(" 토벌") : Site.Camp() ? TEXT(" 합류") : TEXT(" 해방");
 			Label(800,411,M.Sites[L.Site].Name+Result,34,L.Won ? Ally : Enemy,1);
 			Label(800,477,H.Name+TEXT("    생존  ")+Num(H.Total())+TEXT("     전사  ")+Num(L.Battle.AlliedLosses-L.Recovered),21,Paper,1);
-			const FString Spoils=Site.Shrine() ? M.RelicName(Site.RelicCity)+TEXT("     유물 +1     경험치 +3") : Site.Camp() ? Site.Benefit+TEXT(" 해금     경험치 +2") : Den ? TEXT("늑대 송곳니     부적 +1     경험치 +3") : TEXT("경험치 +1");
+			const FString Spoils=Site.Shrine() ? M.RelicName(Site.RelicCity)+TEXT("     유물 +1     경험치 +3") : Site.Camp() ? Site.Benefit+TEXT(" 해금     경험치 +2") : Den ? TEXT("늑대 송곳니     부적 +1     경험치 +3") : Site.LiberationReward().RewardText()+TEXT("     경험치 +1");
 			Label(800,539,L.Won ? FString(Spoils) : TEXT("남은 적  ")+Num(Den ? M.Wolves : Site.Guards)+(Den || M.IsBeast(Site.Habitat()) ? TEXT("마리") : TEXT("명")),20,Gold,1);
 			if (L.Won && !Site.Estate())
 				Label(800,601,Stories::Outcome(M,L.Site),19,Paper,1);

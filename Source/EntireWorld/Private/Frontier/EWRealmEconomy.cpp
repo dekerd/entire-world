@@ -3,13 +3,6 @@
 
 namespace EW::Frontier
 {
-int FRealm::Income() const
-{
-	int Rate=0;
-	for (int I=0;I<Cities.Num();++I) if (Cities[I].Friendly) Rate+=Yield(I).Gold;
-	return Rate;
-}
-
 int FRealm::RecruitSlot(int City,int Preferred,ECompany Kind) const
 {
 	if (!Cities.IsValidIndex(City) || !Cities[City].Friendly || (Expedition && Destination==City)) return INDEX_NONE;
@@ -168,16 +161,11 @@ bool FRealm::Construct(int City,int Node,int School)
 	return true;
 }
 
-void FRealm::AdvanceCity(int City)
+void FRealm::AdvanceCity(int City,int Growth)
 {
 	auto& W=Works[City];
-	const auto Daily=Yield(City);
-	W.Residents+=Daily.Growth;
+	W.Residents+=Growth;
 	AdvanceField(City);
-	Tokens[0]+=Daily.Count(EEstate::Academy);
-	Tokens[1]+=Daily.Count(EEstate::Abbey);
-	Tokens[2]+=Daily.Count(EEstate::Shrine);
-	Tokens[3]+=Daily.Count(EEstate::Ruins);
 	AdvanceConstruction(W,Cities[City]);
 }
 
