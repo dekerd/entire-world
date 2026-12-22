@@ -662,7 +662,8 @@ enum class ERealmAction : uint8
 	NewRun, Ledger, Province, Locate, OriginPage, Title, Settings, Controls, Volume, Resolution, Sensitivity, Quit, Confirm, Cancel, Finish,
 	Character, Item, InspectUnit, InspectColumn, Forecast, RaidGoal, Engage, Withdraw, Choose, March, Spell, Front, Origin, Reward, PickVisitor, HeroList, FocusHero, Tavern, Hire, Settle, Estates, EndDay, Ascend,
 	Lots, Landmark, Guilds, TradePage, Pact, Dissolve, Skyline, FieldSite, Develop, FieldOffice, RaidWatch, MusterWatch, ReadNote,
-	Armory, HeroBook, HeroGifts, PickGear, WearGear, PickLesson, PrepareSpell, ChooseGift
+	Armory, HeroBook, HeroGifts, PickGear, WearGear, PickLesson, PrepareSpell, ChooseGift, VisitTown,
+	ShowForm, PromoteStack, SelectAcademy, ConfirmAcademy
 };
 struct FRealmHit
 {
@@ -670,6 +671,8 @@ struct FRealmHit
 	ERealmAction Action;
 	int A,B,C;
 	FRealmObject Object{};
+	int School=INDEX_NONE;
+	bool VisitorCard() const { return Action==ERealmAction::Exchange && Object.ActorId()!=INDEX_NONE; }
 };
 struct FSlotTransfer
 {
@@ -679,6 +682,17 @@ struct FSlotTransfer
 	bool Adjusting=false, Picked=false;
 	bool Active() const { return From!=INDEX_NONE; }
 	bool Dragging() const { return Active() && !Amount && !Picked; }
+	// A visit shortcut can merge a matching stack or fill a free slot. It never swaps automatically.
+	int VisitorSlot(const FRealm& M,FRealmObject Hero) const
+	{
+		if (!Active() || Hero.ActorId()==INDEX_NONE || Pair.From.TownId()==INDEX_NONE) return INDEX_NONE;
+		const auto* ToArmy=M.Roster(Hero);
+		if (!ToArmy) return INDEX_NONE;
+		const int Slot=ToArmy->FindSlot(Source);
+		if (Slot<0) return INDEX_NONE;
+		const auto Move=M.PreviewMove({Pair.From,Hero},From,Slot);
+		return Move.Limit && !Move.Swap ? Slot : INDEX_NONE;
+	}
 	FStackMove Preview(const FRealm& M) const
 	{
 		const auto* A=M.Roster(Pair.From);
@@ -695,6 +709,23 @@ struct FRealmField
 };
 struct FRealmPanel
 {
+	// A short dwell filters ordinary pointer travel across a busy map.
+	struct FHover
+	{
+		FVector2D Anchor=FVector2D(-100,-100), Camera=FVector2D::ZeroVector;
+		double Since=-1;
+		bool Ready=false;
+		void Move(FVector2D P,FVector2D View,double Now)
+		{
+			if (Since<0 || FVector2D::DistSquared(P,Anchor)>25. || !View.Equals(Camera,.1))
+			{
+				Anchor=P;
+				Camera=View;
+				Since=Now;
+			}
+			Ready=Now-Since>=.23;
+		}
+	} Hover;
 	double LastPickTime=-1;
 	FVector2D LastPickPoint=FVector2D::ZeroVector;
 	int DeploySlot=INDEX_NONE;
@@ -704,7 +735,7 @@ struct FRealmPanel
 	bool MovingStack(FVector2D P) const { return DeploySlot>=0 && (P-DeployPress).SizeSquared()>=25.; }
 	int OpeningMarkAt(FVector2D P) const
 	{
-		const int I=Targets.FindLastByPredicate([P](const auto& Hit){return Hit.Bounds.IsInside(P);});
+		const int I=HitIndex(P);
 		return I>=0 && Targets[I].Action==ERealmAction::FirstTarget ? Targets[I].A : INDEX_NONE;
 	}
 	ERealmPage Page=ERealmPage::Map;
@@ -725,6 +756,32 @@ struct FRealmPanel
 	static constexpr int SpellId(int City){return City<3 ? 3+City : 10+WorldCityCount+City;}
 	static constexpr int GearId(EDiscovery Kind){return Kind<EDiscovery::Ferry ? 6+int(Kind) : 10+2*WorldCityCount+int(Kind);}
 	int Item=-1, Spell=0, UnitCity=0, UnitTier=1;
+	int UnitSlot=INDEX_NONE, FormTier=1, FormSchool=INDEX_NONE;
+	FRealmStack Inspected;
+	bool ConfirmSchool=false;
+	void Inspect(FRealmStack Unit,int HomeSlot=INDEX_NONE,bool Column=false)
+	{
+		if (Page!=ERealmPage::InspectUnit) Previous=Page;
+		Page=ERealmPage::InspectUnit;
+		ViewingColumn=Column;
+		Inspected=Unit;
+		UnitCity=Unit.City;
+		UnitCompany=Unit.Company;
+		UnitTier=FormTier=Unit.Tier;
+		UnitSlot=HomeSlot;
+		FormSchool=Lineage::Bound(FormTier,Unit.School);
+		ConfirmSchool=false;
+		Targets.Reset();
+	}
+	void Preview(const FRealm& M,const FRealmHit& Hit)
+	{
+		auto Unit=M.NativeStack(Hit.A,Hit.B,1,ECompany(Hit.C));
+		if (Unit.City<0) return;
+		if (Lineage::Valid(Hit.School)) Unit.School=Lineage::Bound(Unit.Tier,Hit.School);
+		const bool Column=Hit.Action==ERealmAction::InspectColumn;
+		if (Column && M.Column.Count && M.Column.City==Hit.A) Unit=M.Column;
+		Inspect(Unit,INDEX_NONE,Column);
+	}
 	int GearPick=INDEX_NONE, Lesson=INDEX_NONE, PrizeHero=INDEX_NONE;
 	ERealmPage GiftParent=ERealmPage::Map;
 	bool EditingArmy() const { return Page==ERealmPage::Exchange || Page==ERealmPage::Meeting || Page==ERealmPage::City || Page==ERealmPage::Character || Page==ERealmPage::Assault; }
@@ -742,10 +799,10 @@ struct FRealmPanel
 	}
 	FRealmPair VisitPair() const { return {FRealmObject::Actor(Visitor),FRealmObject::Town(City)}; }
 	static constexpr int RecruitBarLeft=728, RecruitBarWidth=524, RecruitBarY=440;
-	static int SliderCount(double X,int Limit)
+	static int SliderCount(double X,int Limit,double Left=RecruitBarLeft,double Width=RecruitBarWidth)
 	{
 		if (Limit<=1) return Limit;
-		return 1+FMath::RoundToInt(FMath::Clamp((X-RecruitBarLeft)/RecruitBarWidth,0.,1.)*(Limit-1));
+		return 1+FMath::RoundToInt(FMath::Clamp((X-Left)/Width,0.,1.)*(Limit-1));
 	}
 	bool Sliding=false;
 	ERealmPage ReturnTo=ERealmPage::Map;
@@ -759,6 +816,7 @@ struct FRealmPanel
 		case P::HeroBook: return P::Character;
 		case P::HeroGifts: return GiftParent;
 		case P::InspectUnit: return Previous;
+		case P::Assault: return ReturnTo==P::Plan ? P::Plan : P::Map;
 		case P::HeroList:
 		case P::Ledger: return ReturnTo;
 		case P::Exchange:
@@ -817,6 +875,17 @@ struct FRealmPanel
 		Page=ERealmPage::Exchange;
 	}
 	TArray<FRealmHit> Targets;
+
+	// Use the same stacking order for pointer feedback, commands and clicks.
+	static bool OnMap(FVector2D P) { return P.X>=0 && P.X<1600 && P.Y>=77 && P.Y<692; }
+	int HitIndex(FVector2D P,bool Command=false) const
+	{
+		return Targets.FindLastByPredicate([&](const FRealmHit& Hit)
+		{
+			if (!Hit.Bounds.IsInsideOrOn(P)) return false;
+			return !(Command && Hero>=0 && Hit.Action==ERealmAction::Object && Hit.Object==Selected());
+		});
+	}
 };
 }
 }

@@ -232,27 +232,33 @@ void AEWFrontierHUD::AtlasTown(int City,float Rail,float Header,float Height)
 	else
 	{
 		Label(L,184,Type.Role,20,Paper);
-		Label(L,215,FString(Type.Relic)+TEXT(" 봉헌 시 전설 병종 해금"),17,Muted);
+		Label(L,215,FString(Type.Relic)+TEXT(" 봉헌 시 전설 유닛 해금"),18,Muted);
 	}
+	const int Branch=Lineage::Valid(C.School) ? C.School : Lineage::GuardianSchool(C.Family);
 	const float Pitch=(1576-L)/FCity::Tiers;
 	for (int I=0;I<FCity::Tiers;++I)
 	{
 		const float U=L+(I+.5f)*Pitch;
 		const bool Current=C.Population==I+1;
-		UnitCard(UnitArt(C.Family,I+1),U,302,103,Current ? Gold : Rule);
-		Label(U,375,Num(I+1)+TEXT("단계"),14,Current ? Gold : Muted,1);
+		UnitCard(UnitArt(C.Family,I+1,ECompany::Regular,Branch),U,302,103,Current ? Gold : Rule);
+		Label(U,375,Num(I+1)+TEXT("단계"),18,Current ? Gold : Muted,1);
 		RealmButton(U-Pitch*.5f+3,247,Pitch-6,143,{},ATAction::InspectUnit,City,I+1);
+		if (FBox2D({U-Pitch*.5f+3,247},{U+Pitch*.5f-3,390}).IsInsideOrOn(Mouse))
+			RealmTooltip(U-Pitch*.5f+3,247,Pitch-6,143,Lineage::Name(C.Family,I+1,Branch),
+				I<2 ? FString(C.RealmProfile(I+1).Specialty()) : FMatch::SchoolName(Branch)+TEXT("  ·  ")+Lineage::Skill(C.Family,I+1,Branch)+TEXT("\n")+Lineage::Step(C.Family,I+1,Branch),TEXT("클릭  네 학파와 승급 살펴보기"));
 	}
 	const FString Ability=C.RealmProfile(C.Population).Specialty();
 	FString Name,What;
 	Ability.Split(TEXT("  ·  "),&Name,&What);
-	Label(L,418,C.RecruitName()+TEXT("   ·   ")+Name,21,Ally);
-	Label(L,454,What,17,Paper);
-	if (Atlas::HasArt(C.Family)) Label(L,490,Chronicle[C.Family-Atlas::First].Counter,16,Muted);
+	Label(L,418,Lineage::Name(C.Family,C.Population,C.School)+TEXT("   ·   ")+Name,21,Ally);
+	RealmCopy(L,468,1566-L,What,19,Paper);
+	if (Atlas::HasArt(C.Family))
+		RealmTooltip(L,398,1568-L,115,TEXT("대응 방법"),Chronicle[C.Family-Atlas::First].Counter);
 	Rect(L,523,1570-L,1,Rule);
 	RealmBadge(M.RelicIcon(City),L+36,579,65);
 	Label(L+87,563,Type.Relic,20,Gold);
-	Label(L+87,596,M.Works[City].Offered ? TEXT("봉헌 완료") : FString(Type.Sanctuary)+TEXT("에서 발견"),16,Paper);
+	Label(L+87,596,M.Works[City].Offered ? TEXT("봉헌 완료") : FString(Type.Sanctuary)+TEXT("에서 발견"),18,Paper);
+	RealmTooltip(L,635,1568-L,55,Domain.Gift,Domain.Benefit,TEXT("클릭  지역과 통일"));
 	RealmButton(L,635,1568-L,55,FString(Domain.Gift)+(Count==3 ? TEXT("  ·  발동 중") : TEXT("  ·  지역 보기")),ATAction::Ledger);
 }
 
@@ -304,9 +310,10 @@ void AEWFrontierHUD::AtlasLedger()
 		else CastleView(C.Family,660,Y-40,105,80);
 		Label(782,Y-18,C.Name,22,Paper);
 		Label(782,Y+20,FeatureName(C.Family),17,Gold);
-		UnitCard(UnitArt(C.Family,5),1008,Y,86,Tint);
-		Label(1065,Y-17,C.Unit(5).Name,17,Paper);
-		Label(1065,Y+20,C.Friendly ? TEXT("점령 중") : Known ? TEXT("적 수비대") : TEXT("미발견"),16,Tint);
+		const int Branch=Lineage::Valid(C.School) ? C.School : Lineage::GuardianSchool(C.Family);
+		UnitCard(UnitArt(C.Family,5,ECompany::Regular,Branch),1008,Y,86,Tint);
+		RealmCopy(1065,Y-17,208,Lineage::Name(C.Family,5,Branch),17,Paper);
+		Label(1065,Y+20,FMatch::SchoolName(Branch)+TEXT("  ·  ")+(C.School<0 ? TEXT("전설 예시") : TEXT("전설")),16,Tint);
 		RealmButton(650,Y-53,622,106,{},ATAction::InspectUnit,Slot,5);
 		if (Known) RealmButton(1285,Y-22,142,44,TEXT("위치 보기"),ATAction::Locate,Slot);
 		else Label(1356,Y,TEXT("탐색 필요"),16,Muted,1);
@@ -315,7 +322,7 @@ void AEWFrontierHUD::AtlasLedger()
 	Label(658,707,Region.Benefit,18,Paper);
 	Label(658,738,Stories::Region(Area,Held),18,Gold);
 	Rect(139,761,1322,1,Rule);
-	Label(800,801,TEXT("성 이름을 누르면 5단계 병종을 살펴봅니다    ·    모든 성을 점령한 뒤 최후의 공세를 막으세요"),17,Muted,1);
+	Label(800,801,TEXT("성 이름을 누르면 네 학파와 14종의 계보를 볼 수 있습니다    ·    모든 성을 점령한 뒤 최후의 공세를 막으세요"),17,Muted,1);
 }
 
 void AEWFrontierHUD::AtlasEffects(const FBattlefront& Battle)
@@ -400,8 +407,10 @@ void AEWFrontierHUD::AtlasEffects(const FBattlefront& Battle)
 		const auto Tint=S.Allied ? Ally : Enemy;
 		if ((A-B).SizeSquared()>1 && S.Time>.54f) Line(A.X,A.Y-33,B.X,B.Y-33,Tint,3);
 		const float X=FMath::Clamp(float(B.X),150.f,1450.f),Y=FMath::Clamp(float(B.Y)-135.f-N*30,138.f,653.f);
-		Plate(X-83,Y-14,166,28,Base,Tint,4);
-		Label(X,Y,S.Text,16,Tint,1);
+		const float Width=FMath::Max(166.f,LabelWidth(S.Text,18)+24);
+		const float SignalX=FMath::Clamp(X,Width/2+8,1592-Width/2);
+		Plate(SignalX-Width/2,Y-14,Width,28,Base,Tint,4);
+		Label(SignalX,Y,S.Text,18,Tint,1);
 		++N;
 	}
 }

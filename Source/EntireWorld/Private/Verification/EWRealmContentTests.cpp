@@ -1,9 +1,9 @@
 #if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
 
 #include "Misc/AutomationTest.h"
-#include "../Frontier/HUD/EWRealmStories.h"
-#include "../Frontier/HUD/EWRealmCityLore.h"
-#include "../Frontier/HUD/EWRealmWitnesses.h"
+#include "Frontier/HUD/EWRealmStories.h"
+#include "Frontier/HUD/EWRealmCityLore.h"
+#include "Frontier/HUD/EWRealmWitnesses.h"
 #include "EW/Frontier/EWFrontierBoard.h"
 
 using namespace EW::Frontier;
@@ -512,6 +512,7 @@ bool FEWRealmBelfryTest::RunTest(const FString& Parameters)
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FEWRealmStoryTest,"EntireWorld.Map.FrontierStory",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
+// EW: DP-FRONTIERTEST
 bool FEWRealmStoryTest::RunTest(const FString& Parameters)
 {
 	auto W=RealmFixture();

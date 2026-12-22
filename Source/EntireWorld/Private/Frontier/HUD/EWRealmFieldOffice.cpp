@@ -15,7 +15,7 @@ void AEWFrontierHUD::RealmOutskirtsAlert()
 	const float X=1170;
 	const auto Tone=Safe ? Ally : Enemy;
 	Plate(X,93,404,100,Ink(0x07101f,.96f),Tone,8);
-	UnitCard(UnitArt(Source.Family,Source.Population),X+52,143,77,Tone);
+	UnitCard(UnitArt(Source.Family,Source.Population,ECompany::Regular,Source.School),X+52,143,77,Tone);
 	const FString Time=M.Round==M.RaidNight ? TEXT("오늘 밤") : TEXT("내일 밤");
 	Label(X+105,116,Source.Name+TEXT("   ·   ")+Time+TEXT(" 근교 습격"),18,Tone);
 	const FString Patrol=Forecast.WatchReady ? (M.Yield(0).Protection ? TEXT("감시탑 경계 중") : TEXT("내일 감시탑 완공")) :

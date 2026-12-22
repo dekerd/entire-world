@@ -7,6 +7,9 @@
 #include "Engine/Engine.h"
 #include "Engine/Texture2D.h"
 #include "Styling/CoreStyle.h"
+#include "Framework/Application/SlateApplication.h"
+#include "Rendering/SlateRenderer.h"
+#include "Fonts/FontMeasure.h"
 
 using namespace EW::Frontier;
 
@@ -50,12 +53,38 @@ void AEWFrontierHUD::Gem(float X,float Y,float R,FLinearColor Tint)
 	Line(X,Y-R*.55f,X,Y+R*.55f,Tint,3);
 }
 
+namespace
+{
+FSlateFontInfo HUDLabelFont(float Size,float Scale)
+{
+	return FCoreStyle::GetDefaultFontStyle(Size>=18 ? "Bold" : "Regular",FMath::Max(7,FMath::RoundToInt(Size*Scale*.75f)));
+}
+}
+
+float AEWFrontierHUD::LabelWidth(const FString& Text,float Size) const
+{
+	if (Text.IsEmpty()) return 0;
+	const auto Measure=FSlateApplication::Get().GetRenderer()->GetFontMeasureService();
+	return Measure->Measure(FStringView(Text),HUDLabelFont(Size,Scale)).X/Scale;
+}
+
 void AEWFrontierHUD::Label(float X,float Y,FString Text,float Size,FLinearColor Tint,float Align)
 {
-	const auto Font = FCoreStyle::GetDefaultFontStyle(Size>=18 ? "Bold" : "Regular",FMath::Max(7,FMath::RoundToInt(Size*Scale*.75f)));
+	const auto Font=HUDLabelFont(Size,Scale);
+	if (Align==2) X-=LabelWidth(Text,Size);
+#if !UE_BUILD_SHIPPING
+	// Opt-in layout log for comparing the gameplay captures at each supported window size.
+	static const bool Audit=FParse::Param(FCommandLine::Get(),TEXT("EWLayoutAudit"));
+	if (Audit && Board.IsValid() && Board->Realm && !Text.IsEmpty())
+	{
+		const float W=LabelWidth(Text,Size);
+		UE_LOG(LogTemp,Display,TEXT("EW-LABEL %llu %d %.1f %.1f %.1f %.1f | %s"),uint64(GFrameCounter),int(RealmUI.Page),
+			Align==1 ? X-W/2 : X,Y,W,Size,*Text);
+	}
+#endif
 	FCanvasTextItem Item(FVector2D(FMath::RoundToFloat(Left+X*Scale),FMath::RoundToFloat(Top+Y*Scale)),FText::FromString(Text),GEngine->GetLargeFont(),Tint);
 	Item.SlateFontInfo = Font;
-	Item.bCentreX = Align > 0;
+	Item.bCentreX = Align == 1;
 	Item.bCentreY = true;
 	if (Tint.GetLuminance() > .4f) Item.EnableShadow(FLinearColor(0,0,0,.48f),FVector2D(1,1));
 	Canvas->DrawItem(Item);

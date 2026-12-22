@@ -29,11 +29,21 @@ void AEWFrontierHUD::Minimap(const FMinimap& Mini)
 		bMiniDrag = !bHelp && !Ended(Mini.Phase) && PlayerOwner->IsInputKeyDown(EKeys::LeftMouseButton);
 		if (bMiniDrag && MiniBounds.IsInsideOrOn(Mouse)) NavigateMinimap(Mouse,HomeX);
 	}
-	const int Degrees=FMath::RoundToInt(360.*Board->Meridian/Board->WorldWidth());
 	Chrome.Emplace(FVector2D(16,DockTop),MiniBounds.Max);
 	Sheet(X-7,DockTop,W+14,DockBottom-DockTop,Gold);
-	Label(X+10,Y-20,TEXT("세계 지도"),16,Paper);
-	Label(X+W-47,Y-20,FString::Printf(TEXT("%d° %s"),FMath::Abs(Degrees),Degrees<0 ? TEXT("W") : TEXT("E")),16,Gold,1);
+	if (Board->Realm)
+	{
+		const auto& Realm=Board->Realm.GetValue();
+		Label(X+10,Y-20,TEXT("세계 지도"),19,Paper);
+		Label(X+W-10,Y-20,Num(Realm.Owned())+TEXT(" / ")+Num(Realm.Cities.Num())+TEXT(" 도시"),19,Gold,2);
+		RealmTooltip(16,DockTop,282,35,TEXT("점령한 도시"),TEXT("모든 도시를 점령하고 최후의 공세를 막으세요."),TEXT("미니맵 클릭 또는 드래그  시점 이동"));
+	}
+	else
+	{
+		const int Degrees=FMath::RoundToInt(360.*Board->Meridian/FGlobe::Circumference);
+		Label(X+10,Y-20,TEXT("세계 지도"),16,Paper);
+		Label(X+W-47,Y-20,FString::Printf(TEXT("%d° %s"),FMath::Abs(Degrees),Degrees<0 ? TEXT("W") : TEXT("E")),16,Gold,1);
+	}
 	auto Surface = [&](UTexture2D* Texture, double Height)
 	{
 		if (!Texture || !Texture->GetResource()) return;
