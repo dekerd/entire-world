@@ -1,5 +1,6 @@
 #include "EW/Frontier/EWFrontierBoard.h"
 #include "EWHUDStyle.h"
+#include "EW/Frontier/EWRealmStories.h"
 #include "Engine/Texture2D.h"
 
 using namespace EW::Frontier;
@@ -46,7 +47,8 @@ void AEWFrontierHUD::RealmWonderVisit()
 	Rect(662,228,1,377,Rule);
 	WonderPortrait(S.Wonder,S.Stone,415,375,287);
 	Label(415,563,S.Name,30,Gold,1);
-	Label(1039,252,Info.Tale,18,Paper,1);
+	RealmCopy(895,155,847,Stories::Site(M,Pick),18,Paper,1);
+	RealmCopy(1039,252,698,Info.Tale,18,Paper,1);
 	if (S.Guards)
 	{
 		WonderGuards(S.Guardians,1039,382);
@@ -93,7 +95,7 @@ void AEWFrontierHUD::RealmWonderVisit()
 		Label(1039,540,M.WonderGoal(S),21,Gold,1);
 	}
 	Rect(185,640,1229,1,Rule);
-	Portrait(M.EncounterHero,240,713,38,Ally);
+	CommanderPortrait(M.EncounterHero,240,713,38,Ally);
 	Label(304,695,H.Name+TEXT("   Lv. ")+Num(H.Level),22,Paper);
 	Label(304,731,TEXT("남은 병력 ")+Num(H.Total())+TEXT("명"),18,Muted);
 	RealmButton(572,675,211,72,TEXT("돌아가기"),A::Withdraw);
@@ -130,7 +132,7 @@ void AEWFrontierHUD::RealmWonderReport()
 	const bool Risk=Battle.Won && S.HasDepth();
 	Sheet(156,94,1288,719,Battle.Won ? Gold : Enemy);
 	Label(216,166,S.Name+TEXT("   ·   ")+(Risk ? TEXT("바깥 둥지 돌파") : Battle.Won ? TEXT("원정 성공") : Battle.Retreated ? TEXT("퇴각") : TEXT("패배")),28,Battle.Won ? Gold : Enemy);
-	Portrait(Battle.Leader,1041,165,38,Ally);
+	CommanderPortrait(Battle.Leader,1041,165,38,Ally);
 	Label(1101,150,H.Name+TEXT("    생존 ")+Num(H.Total())+TEXT("명"),21,Ally);
 	Label(1101,188,TEXT("전사 ")+Num(Battle.Battle.AlliedLosses-Battle.Recovered)+TEXT("명"),17,Muted);
 	Rect(213,229,1174,1,Rule);
@@ -154,7 +156,8 @@ void AEWFrontierHUD::RealmWonderReport()
 	if (Battle.Won)
 	{
 		Label(800,559,S.Benefit,27,Gold,1);
-		Label(800,611,TEXT("경험치 +")+Num(M.WonderInfo(S.Wonder).Experience),20,Paper,1);
+		Label(800,599,TEXT("경험치 +")+Num(M.WonderInfo(S.Wonder).Experience),19,Muted,1);
+		RealmCopy(800,637,1042,Stories::Outcome(M,Battle.Site),19,Paper,1);
 	}
 	else
 	{

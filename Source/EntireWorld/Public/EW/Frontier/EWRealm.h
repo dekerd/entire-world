@@ -229,6 +229,8 @@ struct FRealmSite
 	FDevelopment Development;
 	EWonder Wonder=EWonder::None;
 	int Stone=0, Chamber=1, Twin=INDEX_NONE;
+	int StarOrder=0;
+	bool Sailed=false;
 	FIntPoint Ends=FIntPoint(INDEX_NONE,INDEX_NONE);
 	bool ExpeditionSite() const { return Wonder!=EWonder::None; }
 	bool HasDepth() const { return Wonder==EWonder::Nest && Chamber==1; }

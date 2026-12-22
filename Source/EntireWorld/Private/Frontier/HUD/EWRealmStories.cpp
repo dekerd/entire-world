@@ -459,6 +459,21 @@ const TCHAR* Inscription(const FRealm& World,EDiscovery Kind)
 const TCHAR* Site(const FRealm& World,int Index)
 {
 	const auto& S=World.Sites[Index];
+	if (S.ExpeditionSite())
+	{
+		switch (S.Wonder)
+		{
+		case EWonder::Hart: return TEXT("사슴이 물을 마시러 내려올 때마다 샘 속의 나무 한 그루가 가지를 잃는다.");
+		case EWonder::Gate: return TEXT("돌문이 골짜기 위쪽을 가리고 있다. 손잡이는 어린애의 손이 닿을 만큼 낮다.");
+		case EWonder::Ark: return TEXT("선창에서 물을 퍼내던 소년이 내 손에 작은 작살을 하나 쥐여 주고 달아났다.");
+		case EWonder::Nest: return TEXT("알 하나가 껍데기를 안에서 두드린다. 두 번 두드리니 용이 바깥에서 한 번 답했다.");
+		case EWonder::Observatory:
+			return S.Stone ? TEXT("바위에 파묻힌 별이 눈을 가늘게 뜬다. 이쪽을 올려다보고 있었다.") :
+				TEXT("천문대의 망원경은 땅을 향해 있다. 그 끝에 담긴 사람 하나가 내 쪽으로 고개를 든다.");
+		case EWonder::Crown: return TEXT("용상까지 가는 계단에 무릎 자국이 파였다. 가장 위쪽 두 자국이 유난히 깊다.");
+		default: return TEXT("등불을 들어 보니 심지 끝에 불씨 대신 아주 작은 석양 하나가 매달려 있다.");
+		}
+	}
 	if (S.OffersChoice()) return Visit(S.Discovery).Opening;
 	if (S.Shrine()) return City(World.Cities[S.RelicCity].Family).Finding;
 	if (S.Belfry()) return TEXT("계단에 발을 얹자 위층에서 똑같은 걸음 소리가 났다.");
@@ -498,6 +513,24 @@ const TCHAR* Margin(const FRealmSite& Place,int Index)
 const TCHAR* Outcome(const FRealm& World,int Index)
 {
 	const auto& S=World.Sites[Index];
+	if (S.ExpeditionSite())
+	{
+		switch (S.Wonder)
+		{
+		case EWonder::Hart: return TEXT("돌아오는 길에 내 발자국에서 싹이 났다. 사슴이 한 걸음 뒤를 따라왔다.");
+		case EWonder::Gate: return TEXT("두 골짜기의 종이 한 음으로 울렸다. 문 아래 혼자 남겨진 작은 신이 한 짝 있다.");
+		case EWonder::Ark: return S.Sailed ? TEXT("건너편에서 기다리던 소년은 벌써 노인이었다. 작살을 받아 이를 쑤시며 웃는다.") :
+			TEXT("보물에 붙은 따개비를 긁어냈다. 금화마다 같은 소년의 얼굴이 한 살씩 늙어 간다.");
+		case EWonder::Nest: return S.Chamber>1 ? TEXT("심장이 뛰자 둥지가 안쪽에서 두 번 두드려 왔다. 나도 모르게 가슴을 한 번 쳤다.") :
+			TEXT("금화 부딪치는 소리마다 알이 따라 울었다. 고개를 들자 용이 그 소리를 세고 있었다.");
+		case EWonder::Observatory:
+			if (S.StarOrder==1) return TEXT("첫 불을 켰다. 바위 깊은 곳에서 누가 간신히 한쪽 눈을 뜬다.");
+			if (S.StarOrder==2) return TEXT("두 번째 별이 깨어났다. 발밑에서 커다란 것이 나를 알아보고 눈을 깜박인다.");
+			return TEXT("세 번째 빛이 켜지자 세상이 환해졌다. 이 땅은 누구의 눈꺼풀 위에 있는 걸까.");
+		case EWonder::Crown: return TEXT("금실로 짠 군기 뒷면에 무릎 꿇은 왕이 보인다. 그 앞에는 빈 의자가 놓여 있다.");
+		default: return TEXT("두 잎문 사이로 저녁놀이 접혔다. 반딧불이 하나가 아무도 없는 그 길을 먼저 걸었다.");
+		}
+	}
 	if (S.OffersChoice())
 	{
 		const auto& Story=Visit(S.Discovery);

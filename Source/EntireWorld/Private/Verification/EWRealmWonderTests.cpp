@@ -4,6 +4,7 @@
 #include "Engine/Level.h"
 #include "Engine/World.h"
 #include "EW/Frontier/EWFrontierBoard.h"
+#include "EW/Frontier/EWRealmStories.h"
 #include "EW/Run/EWRunStateSubsystem.h"
 #include "EWFrontier.hpp"
 
@@ -265,6 +266,10 @@ bool FEWRealmWondersTest::RunTest(const FString& Parameters)
 			TestTrue(TEXT("Sail without the gold and get three movement points"),
 				Ship.Input(A::Choose,1) && Port.Wealth==Gold && Port.Leaders[0].At==Landing &&
 				Port.Territory.Known(Landing) && Port.Leaders[0].Movement==3 && !Ship.Input(A::Choose) && !Port.Available(Ark));
+			TestTrue(TEXT("One account per landing or salvage, each remembers its own outcome"),
+				!Port.Leaders[0].Journal.IsEmpty() && !Money.Leaders[0].Journal.IsEmpty() &&
+				Port.Leaders[0].Journal.Last().Site==Ark && Money.Leaders[0].Journal.Last().Site==Ark &&
+				FString(Stories::Outcome(Port,Ark))!=Stories::Outcome(Money,Ark));
 		}
 		for (bool Reverse:{false,true})
 		{
@@ -276,6 +281,7 @@ bool FEWRealmWondersTest::RunTest(const FString& Parameters)
 				FWonderVisit Star{Sky,Id};
 				if (!TestTrue(TEXT("Either end of the constellation can come first"),
 					Star.Arrive(false) && Star.Input(A::Choose) && Sky.LitStars()==I+1 && !Star.Input(A::Choose))) return false;
+				TestEqual(TEXT("The journal remembers the lighting order"),Sky.Sites[Id].StarOrder,I+1);
 				TestEqual(TEXT("Only the last light extends sight"),Sky.Leaders[0].Sight(),Sight+(I==2 ? 1050 : 0));
 				for (const auto& Site:Sky.Sites)
 					if (Site.Wonder==K::Observatory || (I==2 && Site.ExpeditionSite()))
@@ -342,6 +348,11 @@ bool FEWRealmWondersTest::RunTest(const FString& Parameters)
 				Dragon.Fight() && Trail.Engagement().Won && Trail.Leaders[0].Gift(K::Nest))) return false;
 			Trail.ResumeDayBattle(); Trail.Tick(3);
 			TestTrue(TEXT("Pay only the deep purse"),Trail.Wealth==Gold+W.WonderInfo(K::Nest).Gold && !Trail.Available(Nest));
+			TestTrue(TEXT("Only claiming a prize records a nest visit"),
+				!Bank.Leaders[0].Journal.IsEmpty() && !Trail.Leaders[0].Journal.IsEmpty() &&
+				Bank.Leaders[0].Journal.Last().Site==Nest && Trail.Leaders[0].Journal.Last().Site==Nest &&
+				Retreat.Leaders[0].Journal.Num()+1==Trail.Leaders[0].Journal.Num() &&
+				FString(Stories::Outcome(Bank,Nest))!=Stories::Outcome(Trail,Nest));
 			// Replay a later fight with the same army. Only the heart changes.
 			auto FightAgain=[&](bool Gift)
 			{
