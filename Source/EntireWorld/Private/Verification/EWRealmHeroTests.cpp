@@ -353,4 +353,96 @@ bool FEWRealmSpellbookTest::RunTest(const FString& Parameters)
 		L.Exhausted() && !M.Cast(0,1) && !M.Cast(0) && M.Wealth==Gold);
 	return true;
 }
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FEWRealmExpeditionTest,"EntireWorld.Map.FrontierHeroExpedition",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+// EW: DP-FRONTIERTEST
+bool FEWRealmExpeditionTest::RunTest(const FString& Parameters)
+{
+	using G=EHeroGear;
+	using T=EHeroTalent;
+	using S=EHeroSource;
+	auto M=HeroTestWorld();
+	auto& H=M.Leaders[0];
+	H.Id=EHeroId::Arin;
+	H.Army.Put(0,{0,3,9,ECompany::Warden});
+	H.Army.Put(3,{1,3,10,ECompany::Ranger});
+	const auto Archer=M.UnitStats(1,3,true,ECompany::Ranger);
+	const auto Guard=M.UnitStats(0,3,true,ECompany::Warden);
+	H.Growth.Ranks[int(T::Archery)]=H.Growth.Ranks[int(T::Unity)]=H.Growth.Ranks[int(T::Shields)]=1;
+	for (auto Item:{G::OwlMask,G::Windbow,G::DarkMail,G::SailorBoots,FHeroCard::Find(EDiscovery::Ferry)}) H.Receive(Item);
+	H.At=M.Sites[M.Den].At; H.Movement=1;
+	if (!TestTrue(TEXT("Visit the real wolf den"),M.Explore(0,M.Den))) return false;
+	M.Tick(1);
+	if (!TestTrue(TEXT("Take the fight"),M.ResolveEncounter(0,true))) return false;
+	M.Tick(3);
+	auto& Fight=M.Engagement();
+	if (!TestTrue(TEXT("Deployed two distinct cities and their enemy"),Fight.Battle.Units.Num()==3 && M.ConfirmDeployment())) return false;
+	auto& Team=Fight.Battle.Units;
+	auto Mixed=Archer;
+	Mixed.ScaleInterval(95);
+	TestTrue(TEXT("Different origins, helm, bow and training all contribute once"),Team[1].Stats.Range==Archer.Range+115 &&
+		Team[1].Stats.Attack==Archer.Attack+1 && Team[1].Stats.Health==Archer.Health+6 &&
+		Team[1].Stats.IntervalMs==Mixed.IntervalMs && Team[0].Stats.Health==Guard.Health+9 &&
+		Team[0].Stats.Attack==Guard.Attack && Team[0].HP==9*(Guard.Health+9));
+	if (!TestTrue(TEXT("Windstring readies real archers"),M.Cast(0) && Team[1].Stats.Range==Archer.Range+195)) return false;
+	M.Tick(61); M.Tick(1);
+	const auto& Prizes=H.Growth.Pending;
+	if (!TestTrue(TEXT("The den fills a sixth slot and queues both the level and the chest"),Fight.Won &&
+		Prizes.Num()==2 && Prizes[0].Cause==S::Level && Prizes[1].Cause==S::Den && H.WornCount()==6 &&
+		H.Wears(G::Fang) && H.Movement==6 && H.RowedDay==1 && !M.ClaimGift(0,Prizes[0].Number,0))) return false;
+	M.ResumeDayBattle(); M.Tick(3);
+	TestTrue(TEXT("No repeat den, one choice per ticket"),!M.Explore(0,M.Den) && M.ClaimGift(0,1,0) &&
+		M.ClaimGift(0,2,0) && !M.ClaimGift(0,2,1) && H.Wears(G::DarkMail));
+	auto Siege=HeroTestWorld();
+	auto& C=Siege.Leaders[0];
+	C.At=Siege.Cities[1].At;
+	Siege.RevealField();
+	C.Army.Put(0,{0,4,21,ECompany::Warden});
+	for (auto Item:{G::RedHelm,G::SiegeHammer,G::Hook,G::SteelSoles}) C.Receive(Item);
+	C.Growth.Ranks[int(T::Breach)]=2;
+	Siege.Works[1].Garrison={};
+	Siege.Works[1].Garrison.Put(0,{1,1,6});
+	const FRealmPair Assault={FRealmObject::Actor(0),FRealmObject::Town(1)};
+	for (int Win=0;Win<2;++Win)
+	{
+		if (!TestTrue(TEXT("Arrive at the gate"),Siege.Interact(Assault,ERealmIntent::Siege)==ERealmEffect::Moving)) return false;
+		Siege.Tick(3);
+		auto& B=Siege.Engagement().Battle;
+		if (!TestTrue(TEXT("Deploy siege parties"),Siege.ConfirmDeployment() && !B.Units.IsEmpty())) return false;
+		if (!Win)
+		{
+			const auto Bare=Siege.UnitStats(0,4,true,ECompany::Warden);
+			TestTrue(TEXT("Hammer versus six, helmet, siege talent and boots"),B.Units[0].Stats.Attack==Bare.Attack+5 &&
+				B.Units[0].Stats.Health==Bare.Health+4 && B.Units.Last().Cooldown>=1.5f);
+		}
+		Siege.Tick(61); Siege.Tick(1);
+		if (!TestTrue(TEXT("One armory chest across conquest and recapture"),Siege.Engagement().Won &&
+			Siege.Leaders[0].Growth.Draws[int(S::Keep)]==1)) return false;
+		Siege.ResumeDayBattle(); Siege.Tick(3);
+		if (!Win)
+		{
+			Siege.Cities[1].Friendly=false;
+			Siege.Works[1].Garrison={};
+			Siege.Works[1].Garrison.Put(0,{1,1,1});
+		}
+	}
+	auto Night=HeroTestWorld();
+	auto& K=Night.Leaders[0];
+	K.Id=EHeroId::Kadir;
+	K.At=Night.Cities[0].At;
+	K.Army.Put(0,{0,5,22});
+	K.Receive(G::Purse);
+	K.Growth.Ranks[int(T::Bounty)]=1;
+	Night.Round=7; Night.EndDay(); Night.Tick(3);
+	const int Gold=Night.Wealth;
+	if (!TestTrue(TEXT("Use the bounty in an actual defense"),Night.ConfirmDeployment() && Night.Cast(0))) return false;
+	Night.Tick(61); Night.Tick(1);
+	TestTrue(TEXT("One defense claim and one 23 gold payout"),Night.Defense.Won && K.Growth.Draws[int(S::Defense)]==1 &&
+		Night.Defense.Bounty==23 && Night.Wealth==Gold+23);
+	UE_LOG(LogTemp,Display,TEXT("Hero trip: den level %d, six slots, restored %d steps, keep claims %d, night bounty %d"),
+		H.Level,H.Movement-1,Siege.Leaders[0].Growth.Draws[int(S::Keep)],Night.Defense.Bounty);
+	return true;
+}
 #endif
