@@ -272,7 +272,7 @@ void AEWFrontierHUD::RealmCityscape()
 			}
 		}
 	};
-	int Draft=INDEX_NONE;
+	int DesignNode=INDEX_NONE;
 	for (const auto& Lot:Lots)
 	{
 		const int Node=NodeAt(Lot.Node);
@@ -281,7 +281,7 @@ void AEWFrontierHUD::RealmCityscape()
 		{
 			if (Active && Preview(Node) && Node<FCityBlueprint::Core && FVector2D::Distance(Mouse,{Lot.X,Lot.Foot-1})<=23)
 			{
-				Draft=Node;
+				DesignNode=Node;
 				const auto Plan=Model(Town.Family,Node,School);
 				CitySprite(Plan.Sheet,Plan.Tile,Lot.X,Lot.Foot,Lot.Width,.52f);
 			}
@@ -369,13 +369,13 @@ void AEWFrontierHUD::RealmCityscape()
 		RealmButton(144,94,562,88,{},Action::FieldOffice,Id,INDEX_NONE);
 		return;
 	}
-	const int Detail=New>=0 ? New : Draft>=0 ? Draft : Hovered;
+	const int Detail=New>=0 ? New : DesignNode>=0 ? DesignNode : Hovered;
 	if (Detail<0) return;
 	const auto Project=M.Project(Id,Detail,School);
 	const FString Name=Project.Name;
 	const bool Complete=Detail==New;
 	const bool Pending=Detail==W.Building;
-	const FString TopLine=Complete ? TEXT("완공") : Detail==Draft ? GoldAmount(Project.Gold) : Pending ? TEXT("건설 중") :
+	const FString TopLine=Complete ? TEXT("완공") : Detail==DesignNode ? GoldAmount(Project.Gold) : Pending ? TEXT("건설 중") :
 		W.Original(Detail) ? (Id==0 ? TEXT("기존 건물") : TEXT("점령 전 건물")) : TEXT("건설 완료");
 	const auto Edge=Complete ? Ally : Gold;
 	const auto ModelId=Model(Town.Family,Detail,School);
