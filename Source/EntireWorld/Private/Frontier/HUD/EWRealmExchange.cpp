@@ -5,11 +5,6 @@ using namespace EW::Frontier;
 using RA=EW::Frontier::HUD::ERealmAction;
 using RP=EW::Frontier::HUD::ERealmPage;
 
-namespace
-{
-constexpr float BarLeft=560, BarWidth=480;
-}
-
 void AEWFrontierHUD::RealmRoster(FRealmObject Holder,float X,float Y,float Width,float Height,bool Editable,bool Hostile)
 {
 	using namespace EW::Frontier::HUD;
@@ -255,8 +250,9 @@ void AEWFrontierHUD::RealmQuantityPresets(float X,float Y,int Value,int Limit)
 
 void AEWFrontierHUD::RealmSplitAmount(double X)
 {
+	using Panel=EW::Frontier::HUD::FRealmPanel;
 	const int Max=RealmUI.Split.Preview(Board->Realm.GetValue()).Limit;
-	RealmUI.Split.Amount=EW::Frontier::HUD::FRealmPanel::SliderCount(X,Max,BarLeft,BarWidth);
+	RealmUI.Split.Amount=Panel::SliderCount(X,Max,Panel::SplitBarLeft,Panel::SplitBarWidth);
 }
 
 void AEWFrontierHUD::RealmSplitDialog()
@@ -328,7 +324,7 @@ void AEWFrontierHUD::RealmSplitDialog()
 	}
 	Label(Max>1 ? 939 : 1147,355,(Max>1 ? Num(D.Amount)+TEXT(" / ")+Num(Max) : Num(D.Amount))+Counter,27,Ally,2);
 	if (Max>1) RealmQuantityPresets(961,333,D.Amount,Max);
-	RealmQuantityButtons(BarLeft,446,BarWidth,D.Amount,Max);
+	RealmQuantityButtons(FRealmPanel::SplitBarLeft,FRealmPanel::SplitBarY,FRealmPanel::SplitBarWidth,D.Amount,Max);
 	const int Remaining=D.Source.Count-D.Amount, Combined=D.Target.Count+D.Amount;
 	Label(626,512,From+TEXT("   ")+Num(Remaining)+Counter,21,Paper,1);
 	Label(800,512,TEXT("→"),24,Gold,1);

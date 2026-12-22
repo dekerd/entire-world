@@ -152,6 +152,6 @@ void AEWFrontierHUD::RealmHeroChecks()
 		ensure(M.Engagement().LastPower==TEXT("가속") && M.Engagement().Exhausted());
 		Capture(TEXT("HeroSecondCast.png"));
 		break;
-	case 49: UE_LOG(LogTemp,Display,TEXT("Hero HUD verified")); break;
+	case 49: UE_LOG(LogTemp,Display,TEXT("Hero HUD verified")); FPlatformMisc::RequestExit(false); break;
 	}
 }

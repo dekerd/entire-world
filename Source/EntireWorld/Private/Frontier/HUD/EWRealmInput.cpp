@@ -851,8 +851,13 @@ void AEWFrontierHUD::RealmChecks()
 			Capture(TEXT("MeetingArmies.png"));
 			Click(317,683); Release(455,378); break;
 		case 10:
+		{
 			ensure(RealmUI.Split.Amount==9);
-			Click(770,446); Release(770,446); break;
+			// Move to the fourth of nine selectable quantities, inclusive of both ends.
+			using Panel=HUD::FRealmPanel;
+			const float X=Panel::SplitBarLeft+Panel::SplitBarWidth*(3.f/8.f);
+			Click(X,Panel::SplitBarY); Release(X,Panel::SplitBarY); break;
+		}
 		case 12:
 			ensure(RealmUI.Split.Amount==4);
 			Capture(TEXT("MeetingTransfer.png")); Hit(RA::Transfer); break;

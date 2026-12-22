@@ -794,6 +794,7 @@ struct FRealmPanel
 	}
 	FRealmPair VisitPair() const { return {FRealmObject::Actor(Visitor),FRealmObject::Town(City)}; }
 	static constexpr int RecruitBarLeft=728, RecruitBarWidth=524, RecruitBarY=440;
+	static constexpr int SplitBarLeft=560, SplitBarWidth=480, SplitBarY=446;
 	static int SliderCount(double X,int Limit,double Left=RecruitBarLeft,double Width=RecruitBarWidth)
 	{
 		if (Limit<=1) return Limit;
