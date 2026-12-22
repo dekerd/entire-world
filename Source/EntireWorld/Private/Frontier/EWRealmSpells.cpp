@@ -7,7 +7,18 @@ void FRealm::ApplyHeroTraits(FDefense& Encounter) const
 	const auto& H=Leaders[Encounter.Leader];
 	auto& Front=Encounter.Battle;
 	TSet<int> Origins;
-	for (const auto& U:Front.Units) if (U.Friendly()) Origins.Add(U.Origin);
+	bool LargeEnemy=false;
+	for (const auto& U:Front.Units)
+	{
+		if (U.Friendly()) Origins.Add(U.Origin);
+		else if (U.Initial>=6 || U.Company==ECompany::Warlord) LargeEnemy=true;
+	}
+	const bool Night=&Encounter==&Defense, Siege=!Night && Encounter.Site<0;
+	const bool United=Origins.Num()>=2;
+	const int Strike=(Night ? H.Growth.Rank(EHeroTalent::Shelter) : Siege ? H.Growth.Rank(EHeroTalent::Breach) : 0)+
+		2*int(LargeEnemy && H.Wears(EHeroGear::SiegeHammer));
+	const int Health=8*int(Night && H.Wears(EHeroGear::GateShield))+6*int(United && H.Wears(EHeroGear::DarkMail))+
+		(H.Wears(EHeroGear::WolfMantle) ? (H.Wears(EHeroGear::Fang) ? 6 : 3) : 0);
 	for (auto& U:Front.Units)
 	{
 		if (!U.Friendly()) continue;
@@ -27,8 +38,40 @@ void FRealm::ApplyHeroTraits(FDefense& Encounter) const
 		case EHeroId::Reve: if (HomeSchool==3) Stats.ScaleInterval(85); break;
 		default: break;
 		}
+		Stats.Attack+=Strike;
+		Stats.Health+=Health;
+		if (United && H.Growth.Rank(EHeroTalent::Unity))
+			Stats.ScaleInterval(100-5*H.Growth.Rank(EHeroTalent::Unity));
+		if (Stats.Range>150)
+		{
+			Stats.Attack+=int(H.Wears(EHeroGear::Windbow));
+			Stats.Range+=20*H.Growth.Rank(EHeroTalent::Archery)+35*int(H.Wears(EHeroGear::Windbow))+15*int(H.Wears(EHeroGear::OwlMask));
+		}
+		else
+		{
+			Stats.Attack+=int(H.Wears(EHeroGear::RedHelm))+(Night ? 1 : 2)*int(H.Wears(EHeroGear::Sunblade));
+			Stats.Health+=3*H.Growth.Rank(EHeroTalent::Shields)+4*int(H.Wears(EHeroGear::SteelSoles));
+		}
 		U.HP=U.Initial*Stats.Health;
 	}
+}
+
+void FRealm::ApplyOpening(const FCommander& H,FDefense& Encounter) const
+{
+	const bool Hook=&Encounter!=&Defense && Encounter.Site<0 && H.Wears(EHeroGear::Hook);
+	const float Slow=(H.Id==EHeroId::Heda ? 1.f : 0.f)+(H.Wears(EHeroGear::TideScale) ? 1.4f : 0.f);
+	for (auto& U:Encounter.Battle.Units)
+	{
+		if (!U.Friendly()) U.Cooldown+=(Hook ? 1.5f : 0.f)+(U.Stats.Range>150 ? Slow : 0.f);
+		else if (U.Stats.Skill==ECitySkill::Moonfall) U.Cooldown*=1.f-.12f*H.Growth.Rank(EHeroTalent::Scholar);
+	}
+}
+
+int FCommander::EchoSeconds() const
+{
+	const bool Bell=Wears(EHeroGear::EchoBell);
+	if (Wears(EHeroGear::Watch)) return Bell ? 3 : 8;
+	return Bell ? int(FRealm::EchoDelay) : 0;
 }
 
 // Resolve spell hits in the same damage pass as normal strikes. Guards, range
@@ -56,7 +99,7 @@ void AddVitality(FFrontUnit& U,int Bonus)
 	U.Stats.Health+=Bonus;
 }
 
-bool InvokePower(EHeroId Id,FDefense& L)
+bool InvokePower(EHeroId Id,FDefense& L,const FCommander& Caster)
 {
 	auto& B=L.Battle;
 	auto& Units=B.Units;
@@ -189,23 +232,41 @@ bool InvokePower(EHeroId Id,FDefense& L)
 	}
 	default: return false;
 	}
+	if (Caster.Wears(EHeroGear::SpiritStaff))
+		Strike(Lead,10+2*FMath::Min(B.AlliedLosses+B.EnemyLosses,10));
+	if (Caster.Wears(EHeroGear::Crescent))
+	{
+		auto& U=Units[Select(true,[](const auto& V){return V.Cooldown;})];
+		U.Cooldown=FMath::Max(0.f,U.Cooldown-2);
+	}
+	if (Caster.Wears(EHeroGear::BellHood)) Enemies([](auto& U){U.Cooldown+=.7f;});
+	const int Drums=Caster.Growth.Rank(EHeroTalent::Drums);
+	Allies([&](auto& U)
+	{
+		if (Drums) U.Cooldown=FMath::Max(0.f,U.Cooldown-.4f*Drums);
+		if (Caster.Wears(EHeroGear::Incense) && B.AlliedLosses) U.Stats.Attack+=2;
+		if (Caster.Wears(EHeroGear::Salve)) U.HP=U.Count()*U.Stats.Health;
+	});
 	return true;
 }
 }
 
-bool FRealm::Cast(int Front)
+bool FRealm::Cast(int Front,int Page)
 {
 	if (Transition.Active() || Phase!=ERoundStage::Fight || Front!=0) return false;
 	auto& L=Engagement();
 	if (L.Battle.Stage!=ERoundStage::Fight || !HasHero(L.Leader) || L.Exhausted() || L.EchoWait()>0 ||
 		L.LastStrike>0 || L.RetreatLeft>0) return false;
 	const auto& Caster=Leaders[L.Leader];
-	if (!InvokePower(Caster.Id,L)) return false;
-	L.EchoAt=Caster.EchoBell && !L.SpellUsed ? L.Battle.FightSeconds+EchoDelay : 0.f;
+	if (Page!=0 && (Page!=1 || !Caster.HasSecondSpell())) return false;
+	const auto Id=Page==0 ? Caster.Id : Caster.Growth.Prepared;
+	if (!InvokePower(Id,L,Caster)) return false;
+	const int Wait=Caster.EchoSeconds();
+	L.EchoAt=Wait && !L.SpellUsed ? L.Battle.FightSeconds+Wait : 0.f;
 	L.SpellUsed=true;
 	if (Caster.Equipped(EDiscovery::Tablet))
 		for (auto& U:L.Battle.Units) if (U.Friendly()) U.Cooldown=0;
-	L.LastPower=Caster.PowerName();
+	L.LastPower=FHeroProfile::Get(Id).Spell;
 	L.PowerFlash=2.2f;
 	Notify(Caster.Name+TEXT("  ·  ")+L.LastPower);
 	return true;

@@ -356,8 +356,7 @@ bool FRealm::ConfirmDeployment()
 		H.SecondLife=false;
 	}
 	B.PrepareRanks();
-	if (HasHero(Leader) && Leaders[Leader].Id==EHeroId::Heda)
-		for (auto& U:B.Units) if (!U.Friendly() && U.Stats.Range>150) U.Cooldown+=1;
+	if (HasHero(Leader)) ApplyOpening(Leaders[Leader],Engagement());
 	B.Stage=Phase=ERoundStage::Fight;
 	return true;
 }
@@ -376,7 +375,7 @@ void FRealm::ApplyCommander(FDefense& Encounter)
 	for (auto& U:Encounter.Battle.Units)
 	{
 		if (!U.Friendly()) continue;
-		U.Stats.Attack+=Leader.Level/3+(Leader.Fang ? 1 : 0);
+		U.Stats.Attack+=Leader.Level/3+int(Leader.Wears(EHeroGear::Fang));
 		U.Stats.Empowered=U.Stats.Skill!=ECitySkill::None && Cities.IsValidIndex(U.Origin) && (U.Slot==Bookmark || (Leader.Spells & (1<<U.Origin)));
 		if (KnownFamilies & (1<<1)) U.Stats.Attack+=2;
 		if (KnownFamilies & (1<<2)) U.Stats.ScaleInterval(90);
@@ -417,7 +416,11 @@ void FRealm::Settle()
 	if (L.CityLost) MarkLost(L.Gate);
 	if (!Owned()) Ending=ERealmEnding::Defeat;
 	else if (FinalWave && L.Won && Owned()==Cities.Num()) Ending=ERealmEnding::Victory;
-	if (L.Leader>=0 && L.Won) Leaders[L.Leader].Gain(1);
+	if (HasHero(L.Leader) && L.Won)
+	{
+		H.Gain(1);
+		if (Ending==ERealmEnding::None) H.Growth.Add(EHeroSource::Defense,H.Level);
+	}
 	Phase=ERoundStage::Report;
 }
 

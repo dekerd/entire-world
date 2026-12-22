@@ -108,9 +108,11 @@ void FRealm::FinishEncounter(const FDefense& Fight)
 		Award(Fight.Leader,Fight.Site,14,2,Site.Benefit+TEXT(" 가능"));
 		return;
 	}
-	Leaders[Fight.Leader].Fang=true;
+	Leaders[Fight.Leader].Receive(EHeroGear::Fang);
 	++Tokens[2];
 	Award(Fight.Leader,Fight.Site,100,3,TEXT("늑대 송곳니   ·   부적 +1"));
+	auto& H=Leaders[Fight.Leader];
+	H.Growth.Add(EHeroSource::Den,H.Level);
 }
 
 FString FRealm::SpellName(int Index) const

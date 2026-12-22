@@ -50,8 +50,9 @@ bool FRealm::ChooseGift(int Hero,int Site,int Option)
 	FString RewardText;
 	if (Equip)
 	{
-		H.Equipment|=1<<int(S.Discovery);
-		RewardText=FString(Info.Item)+TEXT(" 장착");
+		const auto Item=FHeroCard::Find(S.Discovery);
+		H.Receive(Item);
+		RewardText=FString(Info.Item)+(H.Wears(Item) ? TEXT(" 장착") : TEXT(" 배낭 보관"));
 		if (S.Discovery==EDiscovery::Post) DeliverMail(H);
 		if (S.Discovery==EDiscovery::Light) Territory.Reveal(H.At,H.Sight());
 	}
@@ -92,13 +93,15 @@ void FRealm::PayBounty(FDefense& Fight)
 {
 	if (!Fight.Won || !HasHero(Fight.Leader)) return;
 	auto& H=Leaders[Fight.Leader];
-	if (H.Equipped(EDiscovery::Ferry) && H.RowedDay!=Round)
+	const int Steps=3*int(H.Equipped(EDiscovery::Ferry))+2*int(H.Wears(EHeroGear::SailorBoots));
+	if (Steps && H.RowedDay!=Round)
 	{
-		H.RecoverSteps(3);
+		H.RecoverSteps(Steps);
 		H.RowedDay=Round;
 	}
 	if (Fight.Bounty) return;
-	Fight.Bounty=(H.Equipped(EDiscovery::Caravan) ? 12 : 0)+(H.Id==EHeroId::Kadir ? 6 : 0)+Fight.PromisedGold;
+	Fight.Bounty=(H.Equipped(EDiscovery::Caravan) ? 12 : 0)+(H.Id==EHeroId::Kadir ? 6 : 0)+Fight.PromisedGold+
+		3*H.Growth.Rank(EHeroTalent::Bounty)+6*int(H.Wears(EHeroGear::Purse));
 	Wealth+=Fight.Bounty;
 }
 }

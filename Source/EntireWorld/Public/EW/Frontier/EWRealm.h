@@ -3,7 +3,7 @@
 #include "EW/Frontier/EWCampaign.h"
 #include "EW/Frontier/EWRealmAtlas.h"
 #include "EW/Frontier/EWRealmTerrain.h"
-#include "EW/Frontier/EWRealmHeroes.h"
+#include "EW/Frontier/EWRealmGrowth.h"
 
 namespace EW::Frontier
 {
@@ -72,8 +72,19 @@ struct FCommander
 	double Reach() const { return Movement*StepDistance-StepProgress; }
 	int MoveCost(double Distance) const { return FMath::Min(Movement,FMath::FloorToInt((StepProgress+Distance+.0001)/StepDistance)); }
 	int Equipment=0;
-	bool Equipped(EDiscovery Kind) const { return (Equipment & (1<<int(Kind)))!=0; }
-	int MaxMovement() const { return DailyMove+Riding+int(Id==EHeroId::Mire)*2+(Equipped(EDiscovery::Spring) ? 2 : 0); }
+	FHeroGrowth Growth;
+	bool Owns(EHeroGear Item) const;
+	EHeroGear ItemAt(EKitSlot Slot) const;
+	bool Wears(EHeroGear Item) const { return Owns(Item) && ItemAt(FHeroCard::Slot(Item))==Item; }
+	bool Equipped(EDiscovery Kind) const { return Wears(FHeroCard::Find(Kind)); }
+	bool Receive(EHeroGear Item);
+	bool OverCapacityWithout(EHeroGear Item) const;
+	int WornCount() const;
+	int MaxMovement() const
+	{
+		return DailyMove+Riding+int(Id==EHeroId::Mire)*2+(Equipped(EDiscovery::Spring) ? 2 : 0)+
+			Growth.Rank(EHeroTalent::Rider)+int(Wears(EHeroGear::Boots) || Wears(EHeroGear::ShadowBoots));
+	}
 	void RefreshMovement() { Movement=MaxMovement(); StepProgress=0; }
 	uint32 Rested=0;
 	int Visiting=INDEX_NONE;
@@ -88,7 +99,12 @@ struct FCommander
 	bool Fang=false, EchoBell=false;
 	bool SecondLife=false;
 	int RowedDay=0;
-	int Sight() const { return 2200+(Equipped(EDiscovery::Light) ? 1100 : 0)+(Id==EHeroId::Serin ? 600 : 0); }
+	int Sight() const
+	{
+		return 2200+(Equipped(EDiscovery::Light) ? 1100 : 0)+(Id==EHeroId::Serin ? 600 : 0)+
+			450*Growth.Rank(EHeroTalent::Scout)+900*int(Wears(EHeroGear::Scope))+
+			600*int(Wears(EHeroGear::OwlMask))+400*int(Wears(EHeroGear::Boots));
+	}
 	void RecoverSteps(int Steps)
 	{
 		Movement=FMath::Min(MaxMovement(),Movement+Steps);
@@ -97,15 +113,20 @@ struct FCommander
 	void Gain(int Value)
 	{
 		Experience+=Value;
-		Level+=Experience/3;
-		Experience%=3;
+		while (Experience>=3)
+		{
+			Experience-=3;
+			Growth.Add(EHeroSource::Level,++Level);
+		}
 	}
 	EHeroId Id=EHeroId::Leon;
 	const FHeroProfile& Profile() const { return FHeroProfile::Get(Id); }
 	FString PowerName() const { return Profile().Spell; }
-	float RetreatSeconds() const { return Equipped(EDiscovery::Sleep) || Id==EHeroId::Nisha ? 1.f : 3.f; }
+	bool HasSecondSpell() const { return Growth.Prepared!=Id && Growth.Knows(Growth.Prepared); }
+	int EchoSeconds() const;
+	float RetreatSeconds() const { return Equipped(EDiscovery::Sleep) || Wears(EHeroGear::ShadowBoots) || Id==EHeroId::Nisha ? 1.f : 3.f; }
 	int Total() const { return Army.Total(); }
-	int Capacity() const { return 22+Level+(Id==EHeroId::Somok ? 4 : 0)+(Equipped(EDiscovery::Beacon) ? 3 : 0); }
+	int Capacity() const { return 22+Level+Growth.Rank(EHeroTalent::Column)*2+(Id==EHeroId::Somok ? 4 : 0)+(Equipped(EDiscovery::Beacon) ? 3 : 0); }
 	FRealmRoute Route;
 	double Spent=0;
 	TArray<FTravelNote> Journal{};
@@ -419,7 +440,17 @@ struct FRealm
 	int Candidate() const;
 	TArray<FTavern> Taverns;
 	int NextVisitor(int City,int Current) const;
-	int StudyCost(int Hero) const { return FCityWorks::SpellGold-(HasHero(Hero) && Leaders[Hero].Id==EHeroId::Noa ? 10 : 0); }
+	int StudyCost(int Hero) const
+	{
+		if (!HasHero(Hero)) return FCityWorks::SpellGold;
+		const auto& H=Leaders[Hero];
+		return FCityWorks::SpellGold-(H.Id==EHeroId::Noa ? 10 : 0)-(H.Wears(EHeroGear::GearCrown) ? 8 : 0);
+	}
+	bool CanOutfit(int Hero) const;
+	bool ToggleGear(int Hero,EHeroGear Item);
+	bool PrepareSpell(int Hero,EHeroId Id);
+	bool ClaimGift(int Hero,int Number,int Index);
+	int NextClaimant(int Preferred) const;
 	bool CanHire(int City,int Profile) const;
 	bool HasHero(int I) const { return I>=0 && I<HeroCount; }
 	bool Title=false, FinalWave=false;
@@ -495,7 +526,7 @@ struct FRealm
 	bool Reinforce(int From,int Target,int Count);
 	bool Retreat();
 
-	bool Cast(int Front);
+	bool Cast(int Front,int Page=0);
 	int RaidCity=INDEX_NONE;
 	FRealmStack Column;
 	FUnitProfile ColumnStats{};
@@ -525,6 +556,7 @@ private:
 	void RefreshTaverns();
 	void JoinHero(int City,EHeroId Id);
 	void ApplyHeroTraits(FDefense& Encounter) const;
+	void ApplyOpening(const FCommander& H,FDefense& Encounter) const;
 	void BuildRoads(int32 Seed);
 	void BuildEstates(int32 Seed,FVector2D Outpost);
 	void BuildCamps(int32 Seed,FVector2D Outpost);
