@@ -224,11 +224,71 @@ bool FEWOutskirtsTest::RunTest(const FString& Parameters)
 	Day(Conquered); Day(Conquered);
 	TestTrue(TEXT("Defeating the source cancels the raid"),Conquered.LastOutskirts.Result==Result::Conquered);
 	auto Defended=First;
-	TestTrue(TEXT("A small garrison suffices"),Defended.Recruit(0,3));
+	TestTrue(TEXT("The shortfall uses real recruits and rejects a stale quote"),Defended.Recruit(0,1) &&
+		Defended.RaidPreview().Shortfall()==2 && !Defended.MusterWatch(3));
+	const int Money=Defended.Wealth, Locals=Defended.Works[0].Residents;
+	TestTrue(TEXT("Recruit the exact shortfall once"),Defended.MusterWatch(2) && Defended.Guard(0)==3 &&
+		Defended.Wealth==Money-2*Defended.UnitCost(ECompany::Regular) && Defended.Works[0].Residents==Locals-2 &&
+		!Defended.MusterWatch(2) && !Defended.MusterWatch(0));
+	TestFalse(TEXT("No recruitment on a safe, quiet, poor or already guarded night"),
+		Tower.MusterWatch(3) || Ignored.MusterWatch(3) || Conquered.MusterWatch(3));
+	auto Poor=First;
+	Poor.Wealth=Poor.UnitCost(ECompany::Regular);
+	TestTrue(TEXT("The alert does not silently buy a partial guard"),!Poor.MusterWatch(3) && !Poor.Guard(0));
 	Day(Defended); Day(Defended);
 	TestTrue(TEXT("The garrison is retained"),Defended.LastOutskirts.Result==Result::Protected && Defended.Guard(0)==3);
 	Day(Defended); Day(Defended); Day(Defended);
 	TestTrue(TEXT("First real siege is still on day seven"),Defended.WaveTonight() && Defended.PreviewInvasion().EnemyTotal==6);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FEWCityWatchTest,"EntireWorld.Map.CityWatch",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+// EW: DP-FRONTIERTEST
+bool FEWCityWatchTest::RunTest(const FString& Parameters)
+{
+	auto M=GrowthFixture();
+	M.Wealth=500;
+	auto& Home=M.Works[0];
+	Home.Garrison={};
+	M.Leaders[0].At=M.Cities[0].At;
+	M.Works[1].Garrison={};
+	M.Liberate(1);
+	constexpr int Guild=FCityBlueprint::Guild;
+	if (!TestTrue(TEXT("A small garrison borrows a guild and raises a watchtower"),
+		M.Construct(0,1,0) && M.Construct(0,Guild,0) && M.Construct(1,Guild+1,0) && M.SignPact(0,1) &&
+		M.Develop(0,INDEX_NONE,EDevelopment::Watch) && M.Recruit(0,1))) return false;
+	const int Farm=M.Sites.IndexOfByPredicate([&M](const auto& S){return S.Kind==EEstate::Wheat && M.EstateRegion(S.At)==0;});
+	if (!TestTrue(TEXT("Find the farm for the second job"),M.Sites.IsValidIndex(Farm))) return false;
+	M.Sites[Farm].Guards=0;
+	M.Territory.Reveal(M.Sites[Farm].At,120);
+	for (int I=1;I<FRealm::DaysPerWeek;++I) { M.EndDay(); M.Tick(1); }
+	TestTrue(TEXT("Even a small garrison survives the reconnaissance"),M.Cities[0].Friendly &&
+		M.Yield(0).Protection==1 && M.Guard(0)==1 && M.WaveTonight());
+	if (!TestTrue(TEXT("The new shift is busy when the siege begins"),
+		M.Interact({FRealmObject::Site(Farm),FRealmObject::Town(0)},ERealmIntent::Settle)==ERealmEffect::Done &&
+		M.Develop(0,Farm,EDevelopment::Produce))) return false;
+	const int Days=Home.Crew.Days;
+	const int HP=M.UnitStats(0,1,true).Health;
+	M.EndDay(); M.Tick(3);
+	const auto* Unit=M.Defense.Battle.Units.FindByPredicate([](const auto& U){return U.Friendly();});
+	TestTrue(TEXT("The fortification is paid into the combat health pool once"),
+		Unit && Unit->Stats.Health==HP+1 && Unit->HP==Unit->Stats.Health && M.UnitStats(0,1,true).Health==HP);
+	if (!TestTrue(TEXT("Actual night defense starts"),M.ConfirmDeployment())) return false;
+	M.Tick(61); M.Tick(1);
+	if (!TestTrue(TEXT("The first real siege can still take the castle"),
+		M.Phase==ERoundStage::Report && M.Defense.CityLost && !M.Cities[0].Friendly)) return false;
+	TestTrue(TEXT("Losing the town dissolves both directions of the pact"),
+		M.Partner(1)==INDEX_NONE && !M.UsesCraft(1,EGuild::Settlers) && !Home.Unseen);
+	M.NextWave(); M.Tick(3);
+	TestTrue(TEXT("Occupied farmland does not progress while the residents are away"),
+		Home.Crew.Days==Days && !M.Sites[Farm].Development.Level && !M.Develop(0,Farm,EDevelopment::Watch));
+	M.Liberate(0);
+	TestTrue(TEXT("Liberation brings back local buildings, never an old pact"),
+		Home.Has(Guild) && M.Partner(0)==INDEX_NONE && !M.UsesCraft(0,EGuild::Focus) && M.Yield(0).Protection==1);
+	for (int I=0;I<Days;++I) { M.EndDay(); M.Tick(1); }
+	TestTrue(TEXT("Work resumes after recovery without duplicate jobs or reserved workers"),
+		!Home.Crew.Active() && M.Sites[Farm].Development.Level==1 && Home.Available()==Home.Residents-FCityWorks::CivilianFloor);
 	return true;
 }
 

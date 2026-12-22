@@ -143,6 +143,7 @@ struct FOutskirtsRaid
 	EOutskirtsResult Result=EOutskirtsResult::None;
 	int City=INDEX_NONE, Strength=0, Defenders=0, Lost=0;
 	bool WatchReady=false;
+	int Shortfall() const { return WatchReady ? 0 : FMath::Max(0,Strength-Defenders); }
 	FString Outcome() const;
 };
 struct FCompanyProfile
@@ -369,6 +370,7 @@ struct FRealm
 	FString DevelopBlock(int City,int Site,EDevelopment Use) const;
 	bool Develop(int City,int Site,EDevelopment Use);
 	FOutskirtsRaid RaidPreview() const;
+	bool MusterWatch(int Expected);
 	FOutskirtsRaid LastOutskirts;
 	static constexpr int RaidNight=3;
 	static constexpr int MaxBastions=2;
@@ -566,7 +568,7 @@ enum class ERealmAction : uint8
 	Assign, Deliver, Count, Reinforce, Assault, ViaBridge, Fight, Position, BeginFight, Cast, Retreat, Organize, Restart,
 	NewRun, Region, Ledger, Title, Settings, Controls, Volume, Resolution, Sensitivity, Quit, Confirm, Cancel, Finish,
 	Character, Item, InspectUnit, InspectColumn, Forecast, RaidGoal, Engage, Withdraw, Choose, March, Spell, Front, Origin, Reward, PickVisitor, Tavern, Hire, Settle, Estates, EndDay, Ascend,
-	Lots, Landmark, Guilds, TradePage, Pact, Dissolve, Skyline, FieldSite, Develop, FieldOffice, RaidWatch
+	Lots, Landmark, Guilds, TradePage, Pact, Dissolve, Skyline, FieldSite, Develop, FieldOffice, RaidWatch, MusterWatch
 };
 struct FRealmHit
 {

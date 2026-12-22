@@ -212,6 +212,13 @@ FOutskirtsRaid FRealm::RaidPreview() const
 	return Attack;
 }
 
+bool FRealm::MusterWatch(int Expected)
+{
+	// A different garrison or a newly finished watchtower invalidates a quote.
+	const auto Forecast=RaidPreview();
+	return Expected>0 && Forecast.Shortfall()==Expected && EncounterHero<0 && Recruit(0,Expected);
+}
+
 void FRealm::ResolveOutskirts()
 {
 	// Scouts probe the walls before their column departs. Only day five debits the garrison.

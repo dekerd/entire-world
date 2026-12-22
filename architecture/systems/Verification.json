@@ -94,6 +94,7 @@
         "EntireWorld/Private/Verification/EWRealmGrowthTests.cpp#FEWCityPactTest::RunTest",
         "EntireWorld/Private/Verification/EWRealmGrowthTests.cpp#FEWCityFieldsTest::RunTest",
         "EntireWorld/Private/Verification/EWRealmGrowthTests.cpp#FEWOutskirtsTest::RunTest",
+        "EntireWorld/Private/Verification/EWRealmGrowthTests.cpp#FEWCityWatchTest::RunTest",
         "EntireWorld/Private/Verification/EWLineageTests.cpp#FEWLineageTest::RunTest",
         "EntireWorld/Private/Verification/EWRealmContentTests.cpp#FEWCityAbilityTest::RunTest",
         "EntireWorld/Private/Verification/EWRealmContentTests.cpp#FEWCityConquestTest::RunTest",
