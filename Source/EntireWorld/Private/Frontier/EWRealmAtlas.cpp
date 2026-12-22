@@ -1,5 +1,6 @@
 #include "EW/Frontier/EWRealmAtlas.h"
 #include "EW/Frontier/EWRealm.h"
+#include "EWLevelLayout.h"
 
 namespace EW::Frontier
 {
@@ -12,7 +13,7 @@ const FOrigin& Origin(int Family)
 		{TEXT("달샘"),TEXT("원거리 화력"),2,14,4,-1,TEXT("월식의 정원"),TEXT("초승달의 눈물"),TEXT("달의 칼날"),TEXT("공격 +2  ·  첫 달빛 준비 시간 −25%")},
 		{TEXT("돌마루"),TEXT("중장 보병"),3,15,3,0,TEXT("심층의 전당"),TEXT("산의 심장"),TEXT("진군"),TEXT("간격 −10%  ·  첫 분쇄 시 표적 +3명 판정")},
 		{TEXT("왕의 관문"),TEXT("기동 돌격"),2,15,3,-1,TEXT("바람길 초소"),TEXT("왕의 은박차"),TEXT("질풍의 길"),TEXT("측면 돌파 시 공격 지연 1초 → 2초")},
-		{TEXT("별의 첨탑"),TEXT("원거리 지원"),2,12,4,-1,TEXT("별자리 회랑"),TEXT("쌍성의 수정"),TEXT("별의 잔향"),TEXT("재현 위력 50% → 75%")},
+		{TEXT("별의 첨탑"),TEXT("원거리 지원"),2,16,4,-1,TEXT("별자리 회랑"),TEXT("쌍성의 수정"),TEXT("별의 잔향"),TEXT("재현 위력 50% → 75%")},
 		{TEXT("잿빛 성소"),TEXT("근접 강타"),2,12,3,-1,TEXT("꺼진 화로"),TEXT("첫 불씨"),TEXT("잿불의 서약"),TEXT("불씨가 3초 대신 2초 뒤에 피어남")},
 		{TEXT("심연의 눈"),TEXT("근접 기사"),3,12,3,2,TEXT("검은 거울"),TEXT("잠든 자의 눈동자"),TEXT("시선의 매듭"),TEXT("시선 준비 2초 → 1.5초")},
 		{TEXT("두루재"),TEXT("전열 접기"),2,12,3,-1,TEXT("백지 폭포"),TEXT("먼 산의 첫 장"),TEXT("산수접기"),TEXT("접을 수 있는 폭 180 → 300")},
@@ -150,7 +151,7 @@ const FDomain& Domain(EProvince Province)
 		{TEXT("뒤집힌 바다"),TEXT("소용돌이"),TEXT("꼬리손으로 끌어온 적 주위의 다른 적도 빨려 듦"),{10,11,12}},
 		{TEXT("검은 풀무"),TEXT("담금질"),TEXT("첫 전사자가 나오면 가장 가까운 아군이 즉시 반격"),{13,14,15}},
 		{TEXT("해 없는 들"),TEXT("밤 사냥"),TEXT("첫 적 부대가 쓰러지면 가까운 적에게 불길이 옮겨붙음"),{16,17,18}},
-		{TEXT("옛 변경"),TEXT("귀환의 종"),TEXT("체력이 처음 절반 이하가 된 아군 한 부대가 잃은 체력의 절반 회복"),{1,2,5}},
+		{TEXT("옛 변경"),TEXT("귀환의 종"),TEXT("체력이 처음 절반 이하가 된 아군이 방금 잃은 체력의 절반 회복"),{1,2,5}},
 		{TEXT("옛 왕도"),TEXT("왕명"),TEXT("첫 공격을 마친 아군 한 부대가 한 번 더 즉시 공격"),{3,4,6}}
 	};
 	static_assert(UE_ARRAY_COUNT(Domains)==int(EProvince::Count));
@@ -161,7 +162,8 @@ const FDomain& Domain(EProvince Province)
 EProvince FPlan::RegionOf(int City) const
 {
 	if (City<=0 || City>=Size()) return EProvince::None;
-	return City==1 || City==3 || City==4 ? Left : Right;
+	for (int Id:FLevelLayout::Regions[0]) if (Id==City) return Left;
+	return Right;
 }
 
 int FPlan::OriginAt(int City) const
@@ -169,8 +171,11 @@ int FPlan::OriginAt(int City) const
 	check(City>=0 && City<Size());
 	const auto Province=RegionOf(City);
 	if (Province==EProvince::None) return City;
-	const int Depth=City<=2 ? 0 : (City==3 || City==5 ? 1 : 2);
-	return Domain(Province).Families[Depth];
+	const auto& Road=FLevelLayout::Regions[Province==Left ? 0 : 1];
+	for (int Depth=0;Depth<UE_ARRAY_COUNT(Road);++Depth)
+		if (Road[Depth]==City) return Domain(Province).Families[Depth];
+	checkNoEntry();
+	return 0;
 }
 
 FPlan Choose(ERealmRegion Region,int32 Seed)

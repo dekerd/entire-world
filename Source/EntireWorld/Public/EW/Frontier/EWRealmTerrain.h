@@ -33,7 +33,7 @@ public:
 	ERealmGround Ground(FVector2D At) const;
 	static double Resistance(ERealmGround Kind);
 	FRealmRoute Trace(FVector2D From,FVector2D To,double Budget=DBL_MAX) const;
-	TArray<FVector2D> Banks() const;
+	TArray<FVector2D> Banks(TFunction<bool(FVector2D)> Clear={}) const;
 	bool Dry(FVector2D At,float Clearance) const;
 	void OpenRoad(const FRealmRoad& Road);
 

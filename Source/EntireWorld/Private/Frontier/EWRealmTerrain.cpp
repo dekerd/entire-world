@@ -273,7 +273,7 @@ FRealmTerrain FRealmTerrain::Build(int32 Seed,TConstArrayView<FCity> Towns,
 	return Field;
 }
 
-TArray<FVector2D> FRealmTerrain::Banks() const
+TArray<FVector2D> FRealmTerrain::Banks(TFunction<bool(FVector2D)> Clear) const
 {
 	for (int I=6;I+6<Channel.Num();I+=3)
 	{
@@ -285,7 +285,8 @@ TArray<FVector2D> FRealmTerrain::Banks() const
 		{
 			const auto A=FGlobe::Canonical(P+Normal*D), B=FGlobe::Canonical(P-Normal*D);
 			if (Dry(A,230) && Dry(B,230) && Ground(A)!=ERealmGround::Road &&
-				Ground(B)!=ERealmGround::Road && FGlobe::Distance(A,B)>1040) return {A,B};
+				Ground(B)!=ERealmGround::Road && FGlobe::Distance(A,B)>1040 &&
+				(!Clear || (Clear(A) && Clear(B)))) return {A,B};
 		}
 	}
 	return {};

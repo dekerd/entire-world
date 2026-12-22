@@ -128,6 +128,12 @@ static void AdvanceConstruction(FCityWorks& W,FCity& C)
 	if (C.Population<FCity::Tiers && W.Has(C.Population*2-1) && W.Has(C.Population*2)) ++C.Population;
 }
 
+void FRealm::AdvanceWorks(int City,int Turns)
+{
+	auto& W=Works[City];
+	for (int I=0;I<Turns && W.Building>=0;++I) AdvanceConstruction(W,Cities[City]);
+}
+
 bool FRealm::Construct(int City,int Node,int School)
 {
 	if (!BuildBlock(City,Node,School).IsEmpty()) return false;
