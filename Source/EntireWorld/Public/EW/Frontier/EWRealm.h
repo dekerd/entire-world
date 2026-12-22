@@ -106,6 +106,23 @@ struct FCommander
 };
 
 enum class EEstate : uint8 { None, Wheat, Village, Pasture, Mill, GoldMine, Iron, Forge, Order, Abbey, Academy, Shrine, Ruins, Count };
+struct FRealmFunds
+{
+	static constexpr EEstate Sources[]={EEstate::Academy,EEstate::Abbey,EEstate::Shrine,EEstate::Ruins};
+	static constexpr const TCHAR* Names[]={TEXT("연구"),TEXT("기적"),TEXT("부적"),TEXT("유물")};
+	static constexpr int Schools=UE_ARRAY_COUNT(Sources);
+	static_assert(UE_ARRAY_COUNT(Names)==Schools);
+	int Gold=0, Tokens[Schools]{};
+	FString RewardText() const;
+};
+
+struct FRealmIncome
+{
+	FRealmFunds Funds;
+	int Taxes=0;
+	TArray<int,TInlineAllocator<32>> Growth;
+};
+
 struct FEstateYield
 {
 	int Counts[int(EEstate::Count)]={};
@@ -144,6 +161,7 @@ struct FRealmSite
 	bool OffersChoice() const { return Discovery!=EDiscovery::None; }
 	bool Camp() const { return Company!=ECompany::Regular; }
 	bool Estate() const { return Kind!=EEstate::None; }
+	FRealmFunds LiberationReward() const;
 	ECompany Habitat() const;
 	bool Supplies(int Town,ECompany Unit) const;
 };
@@ -348,7 +366,7 @@ struct FRealm
 	FString SpellEffect(int Index) const;
 	bool CanStudy(int City,int Hero,int Spell) const;
 
-	int Wealth=162, Tokens[4]={2,1,0,3};
+	int Wealth=162, Tokens[FRealmFunds::Schools]={2,1,0,3};
 	int Expedition=0, Source=2, Destination=1;
 	FRealmArmy Marching;
 	int Defender=0;
@@ -358,7 +376,8 @@ struct FRealm
 	ERoundStage Phase=ERoundStage::Manage;
 	ERealmEffect Interact(FRealmPair Pair,ERealmIntent Intent,int Amount=0,int Index=0,int Slot=-1);
 	int Owned() const;
-	int Income() const;
+	FRealmIncome NextIncome() const;
+	int Income() const { return NextIncome().Funds.Gold; }
 	int Guard(int City) const { return Works[City].Garrison.Total(); }
 	int RecruitSlot(int City,int Preferred=INDEX_NONE,ECompany Kind=ECompany::Regular) const;
 	int MaxOrder(int City,int Preferred=INDEX_NONE,ECompany Kind=ECompany::Regular) const;
@@ -444,7 +463,8 @@ private:
 	void SpawnVanguard(FBattlefront& Wave,int Reserved) const;
 	void ResumeManagement();
 	void Dawn();
-	void AdvanceCity(int City);
+	void Collect(const FRealmFunds& Funds);
+	void AdvanceCity(int City,int Growth);
 	void Rest(int Hero);
 	bool MoveStack(FRealmPair Pair,int From,int To,int Count);
 	void FlashSlot(int City,int Slot);

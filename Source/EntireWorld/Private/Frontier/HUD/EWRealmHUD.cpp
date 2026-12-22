@@ -10,7 +10,7 @@ using RP=EW::Frontier::HUD::ERealmPage;
 
 namespace
 {
-const TCHAR* const Funds[]={TEXT("연구"),TEXT("기적"),TEXT("부적"),TEXT("유물")};
+constexpr auto& Funds=FRealmFunds::Names;
 const TCHAR* const Doctrines[]={TEXT("마법"),TEXT("신앙"),TEXT("주술"),TEXT("고대")};
 FString SecondsLeft(float T) { return HUD::Num(FMath::CeilToInt(T))+TEXT("초"); }
 const TCHAR* GroundName(ERealmGround Ground)
@@ -745,7 +745,7 @@ void AEWFrontierHUD::RealmBattle()
 			const auto Result=L.Retreated ? TEXT(" 퇴각") : !L.Won ? TEXT(" 패배") : Den ? TEXT(" 토벌") : Site.Camp() ? TEXT(" 합류") : TEXT(" 해방");
 			Label(800,411,M.Sites[L.Site].Name+Result,34,L.Won ? Ally : Enemy,1);
 			Label(800,477,H.Name+TEXT("    생존  ")+Num(H.Total())+TEXT("     전사  ")+Num(L.Battle.AlliedLosses-L.Recovered),21,Paper,1);
-			const FString Spoils=Site.Shrine() ? M.RelicName(Site.RelicCity)+TEXT("     유물 +1     경험치 +3") : Site.Camp() ? Site.Benefit+TEXT(" 해금     경험치 +2") : Den ? TEXT("늑대 송곳니     부적 +1     경험치 +3") : TEXT("경험치 +1");
+			const FString Spoils=Site.Shrine() ? M.RelicName(Site.RelicCity)+TEXT("     유물 +1     경험치 +3") : Site.Camp() ? Site.Benefit+TEXT(" 해금     경험치 +2") : Den ? TEXT("늑대 송곳니     부적 +1     경험치 +3") : Site.LiberationReward().RewardText()+TEXT("     경험치 +1");
 			Label(800,539,L.Won ? FString(Spoils) : TEXT("남은 적  ")+Num(Den ? M.Wolves : Site.Guards)+(Den || M.IsBeast(Site.Habitat()) ? TEXT("마리") : TEXT("명")),20,Gold,1);
 			RealmButton(598,610,404,60,L.Won && Site.Estate() ? TEXT("영지로 돌아가기") : TEXT("세계 지도로"),RA::Next,0,0,0,true,true);
 			return;

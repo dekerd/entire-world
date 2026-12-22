@@ -87,6 +87,8 @@
       "implementation": [
         "EntireWorld/Private/Verification/EWFrontierTests.cpp#FEWFrontierTest::RunTest",
         "EntireWorld/Private/Verification/EWFrontierTests.cpp#FEWFrontierRealmTest::RunTest",
+        "EntireWorld/Private/Verification/EWRealmResourceTests.cpp#FEWRealmBudgetTest::RunTest",
+        "EntireWorld/Private/Verification/EWRealmResourceTests.cpp#FEWRealmReceiptsTest::RunTest",
         "EntireWorld/Private/Verification/EWAtlasTests.cpp#FEWRealmAtlasTest::RunTest",
         "EntireWorld/Private/Verification/EWAtlasTests.cpp#FEWJourneyTest::RunTest",
         "EntireWorld/Private/Verification/EWAtlasTests.cpp#FEWLegendTest::RunTest",

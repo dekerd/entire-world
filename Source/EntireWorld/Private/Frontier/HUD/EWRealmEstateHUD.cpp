@@ -36,7 +36,12 @@ void AEWFrontierHUD::RealmSettlement(int Id)
 	const auto& S=M.Sites[Id];
 	Label(544,747,S.Name,27,Gold);
 	const bool Wild=M.IsBeast(S.Habitat());
-	Label(544,Wild && !S.Guards ? 782 : 795,S.Benefit,19,Paper);
+	if (S.Guards)
+	{
+		Label(544,788,TEXT("해방 시   ")+S.LiberationReward().RewardText(),19,Gold);
+		Label(544,826,TEXT("이주 ")+Num(S.Settlers)+TEXT("명   ·   ")+S.Benefit,16,Paper);
+	}
+	else Label(544,Wild ? 782 : 795,S.Benefit,19,Paper);
 	if (Wild && !S.Guards)
 	{
 		UnitCard(CompanyArt(S.Habitat()),565,828,52,Gold);
@@ -54,7 +59,7 @@ void AEWFrontierHUD::RealmSettlement(int Id)
 			RealmButton(1358,764,176,56,TEXT("모집"),RA::RecruitUnit,int(S.Habitat()),S.City,Id,true,true);
 		return;
 	}
-	if (!Wild || S.Guards) Label(544,841,TEXT("이주 인구  ")+Num(S.Settlers)+TEXT("명"),18,Muted);
+	if (!Wild && !S.Guards) Label(544,841,TEXT("이주 인구  ")+Num(S.Settlers)+TEXT("명"),18,Muted);
 	if (S.Guards)
 	{
 		const auto Kind=S.Habitat();
