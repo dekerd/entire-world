@@ -198,8 +198,8 @@ void AEWFrontierHUD::DrawRealm()
 				{
 					const auto& H=M.Leaders[Claimant];
 					const auto& Gifts=H.Growth.Pending;
-					const FString Subject=Gifts[0].Cause==EHeroSource::Level ? TEXT("레벨업") : TEXT("전리품");
-					RealmButton(27,622,367,53,H.Name+TEXT("   ·   ")+Subject+TEXT(" 보상 선택    ")+Num(Gifts.Num()),RA::HeroGifts,Claimant,0,0,true,true);
+					const FString PrizeName=Gifts[0].Cause==EHeroSource::Level ? TEXT("레벨업") : TEXT("전리품");
+					RealmButton(27,622,367,53,H.Name+TEXT("   ·   ")+PrizeName+TEXT(" 보상 선택    ")+Num(Gifts.Num()),RA::HeroGifts,Claimant,0,0,true,true);
 				}
 			}
 		}
