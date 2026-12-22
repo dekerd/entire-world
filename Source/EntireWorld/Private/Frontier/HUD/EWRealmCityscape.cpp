@@ -7,6 +7,7 @@
 #include "GlobalRenderResources.h"
 #include "Engine/World.h"
 #include "ImageUtils.h"
+#include "Misc/FileHelper.h"
 #include "ImageCore.h"
 #include "Components/AudioComponent.h"
 #include "Kismet/GameplayStatics.h"
@@ -64,7 +65,13 @@ FSprite Model(int Family,int Node,int School)
 
 void Celebrate(AEWFrontierHUD* Owner,int Volume)
 {
-	if (Volume<=0 || !Owner->GetWorld()->AllowAudioPlayback()) return;
+	const bool Listen=Volume>0 && Owner->GetWorld()->AllowAudioPlayback();
+#if !UE_BUILD_SHIPPING
+	const bool Record=FParse::Param(FCommandLine::Get(),TEXT("EWCityReel"));
+	if (!Listen && !Record) return;
+#else
+	if (!Listen) return;
+#endif
 	constexpr int Rate=24000, Count=Rate*6/5;
 	auto* Wave=NewObject<USoundWaveProcedural>(Owner);
 	Wave->SetSampleRate(Rate);
@@ -85,6 +92,14 @@ void Celebrate(AEWFrontierHUD* Owner,int Volume)
 		const float Chord=Tone(T,329.63f)+Tone(T-.12f,415.3f)+Tone(T-.24f,493.88f)+Tone(T-.38f,659.26f);
 		Frames[I]=int16(8500*Chord*FMath::Min(1.f,(Wave->Duration-T)*20));
 	}
+#if !UE_BUILD_SHIPPING
+	if (Record)
+	{
+		const auto PCM=MakeArrayView(reinterpret_cast<const uint8*>(Frames.GetData()),int32(Frames.Num()*sizeof(int16)));
+		FFileHelper::SaveArrayToFile(PCM,*(FPaths::ProjectSavedDir()/TEXT("CityChime.pcm")));
+		if (!Listen) return;
+	}
+#endif
 	Wave->QueueAudio(reinterpret_cast<const uint8*>(Frames.GetData()),Count*sizeof(int16));
 	if (auto* Audio=UGameplayStatics::SpawnSound2D(Owner,Wave,Volume*.035f)) Audio->StopDelayed(Wave->Duration);
 }
@@ -157,7 +172,7 @@ void AEWFrontierHUD::RealmCityscape()
 	const int School=FMath::Max(0,Town.School);
 	const bool Active=RealmUI.Page==ERealmPage::City && !M.Transition.Active() && !bRealmSettings && RealmConfirm==Action::Cancel;
 	const int Style=Architecture(Town.Family);
-	const double Now=FPlatformTime::Seconds();
+	const double Now=GetWorld()->GetTimeSeconds();
 	if (Active && (RealmUI.RevealCity!=Id || RealmUI.RevealDay!=M.Round || Now-RealmUI.RevealStart>2.45))
 	{
 		RealmUI.RevealCity=Id;
