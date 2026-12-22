@@ -332,9 +332,9 @@ void AEWFrontierHUD::DrawRealm()
 		RealmInterfaceChecks();
 		CheckPointer=Mouse;
 	}
-	else if (FParse::Param(FCommandLine::Get(),TEXT("EWLineageChecks"))) LineageChecks();
 	else if (FParse::Param(FCommandLine::Get(),TEXT("EWGrowthChecks"))) RealmGrowthChecks();
 	else if (FParse::Param(FCommandLine::Get(),TEXT("EWHeroChecks"))) RealmHeroChecks();
+	else if (FParse::Param(FCommandLine::Get(),TEXT("EWLineageChecks"))) LineageChecks();
 	else if (FParse::Param(FCommandLine::Get(),TEXT("EWAtlasChecks"))) AtlasChecks();
 	else if (FParse::Param(FCommandLine::Get(),TEXT("EWRealmChecks"))) RealmChecks();
 #endif
