@@ -65,8 +65,12 @@ bool FEWRealmMeetingTest::RunTest(const FString& Parameters)
 		Receiver.Army[6].School==1 && !Passerby.Total() && Third.Wealth==Gold && !Transfer.Preview(Third).Limit);
 	TestTrue(TEXT("Neither travel nor transfer refreshes rest or the partner's movement"),
 		Sender.Rested==1 && Receiver.Rested==2 && Sender.Reach()==Reach && Receiver.Movement==Unspent);
+	TestFalse(TEXT("No testimony for a cancelled transfer"),W.Witness(ERealmWitness::Transfer)!=nullptr);
 	TestTrue(TEXT("Transfer a partial stack and preserve the original city"),W.Interact(Pair,A::MoveStack,4,0,1)==E::Done &&
 		H.Total()==5 && B.Total()==7 && B.Army[1].City==0 && B.Army[1].Count==4 && W.Guard(0)==Stock);
+	const auto* Passed=W.Witness(ERealmWitness::Transfer,0);
+	TestTrue(TEXT("Witnesses remember origin, sender, recipient and actual headcount"),
+		Passed && Passed->Count==4 && Passed->Hero==0 && Passed->Other==1);
 	auto Rescue=W;
 	Rescue.Cities[0].Friendly=false;
 	Rescue.Works[0].Garrison={};

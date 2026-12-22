@@ -129,6 +129,11 @@ bool FEWReclaimReturnTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Victory restores existing people only"),W.Cities[1].Friendly && L.Won && !L.Joined && !L.Stationed &&
 		L.Battle.EnemyLosses==3 && W.Guard(1)==3 && W.Works[1].Garrison[0].Fits(1,2) &&
 		W.Works[1].Residents==115 && Army.Total()==L.Survivors(true) && W.HeroCount==2);
+	const auto* Draft=W.Witness(ERealmWitness::Draft,1);
+	const auto* Returned=W.Witness(ERealmWitness::Rescue,1);
+	TestTrue(TEXT("Loss and homecoming leave separate dated entries"),
+		W.Witness(ERealmWitness::Loss,1) && Draft && Draft->Count==5 &&
+		W.Witness(ERealmWitness::Return,1) && Returned && Returned->Count==3 && Returned->Day>Draft->Day);
 	W.ResumeDayBattle(); W.Tick(2);
 	for (int I=0;I<4;++I) { W.EndDay(); W.Tick(1); }
 	TestTrue(TEXT("Preempted dispatch cannot take saved soldiers"),W.Round==12 && !W.Column.Count && W.Guard(1)==3);
@@ -176,6 +181,9 @@ bool FEWReclaimRiskTest::RunTest(const FString& Parameters)
 	W.Tick(3);
 	TestTrue(TEXT("Withdrawal restores the exact mixed reserve"),W.Engagement().Retreated && !W.Cities[1].Friendly &&
 		W.Guard(1)+W.Engagement().Battle.EnemyLosses==11 && Guard[4]==P.StoodDown[4] && Guard[7].Company==ECompany::Ranger);
+	TestTrue(TEXT("No return recorded for a failed or abandoned siege"),
+		!Defeat.Witness(ERealmWitness::Rescue) && !W.Witness(ERealmWitness::Rescue) &&
+		!Defeat.Witness(ERealmWitness::Return) && !W.Witness(ERealmWitness::Return));
 	W.ResumeDayBattle(); W.Tick(3);
 	TestTrue(TEXT("Repeated preview creates no soldiers"),W.SiegePlan(0,1).StoodDown.Total()<=6 && W.Guard(1)<=11);
 
@@ -203,6 +211,10 @@ bool FEWReclaimRiskTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("A real first strike reaches the selected hometown opponent while the saved school survives"),
 		Orders.DayBattle->Won && Order.HomeClashCity==1 && Order.Target==7 && Order.Damage>0 &&
 		Keep.Garrison[3]==Orders.DayBattle->StoodDown[3] && Keep.Garrison.Total()==2);
+	const auto* Clash=Orders.Witness(ERealmWitness::Clash,1);
+	TestTrue(TEXT("Aiming, hometown strike and standing down are distinct events"),
+		Clash && Clash->Count==Order.Damage && !Orders.Witness(ERealmWitness::Clash,0) &&
+		Orders.Witness(ERealmWitness::Rescue,1) && !Orders.Witness(ERealmWitness::Draft));
 	return true;
 }
 #endif

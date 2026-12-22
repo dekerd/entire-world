@@ -78,13 +78,18 @@ bool FEWRealmTavernTest::RunTest(const FString& Parameters)
 	UE_LOG(LogTemp,Display,TEXT("Hero tavern: seed 310 day 1 %d/%d/%d, signed %d, day 7 %d/%d/%d, day 8 %d/%d/%d"),
 		Original.Seats[0],Id,Original.Seats[2],Id,Hired.Seats[0],Hired.Seats[1],Hired.Seats[2],
 		M.Taverns[0].Seats[0],M.Taverns[0].Seats[1],M.Taverns[0].Seats[2]);
+	auto Vacancy=HeroTestWorld();
+	const int Last=Vacancy.Taverns[0].Seats[2];
+	Vacancy.Taverns[0].Seats[0]=Vacancy.Taverns[0].Seats[1]=INDEX_NONE;
+	TestTrue(TEXT("The last face on the right can be signed with the default action"),HeroHire(Vacancy,0,0,1) &&
+		Vacancy.FindHero(EHeroId(Last))==1);
 	auto All=HeroTestWorld();
 	All.Liberate(1);
 	TestTrue(TEXT("Serin volunteers once if nobody has been hired"),All.HeroCount==2 && All.Leaders[1].Id==EHeroId::Serin);
 	All.Wealth=2500;
 	for (int N=2;N<FHeroProfile::Count;++N)
 	{
-		const int Town=N%2, Seat=All.Taverns[Town].Seats[0];
+		const int Town=N%2, Seat=All.Taverns[Town].FirstCandidate();
 		if (!TestTrue(TEXT("All unique heroes can be recruited"),Seat>0 && HeroHire(All,Town,Seat,1))) return false;
 		for (const auto& Slate:All.Taverns)
 		{
@@ -97,6 +102,9 @@ bool FEWRealmTavernTest::RunTest(const FString& Parameters)
 			TestEqual(TEXT("Every available seat filled"),Seen.Num(),FMath::Min(3,FHeroProfile::Count-All.HeroCount));
 		}
 	}
+	TestTrue(TEXT("All 18 unique companions are present, the empty tavern charges nothing"),
+		All.HeroCount==FHeroProfile::Count && All.Taverns[0].FirstCandidate()==INDEX_NONE &&
+		!HeroHire(All,0,0,1) && All.Wealth==2500-16*All.HireGold);
 	TestTrue(TEXT("Last commander can defend and visit"),All.Assign(All.HeroCount-1,0) && All.Visitor(1,All.Defender)==All.Defender &&
 		All.NextVisitor(1,All.Defender)>=0 && All.NextVisitor(1,All.Defender)!=All.Defender);
 	All.Leaders[All.Defender].Site=FRealm::Den;
