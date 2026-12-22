@@ -141,7 +141,7 @@
       ],
       "implementation": [
         "EntireWorld/Public/EW/Frontier/EWRealmTerrain.h",
-        "EntireWorld/Private/Frontier/EWRealmTerrain.cpp",
+        "EntireWorld/Private/Frontier/EWRealmTerrain.cpp#FRealmTerrain::Build",
         "EntireWorld/Private/Frontier/EWLevelLayout.h",
         "EntireWorld/Private/Frontier/EWLevelLayout.cpp",
         "EntireWorld/Private/Frontier/EWRealmRoad.cpp#FRealm::BuildRoads",
