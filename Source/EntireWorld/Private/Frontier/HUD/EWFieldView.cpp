@@ -58,13 +58,15 @@ void AEWFrontierHUD::DrawSoldier(int Id,float X,float Y,float Height,bool Revers
 	using namespace EW::Frontier::HUD;
 	const bool Special=Id>=CompanyArtStart;
 	const int Page=BodySheet(Id);
+	const bool Beast=Id>=CompanyArt(ECompany::BriarBoar) && Id<=CompanyArt(ECompany::MistStag);
 	const bool School=Id>=CompanyArt(ECompany::Astronomer) && Id<=CompanyArt(ECompany::Riftblade);
 	const bool Expansion=Id>=CompanyArt(ECompany::Priest) && Id<=CompanyArt(ECompany::Hunter);
-	if (Special && (Id>CompanyArt(ECompany::Warlord) || !(School ? SchoolsArt : Expansion ? FellowshipArt : CompaniesArt))) return;
+	if (Special && Id>CompanyArt(ECompany::Warlord)) return;
 	if (!Special && (!FieldSheets.IsValidIndex(Page) || !FieldSheets[Page])) { UnitCard(Id,X,Y-Height/2,Height,Gold); return; }
-	UTexture2D* Atlas=School ? SchoolsArt.Get() : Expansion ? FellowshipArt.Get() : Special ? CompaniesArt.Get() : FieldSheets[Page].Get();
+	UTexture2D* Atlas=Beast ? WildsArt.Get() : School ? SchoolsArt.Get() : Expansion ? FellowshipArt.Get() : Special ? CompaniesArt.Get() : FieldSheets[Page].Get();
+	if (!Atlas) return;
 	const auto Tile=Special ? CompanyTiles[Id-CompanyArtStart] : BodyTiles[Id-UnitArtStart];
-	const auto Size=School || Expansion ? FIntPoint(1254,1254) : Special ? FIntPoint(1536,1024) : BodySheetSizes[Page];
+	const auto Size=Special ? FIntPoint(Atlas->GetSizeX(),Atlas->GetSizeY()) : BodySheetSizes[Page];
 	const float W=Tile.Right-Tile.Left,H=Tile.Bottom-Tile.Top;
 	const float Width=W*Height/H;
 	const float L=Left+(X-Width*.5f)*Scale,TopY=Top+(Y-Height)*Scale;
@@ -228,7 +230,8 @@ void AEWFrontierHUD::DrawField(const HUD::FFieldView& V)
 			const bool Moon=U.Stats.Skill==ECitySkill::Moonfall;
 			const bool Hover=(Mouse-Positions[I]+FVector2D(0,40)).SizeSquared()<42.*42.;
 			const bool Selected=Placing && ((U.Friendly() && RealmUI.DeploySlot==U.Slot) || Hover);
-			if (U.Stats.Skill!=ECitySkill::None && (Selected || Hover)) Hovered=&U;
+			if ((U.Stats.Skill!=ECitySkill::None || (U.Company>=ECompany::Ranger && U.Company<=ECompany::MistStag)) &&
+				(Hover || (Selected && !Hovered))) Hovered=&U;
 			if (U.Stats.Skill>=ECitySkill::Flank && U.Stats.Skill<=ECitySkill::Sway) continue;
 			if (!Selected && (!Moon || Placing || U.Cooldown>1.8f)) continue;
 			const int J=Battle.TargetFor(U);
@@ -334,6 +337,13 @@ void AEWFrontierHUD::DrawField(const HUD::FFieldView& V)
 			const float FadeOut=FMath::Clamp(1.f-Hit.Age/.55f,0.f,1.f);
 			for (auto Point:{A,B})
 			{
+				if (Hit.Company==ECompany::MistStag)
+				{
+					for (int J=0;J<8;++J)
+						Disc(Point.X+FMath::Sin(2.7f*J+Hit.Age*4)*40,Point.Y+43-J*7-Hit.Age*72,
+							(10+J*2)*FadeOut,Ink(J%2 ? 0x95ffdf : 0xe6ffff,FadeOut*.37f));
+					continue;
+				}
 				Oval(Point.X,Point.Y+48,50*FadeOut,20*FadeOut,Ink(0x68fff6,FadeOut),3);
 				for (int J=0;J<13;++J)
 				{
@@ -355,7 +365,27 @@ void AEWFrontierHUD::DrawField(const HUD::FFieldView& V)
 		if (Hit.Skill==ECitySkill::Sway || Hit.Skill==ECitySkill::Echo)
 			Oval(B.X,B.Y,18+Hit.Age*87,25+Hit.Age*49,Color,2);
 		if (Hit.Skill==ECitySkill::Flank) Oval(B.X,B.Y-42,17+Hit.Age*33,13,Gold,3);
-		if (Hit.Ranged && Hit.Age<.2f)
+		if (Hit.Thorns && Hit.Age<.24f)
+		{
+			for (int J=-2;J<=2;++J)
+			{
+				const auto Tip=B+FVector2D(J*8,-FMath::Abs(J)*6);
+				Line(A.X,A.Y,Tip.X,Tip.Y,Ink(0xff9345,1.f-Hit.Age*4.f),3);
+			}
+		}
+		if (Hit.Company==ECompany::StormHawk && Hit.Age<.25f)
+		{
+			FVector2D Prev=A;
+			const auto Side=FVector2D(B.Y-A.Y,A.X-B.X).GetSafeNormal();
+			for (int K=1;K<=8;++K)
+			{
+				const auto P=FMath::Lerp(A,B,K/8.)+Side*(K==8 ? 0. : (K%2 ? 7. : -7.));
+				Line(Prev.X,Prev.Y,P.X,P.Y,Ink(0x52acff,.6f-Hit.Age*2.2f),8);
+				Line(Prev.X,Prev.Y,P.X,P.Y,Ink(0xfff3a3,1.f-Hit.Age*3.8f),2);
+				Prev=P;
+			}
+		}
+		else if (Hit.Ranged && Hit.Age<.2f)
 		{
 			const bool Bomb=Hit.Company==ECompany::Alchemist;
 			const auto Trail=Hit.Restored ? 0x58ed95 : Hit.Skill==ECitySkill::Moonfall ? 0xcbb7ff : Bomb ? 0xff9245 : Hit.Company==ECompany::Ranger ? 0xabed64 :
@@ -364,9 +394,9 @@ void AEWFrontierHUD::DrawField(const HUD::FFieldView& V)
 			Line(A.X,A.Y,B.X,B.Y,Ink(Trail,.56f),7);
 			if (Bomb) Disc(B.X,B.Y,10+Hit.Age*170,Ink(0xff6b23,.55f-2.5f*Hit.Age));
 			if (Hit.Skill==ECitySkill::Moonfall) Oval(B.X,B.Y,22+Hit.Age*90,38+Hit.Age*80,Ink(0xd8ceff),3);
-			if (Hit.Blocked) Disc(B.X,B.Y,34,Ink(0x70bfff,.55f-2.5f*Hit.Age));
 			Line(A.X,A.Y,B.X,B.Y,Paper,2);
 		}
+		if (Hit.Blocked && Hit.Age<.2f) Disc(B.X,B.Y,34,Ink(0x70bfff,.55f-2.5f*Hit.Age));
 		if (Hit.Skill==ECitySkill::Crush && Hit.Age<.25f) Oval(B.X,B.Y+48,20+Hit.Age*160,6+Hit.Age*75,Gold,3);
 		if (Hit.Restored && Hit.Age<.3f)
 		{
@@ -406,7 +436,13 @@ void AEWFrontierHUD::DrawField(const HUD::FFieldView& V)
 		const auto& U=*Hovered;
 		const int Family=U.Friendly() ? U.Origin : U.EnemyFamily;
 		const auto& M=Board->Realm.GetValue();
-		if (M.Cities.IsValidIndex(Family))
+		if (U.Company>=ECompany::Ranger && U.Company<=ECompany::MistStag)
+		{
+			const auto& Info=M.CompanyInfo(U.Company);
+			Plate(391,99,818,43,Base,U.Friendly() ? Ally : Enemy,5);
+			Label(800,120,FString(Info.Name)+TEXT("     ")+Info.Skill,17,Paper,1);
+		}
+		else if (M.Cities.IsValidIndex(Family))
 		{
 			const auto& Town=M.Cities[Family];
 			const auto Team=U.Friendly() ? Ally : Enemy;
@@ -418,8 +454,9 @@ void AEWFrontierHUD::DrawField(const HUD::FFieldView& V)
 	Plate(284,780,1032,104,Ink(0x111928,.95f),Border,13);
 	Label(378,817,V.DayBattle ? TEXT("직속 부대") : Board->Realm ? TEXT("방어군") : TEXT("연합군"),20,Ally,1);
 	Label(378,851,Num(V.Allies)+TEXT("명"),24,Paper,1);
-	Label(1222,817,V.Wolves ? TEXT("잿빛 늑대") : V.DayBattle ? TEXT("수비대") : TEXT("외부신 군단"),19,Enemy,1);
-	Label(1222,851,Num(V.Enemies)+(V.Wolves ? TEXT("마리") : TEXT("명")),24,Paper,1);
+	const bool Beast=V.Wildlife!=ECompany::Regular;
+	Label(1222,817,V.Wildlife==ECompany::Wolf ? TEXT("잿빛 늑대") : Beast ? FRealm::CompanyInfo(V.Wildlife).Name : V.DayBattle ? TEXT("수비대") : TEXT("외부신 군단"),19,Enemy,1);
+	Label(1222,851,Num(V.Enemies)+(Beast ? TEXT("마리") : TEXT("명")),24,Paper,1);
 	for (int I=0;I<FBattlefront::Slots;++I)
 	{
 		const auto& Slot=V.Roster[I];

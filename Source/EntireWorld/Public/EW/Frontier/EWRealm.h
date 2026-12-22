@@ -1,6 +1,7 @@
 #pragma once
 
 #include "EW/Frontier/EWCampaign.h"
+#include "EW/Frontier/EWRealmTerrain.h"
 
 namespace EW::Frontier
 {
@@ -55,7 +56,7 @@ struct FCommander
 	int Level=1, Site=-1, Assault=-1;
 	static constexpr int DailyMove=12, StepDistance=480, MovePerSecond=4;
 	int Movement=DailyMove, Riding=0;
-	// Carry unfinished ground distance across clicks without rounding each frame.
+	// Carry partial movement points across orders. A road opened during travel affects the next order.
 	double StepProgress=0;
 	double Reach() const { return Movement*StepDistance-StepProgress; }
 	int MoveCost(double Distance) const { return FMath::Min(Movement,FMath::FloorToInt((StepProgress+Distance+.0001)/StepDistance)); }
@@ -85,7 +86,9 @@ struct FCommander
 	FString PowerName() const { return Power==EPower::Delay ? TEXT("위압") : TEXT("가속"); }
 	int Total() const { return Army.Total(); }
 	int Capacity() const { return 22+Level+(Equipped(EDiscovery::Beacon) ? 3 : 0); }
-	void Move(FVector2D Destination,float Seconds);
+	FRealmRoute Route;
+	double Spent=0;
+	void Move(FVector2D Destination,float Seconds,FRealmRoute Path={});
 };
 
 enum class EEstate : uint8 { None, Wheat, Village, Pasture, Mill, GoldMine, Iron, Forge, Order, Abbey, Academy, Shrine, Ruins, Count };
@@ -126,6 +129,8 @@ struct FRealmSite
 	bool OffersChoice() const { return Discovery!=EDiscovery::None; }
 	bool Camp() const { return Company!=ECompany::Regular; }
 	bool Estate() const { return Kind!=EEstate::None; }
+	ECompany Habitat() const;
+	bool Supplies(int Town,ECompany Unit) const;
 };
 
 struct FDefense
@@ -248,11 +253,15 @@ struct FRealm
 	static constexpr double CityReach=610.;
 	bool AtCity(int City,FVector2D Point) const;
 	FVector2D Approach(int City,FVector2D From) const;
+	static FVector2D Contact(FVector2D Site,FVector2D From);
+	FVector2D ExplorePoint(int Site,FVector2D From) const;
 	bool CanAssault(int Hero,int City) const;
 	bool Contested(int City) const;
 	FDefense& Engagement() { return DayBattle ? DayBattle.GetValue() : Defense; }
 	const FDefense& Engagement() const { return DayBattle ? DayBattle.GetValue() : Defense; }
 	void ResumeDayBattle();
+	FRealmTerrain Terrain;
+	double TravelCost(FVector2D From,FVector2D To) const { return Terrain.Trace(From,To).Cost(); }
 	bool Travel(int Hero,FVector2D Point);
 	void RevealField();
 	TArray<FCity> Cities;
@@ -266,7 +275,10 @@ struct FRealm
 	static constexpr float EchoDelay=5;
 	static FRealmArmy BellGuard(int Floor);
 	static int BellGold(int Floor);
-	static constexpr int CompanyLimit=6;
+	static constexpr int CompanyLimit=6, HabitatLimit=3;
+	static constexpr ECompany Beasts[]={ECompany::BriarBoar,ECompany::QuartzGolem,ECompany::StormHawk,ECompany::MistStag};
+	static bool IsBeast(ECompany Kind) { return Kind>=ECompany::BriarBoar && Kind<=ECompany::MistStag; }
+	int WeeklyStock(int City,ECompany Kind) const;
 	static const FDiscoveryProfile& DiscoveryInfo(EDiscovery Kind);
 	static constexpr ECompany Companies[]={ECompany::Ranger,ECompany::Warden,ECompany::Alchemist,ECompany::Shade,
 		ECompany::Priest,ECompany::Lancer,ECompany::Frost,ECompany::Hunter};
@@ -372,8 +384,8 @@ private:
 	void ResupplyRaid();
 	void JoinHero(int City);
 	void BuildRoads(int32 Seed);
-	void BuildEstates(int32 Seed);
-	void BuildCamps(int32 Seed);
+	void BuildEstates(int32 Seed,FVector2D Outpost);
+	void BuildCamps(int32 Seed,FVector2D Outpost);
 	void BuildDiscoveries(int32 Seed);
 	void BuildShrines(int32 Seed);
 	void BuildBelfry(int32 Seed);
@@ -385,6 +397,7 @@ private:
 	bool ChooseGift(int Hero,int Site,int Option);
 	void PayBounty(FDefense& Fight);
 	void ReturnCompany(FDefense& Fight);
+	double SiteSpace(FVector2D At,double CastleGap) const;
 	FVector2D FindSite(FRandomStream& R,int City,bool Nearby) const;
 	void ConnectEstate(int Site,int City);
 	bool Annex(int Site,int City);

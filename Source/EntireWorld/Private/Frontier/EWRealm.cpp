@@ -39,8 +39,10 @@ FRealm::FRealm(TConstArrayView<FCity> Towns,TConstArrayView<FSite> Camps,ERealmS
 	Sites[2]={TEXT("별빛 성소"),TEXT("태양의 성배  ·  유물 +1"),Camps[0].At};
 	Sites[3]={TEXT("늑대 소굴"),TEXT("중립 몬스터"),Camps[3].At};
 	BuildRoads(Seed);
-	BuildEstates(Seed);
-	BuildCamps(Seed);
+	FRandomStream Opening(Seed^0x542bad);
+	const auto Outpost=FindSite(Opening,0,true);
+	BuildEstates(Seed,Outpost);
+	BuildCamps(Seed,Outpost);
 	BuildDiscoveries(Seed);
 	BuildShrines(Seed);
 	BuildBelfry(Seed);
@@ -103,8 +105,10 @@ void FRealm::CompleteMarch()
 	March=0;
 }
 
-void FCommander::Move(FVector2D Destination,float Seconds)
+void FCommander::Move(FVector2D Destination,float Seconds,FRealmRoute Path)
 {
+	Route=MoveTemp(Path);
+	Spent=0;
 	From=At;
 	To=Destination;
 	Duration=Remaining=Seconds;
@@ -135,12 +139,14 @@ bool FRealm::Travel(int Hero,FVector2D Point)
 	Point=FGlobe::Canonical(Point);
 	const double Distance=FGlobe::Distance(H.At,Point);
 	if (Distance>.0001 && !H.Movement) { Notify(TEXT("이동력 소진")); return false; }
-	const double TravelDistance=FMath::Min(Distance,H.Reach());
-	if (Distance>TravelDistance) Point=FGlobe::Along(H.At,Point,TravelDistance/Distance);
+	auto Route=Terrain.Trace(H.At,Point,H.Reach());
+	const double Effort=Route.Cost();
+	if (Effort>0 && Route.Sections.Last().Distance<Distance)
+		Point=FGlobe::Along(H.At,Point,Route.Sections.Last().Distance/Distance);
 	H.Site=H.Assault=H.Visiting=-1;
 	H.Delivering=false;
-	const float Duration=TravelDistance/(FCommander::StepDistance*FCommander::MovePerSecond);
-	H.Move(Point,TravelDistance<=.0001 ? 0.f : FMath::Max(.15f,Duration));
+	const float Duration=Effort/(FCommander::StepDistance*FCommander::MovePerSecond);
+	H.Move(Point,Effort<=.0001 ? 0.f : FMath::Max(.15f,Duration),MoveTemp(Route));
 	Started=true;
 	return true;
 }
@@ -180,14 +186,24 @@ bool FRealm::Available(int Site) const
 		(!Sites[Site].Estate() || Sites[Site].Guards>0) && Leaders[0].Site!=Site && Leaders[1].Site!=Site;
 }
 
+FVector2D FRealm::Contact(FVector2D Site,FVector2D From)
+{
+	const double Distance=FGlobe::Distance(Site,From);
+	return Distance>490 ? FGlobe::Along(Site,From,490./Distance) : From;
+}
+
+FVector2D FRealm::ExplorePoint(int Site,FVector2D From) const
+{
+	const auto& S=Sites[Site];
+	return S.Estate() || S.Camp() || S.OffersChoice() || ((S.Shrine() || S.Belfry()) && S.Guards) ? Contact(S.At,From) : S.At;
+}
+
 bool FRealm::Explore(int Hero,int Site)
 {
 	if (Phase!=ERoundStage::Manage || !HasHero(Hero) || !Available(Site)) return false;
 	auto& H=Leaders[Hero];
 	if (H.Site>=0 || H.Delivering || EncounterHero==Hero) return false;
-	const auto& S=Sites[Site];
-	const double Distance=FGlobe::Distance(S.At,H.At);
-	const auto Target=(S.Estate() || S.Camp() || S.OffersChoice() || ((S.Shrine() || S.Belfry()) && S.Guards)) ? (Distance>490 ? FGlobe::Along(S.At,H.At,490./Distance) : H.At) : S.At;
+	const auto Target=ExplorePoint(Site,H.At);
 	if (!Travel(Hero,Target)) return false;
 	if (FGlobe::Distance(H.Goal(),Target)<.01)
 	{
@@ -208,13 +224,14 @@ void FRealm::UpdateHero(int Hero,float Seconds)
 {
 	auto& H=Leaders[Hero];
 	if (H.Remaining<=0) return;
-	const auto Before=H.At;
 	H.Remaining=FMath::Max(0.f,H.Remaining-Seconds);
-	H.At=H.Remaining>.0001f ? FGlobe::Along(H.From,H.To,1.-H.Remaining/H.Duration) : H.To;
-	const double Distance=FGlobe::Distance(Before,H.At);
-	const int Cost=H.MoveCost(Distance);
+	const double Spent=H.Route.Cost()*(H.Remaining>.0001f ? 1.-H.Remaining/double(H.Duration) : 1.);
+	H.At=H.Remaining>.0001f ? FGlobe::Along(H.From,H.To,H.Route.Fraction(Spent)) : H.To;
+	const double Effort=Spent-H.Spent;
+	H.Spent=Spent;
+	const int Cost=H.MoveCost(Effort);
 	H.Movement-=Cost;
-	H.StepProgress=H.Movement ? FMath::Max(0.,H.StepProgress+Distance-Cost*FCommander::StepDistance) : 0.;
+	H.StepProgress=H.Movement ? FMath::Max(0.,H.StepProgress+Effort-Cost*FCommander::StepDistance) : 0.;
 	Territory.Reveal(H.At,2200);
 	if (H.Remaining>.0001f) return;
 	H.Remaining=0;
@@ -420,7 +437,11 @@ void FRealm::Dawn()
 	{
 		ResupplyRaid();
 		PlanRaid(RaidCity+1);
-		for (auto& S:Sites) if (S.Camp() && S.Taken) S.Recruits=CompanyLimit;
+		for (auto& S:Sites)
+		{
+			if (S.Camp() && S.Taken) S.Recruits=CompanyLimit;
+			if (S.City>=0 && IsBeast(S.Habitat())) S.Recruits=HabitatLimit;
+		}
 	}
 	for (int I=0;I<HeroCount;++I)
 	{

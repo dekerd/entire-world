@@ -182,6 +182,132 @@ bool FEWRealmCompaniesTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FEWRealmWildsTest,"EntireWorld.Map.FrontierWilds",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+// EW: DP-FRONTIERTEST
+bool FEWRealmWildsTest::RunTest(const FString& Parameters)
+{
+	using C=ECompany;
+	using O=FRealmObject;
+	for (auto Kind:FRealm::Beasts)
+	{
+		auto W=RealmFixture(310);
+		const int Id=W.Sites.IndexOfByPredicate([Kind](const auto& S){ return S.Habitat()==Kind; });
+		if (!TestTrue(TEXT("Every species has a habitat"),Id>=0)) return false;
+		auto& S=W.Sites[Id];
+		auto& H=W.Leaders[0];
+		const int Town=W.EstateRegion(S.At);
+		if (Town) W.Liberate(Town);
+		const auto Source=O::Town(Town);
+		W.Works[Town].Residents=190;
+		W.Wealth=500;
+		W.Territory.Reveal(S.At,950);
+		H.At=S.At;
+		H.Army.Put(0,{0,1,23});
+		TestTrue(TEXT("Habitat is separate from mercenaries"),!S.Camp() && !W.OffersUnit(Town,Kind) && !W.CampFor(Kind));
+		TestTrue(TEXT("Only occupied estates supply units"),!W.Recruit(Town,1,-1,Kind) && !W.CanSettle(Id,Town));
+		if (!TestTrue(TEXT("Explore estate"),W.Explore(0,Id))) return false;
+		W.Tick(1);
+		if (!TestTrue(TEXT("Start encounter"),W.ResolveEncounter(0,true))) return false;
+		W.Tick(3);
+		if (!TestTrue(TEXT("Fight the actual local species"),W.Phase==ERoundStage::Draft && W.Engagement().Battle.Units.Last().Company==Kind))
+			return false;
+		PlayBattle(W);
+		if (!TestTrue(TEXT("Initial army can liberate this habitat"),W.Phase==ERoundStage::Report && W.Engagement().Won && !S.Guards))
+			return false;
+		W.ResumeDayBattle(); W.Tick(3);
+		TestFalse(TEXT("No recruits before settlers arrive"),W.Recruit(Town,1,-1,Kind));
+		if (!TestTrue(TEXT("Settling opens that town"),W.Interact({O::Site(Id),Source},ERealmIntent::Settle)==ERealmEffect::Done &&
+			W.WeeklyStock(Town,Kind)==W.HabitatLimit && W.OffersUnit(Town,Kind))) return false;
+		const int Other=Town ? 0 : 1;
+		if (!W.Cities[Other].Friendly) W.Liberate(Other);
+		TestTrue(TEXT("No shared source"),!W.OffersUnit(Other,Kind) && !W.Recruit(Other,1,-1,Kind));
+		const int People=W.Works[Town].Residents, Gold=W.Wealth, Slot=W.RecruitSlot(Town,-1,Kind);
+		if (!TestTrue(TEXT("Exact local cost and quota"),Slot>=0 && !W.Recruit(Town,4,-1,Kind) && W.Recruit(Town,3,-1,Kind) &&
+			W.Works[Town].Residents==People-3 && W.Wealth==Gold-3*W.UnitCost(Kind) && !W.Recruit(Town,1,-1,Kind) &&
+			W.Works[Town].Garrison[Slot].Company==Kind && W.WeeklyStock(Town,Kind)==0)) return false;
+		H.At=W.Cities[Town].At;
+		H.Army={};
+		H.Army.Put(0,{0,2,14});
+		TestTrue(TEXT("Beast joins hero without changing type"),W.Interact({Source,O::Actor(0)},ERealmIntent::MoveStack,3,Slot,1)==ERealmEffect::Done &&
+			H.Army[1].Company==Kind);
+		W.Round=6;
+		W.EndDay(); W.Tick(2);
+		TestEqual(TEXT("No daily refill"),W.WeeklyStock(Town,Kind),0);
+		W.EndDay(); W.Tick(3);
+		TestTrue(TEXT("Same creature defends at night"),W.Defense.Battle.SlotCompany[1]==Kind);
+		PlayBattle(W);
+		W.NextWave(); W.Tick(3);
+		TestTrue(TEXT("Weekly refill stays local"),W.WeeklyStock(Town,Kind)==3 && !W.WeeklyStock(Other,Kind));
+		W.Cities[Town].Friendly=false;
+		TestFalse(TEXT("Occupation closes local orders"),W.Recruit(Town,1,-1,Kind));
+	}
+	auto W=RealmFixture();
+	W.Wealth=500;
+	W.Works[0].Residents=180;
+	for (int I=0;I<2;++I)
+	{
+		FRealmSite S;
+		S.Kind=EEstate::Wheat; S.City=0; S.Recruits=W.HabitatLimit;
+		W.Sites.Add(S);
+	}
+	TestTrue(TEXT("Two sources spend across one boundary exactly once"),W.MaxOrder(0,-1,C::BriarBoar)==6 &&
+		W.Recruit(0,4,-1,C::BriarBoar) && W.WeeklyStock(0,C::BriarBoar)==2 &&
+		W.Recruit(0,2,-1,C::BriarBoar) && !W.WeeklyStock(0,C::BriarBoar));
+	auto Duel=[](C Attacker,C Defender,int Reach=98,int Gap=92)
+	{
+		FBattlefront B;
+		B.Stage=ERoundStage::Fight;
+		B.Units.Add({0,1,0,ERaidKind::Infantry,{100,20,Reach,1000},400,100,0,1});
+		B.Units[0].Company=Attacker;
+		B.Units.Add({-1,1,0,ERaidKind::Infantry,{100,1,95,1000},float(400+Gap),100,0,1,10});
+		B.Units[1].Company=Defender;
+		return B;
+	};
+	auto Contact=Duel(C::Regular,C::BriarBoar);
+	Contact.Step(.05f);
+	TestTrue(TEXT("Thorns reflect melee only"),Contact.Units[0].HP==96 && Contact.Units[1].HP==80);
+	auto Finish=Duel(C::BriarBoar,C::BriarBoar);
+	Finish.Units[1].HP=5;
+	Finish.Step(.05f);
+	TestTrue(TEXT("Thorns cap overkill and cannot trigger each other"),Finish.Units.Num()==1 && Finish.Units[0].HP==99 &&
+		Finish.Strikes.FilterByPredicate([](const auto& S){return S.Thorns;}).Num()==1);
+	auto Linked=Duel(C::Regular,C::BriarBoar);
+	Linked.Units.Add({-1,1,1,ERaidKind::Infantry,{100,1,95,1000},526,100,115,1,10});
+	Linked.Units[2].Company=C::Vowguard;
+	Linked.Step(.05f);
+	TestTrue(TEXT("A protecting knight takes its share before thorn damage"),Linked.Units[0].HP==97 &&
+		Linked.Units[1].HP==86 && Linked.Units[2].HP==94);
+	auto Arrow=Duel(C::Regular,C::BriarBoar,330,250);
+	Arrow.Step(.05f);
+	TestTrue(TEXT("No thorns on arrows"),Arrow.Units[0].HP==100 && Arrow.Units[1].HP==80);
+	auto Shell=Duel(C::Regular,C::QuartzGolem,330,250);
+	Shell.Step(.05f);
+	TestEqual(TEXT("Quartz over half HP halves arrows"),Shell.Units[1].HP,90);
+	Shell.Units[1].HP=50; Shell.Units[0].Cooldown=0;
+	Shell.Step(.05f);
+	TestEqual(TEXT("Broken shell takes full damage"),Shell.Units[1].HP,30);
+	auto Arc=Duel(C::StormHawk,C::Regular,340,280);
+	for (int I=1;I<=2;++I)
+	{
+		auto Second=Arc.Units[1];
+		Second.Slot=I;
+		Second.Y=I==1 ? -120 : 164;
+		Arc.Units.Add(Second);
+	}
+	Arc.Step(.05f);
+	TestTrue(TEXT("Lightning hits only the closest secondary target"),Arc.Units[1].HP==80 && Arc.Units[2].HP==90 && Arc.Units[3].HP==100 &&
+		Arc.Strikes.ContainsByPredicate([](const auto& S){ return S.Damage==10 && S.From==FVector2D(680,0); }));
+	auto Mist=Duel(C::Regular,C::MistStag);
+	Mist.Step(.05f);
+	TestTrue(TEXT("Escape to a safe landing"),Mist.Units[1].Shifted && (Mist.Units[1].At()-Mist.Units[0].At()).Size()>210);
+	Mist.Units[1].X=492; Mist.Units[1].Y=0;
+	Mist.Step(.05f);
+	TestTrue(TEXT("Cannot chain escapes"),(Mist.Units[1].At()-Mist.Units[0].At()).Size()<120);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FEWRealmSchoolsTest,"EntireWorld.Map.FrontierSchools",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 

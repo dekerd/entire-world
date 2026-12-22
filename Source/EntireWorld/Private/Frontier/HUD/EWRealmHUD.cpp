@@ -13,6 +13,18 @@ namespace
 const TCHAR* const Funds[]={TEXT("연구"),TEXT("기적"),TEXT("부적"),TEXT("유물")};
 const TCHAR* const Doctrines[]={TEXT("마법"),TEXT("신앙"),TEXT("주술"),TEXT("고대")};
 FString SecondsLeft(float T) { return HUD::Num(FMath::CeilToInt(T))+TEXT("초"); }
+const TCHAR* GroundName(ERealmGround Ground)
+{
+	switch (Ground)
+	{
+	case ERealmGround::Forest: return TEXT("풀숲");
+	case ERealmGround::Ridge: return TEXT("바위 능선");
+	case ERealmGround::River: return TEXT("강");
+	case ERealmGround::Road: return TEXT("도로");
+	case ERealmGround::Bridge: return TEXT("다리");
+	default: return TEXT("평지");
+	}
+}
 FString Soldiers(int N) { return HUD::Num(N)+TEXT("명"); }
 }
 
@@ -71,6 +83,7 @@ void AEWFrontierHUD::DrawRealm()
 		StonehallArt=FImageUtils::ImportFileAsTexture2D(Path/TEXT("Stonehall.png"));
 		FellowshipArt=FImageUtils::ImportFileAsTexture2D(Path/TEXT("Fellowship.png"));
 		SchoolsArt=FImageUtils::ImportFileAsTexture2D(Path/TEXT("Schools.png"));
+		WildsArt=FImageUtils::ImportFileAsTexture2D(Path/TEXT("Wilds.png"));
 		SanctuariesArt=FImageUtils::ImportFileAsTexture2D(Path/TEXT("Sanctuaries.png"));
 		CompaniesArt=FImageUtils::ImportFileAsTexture2D(Path/TEXT("Companies.png"));
 		PlacesArt=FImageUtils::ImportFileAsTexture2D(Path/TEXT("Places.png"));
@@ -305,6 +318,32 @@ void AEWFrontierHUD::RealmMap()
 		Meter(535,842,167,6,H.Reach()/(H.MaxMovement()*FCommander::StepDistance),Gold);
 		Rect(729,719,1,150,Rule);
 		Label(755,730,TEXT("직속 부대"),18,Paper);
+		if (!H.Remaining && Mouse.Y>=78 && Mouse.Y<692 && Mouse.X>=0 && Mouse.X<1600)
+		{
+			FVector Origin,Ray;
+			if (PlayerOwner->DeprojectScreenPositionToWorld(Left+Scale*Mouse.X,Top+Scale*Mouse.Y,Origin,Ray) && Ray.Z<0)
+			{
+				const auto Point=Origin-Ray*(Origin.Z/Ray.Z);
+				auto Goal=FGlobe::Canonical({Point.Y,-Point.X});
+				const int HitIndex=RealmUI.Targets.FindLastByPredicate([&](const auto& T)
+				{
+					return T.Action==RA::Object && T.Bounds.IsInside(Mouse) && T.Object!=RealmUI.Selected();
+				});
+				const auto* Hit=HitIndex>=0 ? &RealmUI.Targets[HitIndex] : nullptr;
+				if (Hit && Hit->Object==FRealmObject::Town(Hit->A)) Goal=M.Approach(Hit->A,H.At);
+				if (Hit && Hit->Object==FRealmObject::Site(Hit->A)) Goal=M.ExplorePoint(Hit->A,H.At);
+				if (M.Territory.Known(Goal))
+				{
+					const auto Ground=M.Terrain.Ground(Goal);
+					const double Effort=M.TravelCost(H.At,Goal);
+					const bool Today=Effort<=H.Reach()+.0001;
+					Label(1112,730,FString::Printf(TEXT("%s ×%.1f   ·   이동력 %.1f   ·   %s"),GroundName(Ground),
+						FRealmTerrain::Resistance(Ground),Effort/FCommander::StepDistance,Today ? TEXT("오늘 도착") : TEXT("오늘은 도중까지")),
+						16,Today ? Ally : Gold,1);
+				}
+				else Label(1112,730,TEXT("안개 속  ·  지형 미확인"),16,Muted,1);
+			}
+		}
 		Label(1459,725,TEXT("지도력   ")+Num(H.Total())+TEXT(" / ")+Num(H.Capacity()),18,Ally,2);
 		RealmRoster(FRealmObject::Actor(Id),745,751,807,112,false);
 		return;
@@ -584,7 +623,7 @@ void AEWFrontierHUD::RealmAssault()
 	if (!M.Works[J].EverHeld)
 		Label(800,605,TEXT("첫 점령 시  ")+C.RecruitName()+TEXT(" ")+Soldiers(FRealm::Volunteers)+TEXT(" 귀순   ·   직속 부대 우선 합류"),17,Gold,1);
 	Rect(172,622,1256,1,Rule);
-	const double Distance=FGlobe::Distance(H.At,M.Approach(J,H.At));
+	const double Distance=M.TravelCost(H.At,M.Approach(J,H.At));
 	const int Cost=H.MoveCost(Distance);
 	const bool Exhausted=Distance>.0001 && !H.Movement;
 	const FString Caption=!H.Total() ? TEXT("병력 없음") : M.Contested(J) ? TEXT("공격 진행 중") :
@@ -640,7 +679,7 @@ void AEWFrontierHUD::RealmBattle()
 			Label(800,411,M.Sites[L.Site].Name+Result,34,L.Won ? Ally : Enemy,1);
 			Label(800,477,H.Name+TEXT("    생존  ")+Soldiers(H.Total())+TEXT("     전사  ")+Soldiers(L.Battle.AlliedLosses-L.Recovered),21,Paper,1);
 			const FString Spoils=Site.Shrine() ? M.RelicName(Site.RelicCity)+TEXT("     유물 +1     경험치 +3") : Site.Camp() ? Site.Benefit+TEXT(" 해금     경험치 +2") : Den ? TEXT("늑대 송곳니     부적 +1     경험치 +3") : TEXT("경험치 +1");
-			Label(800,539,L.Won ? FString(Spoils) : TEXT("남은 적  ")+Num(Den ? M.Wolves : Site.Guards)+(Den ? TEXT("마리") : TEXT("명")),20,Gold,1);
+			Label(800,539,L.Won ? FString(Spoils) : TEXT("남은 적  ")+Num(Den ? M.Wolves : Site.Guards)+(Den || M.IsBeast(Site.Habitat()) ? TEXT("마리") : TEXT("명")),20,Gold,1);
 			RealmButton(598,610,404,60,L.Won && Site.Estate() ? TEXT("영지로 돌아가기") : TEXT("세계 지도로"),RA::Next,0,0,0,true,true);
 			return;
 		}
@@ -695,7 +734,7 @@ void AEWFrontierHUD::RealmBattle()
 	MoonWarning=Warning;
 	auto Field=ReadField(L.Battle,M.Cities);
 	Field.DayBattle=M.DayBattle.IsSet();
-	Field.Wolves=L.Site==FRealm::Den;
+	if (M.Sites.IsValidIndex(L.Site)) Field.Wildlife=L.Site==FRealm::Den ? ECompany::Wolf : M.Sites[L.Site].Habitat();
 	const bool Placing=M.Phase==ERoundStage::Draft;
 	if (Placing && Field.Allies)
 	{
@@ -727,7 +766,7 @@ void AEWFrontierHUD::RealmBattle()
 	Plate(408,13,784,78,Base,Gold);
 	RealmMark(434,45,9,true,M.DayBattle ? Enemy : Ally);
 	Label(452,45,M.DayBattle ? L.Name : (M.FinalWave ? TEXT("최후 · ") : TEXT("밤 · "))+L.Name,23,Paper);
-	Label(819,45,Soldiers(L.Survivors(true)+L.Recovered)+TEXT("   VS   ")+Num(L.Survivors(false))+(Field.Wolves ? TEXT("마리") : TEXT("명")),22,Paper,1);
+	Label(819,45,Soldiers(L.Survivors(true)+L.Recovered)+TEXT("   VS   ")+Num(L.Survivors(false))+(Field.Wildlife!=ECompany::Regular ? TEXT("마리") : TEXT("명")),22,Paper,1);
 	Label(1090,45,Placing ? TEXT("부대 배치") : Clock(L.Battle.FightSeconds),21,Gold,1);
 	if (!Placing) Meter(451,72,698,6,L.Battle.Position*.01,Ally);
 	else Label(800,76,FString::Printf(TEXT("부대마다 앞 %d명 공격   ·   부대에 마우스를 올려 표적 확인"),FUnitProfile::FrontRank),15,Muted,1);
