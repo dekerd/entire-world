@@ -91,7 +91,7 @@ TOptional<FRealmCrossing> FRealm::EarlierCrossing(int Hero,int City) const
 		for (const auto& P:Road.Points)
 		{
 			// Do not reveal a bridge from a forecast, or suggest a detour that saves only part of a day.
-			if (!Territory.Known(P) || Terrain.Ground(P)!=ERealmGround::Bridge || FGlobe::Distance(H.At,P)<1.) continue;
+			if (!Territory.Known(P) || Terrain.Ground(P)!=ERealmGround::Bridge || FRealmGlobe::Distance(H.At,P)<1.) continue;
 			const double ToBridge=TravelCost(H.At,P);
 			if (ToBridge>=Best) continue;
 			const double Total=ToBridge+TravelCost(P,Approach(City,P));

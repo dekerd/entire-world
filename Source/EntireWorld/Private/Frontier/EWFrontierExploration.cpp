@@ -32,7 +32,8 @@ void FExplorationState::SeedSites(const TArray<FVector2D>& Sites,FRandomStream& 
 // EW: DP-GLOBE
 void FExploration::Reveal(FVector2D Center,float Radius)
 {
-	const auto CenterCell = CellAt(Center);
+	const auto CenterCell = CellAt(Center/MapScale);
+	Radius/=MapScale;
 	const int CX=CenterCell.X, CY=CenterCell.Y;
 	if (Cells.IsEmpty()) Cells.SetNumZeroed(Width*Height);
 	float& Previous = Sources.FindOrAdd(CY*Width+CX);
@@ -54,7 +55,7 @@ void FExploration::Reveal(FVector2D Center,float Radius)
 			const double Dot = Base+Weight*FMath::Cos(DX*Step);
 			if (Dot<Limit) break;
 			const double Distance = FGlobe::Radius*FMath::Acos(FMath::Clamp(Dot,-1.,1.));
-			const double A = FMath::Clamp((Radius-Distance)/390.,0.,1.);
+			const double A = FMath::Clamp((Radius-Distance)*MapScale/390.,0.,1.);
 			const uint8 Value = FMath::RoundToInt(255.*A*A*(3.-2.*A));
 			for (int X : {(CX+DX)%Width,(CX-DX+Width)%Width})
 			{
@@ -68,7 +69,7 @@ void FExploration::Reveal(FVector2D Center,float Radius)
 
 bool FExploration::Known(FVector2D Point) const
 {
-	const auto P = CellAt(Point);
+	const auto P = CellAt(Point/MapScale);
 	return !Cells.IsEmpty() && Cells[P.Y*Width+P.X]>0;
 }
 

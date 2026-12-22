@@ -16,13 +16,17 @@ ERealmEffect FRealm::Interact(FRealmPair Pair,ERealmIntent Intent,int Amount,int
 	const bool Command=Intent==Action::Command;
 	auto Apply=[](bool Ok){return Ok ? Result::Done : Result::None;};
 	if (Intent==Action::Ascend && Actor && B.Kind==Kind::Site) return Apply(Ascend(I,J));
-	if (Intent==Action::Invoke && Actor && B.Kind==Kind::Front && Engagement().Leader==I) return Apply(Cast(J));
+	if (Intent==Action::Invoke && Actor && B.Kind==Kind::Front && Engagement().Leader==I) return Apply(Cast(J,Amount));
 	if (Phase!=ERoundStage::Manage) return Result::None;
 	if (Intent==Action::Hire)
 	{
-		if (A.Kind!=Kind::Town || B.Kind!=Kind::Actor || !CanHire(I,J)) return Result::None;
+		// The target is the next army slot. The profile comes from the selected card.
+		if (A.Kind!=Kind::Town || B.Kind!=Kind::Actor || J!=HeroCount || !Taverns.IsValidIndex(I) ||
+			(Amount!=0 && Amount!=Week())) return Result::None;
+		const int Profile=Index==0 ? Taverns[I].Seats[0] : Index;
+		if (!CanHire(I,Profile)) return Result::None;
 		Wealth-=HireGold;
-		JoinHero(I);
+		JoinHero(I,EHeroId(Profile));
 		Started=true;
 		return Result::Done;
 	}

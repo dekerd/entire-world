@@ -35,7 +35,7 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 		RealmUI.Page=RP::Map;
 		return;
 	}
-	if (Key==EKeys::Escape)
+	if (Key==EKeys::Escape || (Key==EKeys::RightMouseButton && RealmUI.Page==RP::Journal))
 	{
 		RealmUI.CloseWindow();
 		return;
@@ -230,7 +230,8 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 	if (M.Phase==ERoundStage::Fight)
 	{
 		if (Hit.Action==RA::Retreat) M.Retreat();
-		if (Hit.Action==RA::Cast) M.Interact({Obj::Actor(M.Engagement().Leader),Obj::Front()},Intent::Invoke);
+		if (Hit.Action==RA::Cast && M.Interact({Obj::Actor(M.Engagement().Leader),Obj::Front()},Intent::Invoke,A)!=Effect::Done)
+			M.Notify(TEXT("이 주문을 쓸 수 있는 대상이 없습니다"));
 		return;
 	}
 	if (M.Phase==ERoundStage::Report && Hit.Action==RA::Ascend)
@@ -264,7 +265,26 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 	if (M.Phase!=ERoundStage::Manage) return;
 	switch (Hit.Action)
 	{
-	case RA::Ledger: RealmUI.ReturnTo=RealmUI.Page; RealmUI.Page=RP::Ledger; break;
+	case RA::Ledger:
+		if (RealmUI.Page==RP::City && M.Provinces.RegionOf(RealmUI.City)!=EProvince::None)
+			RealmUI.LedgerArea=M.Provinces.RegionOf(RealmUI.City);
+		RealmUI.ReturnTo=RealmUI.Page;
+		RealmUI.Page=RP::Ledger;
+		break;
+	case RA::Province:
+		if (RealmUI.Page==RP::Ledger && A>0 && A<=ProvinceCount) RealmUI.LedgerArea=EProvince(A);
+		break;
+	case RA::Locate:
+		if (RealmUI.Page==RP::Ledger && M.Cities.IsValidIndex(A) &&
+			(M.Cities[A].Friendly || M.Territory.Known(M.Cities[A].At)))
+		{
+			RealmUI.CloseWindow(true);
+			RealmUI.City=A; RealmUI.FocusTown=true;
+			RealmUI.Site=RealmUI.Hero=INDEX_NONE; RealmUI.MarchSelected=false;
+			if (auto* PC=Cast<AEWFrontierController>(PlayerOwner)) PC->LookAtMap(M.Cities[A].At);
+		}
+		break;
+	case RA::OriginPage: RealmUI.SourcePage=A; break;
 	case RA::Map: RealmUI.CloseWindow(true); break;
 	case RA::Object:
 	{
@@ -292,6 +312,61 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 		[[fallthrough]];
 	case RA::Character: RealmUI.Item=-1; RealmUI.Page=RP::Character; break;
 	case RA::Item: RealmUI.Item=A; break;
+	case RA::ReadNote:
+		if (M.HasHero(Hit.B) && M.Leaders[Hit.B].Journal.IsValidIndex(A))
+		{
+			if (Field)
+			{
+				RealmUI.Hero=RealmUI.ActiveHero=Hit.B;
+				RealmUI.Item=RealmUI.Site=INDEX_NONE;
+				RealmUI.FocusTown=RealmUI.MarchSelected=false;
+			}
+			RealmUI.Note=A;
+			RealmUI.Page=RP::Journal;
+		}
+		break;
+	case RA::Armory:
+		if (RealmUI.Page==RP::Character && M.HasHero(RealmUI.Hero))
+		{
+			RealmUI.GearPick=INDEX_NONE;
+			RealmUI.Page=RP::Armory;
+		}
+		break;
+	case RA::PickGear:
+		if (RealmUI.Page==RP::Armory && M.HasHero(RealmUI.Hero) && A>=0 && A<int(EHeroGear::Count) &&
+			M.Leaders[RealmUI.Hero].Owns(EHeroGear(A))) RealmUI.GearPick=A;
+		break;
+	case RA::WearGear:
+		if (RealmUI.Page==RP::Armory && Hit.B==RealmUI.Hero && A==RealmUI.GearPick && A>=0 && A<int(EHeroGear::Count))
+			M.ToggleGear(Hit.B,EHeroGear(A));
+		break;
+	case RA::HeroBook:
+		if (RealmUI.Page==RP::Character && M.HasHero(RealmUI.Hero))
+		{
+			const auto& H=M.Leaders[RealmUI.Hero];
+			RealmUI.Lesson=int(H.HasSecondSpell() ? H.Growth.Prepared : H.Id);
+			RealmUI.Page=RP::HeroBook;
+		}
+		break;
+	case RA::PickLesson:
+		if (RealmUI.Page==RP::HeroBook && A>=0 && A<FHeroProfile::Count+int(EHeroTalent::Count)) RealmUI.Lesson=A;
+		break;
+	case RA::PrepareSpell:
+		if (RealmUI.Page==RP::HeroBook && Hit.B==RealmUI.Hero && A==RealmUI.Lesson && A>=0 && A<FHeroProfile::Count)
+			M.PrepareSpell(Hit.B,EHeroId(A));
+		break;
+	case RA::HeroGifts:
+		if (M.HasHero(A) && M.NextClaimant(A)==A && (RealmUI.Page==RP::Map || (RealmUI.Page==RP::Character && RealmUI.Hero==A)))
+		{
+			RealmUI.PrizeHero=A;
+			RealmUI.GiftParent=RealmUI.Page;
+			RealmUI.Page=RP::HeroGifts;
+		}
+		break;
+	case RA::ChooseGift:
+		if (RealmUI.Page==RP::HeroGifts && Hit.B==RealmUI.PrizeHero && M.ClaimGift(Hit.B,Hit.C,A) &&
+			M.Leaders[Hit.B].Growth.Pending.IsEmpty()) RealmUI.CloseWindow();
+		break;
 	case RA::InspectColumn:
 	case RA::InspectUnit:
 		RealmUI.ViewingColumn=Hit.Action==RA::InspectColumn;
@@ -366,12 +441,29 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 		break;
 	case RA::Stock: RealmUI.ReturnTo=RealmUI.Page; RealmUI.Page=RP::Stock; break;
 	case RA::Back: RealmUI.CloseWindow(); break;
+	case RA::HeroList:
+		if (RealmUI.Page==RP::Plan || RealmUI.Page==RP::Map)
+		{
+			RealmUI.ReturnTo=RealmUI.Page;
+			RealmUI.Page=RP::HeroList;
+		}
+		break;
+	case RA::FocusHero:
+		if (RealmUI.Page!=RP::HeroList || !M.HasHero(A)) break;
+		RealmUI.CloseWindow();
+		if (RealmUI.Page==RP::Plan) M.Interact({Obj::Actor(A),Obj::Front()},Intent::Appoint);
+		else
+		{
+			Interact(Obj::Actor(A),A,Intent::Select);
+			if (auto* PC=Cast<AEWFrontierController>(PlayerOwner)) PC->LookAtMap(M.Leaders[A].At);
+		}
+		break;
 	case RA::Tavern: RealmUI.Page=RP::Tavern; break;
 	case RA::Hire:
 		if (RealmUI.Page==RP::Tavern && Hit.B==RealmUI.City &&
-			M.Interact({Obj::Town(Hit.B),Obj::Actor(A)},Intent::Hire)==Effect::Done)
+			M.Interact({Obj::Town(Hit.B),Obj::Actor(M.HeroCount)},Intent::Hire,Hit.C,A)==Effect::Done)
 		{
-			RealmUI.ActiveHero=A;
+			RealmUI.ActiveHero=M.HeroCount-1;
 			RealmUI.Page=RP::City;
 		}
 		break;
@@ -575,6 +667,89 @@ void AEWFrontierHUD::RealmChecks()
 	};
 	auto Release=[&](double X,double Y){ RealmRelease(FVector2D(Left,Top)+FVector2D(X,Y)*Scale); };
 	using Ref=FRealmObject;
+	if (FParse::Param(FCommandLine::Get(),TEXT("EWStoryChecks")))
+	{
+		auto Visit=[&](EDiscovery Kind,int Hero)
+		{
+			const int Index=M.Sites.IndexOfByPredicate([Kind](const auto& S){return S.Discovery==Kind;});
+			if (!ensure(Index>=0)) return;
+			const auto At=M.Sites[Index].At;
+			RealmUI={};
+			M.Leaders[Hero].At=At;
+			M.Territory.Reveal(At,2200);
+			CastChecked<AEWFrontierController>(PlayerOwner)->LookAtMap(At);
+			ensure(M.Explore(Hero,Index));
+			M.Tick(1);
+		};
+		const auto& Notes=M.Leaders[0].Journal;
+		switch (++Frame)
+		{
+		case 3: Visit(EDiscovery::Beacon,0); break;
+		case 6: Capture(TEXT("StoryVisit.png")); Hit(RA::Withdraw); break;
+		case 8: ensure(Notes.IsEmpty() && M.EncounterHero<0); Visit(EDiscovery::Beacon,0); break;
+		case 10: Hit(RA::Choose,1); break;
+		case 12:
+			ensure(Notes.Num()==1 && M.Leaders[0].Equipped(EDiscovery::Beacon));
+			Capture(TEXT("StoryLoot.png")); Hit(RA::ReadNote); break;
+		case 14:
+			ensure(RealmUI.Page==RP::Journal && RealmUI.Note==0);
+			Capture(TEXT("StoryJournal.png")); RealmInput(EKeys::Escape); break;
+		case 16: ensure(RealmUI.Page==RP::Character); Hit(RA::Item,7); break;
+		case 18: Capture(TEXT("StoryInventory.png")); Visit(EDiscovery::Spring,0); break;
+		case 20: Hit(RA::Choose,0); break;
+		case 22: ensure(Notes.Num()==2 && !M.Leaders[0].Equipped(EDiscovery::Spring)); Hit(RA::ReadNote); break;
+		case 24: Capture(TEXT("StorySpring.png")); Hit(RA::ReadNote,0); break;
+		case 26: ensure(RealmUI.Note==0); Hit(RA::ReadNote,1); break;
+		case 28: ensure(RealmUI.Note==1); RealmInput(EKeys::RightMouseButton); break;
+		case 29: ensure(RealmUI.Page==RP::Character); Hit(RA::ReadNote); break;
+		case 30:
+			ensure(RealmUI.Page==RP::Journal);
+			RealmInput(EKeys::RightMouseButton,FVector2D(800,450));
+			ensure(RealmUI.Page==RP::Character);
+			Visit(EDiscovery::Caravan,1);
+			break;
+		case 32: Capture(TEXT("StoryMarket.png")); Hit(RA::Choose,1); break;
+		case 34: ensure(Notes.Num()==2 && M.Leaders[1].Journal.Num()==1); Hit(RA::Reward); break;
+		case 36:
+			ensure(RealmUI.Page==RP::Character && RealmUI.Hero==1);
+			Capture(TEXT("StorySerin.png"));
+			RealmUI={}; RealmUI.Hero=0;
+			M.Leaders[0].At=M.Sites[2].At;
+			M.Territory.Reveal(M.Sites[2].At,1350);
+			ensure(M.Explore(0,2)); M.Tick(1);
+			break;
+		case 38: ensure(Notes.Num()==3 && M.Leaders[0].Carries(0)); Hit(RA::ReadNote); break;
+		case 40:
+			Capture(TEXT("StoryChalice.png")); RealmUI={};
+			M.Leaders[0].At=M.Cities[0].At;
+			ensure(M.Interact({Ref::Actor(0),Ref::Town(0)},ERealmIntent::Offer)==ERealmEffect::Done);
+			RealmUI.Page=RP::Character; RealmUI.Hero=0; break;
+		case 42: Hit(RA::ReadNote); break;
+		case 44:
+			ensure(RealmUI.Note==2 && M.Works[0].Offered && !M.Leaders[0].Carries(0));
+			Capture(TEXT("StoryOffered.png")); RealmUI={}; RealmUI.FocusTown=true; break;
+		case 46:
+			M.RewardTime=M.NoticeTime=0;
+			break;
+		case 47:
+			Capture(TEXT("StoryTown.png"));
+			M.Ending=ERealmEnding::Victory; bRealmFinish=true;
+			break;
+		case 48:
+			Capture(TEXT("StoryEnding.png"));
+			bRealmFinish=false; M.Title=true;
+			break;
+		case 49:
+			Capture(TEXT("StoryOpening.png"));
+			M.Title=false; Hit(RA::Restart);
+			break;
+		case 50:
+			ensure(M.Leaders[0].Journal.IsEmpty() && M.Leaders[1].Journal.IsEmpty());
+			UE_LOG(LogTemp,Display,TEXT("STORY-TEST Choice, reread, paging, heroes, offering and restart verified"));
+			FPlatformMisc::RequestExit(false); break;
+		}
+		return;
+	}
 	const bool WildChecks=FParse::Param(FCommandLine::Get(),TEXT("EWWildsChecks"));
 	if (WildChecks && !Frame) Frame=465;
 	if (FParse::Param(FCommandLine::Get(),TEXT("EWConquestChecks")))
@@ -691,34 +866,34 @@ void AEWFrontierHUD::RealmChecks()
 		case 2:
 		{
 			const auto& Map=Board->Session.View();
-			M=FRealm(Map.Towns(),Map.Camps(),ERealmStart::NewGame,310,ERealmRegion::Crown);
+			M=FRealm(Map.Towns(),Map.Camps(),ERealmStart::NewGame,310);
 			RealmUI={};
 			FogRevision=0;
 			M.Round=4;
-			M.RaidCity=4;
-			for (const int I:{1,3}) { M.Works[I].Garrison={}; M.Liberate(I); }
+			M.RaidCity=5;
+			for (const int I:{1,2}) { M.Works[I].Garrison={}; M.Liberate(I); }
 			auto& H=M.Leaders[0];
-			H.At=M.Approach(4,H.At);
+			H.At=M.Approach(5,H.At);
 			H.Army.Put(0,{0,2,12});
 			H.Army.Put(1,{0,2,11});
 			M.RevealField();
 			RealmUI.Hero=0;
-			RealmUI.City=4;
+			RealmUI.City=5;
 			RealmUI.Page=RP::Assault;
-			CastChecked<AEWFrontierController>(PlayerOwner)->LookAtMap(M.Cities[4].At);
+			CastChecked<AEWFrontierController>(PlayerOwner)->LookAtMap(M.Cities[5].At);
 			break;
 		}
 		case 4:
-			ensure(!M.UnionMask() && M.ProvincePrize(4) && M.Guard(4)==12 && M.RaidCount()==3);
+			ensure(!M.UnionMask() && M.ProvincePrize(5) && M.Guard(5)==12 && M.RaidCount()==3);
 			Capture(TEXT("CrownBefore.png")); M.EndDay(); M.Tick(1); break;
 		case 6:
-			ensure(M.Guard(4)==9 && M.Round==5 && M.ProvincePrize(4));
+			ensure(M.Guard(5)==9 && M.Round==5 && M.ProvincePrize(5));
 			Capture(TEXT("CrownAfter.png")); Hit(RA::Assault); M.Tick(4); break;
 		case 8:
 			ensure(M.DayBattle && M.Phase==ERoundStage::Draft);
 			Hit(RA::BeginFight); M.Tick(61); break;
 		case 10:
-			if (!ensure(M.DayBattle && M.Phase==ERoundStage::Report && M.Cities[4].Friendly &&
+			if (!ensure(M.DayBattle && M.Phase==ERoundStage::Report && M.Cities[5].Friendly &&
 				M.UnionMask()==(1<<int(EProvince::March)) && M.Engagement().Joined==3))
 				{ FPlatformMisc::RequestExit(false); break; }
 			ensure(!M.Engagement().Battle.Monsters.United(EProvince::March));
@@ -1085,7 +1260,7 @@ void AEWFrontierHUD::RealmChecks()
 	case 95:
 	{
 		const auto& H=M.Leaders[0];
-		ensure(FGlobe::Distance(H.From,H.At)>700 && !H.At.Equals(H.To,1.) && M.Territory.Known(H.At));
+		ensure(FRealmGlobe::Distance(H.From,H.At)>700 && !H.At.Equals(H.To,1.) && M.Territory.Known(H.At));
 		Capture(TEXT("RealmMoving.png"));
 		BeforeDrag=Board->Meridian;
 		const auto Press=FVector2D(Left,Top)+FVector2D(500,560)*Scale;
@@ -1094,11 +1269,11 @@ void AEWFrontierHUD::RealmChecks()
 		break;
 	}
 	case 99:
-		ensure(FMath::IsNearlyEqual(FGlobe::Longitude(Board->Meridian-BeforeDrag),-230.*10600./1600.,1.));
+		ensure(FMath::IsNearlyEqual(FRealmGlobe::Longitude(Board->Meridian-BeforeDrag),-230.*10600./1600.,1.));
 		Click(441,797);
 		break;
 	case 104:
-		ensure(RealmUI.ActiveHero==1 && FGlobe::Distance({Board->Meridian,Board->CenterY},M.Leaders[1].At)<50);
+		ensure(RealmUI.ActiveHero==1 && FRealmGlobe::Distance({Board->Meridian,Board->CenterY},M.Leaders[1].At)<50);
 		Capture(TEXT("RealmDeputy.png"));
 		Hit(RA::Restart);
 		break;
@@ -1152,7 +1327,7 @@ void AEWFrontierHUD::RealmChecks()
 		Capture(TEXT("RealmSite.png"));
 		ensure(!RealmUI.Targets.ContainsByPredicate([](const auto& T){return T.Bounds.Min.Y>=692 && T.Bounds.Min.X>=500;}));
 		M.Territory.Reveal(M.Cities[1].At,1400);
-		M.Leaders[0].At=FGlobe::Canonical(M.Cities[1].At+FVector2D(1700,0));
+		M.Leaders[0].At=FRealmGlobe::Canonical(M.Cities[1].At+FVector2D(1700,0));
 		CastChecked<AEWFrontierController>(PlayerOwner)->LookAtMap(M.Cities[1].At);
 		break;
 	case 162:
@@ -1198,7 +1373,7 @@ void AEWFrontierHUD::RealmChecks()
 	case 194: ensure(RealmUI.UnitTier==4 && RealmUI.Page==RP::InspectUnit); Capture(TEXT("RealmTier.png")); Hit(RA::Back); break;
 	case 196: ensure(RealmUI.Page==RP::Character); Hit(RA::Back); break;
 	case 198:
-		M.Leaders[0].At=FGlobe::Canonical(M.Sites[3].At+FVector2D(1200,0));
+		M.Leaders[0].At=FRealmGlobe::Canonical(M.Sites[3].At+FVector2D(1200,0));
 		M.RevealField();
 		CastChecked<AEWFrontierController>(PlayerOwner)->LookAtMap(M.Sites[3].At);
 		break;
@@ -1277,7 +1452,7 @@ void AEWFrontierHUD::RealmChecks()
 	case 249:
 		ensure(RealmUI.Page==RP::Exchange && RealmUI.Visitor==1);
 		RealmUI.CloseWindow(true);
-		M.Liberate(1); M.Liberate(2);
+		for (int City=1;City<M.Cities.Num();++City) M.Liberate(City);
 		M.Leaders[0].At=M.Cities[0].At;
 		// Victory screen fixture after unification. The starting militia alone cannot beat the boss.
 		M.Leaders[0].Army={};
@@ -1501,7 +1676,7 @@ void AEWFrontierHUD::RealmChecks()
 		RealmUI={};
 		RealmUI.Site=Id;
 		auto& H=M.Leaders[0];
-		H.At=FGlobe::Canonical(M.Sites[Id].At+FVector2D(1040,0));
+		H.At=FRealmGlobe::Canonical(M.Sites[Id].At+FVector2D(1040,0));
 		M.RevealField();
 		CastChecked<AEWFrontierController>(PlayerOwner)->LookAtMap(M.Sites[Id].At);
 		break;
@@ -1578,7 +1753,7 @@ void AEWFrontierHUD::RealmChecks()
 		H.Army.Put(0,{0,4,12});
 		H.Army.Put(1,{1,4,6,ECompany::Ranger});
 		H.Army.Put(2,{0,4,5,ECompany::Warden});
-		H.At=FGlobe::Canonical(M.Sites[Id].At+FVector2D(1040,0));
+		H.At=FRealmGlobe::Canonical(M.Sites[Id].At+FVector2D(1040,0));
 		H.RefreshMovement();
 		M.RevealField();
 		RealmUI.Site=Id;
@@ -1631,6 +1806,7 @@ void AEWFrontierHUD::RealmChecks()
 		break;
 	case 395:
 	{
+		for (int City=1;City<M.Cities.Num();++City) if (!M.Cities[City].Friendly) M.Liberate(City);
 		M.Round=42;
 		M.Started=true;
 		RealmUI={};
@@ -1781,7 +1957,7 @@ void AEWFrontierHUD::RealmChecks()
 		RealmUI={};
 		RealmUI.Site=Tower;
 		auto& H=M.Leaders[0];
-		H.At=FGlobe::Canonical(M.Sites[Tower].At+FVector2D(1350,0));
+		H.At=FRealmGlobe::Canonical(M.Sites[Tower].At+FVector2D(1350,0));
 		H.Remaining=0;
 		H.RefreshMovement();
 		H.Army={};

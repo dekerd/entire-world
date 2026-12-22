@@ -18,6 +18,7 @@
 #include "Sound/SoundBase.h"
 
 using EW::Frontier::FGlobe;
+using EW::Frontier::FRealmGlobe;
 
 AEWFrontierBoard::AEWFrontierBoard()
 {
@@ -82,7 +83,8 @@ void AEWFrontierBoard::TileLevel()
 		{
 			TerrainTiles.Add(Source);
 			auto Size = Transform.GetScale3D();
-			Size.X = FGlobe::Circumference/100.;
+			Size.X = WorldWidth()/100.;
+			Size.Y = WorldScale()*FGlobe::TerrainHeight/100.;
 			Transform.SetScale3D(Size);
 			Source->SetMobility(EComponentMobility::Movable);
 			Source->SetWorldTransform(Transform);
@@ -101,7 +103,7 @@ void AEWFrontierBoard::TileLevel()
 			Image->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 			Image->SetCanEverAffectNavigation(false);
 			auto Copy = Transform;
-			Copy.AddToTranslation(FVector(0,Side*FGlobe::Circumference,0));
+			Copy.AddToTranslation(FVector(0,Side*WorldWidth(),0));
 			Image->SetWorldTransform(Copy);
 			Image->RegisterComponent();
 			if (Capital) CapitalTiles.Add(Image);
@@ -200,7 +202,7 @@ void AEWFrontierBoard::StartRealm()
 {
 	const auto& Match=Session.View();
 	const bool Fixture=FParse::Param(FCommandLine::Get(),TEXT("EWRealmChecks")) && (!Realm || !Realm->Title);
-	Realm.Emplace(Match.Towns(),Match.Camps(),Fixture ? EW::Frontier::ERealmStart::Developed : EW::Frontier::ERealmStart::NewGame,Match.SeedValue(),RegionChoice);
+	Realm.Emplace(Match.Towns(),Match.Camps(),Fixture ? EW::Frontier::ERealmStart::Developed : EW::Frontier::ERealmStart::NewGame,Match.SeedValue());
 	Realm->Title=!Fixture;
 	Meridian=Realm->Cities[0].At.X;
 	CenterY=Realm->Cities[0].At.Y;
@@ -290,13 +292,13 @@ void AEWFrontierBoard::Tick(float DeltaSeconds)
 		for (int I=0;I<Realm->HeroCount;++I)
 		{
 			const auto& Leader=Realm->Leaders[I];
-			Piece(-I,Leader.At,FGlobe::Heading(Leader.At,Leader.Goal()),Leader.Remaining>0 ? 1 : 0);
+			Piece(-I,Leader.At,FRealmGlobe::Heading(Leader.At,Leader.Goal()),Leader.Remaining>0 ? 1 : 0);
 		}
 		if (Realm->Expedition)
 		{
 			const auto Destination=Realm->MarchPoint(.02);
 			const auto Point=Realm->MarchPoint();
-			Piece(1,Point,FGlobe::Heading(Point,Destination),2);
+			Piece(1,Point,FRealmGlobe::Heading(Point,Destination),2);
 			Realm->Territory.Reveal(Point,1100);
 		}
 		else if (auto* Scout=Pieces.Find(1))
@@ -524,11 +526,11 @@ void AEWFrontierController::PlayerTick(float DeltaSeconds)
 	bDragging = Drag;
 	if (bFollow)
 	{
-		const FVector2D Gap = FGlobe::Near(HeroAt,Center.X)-Center;
+		const FVector2D Gap = (Board->Realm ? FRealmGlobe::Near(HeroAt,Center.X) : FGlobe::Near(HeroAt,Center.X))-Center;
 		const FVector2D Rest(FMath::Clamp(Gap.X,-2600.,2600.),FMath::Clamp(Gap.Y,-1600.,bSelection ? 1000. : 1750.));
 		Center += (Gap-Rest)*FMath::Min(1.f,DeltaSeconds*8.f);
 	}
-	Center = FGlobe::Canonical(Center);
+	Center = Board->Realm ? FRealmGlobe::Canonical(Center) : FGlobe::Canonical(Center);
 	Board->Meridian = Center.X;
 	Board->CenterY = Center.Y;
 	const FVector Aim = AEWFrontierBoard::Ground(Center);

@@ -127,7 +127,7 @@ void FRealm::ReturnCompany(FDefense& Fight)
 		if (U.Friendly()) Party.Put(U.Slot,{U.Origin,U.Tier,U.Count(),U.Company});
 	// Pool casualties by training town, so splitting one unit across slots
 	// neither increases nor suppresses the number saved by its infirmary.
-	int Lost[FCity::Families]={};
+	int Lost[WorldCityCount]={};
 	for (int I=0;Fight.Won && I<FRealmArmy::Size;++I)
 	{
 		if (!B.SlotSize[I]) continue;
@@ -143,6 +143,22 @@ void FRealm::ReturnCompany(FDefense& Fight)
 		Party.Put(I,{City,B.SlotTier[I],Returned,B.SlotCompany[I]});
 		Fight.Recovered+=Returned;
 	}
+	if (Fight.Won)
+	{
+		const auto& H=Leaders[Fight.Leader];
+		int Missing=0;
+		for (int I=0;I<FRealmArmy::Size;++I) Missing+=B.SlotSize[I]-Party[I].Count;
+		int Rescue=int(H.Id==EHeroId::Rakan)+int(H.Wears(EHeroGear::MercyPlate))+
+			(Missing/6)*H.Growth.Rank(EHeroTalent::Triage);
+		for (int I=0;Rescue>0 && I<FRealmArmy::Size;++I)
+		{
+			const int Saved=FMath::Min(Rescue,B.SlotSize[I]-Party[I].Count);
+			if (Saved<=0) continue;
+			Party.Put(I,{B.SlotOrigin[I],B.SlotTier[I],Saved,B.SlotCompany[I]});
+			Fight.Recovered+=Saved;
+			Rescue-=Saved;
+		}
+	}
 	auto& Hero=Leaders[Fight.Leader].Army;
 	for (int I=0;I<FRealmArmy::Size;++I)
 	{
@@ -155,7 +171,6 @@ void FRealm::ReturnCompany(FDefense& Fight)
 void FRealm::ResolveDayBattle()
 {
 	auto& L=DayBattle.GetValue();
-	auto& H=Leaders[L.Leader];
 	ReturnCompany(L);
 	Phase=ERoundStage::Report;
 	if (L.Site>=0)
@@ -171,9 +186,11 @@ void FRealm::ResolveDayBattle()
 	{
 		const bool First=!Works[L.Gate].EverHeld;
 		Liberate(L.Gate);
+		auto& H=Leaders[L.Leader];
 		H.Gain(2);
 		if (First)
 		{
+			H.Growth.Add(EHeroSource::Keep,H.Level);
 			const int Tier=Cities[L.Gate].Population;
 			const int Slot=H.Army.FindSlot(L.Gate,Tier);
 			L.Joined=Slot==INDEX_NONE ? 0 : FMath::Clamp(H.Capacity()-H.Total(),0,Volunteers);

@@ -1,5 +1,6 @@
 #include "EW/Frontier/EWFrontierBoard.h"
 #include "EWHUDStyle.h"
+#include "EWRealmStories.h"
 #include "EWHUDViews.h"
 #include "Engine/Texture2D.h"
 #include "ImageUtils.h"
@@ -89,6 +90,10 @@ void AEWFrontierHUD::DrawRealm()
 		PlacesArt=FImageUtils::ImportFileAsTexture2D(Path/TEXT("Places.png"));
 		TreasuresArt=FImageUtils::ImportFileAsTexture2D(Path/TEXT("Treasures.png"));
 		EstatesArt=FImageUtils::ImportFileAsTexture2D(Path/TEXT("Estates.png"));
+		HeroFaces=FImageUtils::ImportFileAsTexture2D(Path/TEXT("Heroes/Champions.png"));
+		ArmoryArt=FImageUtils::ImportFileAsTexture2D(Path/TEXT("Heroes/Armory.png"));
+		HeadwearArt=FImageUtils::ImportFileAsTexture2D(Path/TEXT("Heroes/Headwear.png"));
+		TalentsArt=FImageUtils::ImportFileAsTexture2D(Path/TEXT("Heroes/Talents.png"));
 	}
 	RealmUI.Targets.Reset();
 	if (M.Phase!=ERoundStage::Manage) Rect(0,0,1600,900,Dark);
@@ -139,9 +144,14 @@ void AEWFrontierHUD::DrawRealm()
 				DrawFog(M.Territory);
 				Rect(0,0,1600,900,Ink(0x050e18,.78f));
 				if (RealmUI.Page==RP::Ledger) AtlasLedger();
+				else if (RealmUI.Page==RP::HeroList) RealmHeroList();
 				else if (RealmUI.Page==RP::Plan) RealmPlan();
 				else if (RealmUI.Page==RP::Assault) RealmAssault();
 				else if (RealmUI.Page==RP::Character) RealmCharacter();
+				else if (RealmUI.Page==RP::Journal) RealmJournal();
+				else if (RealmUI.Page==RP::Armory) RealmArmory();
+				else if (RealmUI.Page==RP::HeroBook) RealmHeroBook();
+				else if (RealmUI.Page==RP::HeroGifts) RealmGiftCards();
 				else if (RealmUI.Page==RP::Encounter) RealmEncounter();
 				else if (RealmUI.Page==RP::InspectUnit) RealmUnitInfo();
 				else if (RealmUI.Page==RP::Exchange) RealmExchange();
@@ -180,7 +190,18 @@ void AEWFrontierHUD::DrawRealm()
 			else if (RealmUI.Page!=RP::Encounter && RealmUI.Page!=RP::Plan)
 				RealmButton(1245,14,167,47,TEXT("세계 지도"),RA::Map);
 			RealmButton(InTown ? 1356 : 1424,14,138,47,TEXT("메뉴"),RA::Settings);
-			if (RealmUI.Page==RP::Map && M.RewardTime>0) RealmLoot();
+			if (RealmUI.Page==RP::Map)
+			{
+				if (M.RewardTime>0) RealmLoot();
+				const int Claimant=M.NextClaimant(RealmUI.ActiveHero);
+				if (Claimant!=INDEX_NONE)
+				{
+					const auto& H=M.Leaders[Claimant];
+					const auto& Gifts=H.Growth.Pending;
+					const FString Subject=Gifts[0].Cause==EHeroSource::Level ? TEXT("레벨업") : TEXT("전리품");
+					RealmButton(27,622,367,53,H.Name+TEXT("   ·   ")+Subject+TEXT(" 보상 선택    ")+Num(Gifts.Num()),RA::HeroGifts,Claimant,0,0,true,true);
+				}
+			}
 		}
 		if (RealmUI.Split.Amount>0) RealmSplitDialog();
 		else if (RealmUI.Split.Dragging())
@@ -208,6 +229,7 @@ void AEWFrontierHUD::DrawRealm()
 		EMouseCursor::Hand : EMouseCursor::Default;
 #if !UE_BUILD_SHIPPING
 	if (FParse::Param(FCommandLine::Get(),TEXT("EWGrowthChecks"))) RealmGrowthChecks();
+	if (FParse::Param(FCommandLine::Get(),TEXT("EWHeroChecks"))) RealmHeroChecks();
 	else if (FParse::Param(FCommandLine::Get(),TEXT("EWAtlasChecks"))) AtlasChecks();
 	else if (FParse::Param(FCommandLine::Get(),TEXT("EWRealmChecks"))) RealmChecks();
 #endif
@@ -223,7 +245,7 @@ void AEWFrontierHUD::RealmRouteGuide()
 	FVector Origin,Ray;
 	if (!PlayerOwner->DeprojectScreenPositionToWorld(Left+Scale*Mouse.X,Top+Scale*Mouse.Y,Origin,Ray) || Ray.Z>=0) return;
 	const auto Point=Origin-Ray*(Origin.Z/Ray.Z);
-	auto Goal=FGlobe::Canonical({Point.Y,-Point.X});
+	auto Goal=FRealmGlobe::Canonical({Point.Y,-Point.X});
 	const int HitIndex=RealmUI.Targets.FindLastByPredicate([&](const auto& T)
 	{
 		return T.Bounds.IsInside(Mouse) && (T.Action!=RA::Object || T.Object!=RealmUI.Selected());
@@ -248,7 +270,7 @@ void AEWFrontierHUD::RealmRouteGuide()
 	// Shorter gaps show more expensive terrain. Skip fog, buildings and HUD targets.
 	auto Mark=[&](double Used,bool Limit)
 	{
-		const auto At=FGlobe::Along(H.At,Goal,Path.Fraction(Used));
+		const auto At=FRealmGlobe::Along(H.At,Goal,Path.Fraction(Used));
 		if (!M.Territory.Known(At)) return;
 		const auto P=Screen(At);
 		if (P.X<8 || P.X>=1592 || P.Y<91 || P.Y>=677 ||
@@ -346,27 +368,32 @@ void AEWFrontierHUD::RealmMap()
 		}
 		RealmObjectHit(P.X-58,P.Y-56,116,99,FRealmObject::Site(I),I);
 	}
+	const int FirstHero=M.HasHero(RealmUI.ActiveHero) ? (RealmUI.ActiveHero/2)*2 : 0;
+	if (M.HeroCount>2) RealmButton(314,706,166,40,TEXT("영웅 명단   ")+Num(M.HeroCount),RA::HeroList);
 	for (int I=0;I<M.HeroCount;++I)
 	{
 		const auto& H=M.Leaders[I];
 		const auto P=Screen(H.At);
 		const auto Edge=RealmUI.Hero==I ? Ally : Gold;
-		const float HX=356+85*I;
-		Portrait(I,HX,797,35,Edge);
-		Disc(HX+24,823,14,Dark);
-		Label(HX+24,823,Num(H.Level),15,Gold,1);
-		RealmObjectHit(HX-40,753,80,90,FRealmObject::Actor(I),I);
+		if (I>=FirstHero && I<FirstHero+2)
+		{
+			const float HX=356+85*(I-FirstHero);
+			CommanderPortrait(I,HX,797,35,Edge);
+			Disc(HX+24,823,14,Dark);
+			Label(HX+24,823,Num(H.Level),15,Gold,1);
+			RealmObjectHit(HX-40,753,80,90,FRealmObject::Actor(I),I);
+		}
 		if (P.Y>97 && P.Y<688 && P.X>=0 && P.X<1600)
 		{
 			if (RealmUI.Hero==I) SelectionFrame(P,29,15,false);
-			Portrait(I,P.X,P.Y-62,20,Edge);
+			CommanderPortrait(I,P.X,P.Y-62,20,Edge);
 			RealmObjectHit(P.X-33,P.Y-85,66,99,FRealmObject::Actor(I),I);
 		}
 	}
 	if (M.Provinces.Size()>3)
 	{
-		const int Unified=(M.Held(M.Provinces.Left)==3)+(M.Held(M.Provinces.Right)==3);
-		RealmButton(314,847,166,38,TEXT("지역 통일   ")+Num(Unified)+TEXT(" / 2"),RA::Ledger);
+		const int Unified=FMath::CountBits64(uint64(M.UnionMask()));
+		RealmButton(314,847,166,38,TEXT("지역 통일   ")+Num(Unified)+TEXT(" / ")+Num(ProvinceCount),RA::Ledger);
 	}
 	FHero First{},Second{};
 	First.At=M.Leaders[0].At;
@@ -381,10 +408,17 @@ void AEWFrontierHUD::RealmMap()
 	}
 	const double Home=M.Cities[0].At.X;
 	Minimap({Markers,FWaveForecast{},Home,EPhase::Playing});
+	for (int I=2;I<M.HeroCount;++I)
+	{
+		const auto At=M.Leaders[I].At;
+		const auto P=MiniCenter+FVector2D(FRealmGlobe::Longitude(At.X-Home),At.Y)*(MiniWidth/FRealmGlobe::Circumference);
+		Disc(P.X,P.Y,5,Dark);
+		Disc(P.X,P.Y,3.5f,I==RealmUI.ActiveHero ? Gold : Ally);
+	}
 	for (const auto& S : M.Sites)
 	{
 		if (!M.Territory.Known(S.At)) continue;
-		const auto P=MiniCenter+FVector2D(FGlobe::Longitude(S.At.X-Home),S.At.Y)*(MiniWidth/FGlobe::Circumference);
+		const auto P=MiniCenter+FVector2D(FRealmGlobe::Longitude(S.At.X-Home),S.At.Y)*(MiniWidth/FRealmGlobe::Circumference);
 		const auto Tint=S.City>=0 ? (M.Cities[S.City].Friendly ? Ally : Enemy) : S.Guards ? Enemy : Gold;
 		Disc(P.X,P.Y,3,S.Taken ? Ally : Tint);
 	}
@@ -419,7 +453,16 @@ void AEWFrontierHUD::RealmMap()
 			const auto& Info=M.DiscoveryInfo(S.Discovery);
 			AtlasDiscovery(S.Discovery,597,787,136);
 			Label(690,763,S.Name,26,Gold);
-			if (S.Taken) Label(690,812,S.Benefit,20,Ally);
+			if (S.Taken)
+			{
+				Label(690,812,S.Benefit,20,Ally);
+				for (int Reader=0;Reader<M.HeroCount;++Reader)
+				{
+					const auto& Notes=M.Leaders[Reader].Journal;
+					const int N=Notes.IndexOfByPredicate([this](const auto& Entry){ return Entry.Site==RealmUI.Site; });
+					if (N>=0) RealmButton(1240,758,272,56,M.Leaders[Reader].Name+TEXT("의 여행 수첩"),RA::ReadNote,N,Reader);
+				}
+			}
 			else
 			{
 				Label(690,812,Info.Immediate,19,Paper);
@@ -479,6 +522,8 @@ void AEWFrontierHUD::RealmMap()
 	CastleView(M.Cities[Id].Family,520,739,140,101);
 	Label(676,749,(C.Friendly ? TEXT("아군 도시   ") : TEXT("적 도시   "))+Num(C.Population)+TEXT("단계"),16,C.Friendly ? Ally : Enemy);
 	Label(676,787,C.Name,26,Paper);
+	const auto& Tale=Stories::City(C.Family);
+	Label(1189,859,M.Works[Id].Offered ? Tale.Offering : C.Friendly ? Tale.Ally : Tale.Warning,18,Gold,1);
 
 	Label(676,831,(C.Friendly ? TEXT("성 병력   ") : TEXT("수비대   "))+Num(M.Guard(Id)),18,C.Friendly ? Gold : Enemy);
 	RealmRoster(FRealmObject::Town(Id),836,729,C.Friendly ? 574 : 713,118,false,!C.Friendly);
@@ -545,13 +590,15 @@ void AEWFrontierHUD::RealmPlan()
 		}
 	}
 	Rect(258,436,1084,1,Rule);
+	if (M.HeroCount>2) RealmButton(465,467,189,59,TEXT("지휘관 변경"),RA::HeroList);
 	for (int I=0;I<M.HeroCount;++I)
 	{
-		const float X=300+I*199;
+		if (M.HeroCount>2 && I!=M.Defender) continue;
+		const float X=M.HeroCount>2 ? 300.f : 300+I*199;
 		const bool Picked=I==M.Defender;
-		Portrait(I,X,497,Picked ? 41 : 34,Picked ? Ally : Border);
+		CommanderPortrait(I,X,497,Picked ? 41 : 34,Picked ? Ally : Border);
 		Label(X+59,497,M.Leaders[I].Name,22,Picked ? Ally : Muted);
-		RealmButton(X-44,450,187,94,{},RA::Assign,I);
+		if (M.HeroCount<=2) RealmButton(X-44,450,187,94,{},RA::Assign,I);
 	}
 	const FString Support=Early ? TEXT("목표 공개 후 주둔군 확인 가능") :
 		Hero.Remaining || !M.AtCity(L.Gate,Hero.At) ? TEXT("원정 중   ·   직속 부대만 참전") :
@@ -570,7 +617,7 @@ void AEWFrontierHUD::RealmPlan()
 		if (Arrival!=INDEX_NONE && !M.Cities[M.RaidCity].Friendly)
 		{
 			const auto& Town=M.Cities[M.RaidCity];
-			const auto D=FGlobe::Heading(Hero.At,Town.At);
+			const auto D=FRealmGlobe::Heading(Hero.At,Town.At);
 			static const TCHAR* const Directions[]={TEXT("동쪽"),TEXT("남동쪽"),TEXT("남쪽"),TEXT("남서쪽"),TEXT("서쪽"),TEXT("북서쪽"),TEXT("북쪽"),TEXT("북동쪽")};
 			const int Dir=(FMath::RoundToInt(FMath::Atan2(D.Y,D.X)*4./UE_DOUBLE_PI)+8)%8;
 			const FString Route=M.AtCity(M.RaidCity,Hero.At) ? Hero.Name+TEXT("   ·   ")+Town.Name+TEXT(" 성문 도착") :
@@ -620,7 +667,8 @@ void AEWFrontierHUD::RealmDialog()
 		const int Id=RealmUI.Visitor;
 		const auto& H=M.Leaders[Id];
 		Label(345,272,TEXT("전설 성물 봉헌"),29,Gold);
-		Portrait(Id,503,433,76,Ally);
+		Label(800,590,Stories::City(M.Cities[RealmUI.City].Family).Finding,18,Paper,1);
+		CommanderPortrait(Id,503,433,76,Ally);
 		Label(503,558,H.Name,24,Ally,1);
 		RealmBadge(M.RelicIcon(RealmUI.City),800,415,112);
 		Label(800,511,M.RelicName(RealmUI.City),23,Gold,1);
@@ -636,16 +684,24 @@ void AEWFrontierHUD::RealmDialog()
 	RealmUI.Troops=FMath::Clamp(RealmUI.Troops,0,Max);
 	const int Count=RealmUI.Troops;
 	Label(345,272,M.Cities[Target].Name+TEXT(" 증원"),29,Gold);
-	int Index=0;
+	TArray<int,TInlineAllocator<WorldCityCount>> Sources;
 	for (int I=0;I<M.Cities.Num();++I)
-		if (I!=Target && M.Cities[I].Friendly && M.Guard(I)>0)
-			{
-			const bool Seven=M.Cities.Num()>3;
-			const float X=Seven ? 654+Index%3*189 : 738+Index*225;
-			const float Y=Seven ? 231+Index/3*41 : 249;
-			RealmButton(X,Y,Seven ? 181 : 211,Seven ? 37 : 46,M.Cities[I].Name+TEXT("   ")+Num(M.Guard(I)),RA::Origin,I,0,0,true,I==From);
-			++Index;
-		}
+		if (I!=Target && M.Cities[I].Friendly && M.Guard(I)>0) Sources.Add(I);
+	const int PageSize=FRealmPanel::SupplyPageSize;
+	const int Pages=FMath::DivideAndRoundUp(Sources.Num(),PageSize);
+	RealmUI.SourcePage=FMath::Clamp(RealmUI.SourcePage,0,FMath::Max(0,Pages-1));
+	const int Page=RealmUI.SourcePage;
+	if (Pages>1)
+	{
+		RealmButton(370,304,49,35,TEXT("◀"),RA::OriginPage,Page-1,0,0,Page>0);
+		Label(482,321,Num(Page+1)+TEXT(" / ")+Num(Pages),16,Paper,1);
+		RealmButton(547,304,49,35,TEXT("▶"),RA::OriginPage,Page+1,0,0,Page+1<Pages);
+	}
+	for (int Slot=0;Slot<PageSize && Sources.IsValidIndex(Page*PageSize+Slot);++Slot)
+	{
+		const int I=Sources[Page*PageSize+Slot];
+		RealmButton(654+Slot%3*189,231+Slot/3*41,181,37,M.Cities[I].Name+TEXT("   ")+Num(M.Guard(I)),RA::Origin,I,0,0,true,I==From);
+	}
 	CastleView(M.Cities[From].Family,374,354,215,138);
 	CastleView(M.Cities[Target].Family,1011,354,215,138);
 	Label(481,530,M.Cities[From].Name+TEXT("   ·   잔류 ")+Num(Max-Count),20,Ally,1);
@@ -670,7 +726,8 @@ void AEWFrontierHUD::RealmAssault()
 	const auto& C=M.Cities[J];
 	if (C.Friendly || I<0 || !M.Territory.Known(C.At)) { RealmUI.Page=RP::Map; return; }
 	const auto& H=M.Leaders[I];
-	Sheet(122,169,1356,577,Gold);
+	Sheet(122,130,1356,616,Gold);
+	Label(800,161,Stories::City(C.Family).Warning,20,Paper,1);
 	Label(179,226,TEXT("공성 준비"),28,Gold);
 	const auto* Prize=M.ProvincePrize(J);
 	Label(827,Prize ? 204 : 226,M.SiegeSpecialty(J),21,Gold,1);
@@ -678,7 +735,7 @@ void AEWFrontierHUD::RealmAssault()
 		Label(827,248,FString(Prize->Name)+TEXT(" 통일 시  ")+Prize->Gift+TEXT("  ·  ")+Prize->Benefit,17,Ally,1);
 	RealmButton(1381,201,50,46,TEXT("×"),RA::Map);
 	Rect(172,277,1256,1,Rule);
-	Portrait(I,255,382,64,Ally);
+	CommanderPortrait(I,255,382,64,Ally);
 	Label(354,359,H.Name,30,Paper);
 	Label(354,409,TEXT("직속 부대    ")+Num(H.Total()),21,Ally);
 	CastleView(M.Cities[J].Family,907,316,210,132);
@@ -737,7 +794,7 @@ void AEWFrontierHUD::RealmBattle()
 	{
 		Rect(0,0,1600,900,Ink(0x06121c,.73f));
 		if (L.Site>=0 && M.Sites[L.Site].Belfry()) { RealmBelfryReport(); return; }
-		Sheet(385,166,830,564,Gold);
+		Sheet(385,166,830,600,Gold);
 		if (L.Recovered)
 		{
 			PlaceArt(11,456,211,56);
@@ -753,13 +810,15 @@ void AEWFrontierHUD::RealmBattle()
 			const bool Den=L.Site==FRealm::Den;
 			const auto& Site=M.Sites[L.Site];
 			const auto& H=M.Leaders[L.Leader];
-			Portrait(L.Leader,800,291,72,L.Won ? Ally : Enemy);
+			CommanderPortrait(L.Leader,800,291,72,L.Won ? Ally : Enemy);
 			const auto Result=L.Retreated ? TEXT(" 퇴각") : !L.Won ? TEXT(" 패배") : Den ? TEXT(" 토벌") : Site.Camp() ? TEXT(" 합류") : TEXT(" 해방");
 			Label(800,411,M.Sites[L.Site].Name+Result,34,L.Won ? Ally : Enemy,1);
 			Label(800,477,H.Name+TEXT("    생존  ")+Num(H.Total())+TEXT("     전사  ")+Num(L.Battle.AlliedLosses-L.Recovered),21,Paper,1);
 			const FString Spoils=Site.Shrine() ? M.RelicName(Site.RelicCity)+TEXT("     유물 +1     경험치 +3") : Site.Camp() ? Site.Benefit+TEXT(" 해금     경험치 +2") : Den ? TEXT("늑대 송곳니     부적 +1     경험치 +3") : TEXT("경험치 +1");
 			Label(800,539,L.Won ? FString(Spoils) : TEXT("남은 적  ")+Num(Den ? M.Wolves : Site.Guards)+(Den || M.IsBeast(Site.Habitat()) ? TEXT("마리") : TEXT("명")),20,Gold,1);
-			RealmButton(598,610,404,60,L.Won && Site.Estate() ? TEXT("영지로 돌아가기") : TEXT("세계 지도로"),RA::Next,0,0,0,true,true);
+			if (L.Won && !Site.Estate())
+				Label(800,601,Stories::Outcome(M,L.Site),19,Paper,1);
+			RealmButton(598,649,404,60,L.Won && Site.Estate() ? TEXT("영지로 돌아가기") : TEXT("세계 지도로"),RA::Next,0,0,0,true,true);
 			return;
 		}
 		const bool First=L.Joined+L.Stationed>0;
@@ -771,7 +830,7 @@ void AEWFrontierHUD::RealmBattle()
 			const auto& Town=M.Cities[L.Gate];
 			const auto& Hero=M.Leaders[L.Leader];
 			const auto* Prize=L.Won ? M.ProvincePrize(L.Gate) : nullptr;
-			const FString Conquest=Town.Name+TEXT(" 점령")+(Prize ? FString(TEXT("   ·   "))+Prize->Name+TEXT(" 통일") : FString());
+			const FString Conquest=Town.Name+(First ? TEXT(" 점령") : TEXT(" 탈환"))+(Prize ? FString(TEXT("   ·   "))+Prize->Name+TEXT(" 통일") : FString());
 			if (First)
 			{
 				CastleView(M.Cities[L.Gate].Family,559,231,284,171);
@@ -783,13 +842,18 @@ void AEWFrontierHUD::RealmBattle()
 				const auto Where=L.Stationed ? Town.Name+TEXT(" 주둔 ")+Soldiers(L.Stationed) : FString();
 				const FString Reward=Prize ? FString(TEXT("다음 전투부터 "))+Prize->Gift : Town.Name+TEXT("에서 추가 모집 가능");
 				Label(800,Notable ? 503 : 529,Who+(L.Joined && L.Stationed ? TEXT("   ·   ") : TEXT(""))+Where+TEXT("   ·   ")+Reward,19,Paper,1);
-				RealmButton(482,609,270,61,TEXT("세계 지도로"),RA::Next);
-				RealmButton(773,609,345,61,TEXT("귀순 병력 편성"),RA::Organize,0,0,0,true,true);
+				Label(800,615,Stories::City(Town.Family).Ally,20,Paper,1);
+				RealmButton(482,653,270,61,TEXT("세계 지도로"),RA::Next);
+				RealmButton(773,653,345,61,TEXT("귀순 병력 편성"),RA::Organize,0,0,0,true,true);
 			}
 			else
 			{
 				Label(800,460,L.Won ? Conquest : Town.Name+(L.Retreated ? TEXT(" 퇴각") : TEXT(" 공성 실패")),35,L.Won ? Ally : Enemy,1);
-				RealmButton(598,610,404,60,TEXT("세계 지도로"),RA::Next,0,0,0,true,true);
+				const TCHAR* Report=L.Won ? TEXT("문을 두드리기도 전에 빗장이 들렸다. 안쪽에서 누군가 줄곧 기다리고 있었다.") :
+					L.Retreated ? TEXT("나팔이 짧게 두 번 울렸다. 앞줄부터 천천히 방패를 돌렸다.") :
+					TEXT("고개를 돌려 보니 우리가 세운 사다리부터 성 안으로 거두어 가고 있었다.");
+				Label(800,617,Report,19,Paper,1);
+				RealmButton(598,658,404,60,TEXT("세계 지도로"),RA::Next,0,0,0,true,true);
 			}
 			if (Notable) Label(800,First ? 538 : 576,Highlight,18,Gold,1);
 			Label(800,First ? 571 : 531,Hero.Name+TEXT("   ·   생존 ")+Num(L.Survivors(true)+L.Recovered)+TEXT("    전사 ")+Num(L.Battle.AlliedLosses-L.Recovered)+TEXT("    적 처치 ")+Num(L.Battle.EnemyLosses),First ? 17 : 21,First ? Muted : Paper,1);
@@ -805,7 +869,9 @@ void AEWFrontierHUD::RealmBattle()
 		if (Notable) Label(800,524,Highlight,19,Gold,1);
 		Label(800,Notable ? 565 : 557,M.Leaders[L.Leader].Name+TEXT("    참전  ")+Num(L.Sent())+TEXT("      전사  ")+Num(L.Battle.AlliedLosses-L.Recovered)+TEXT("      귀환  ")+Num(L.Survivors(true)+L.Recovered),20,Muted,1);
 		const bool Over=M.Ending!=ERealmEnding::None;
-		RealmButton(598,610,404,60,Over ? TEXT("최종 결과") : TEXT("다음 날"),Over ? RA::Finish : RA::Next,0,0,0,true,true);
+		const auto* Line=Stories::Defense(L);
+	Label(800,617,Line,19,Paper,1);
+	RealmButton(598,658,404,60,Over ? TEXT("최종 결과") : TEXT("다음 날"),Over ? RA::Finish : RA::Next,0,0,0,true,true);
 		return;
 	}
 	const bool Warning=M.Phase==ERoundStage::Fight && L.Battle.Units.ContainsByPredicate([](const auto& U)
@@ -855,20 +921,32 @@ void AEWFrontierHUD::RealmBattle()
 	if (L.Leader>=0)
 	{
 		const auto& H=M.Leaders[L.Leader];
-		Portrait(L.Leader,89,828,43,Ally);
+		CommanderPortrait(L.Leader,89,828,43,Ally);
 		Label(153,821,H.Name,22,Paper);
+		Label(153,850,H.PowerName(),17,Ally);
+		if (!Placing && L.PowerFlash>0)
+		{
+			Plate(556,103,488,43,Base,Gold,6);
+			Label(800,124,H.Name+TEXT("    ·    ")+L.LastPower,20,Gold,1);
+		}
 		if (M.DayBattle && !Placing && !L.LastStrike)
-			RealmButton(38,34,205,54,L.RetreatLeft>0 ? TEXT("퇴각 중  ")+SecondsLeft(L.RetreatLeft) : (H.Equipped(EDiscovery::Sleep) ? TEXT("퇴각  ·  1초") : TEXT("퇴각  ·  3초")),RA::Retreat,0,0,0,L.RetreatLeft<=0);
+			RealmButton(38,34,205,54,L.RetreatLeft>0 ? TEXT("퇴각 중  ")+SecondsLeft(L.RetreatLeft) : (H.RetreatSeconds()<=1.f ? TEXT("퇴각  ·  1초") : TEXT("퇴각  ·  3초")),RA::Retreat,0,0,0,L.RetreatLeft<=0);
 		if (Placing) RealmButton(1333,800,239,64,TEXT("배치 완료 · 전투 시작"),RA::BeginFight,0,0,0,true,true);
 		else if (!L.LastStrike)
 		{
 			const float Wait=L.EchoWait();
 			const auto Text=L.Exhausted() ? FString(TEXT("시전 완료")) : Wait>0 ? TEXT("메아리  ")+SecondsLeft(Wait) : H.PowerName();
-			RealmButton(1333,800,239,64,Text,RA::Cast,0,0,0,!L.Exhausted() && Wait<=0,true);
+			const bool Ready=!L.Exhausted() && Wait<=0 && L.RetreatLeft<=0;
+			RealmButton(1333,800,239,64,Text,RA::Cast,0,0,0,Ready,true);
+			if (H.HasSecondSpell() && !L.Exhausted())
+			{
+				Label(1452,700,TEXT("두 주문은 횟수를 공유합니다"),15,Muted,1);
+				RealmButton(1333,724,239,61,FHeroProfile::Get(H.Growth.Prepared).Spell,RA::Cast,1,0,0,Ready);
+			}
 			if (L.EchoAt>0)
 			{
-				RealmTile(BelfryArt,2,1358,831,37,2,2);
-				Meter(1341,864,223,5,1-Wait/FRealm::EchoDelay,Ally);
+				HeroCardArt(FHeroCard::Gear(H.Wears(EHeroGear::EchoBell) ? EHeroGear::EchoBell : EHeroGear::Watch),1358,831,35);
+				Meter(1341,864,223,5,1-Wait/FMath::Max(1,H.EchoSeconds()),Ally);
 			}
 		}
 	}

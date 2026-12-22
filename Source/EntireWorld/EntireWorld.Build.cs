@@ -8,9 +8,9 @@ public class EntireWorld : ModuleRules
 	{
 		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
 		bEnableExceptions = true;
-		// UBT filters nonexistent include paths before the pre-build generator runs.
-		string BlueprintDirectory = System.IO.Path.Combine(ModuleDirectory, "..", "..", "Intermediate", "Blueprint");
-		PrivateIncludePaths.Add(System.IO.Directory.CreateDirectory(BlueprintDirectory).FullName);
+		// UnrealBuildTool discards missing include paths before the project pre-build generates its headers.
+		var Contracts = System.IO.Directory.CreateDirectory(System.IO.Path.Combine(ModuleDirectory, "..", "..", "Intermediate", "Blueprint"));
+		PrivateIncludePaths.Add(Contracts.FullName);
 	
 		PublicDependencyModuleNames.AddRange(new string[] {
 			"Core", "CoreUObject", "Engine", "InputCore",
@@ -25,6 +25,7 @@ public class EntireWorld : ModuleRules
 		RuntimeDependencies.Add("$(ProjectDir)/Resources/Realm/field.png", StagedFileType.UFS);
 		RuntimeDependencies.Add("$(ProjectDir)/Resources/Realm/Atlas/*.png", StagedFileType.UFS);
 		RuntimeDependencies.Add("$(ProjectDir)/Resources/Realm/Cities/*.png", StagedFileType.UFS);
+		RuntimeDependencies.Add("$(ProjectDir)/Resources/Realm/Heroes/*.png", StagedFileType.UFS);
 
 		// Uncomment if you are using online features
 		// PrivateDependencyModuleNames.Add("OnlineSubsystem");

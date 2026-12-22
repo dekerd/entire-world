@@ -1,5 +1,6 @@
 #include "EW/Frontier/EWFrontierBoard.h"
 #include "EWHUDStyle.h"
+#include "EWRealmStories.h"
 #include "Engine/Texture2D.h"
 #include "Kismet/KismetSystemLibrary.h"
 #include "Components/AudioComponent.h"
@@ -36,7 +37,9 @@ void AEWFrontierHUD::RealmSystem()
 		Label(800,154,TEXT("ENTIRE WORLD"),80,Paper,1);
 		Rect(490,228,620,2,Gold);
 		for (int X:{490,800,1110}) Gem(X,228,8,Gold);
-		AtlasTitle();
+		Fade(0,415,1600,174,Mist,Ink(0x081322,.7f));
+		Label(800,495,TEXT("성문 밖에서 레온의 목소리가 들렸다. “문을 열어라.” 레온은 빗장을 더 깊이 밀어 넣었다."),23,Paper,1);
+		Label(800,545,FString::Printf(TEXT("지역 %d곳    ·    성 %d곳    ·    새 게임마다 길과 지형이 달라집니다"),ProvinceCount,WorldCityCount),18,Gold,1);
 		RealmButton(604,578,392,74,TEXT("새 게임"),RA::NewRun,0,0,0,true,true);
 		RealmButton(604,664,190,54,TEXT("설정"),RA::Settings);
 		RealmButton(806,664,190,54,TEXT("종료"),RA::Quit);
@@ -55,8 +58,7 @@ void AEWFrontierHUD::RealmSystem()
 	}
 	Sheet(406,119,788,679,Gold);
 	Label(468,184,TEXT("설정"),31,Gold);
-	if (!M.Title) Label(865,184,FString::Printf(TEXT("%s   ·   지도 시드   %d"),
-		Atlas::RegionTitle(M.Scenario),Board->Session.View().SeedValue()),17,Muted,1);
+	if (!M.Title) Label(865,184,FString::Printf(TEXT("지도 시드   %d"),Board->Session.View().SeedValue()),17,Muted,1);
 	RealmButton(1084,158,54,47,TEXT("×"),RA::Cancel);
 	Rect(466,230,668,1,Rule);
 	for (int I=0;I<2;++I)
@@ -102,6 +104,7 @@ void AEWFrontierHUD::RealmEnding()
 	for (int X:{406,832}) Rect(X,321,362,2,Edge);
 	Label(800,413,M.Defense.Name+(Won ? TEXT("   ·   최후 공세 격퇴") : TEXT("   ·   마지막 도시 함락")),27,Paper,1);
 	Label(800,480,Num(M.Round)+TEXT("일차     ·     영토 ")+Num(M.Owned())+TEXT(" / ")+Num(M.Cities.Num()),21,Ally,1);
+	Label(800,554,Stories::Ending(M),22,Paper,1);
 	RealmButton(515,620,274,65,TEXT("새 게임"),RA::NewRun,0,0,0,true,true);
 	RealmButton(811,620,274,65,TEXT("타이틀"),RA::Title);
 }
@@ -136,9 +139,6 @@ bool AEWFrontierHUD::RealmSystemInput(FKey Key,TOptional<FVector2D> Pointer)
 	}
 	switch (Action)
 	{
-	case RA::Region:
-		if (M.Title && Hit.A>=0 && Hit.A<int(ERealmRegion::Count)) Board->RegionChoice=ERealmRegion(Hit.A);
-		break;
 	case RA::NewRun: RealmNewGame(false); break;
 	case RA::Restart: if (!bRealmSettings) return false; RealmNewGame(false); break;
 	case RA::Title: RealmNewGame(true); break;

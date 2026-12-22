@@ -50,8 +50,9 @@ bool FRealm::ChooseGift(int Hero,int Site,int Option)
 	FString RewardText;
 	if (Equip)
 	{
-		H.Equipment|=1<<int(S.Discovery);
-		RewardText=FString(Info.Item)+TEXT(" 장착");
+		const auto Item=FHeroCard::Find(S.Discovery);
+		H.Receive(Item);
+		RewardText=FString(Info.Item)+(H.Wears(Item) ? TEXT(" 장착") : TEXT(" 배낭 보관"));
 		if (S.Discovery==EDiscovery::Post) DeliverMail(H);
 		if (S.Discovery==EDiscovery::Light) Territory.Reveal(H.At,H.Sight());
 	}
@@ -68,7 +69,7 @@ bool FRealm::ChooseGift(int Hero,int Site,int Option)
 			for (const auto& City:Cities)
 			{
 				if (City.Friendly) continue;
-				const double D=FGlobe::Distance(H.At,City.At)+(Territory.Known(City.At) ? FGlobe::Circumference : 0);
+				const double D=FRealmGlobe::Distance(H.At,City.At)+(Territory.Known(City.At) ? FRealmGlobe::Circumference : 0);
 				if (D<Best) { Best=D; Target=&City; }
 			}
 			Territory.Reveal(Target ? Target->At : S.At,5400);
@@ -80,10 +81,11 @@ bool FRealm::ChooseGift(int Hero,int Site,int Option)
 		default: if (!JourneyGift(Hero,Site,RewardText)) return false; break;
 		}
 	}
+	S.ChoseItem=Equip;
 	S.Taken=true;
 	S.Benefit=RewardText;
 	EncounterSite=EncounterHero=INDEX_NONE;
-	Award(Hero,GiftIcon(S.Discovery,Equip),1,MoveTemp(RewardText));
+	Award(Hero,Site,GiftIcon(S.Discovery,Equip),1,MoveTemp(RewardText));
 	return true;
 }
 
@@ -91,13 +93,15 @@ void FRealm::PayBounty(FDefense& Fight)
 {
 	if (!Fight.Won || !HasHero(Fight.Leader)) return;
 	auto& H=Leaders[Fight.Leader];
-	if (H.Equipped(EDiscovery::Ferry) && H.RowedDay!=Round)
+	const int Steps=3*int(H.Equipped(EDiscovery::Ferry))+2*int(H.Wears(EHeroGear::SailorBoots));
+	if (Steps && H.RowedDay!=Round)
 	{
-		H.RecoverSteps(3);
+		H.RecoverSteps(Steps);
 		H.RowedDay=Round;
 	}
-	if (Fight.Bounty || !H.Equipped(EDiscovery::Caravan)) return;
-	Fight.Bounty=12;
+	if (Fight.Bounty) return;
+	Fight.Bounty=(H.Equipped(EDiscovery::Caravan) ? 12 : 0)+(H.Id==EHeroId::Kadir ? 6 : 0)+Fight.PromisedGold+
+		3*H.Growth.Rank(EHeroTalent::Bounty)+6*int(H.Wears(EHeroGear::Purse));
 	Wealth+=Fight.Bounty;
 }
 }

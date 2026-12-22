@@ -37,6 +37,10 @@ struct FRepeatOrder
 	int32 Destination, Count;
 };
 enum class EProvince : uint8 { None, Peaks, Ocean, Foundry, Night, March, Crown, Count };
+inline constexpr int ProvinceCount=int(EProvince::Count)-1;
+inline constexpr int KeepsPerProvince=3;
+inline constexpr int WorldCityCount=1+ProvinceCount*KeepsPerProvince;
+static_assert(WorldCityCount<31); // commander spells, rests and relics are indexed by city
 enum class ECitySkill : uint8
 {
 	None, Hold, Moonfall, Crush, Flank, Echo, Rekindle, Sway,
@@ -143,11 +147,15 @@ class FExploration
 public:
 	static constexpr int Cell = 45, Width = FGlobe::Circumference/Cell, Height = Width/2 + 228;
 	static_assert(FGlobe::Circumference%(4*Cell)==0);
+	FExploration()=default;
+	explicit FExploration(int Scale) : MapScale(Scale) {}
+	int WorldScale() const { return MapScale; }
 	void Reveal(FVector2D Center,float Radius);
 	bool Known(FVector2D Point) const;
 	const TArray<uint8>& Clarity() const { return Cells; }
 	uint32 Revision() const { return Version; }
 private:
+	int MapScale=1;
 	TArray<uint8> Cells;
 	TMap<int32,float> Sources;
 	uint32 Version = 0;
@@ -426,13 +434,15 @@ struct FBattlefront
 	TArray<FFrontStrike> Strikes;
 	TArray<FCityTactic> Tactics;
 	FMonsterBattle Monsters;
+	struct FHeroBolt { int From, Target, Power; };
+	TArray<FHeroBolt> HeroBolts;
 	FCityFeat FriendlyFeat, EnemyFeat;
 	FString MonsterHighlight;
 	FString BattleHighlight(bool PreferEnemy) const;
 	TArray<FCityTactic> PlanTactics() const;
 	int UnitAtSlot(bool Allied,int Slot) const;
 	int AlliedLosses=0, EnemyLosses=0;
-	int Levy[FCity::Families]{}, Ranks[FCity::Families]{}, Fallen[FCity::Families]{};
+	int Levy[WorldCityCount]{}, Ranks[WorldCityCount]{}, Fallen[WorldCityCount]{};
 	int EnemyTotal=0, Breakers=0;
 	ECompany SlotCompany[Slots]{};
 	int SlotOrigin[Slots]{}, SlotSize[Slots]{}, SlotTier[Slots]{};
@@ -454,6 +464,7 @@ private:
 	double Pending=0;
 	void RecordMonster(const TCHAR* Caption,int Value,int Score);
 	void BeginMonsters();
+	void ResolveHeroBolts(TArrayView<FFrontIntent> Orders);
 	int MonsterPower(FFrontUnit& U,const FFrontUnit& Target,int Power);
 	void MonsterGuard(TArrayView<FFrontIntent> Orders,int Target,const FFrontUnit& Source,int& Damage,bool Contact);
 	void MonsterOrders(TArrayView<FFrontIntent> Orders,float Delta);

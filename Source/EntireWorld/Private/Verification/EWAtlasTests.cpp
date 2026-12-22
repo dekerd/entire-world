@@ -1,6 +1,7 @@
 #if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
 
 #include "Misc/AutomationTest.h"
+#include "../Frontier/HUD/EWRealmStories.h"
 #include "Engine/GameInstance.h"
 #include "Engine/Level.h"
 #include "Engine/World.h"
@@ -16,20 +17,12 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FEWRealmAtlasTest,"EntireWorld.Map.FrontierAtla
 // EW: DP-FRONTIERTEST
 bool FEWRealmAtlasTest::RunTest(const FString& Parameters)
 {
-	const auto West=Atlas::Choose(ERealmRegion::West,310);
-	TestEqual(TEXT("Historic opening stays small"),West.Size(),3);
 	TSet<int> Origins;
 	TSet<FString> Names;
-	for (int Seed=0;Seed<24;++Seed)
-	{
-		const auto P=Atlas::Choose(ERealmRegion::Atlas,Seed);
-		const auto Same=Atlas::Choose(ERealmRegion::Atlas,Seed);
-		TestTrue(TEXT("Two different regions, repeatable selection"),P.Left!=P.Right && Same.Left==P.Left && Same.Right==P.Right);
-		for (int I=1;I<P.Size();++I) Origins.Add(P.OriginAt(I));
-		const auto Mix=Atlas::Choose(ERealmRegion::World,Seed);
-		TestTrue(TEXT("One old and one monster province"),(Mix.OriginAt(1)>=Atlas::First)!=(Mix.OriginAt(2)>=Atlas::First));
-	}
-	if (!TestEqual(TEXT("All lineages can appear"),Origins.Num(),Atlas::Count)) return false;
+	for (int Province=1;Province<=ProvinceCount;++Province)
+		for (int Family:Atlas::Domain(EProvince(Province)).Families)
+			if (Atlas::HasArt(Family)) Origins.Add(Family);
+	if (!TestEqual(TEXT("Every monster lineage belongs to a province"),Origins.Num(),Atlas::Count)) return false;
 	for (int Family:Origins)
 	{
 		FCity Town;
@@ -52,10 +45,15 @@ bool FEWRealmAtlasTest::RunTest(const FString& Parameters)
 	auto* Run=NewObject<UEWRunStateSubsystem>(NewObject<UGameInstance>());
 	FSession Session;
 	if (!Session.Start(Run,Board->Places,Board->Sites,310,{},ERules::Legions,ELevelSource::Generated)) return false;
-	for (auto Mode:{ERealmRegion::Crown,ERealmRegion::Atlas,ERealmRegion::World})
+	TSet<int> Different;
+	for (int Seed:{310,0,9,1948})
 	{
-		FRealm M(Session.View().Towns(),Session.View().Camps(),ERealmStart::NewGame,310,Mode);
-		if (!TestEqual(TEXT("Seven cities, including the home keep"),M.Cities.Num(),7)) return false;
+		if (!Session.Restart(Seed)) return false;
+		FRealm M(Session.View().Towns(),Session.View().Camps(),ERealmStart::NewGame,Seed);
+		if (!TestEqual(TEXT("One capital and every province"),M.Cities.Num(),WorldCityCount)) return false;
+		const auto Same=Atlas::Generate(Session.View().Towns(),Session.View().Camps(),Seed);
+		TestTrue(TEXT("Replay yields identical roads and cities"),M.Provinces.Origins==Same.Origins && M.Provinces.Places==Same.Places && M.Provinces.Routes==Same.Routes);
+		Different.Add(M.Cities[Atlas::First].Family);
 		TSet<int> Unique,Icons;
 		for (int I=0;I<M.Cities.Num();++I)
 		{
@@ -70,18 +68,32 @@ bool FEWRealmAtlasTest::RunTest(const FString& Parameters)
 			const auto* Shrine=M.ShrineFor(I);
 			TestTrue(TEXT("One shrine for each town"),Shrine && Shrine->Name==D.Sanctuary && (!I || Shrine->Guards>0));
 		}
-		TestEqual(TEXT("No duplicate city"),Unique.Num(),7);
-		TestEqual(TEXT("No colliding relics"),Icons.Num(),7);
-		M.Cities[1].Friendly=M.Cities[4].Friendly=true;
-		TestTrue(TEXT("Partial conquest grants no boon"),M.Held(M.Provinces.Left)==2 && !M.UnionMask());
-		M.Cities[3].Friendly=true;
-		const int LeftMask=1<<int(M.Provinces.Left);
-		TestEqual(TEXT("Control switches on at exactly three"),M.UnionMask(),LeftMask);
-		M.Cities[1].Friendly=false;
-		TestEqual(TEXT("Losing a keep removes the boon"),M.UnionMask(),0);
-		for (auto& City:M.Cities) City.Friendly=true;
-		TestEqual(TEXT("Both boons on final defense"),M.UnionMask(),LeftMask | (1<<int(M.Provinces.Right)));
+		TestEqual(TEXT("No duplicate city"),Unique.Num(),WorldCityCount);
+		TestEqual(TEXT("No colliding relics"),Icons.Num(),WorldCityCount);
+		int Full=0;
+		for (int I=1;I<=ProvinceCount;++I)
+		{
+			const auto Area=EProvince(I);
+			const auto& Domain=Atlas::Domain(Area);
+			const int A=M.Provinces.Slot(Area,0),B=M.Provinces.Slot(Area,1),C=M.Provinces.Slot(Area,2);
+			if (!TestTrue(TEXT("Every domain is playable"),A>0 && B>0 && C>0)) return false;
+			M.Cities[A].Friendly=M.Cities[B].Friendly=true;
+			TestTrue(TEXT("Partial conquest grants no boon"),M.Held(Area)==2 && M.UnionMask()==Full && M.ProvincePrize(C)==&Domain);
+			M.Cities[C].Friendly=true;
+			TestEqual(TEXT("Control switches on at exactly three"),M.UnionMask(),Full | (1<<I));
+			M.Cities[A].Friendly=false;
+			TestEqual(TEXT("Losing a keep removes just its own boon"),M.UnionMask(),Full);
+			M.Cities[A].Friendly=true;
+			Full|=1<<I;
+		}
+		TestEqual(TEXT("All boons on final defense"),M.UnionMask(),Full);
+		const int Last=WorldCityCount-1;
+		auto& H=M.Leaders[0];
+		H.At=M.Cities[Last].At;
+		H.Relics=1u<<Last;
+		TestTrue(TEXT("Highest relic bit can be delivered"),M.Offer(0,Last) && !H.Relics && M.Works[Last].Offered);
 	}
+	TestTrue(TEXT("Monster provinces change slots between seeds"),Different.Num()>1);
 	return true;
 }
 
@@ -274,9 +286,9 @@ bool FEWJourneyTest::RunTest(const FString& Parameters)
 	for (int Seed:{310,7,1948,0,654,33,815,143})
 	{
 		if (!Session.Restart(Seed)) return false;
-		FRealm M(Session.View().Towns(),Session.View().Camps(),ERealmStart::NewGame,Seed,ERealmRegion::Atlas);
+		FRealm M(Session.View().Towns(),Session.View().Camps(),ERealmStart::NewGame,Seed);
 		TSet<D> Here;
-		int Estates[FCity::Families]{};
+		int Estates[WorldCityCount]{};
 		for (int I=0;I<M.Sites.Num();++I)
 		{
 			const auto& S=M.Sites[I];
@@ -291,8 +303,8 @@ bool FEWJourneyTest::RunTest(const FString& Parameters)
 			for (int J=0;J<M.Sites.Num();++J)
 			{
 				if (J==I) continue;
-				TestTrue(TEXT("Keep a usable approach between neighbors"),FGlobe::Distance(S.At,M.Sites[J].At)>=999.9);
-				if (Kind==D::Ferry) TestTrue(TEXT("Exit is also reserved"),FGlobe::Distance(S.Landing,M.Sites[J].At)>=999.9);
+				TestTrue(TEXT("Keep a usable approach between neighbors"),FRealmGlobe::Distance(S.At,M.Sites[J].At)>=999.9);
+				if (Kind==D::Ferry) TestTrue(TEXT("Exit is also reserved"),FRealmGlobe::Distance(S.Landing,M.Sites[J].At)>=999.9);
 			}
 			if (Seen.Contains(Kind)) continue;
 			Seen.Add(Kind);
@@ -317,6 +329,16 @@ bool FEWJourneyTest::RunTest(const FString& Parameters)
 			TestTrue(TEXT("Immediate reward"),W.Interact(Pair,A::Choose,0)==R::Done && !W.Available(I));
 			TestTrue(TEXT("No double claim"),W.Interact(Pair,A::Choose,1)==R::None && !H.Equipped(Kind));
 			TestTrue(TEXT("Equipment replaces instant effect"),Alt.Interact(Pair,A::Choose,1)==R::Done && Alt.Leaders[0].Equipped(Kind));
+			for (const auto* World:{&W,&Alt})
+			{
+				const auto& Notes=World->Leaders[0].Journal;
+				if (!TestTrue(TEXT("Exactly one travel note for the actual visitor"),Notes.Num()==1 &&
+					Notes[0].Site==I && Notes[0].Day==World->Round && World->Leaders[1].Journal.IsEmpty())) return false;
+				const FString Ending=Stories::Outcome(*World,I);
+				TestFalse(TEXT("The chosen ending is readable"),Ending.IsEmpty());
+				TestTrue(TEXT("The note preserves the selected branch"),Ending==(World==&W ? Stories::Visit(Kind).Used : Stories::Visit(Kind).Kept));
+			}
+			TestNotEqual(TEXT("Using and keeping tell different stories"),FString(Stories::Outcome(W,I)),FString(Stories::Outcome(Alt,I)));
 			TestEqual(TEXT("Equipment icon"),Alt.RewardIcon,FRealm::GiftIcon(Kind,true));
 			Icons.Add(W.RewardIcon);
 			Icons.Add(Alt.RewardIcon);
@@ -324,7 +346,7 @@ bool FEWJourneyTest::RunTest(const FString& Parameters)
 			{
 			case D::Ferry:
 				TestTrue(TEXT("Ferry crosses the river with four extra steps"),H.At.Equals(S.Landing,.01) && H.Movement==8 &&
-					M.Terrain.Dry(S.Landing,200) && FGlobe::Distance(S.Landing,S.At)>1040.);
+					M.Terrain.Dry(S.Landing,200) && FRealmGlobe::Distance(S.Landing,S.At)>1040.);
 				break;
 			case D::Post:
 				TestTrue(TEXT("Mail to friendly keep only"),W.AtCity(0,H.At) && Alt.Works[0].Offered &&
@@ -353,7 +375,7 @@ bool FEWJourneyTest::RunTest(const FString& Parameters)
 			}
 		}
 		for (int N:Estates) TestEqual(TEXT("Eight estates around each keep"),N,8);
-		TestTrue(TEXT("Regional and roaming choices"),Here.Num()>=4 && Here.Contains(D::Post));
+		TestTrue(TEXT("Regional and roaming choices"),Here.Num()==FRealm::JourneyCount && Here.Contains(D::Post));
 	}
 	TestEqual(TEXT("All eight places available across seeds"),Seen.Num(),FRealm::JourneyCount);
 	TestEqual(TEXT("Distinct equipment and site icons"),Icons.Num(),2*FRealm::JourneyCount);
