@@ -36,7 +36,11 @@ struct FRepeatOrder
 {
 	int32 Destination, Count;
 };
-enum class ECitySkill : uint8 { None, Hold, Moonfall, Crush };
+enum class ECitySkill : uint8
+{
+	None, Hold, Moonfall, Crush,
+	Fold=32, Story, Stilt, Hook, Maw, Horizon, Iron, Thorn, Hydra, Dream, Judgement, Ember
+};
 
 struct FUnitProfile
 {

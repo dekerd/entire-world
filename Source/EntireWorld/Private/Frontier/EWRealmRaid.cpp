@@ -68,7 +68,7 @@ void FRealm::ResupplyRaid()
 	if (RaidCity<0 || Cities[RaidCity].Friendly) return;
 	auto& Army=Works[RaidCity].Garrison;
 	const int Tier=Cities[RaidCity].Population;
-	const int Ranks=RaidCity==1 ? 4 : 3;
+	const int Ranks=Atlas::Origin(Cities[RaidCity].Family).Groups;
 	for (int I=0;I<=Column.Count;++I)
 	{
 		int Slot=NativeStack(Army,RaidCity,Tier,false);

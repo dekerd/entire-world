@@ -1,4 +1,4 @@
-#include "EW/Frontier/EWCampaign.h"
+#include "EW/Frontier/EWRealmAtlas.h"
 #include "EWFrontierCombatRules.h"
 #include "EW/Production/EWProductionRules.h"
 
@@ -7,6 +7,8 @@ namespace EW::Frontier
 // EW: DP-UNIT-TIER
 const FUnitDefinition& FCity::Unit(int32 Tier) const
 {
+	check(Tier>=1 && Tier<=Tiers);
+	if (Atlas::HasArt(Family)) return Atlas::Line(Family).Grades[Tier-1];
 	// Rows follow the city order. Each column holds HP, attack, range and milliseconds per strike.
 	static const FUnitDefinition Units[][Tiers]={
 		{
@@ -70,6 +72,7 @@ FUnitProfile FCity::Profile(int32 Tier,int32 Doctrine,int32 Rank) const
 FUnitProfile FCity::RealmProfile(int32 Tier) const
 {
 	auto Result=Profile(Tier,Tier>=3 ? School : -1,1);
+	if (Atlas::HasArt(Family)) Result.Skill=Atlas::Line(Family).Skill;
 	switch (Family)
 	{
 	case 0: Result.Skill=ECitySkill::Hold; break;
@@ -89,23 +92,20 @@ const TCHAR* FUnitProfile::Specialty() const
 	case ECitySkill::Hold: return TEXT("전열 사수  ·  인접 아군 대신 근접 공격을 받음");
 	case ECitySkill::Moonfall: return TEXT("달빛 낙하  ·  주문이 완성되면 원 안의 적을 함께 공격");
 	case ECitySkill::Crush: return TEXT("분쇄  ·  상대 부대가 클수록 강한 일격");
-	default: return TEXT("");
+	default: return Atlas::Specialty(Skill);
 	}
 }
 
 void FCityState::Found(const TArray<FVector2D>& Places)
 {
-	static const TCHAR* Titles[] = {TEXT("브랜포드"),TEXT("달샘"),TEXT("돌마루"),TEXT("왕의 관문"),TEXT("별의 첨탑"),TEXT("잿빛 성소"),TEXT("심연의 눈")};
-	static const TCHAR* Roles[]={TEXT("근접 보병"),TEXT("원거리 화력"),TEXT("중장 보병"),TEXT("기동 돌격"),
-		TEXT("원거리 지원"),TEXT("근접 강타"),TEXT("근접 기사")};
 	static constexpr int32 Guard[] = {15, 5, 6, 13, 12, 14, 24};
 	for (int32 I = 0; I < Places.Num(); ++I)
 	{
 		auto& Town = Cities.AddDefaulted_GetRef();
 		Town.At = Places[I];
-		Town.Name = Titles[I];
+		Town.Name = Atlas::Origin(I).Name;
 		Town.Family=I;
-		Town.Role = Roles[I];
+		Town.Role = Atlas::Origin(I).Role;
 		Town.Guard = Guard[I];
 		switch (I)
 		{

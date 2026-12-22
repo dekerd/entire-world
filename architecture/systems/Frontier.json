@@ -30,9 +30,11 @@
         "failure": "관할 밖이나 미발견 영지 편입, 중복 이주, 두 번째 특화 건물 착공, 다른 도시의 성물 봉헌, 원격 보상 수령, 중복 보상, 원격 교환, 지도력 초과, 이미 사용한 주문을 거부한다. 동시 전멸과 시간 초과를 포함한 방어 실패 시 목표 성의 소유권이 넘어간다. 마지막 성을 잃으면 패배한다.",
         "automated": true
       },
-      "tests": ["EntireWorld.Map.FrontierRealm", "EntireWorld.Map.FrontierCityAbility", "EntireWorld.Map.FrontierCityConquest", "EntireWorld.Map.FrontierCityRaid", "EntireWorld.Map.FrontierCityBalance", "EntireWorld.Map.FrontierCompanies", "EntireWorld.Map.FrontierSchools", "EntireWorld.Map.FrontierBelfry", "EntireWorld.Map.FrontierDiscoveries", "EntireWorld.Map.FrontierDistricts", "EntireWorld.Map.FrontierRelics", "EntireWorld.Map.FrontierVanguard", "EntireWorld.Map.FrontierCampaign"],
+      "tests": ["EntireWorld.Map.FrontierRealm", "EntireWorld.Map.FrontierAtlas", "EntireWorld.Map.FrontierCityAbility", "EntireWorld.Map.FrontierCityConquest", "EntireWorld.Map.FrontierCityRaid", "EntireWorld.Map.FrontierCityBalance", "EntireWorld.Map.FrontierCompanies", "EntireWorld.Map.FrontierSchools", "EntireWorld.Map.FrontierBelfry", "EntireWorld.Map.FrontierDiscoveries", "EntireWorld.Map.FrontierDistricts", "EntireWorld.Map.FrontierRelics", "EntireWorld.Map.FrontierVanguard", "EntireWorld.Map.FrontierCampaign"],
       "implementation": [
         "EntireWorld/Public/EW/Frontier/EWRealm.h",
+        "EntireWorld/Public/EW/Frontier/EWRealmAtlas.h",
+        "EntireWorld/Private/Frontier/EWRealmAtlas.cpp",
         "EntireWorld/Private/Frontier/EWRealm.cpp",
         "EntireWorld/Private/Frontier/EWRealmEconomy.cpp",
         "EntireWorld/Private/Frontier/EWRealmArmy.cpp",

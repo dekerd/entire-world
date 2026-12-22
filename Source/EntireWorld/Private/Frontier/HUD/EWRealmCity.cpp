@@ -410,13 +410,13 @@ void AEWFrontierHUD::RealmTownPage()
 	{
 		const int Spell=(Id+J)%M.Cities.Num();
 		const bool Known=H.Spells & (1<<Spell);
-		const auto Caption=FRealm::SpellName(Spell)+(Known ? TEXT("   ·   습득") : J && C.Population<4 ? TEXT("   ·   4단계") : TEXT(""));
+		const auto Caption=M.SpellName(Spell)+(Known ? TEXT("   ·   습득") : J && C.Population<4 ? TEXT("   ·   4단계") : TEXT(""));
 		RealmButton(390,468+J*70,314,56,Caption,RA::Spell,Spell,0,0,true,Picked==Spell);
 	}
 	Rect(750,359,1,248,Rule);
 	Icon(4+Picked,836,407,67);
-	Label(900,407,FRealm::SpellName(Picked),25,Paper);
-	Label(979,482,FRealm::SpellEffect(Picked),18,Muted,1);
+	Label(900,407,M.SpellName(Picked),25,Paper);
+	Label(979,482,M.SpellEffect(Picked),18,Muted,1);
 	const bool Known=H.Spells & (1<<Picked);
 	const bool Allowed=M.CanStudy(Id,V,Picked);
 	RealmButton(801,533,362,56,Known ? TEXT("습득함") : Allowed ? TEXT("배우기 ")+GoldCost(FCityWorks::SpellGold) : TEXT("도시 4단계 필요"),RA::Learn,0,0,0,Allowed && M.Wealth>=FCityWorks::SpellGold,true);
