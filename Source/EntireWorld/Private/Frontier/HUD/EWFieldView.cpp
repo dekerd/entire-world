@@ -455,7 +455,22 @@ void AEWFrontierHUD::DrawField(const HUD::FFieldView& V)
 			const auto& Town=M.Cities[Family];
 			const auto Team=U.Friendly() ? Ally : Enemy;
 			Plate(391,99,818,43,Base,Team,5);
-			Label(800,120,Town.Name+TEXT("  ·  ")+Town.Unit(U.Tier).Name+TEXT("     ")+U.Stats.Specialty(),17,Paper,1);
+			FString Trait=U.Stats.Specialty();
+			if (Placing && U.Stats.Skill==ECitySkill::Hook)
+			{
+				const auto& Field=M.DisplayBattle().Battle;
+				const int J=Field.HookTarget(U);
+				if (J<0) Trait=TEXT("꼬리손   ·   가장 큰 한 부대만 줄을 잡습니다. 동수면 앞 칸이 우선입니다");
+				else
+				{
+					const auto& Other=Field.Units[J];
+					const int Pull=FBattlefront::HookDirection(U,Other);
+					const auto Action=Pull>0 ? TEXT("상대를 당김") : Pull<0 ? TEXT("이 부대가 끌려감") :
+						U.Count()==Other.HookWeight() ? TEXT("동수라 양쪽 모두 제자리") : TEXT("끌어올 수 없음");
+					Trait=FString::Printf(TEXT("현재 가장 먼 적과 %d 대 %d   ·   %s"),U.Count(),Other.HookWeight(),Action);
+				}
+			}
+			Label(800,120,Town.Name+TEXT("  ·  ")+Town.Unit(U.Tier).Name+TEXT("     ")+Trait,17,Paper,1);
 		}
 	}
 	// Fixed slot order survives deaths, just like the draft.

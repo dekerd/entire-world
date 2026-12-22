@@ -361,35 +361,41 @@ void AEWFrontierHUD::AtlasEffects(const FBattlefront& Battle)
 		const auto P=Start+(End-Start)*FMath::Fmod(double(Battle.FightSeconds)*1.4,1.);
 		Gem(P.X,P.Y,6,Paper);
 	}
-	const bool Placing=Board->Realm->Phase==ERoundStage::Draft;
+	const bool Placing=Battle.Stage==ERoundStage::Draft;
 	for (const auto& U:Battle.Units)
 	{
 		const auto P=ScreenAt(U.At());
 		if (U.PaperGuard) Circle(U.At(),53,Paper);
 		if (U.Stats.Skill==ECitySkill::Maw && !U.UsedTrait)
 			Circle(U.At(),U.Stats.Empowered ? 235 : 185,Ink(U.Friendly() ? 0x60ecd0 : 0xff9062,Placing ? .65f : .3f));
-		if (U.Stats.Skill==ECitySkill::Hook && (Placing || Battle.FightSeconds<1.45f))
+		if (U.Stats.Skill==ECitySkill::Hook && (Placing || Battle.FightSeconds<FBattlefront::HookTime))
 		{
-			const FFrontUnit* Other=nullptr;
-			double Best=-1.;
-			for (const auto& EnemyUnit:Battle.Units)
-			{
-				if (U.Friendly()==EnemyUnit.Friendly()) continue;
-				const auto D=(EnemyUnit.At()-U.At()).SizeSquared();
-				if (D>Best) { Best=D; Other=&EnemyUnit; }
-			}
-			if (!Other) continue;
-			const auto Q=ScreenAt(Other->At());
-			const int Weight=Other->Company==ECompany::Warlord ? FUnitProfile::FrontRank*2 : Other->Count();
-			const bool Win=U.Count()>Weight;
+			const int Opponent=Battle.HookTarget(U);
+			if (Opponent<0) continue;
+			const auto& Other=Battle.Units[Opponent];
+			const auto Q=ScreenAt(Other.At());
+			const int Direction=FBattlefront::HookDirection(U,Other);
+			const bool Win=Direction>0;
 			const auto To=Win ? P : Q;
 			const auto From=Win ? Q : P;
-			if (U.Count()!=Weight)
-				for (int J=0;J<14;++J)
+			const bool Stays=Direction==0;
+			const auto Color=Stays ? Gold : Win==U.Friendly() ? Ally : Enemy;
+			for (int J=1;J<=13;++J)
+			{
+				const double T=Stays ? J/14. : FMath::Fmod(J/13.+Battle.FightSeconds*.43,1.);
+				const auto Marker=From+(To-From)*T;
+				Gem(Marker.X,Marker.Y-18,Stays ? (J==7 ? 7 : 2.5f) : 4,Color);
+			}
+			if (Placing && !Stays)
+			{
+				const auto Axis=(To-From).GetSafeNormal();
+				const auto Tip=(From+To)*.5+Axis*8-FVector2D(0,18);
+				for (int Sign:{-1,1})
 				{
-					const auto Marker=From+(To-From)*FMath::Fmod(J/14.+Battle.FightSeconds*.43,1.);
-					Gem(Marker.X,Marker.Y-18,4,Win==U.Friendly() ? Ally : Enemy);
+					const auto Tail=Tip-Axis*15+FVector2D(-Axis.Y,Axis.X)*(7*Sign);
+					Line(Tail.X,Tail.Y,Tip.X,Tip.Y,Color,3);
 				}
+			}
 		}
 	}
 	int N=0;

@@ -136,6 +136,36 @@ void FBattlefront::MonsterGuard(TArrayView<FFrontIntent> Orders,int Target,const
 	Monsters.Signal(V.At(),Units[Friend].At(),TEXT("꿈 먹기"),V.Friendly());
 }
 
+int FBattlefront::HookTarget(const FFrontUnit& Holder) const
+{
+	if (Holder.Stats.Skill!=ECitySkill::Hook || Holder.HP<=0) return INDEX_NONE;
+	int Target=INDEX_NONE;
+	double Best=-1.;
+	for (int J=0;J<Units.Num();++J)
+	{
+		const auto& V=Units[J];
+		if (V.HP<=0) continue;
+		if (V.Friendly()==Holder.Friendly())
+		{
+			// One rope per side. Break a tie by slot, even after array compaction.
+			if (V.Stats.Skill==ECitySkill::Hook && (V.Count()>Holder.Count() ||
+				(V.Count()==Holder.Count() && V.Slot<Holder.Slot))) return INDEX_NONE;
+			continue;
+		}
+		const double D=(V.At()-Holder.At()).SizeSquared();
+		if (D>Best) { Best=D; Target=J; }
+	}
+	return Target;
+}
+
+int FBattlefront::HookDirection(const FFrontUnit& Holder,const FFrontUnit& Other)
+{
+	if (Holder.Count()==Other.HookWeight() || (Holder.At()-Other.At()).SizeSquared()<=FMath::Square(HookGap)) return 0;
+	const bool Win=Holder.Count()>Other.HookWeight();
+	if ((Win ? Other : Holder).Company==ECompany::Warlord) return 0;
+	return Win ? 1 : -1;
+}
+
 void FBattlefront::MonsterOrders(TArrayView<FFrontIntent> Orders,float Delta)
 {
 	auto& M=Monsters;
@@ -165,30 +195,16 @@ void FBattlefront::MonsterOrders(TArrayView<FFrontIntent> Orders,float Delta)
 		const bool Ally=U.Friendly();
 		int& Spent=M.Spent[int(Ally)];
 		if (Spent & MonsterBit(Type)) continue;
-		if (Type==MonsterSkill::Hook && FightSeconds>=1.45f)
+		if (Type==MonsterSkill::Hook && FightSeconds>=HookTime)
 		{
-			// Only one rope per side. The largest surviving group holds it.
-			const int Holder=Units.IndexOfByPredicate([&](const auto& V)
-			{
-				return V.Friendly()==Ally && V.Stats.Skill==Type &&
-					(V.Count()>U.Count() || (V.Count()==U.Count() && V.Slot<U.Slot));
-			});
-			if (Holder!=INDEX_NONE) continue;
-			int Target=INDEX_NONE;
-			double Best=-1.;
-			for (int J=0;J<Units.Num();++J)
-			{
-				if (Units[J].Friendly()==Ally) continue;
-				const double D=(Units[J].At()-U.At()).SizeSquared();
-				if (D>Best) { Best=D; Target=J; }
-			}
+			const int Target=HookTarget(U);
 			if (Target<0) continue;
 			Spent|=MonsterBit(Type);
 			const auto& V=Units[Target];
-			const int Weight=V.Company==ECompany::Warlord ? 2*FUnitProfile::FrontRank : V.Count();
+			const int Weight=V.HookWeight();
 			const bool Win=U.Count()>Weight;
 			const int Light=Win ? Target : I, Heavy=Win ? I : Target;
-			const bool Moved=U.Count()!=Weight && Pull(Light,Orders[Heavy].At,U.Stats.Empowered ? 650. : 430.,82.);
+			const bool Moved=U.Count()!=Weight && Pull(Light,Orders[Heavy].At,U.Stats.Empowered ? 650. : 430.,HookGap);
 			if (Moved) Orders[I].NativeTarget=Target;
 			M.Signal(U.At(),V.At(),!Moved ? TEXT("팽팽한 줄") : Win ? TEXT("꼬리손") : TEXT("역으로 끌려감"),Ally);
 			if (Win && Moved && Ally && M.Ready(EProvince::Ocean))

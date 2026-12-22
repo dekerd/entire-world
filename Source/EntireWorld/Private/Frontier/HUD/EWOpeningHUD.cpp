@@ -190,6 +190,7 @@ void AEWFrontierHUD::DrawOpening(const FBattlefront& B)
 	}
 	FString Reason;
 	if (J!=AimIndex) Reason=Victim.Stats.Skill==ECitySkill::Hold ? TEXT("수비병이 대신 막음") : TEXT("접전 중인 적이 먼저");
+	else if (U.Stats.Skill==ECitySkill::Hook) Reason=TEXT("첫 공격만 지정   ·   꼬리손은 가장 먼 적에게");
 	else if (U.Stats.Skill==ECitySkill::Flank) Reason=TEXT("측면 돌파 시 후열 우선");
 	else if (Far) Reason=TEXT("사거리까지 이동");
 	else if (U.Stats.Skill==ECitySkill::Moonfall) Reason=TEXT("주문 준비 후 발사");

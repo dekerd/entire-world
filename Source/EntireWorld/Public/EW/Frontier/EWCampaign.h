@@ -354,6 +354,7 @@ struct FFrontUnit
 	}
 	bool ChargingSlam() const { return Company==ECompany::Warlord && HasStruck && !Moving && Cooldown>0 && Cooldown<=Windup; }
 	int Count() const { return HP>0 ? 1+(HP-1)/Stats.Health : 0; }
+	int HookWeight() const { return Company==ECompany::Warlord ? 2*FUnitProfile::FrontRank : Count(); }
 	FVector2D At() const { return {X,Y}; }
 	bool Friendly() const { return Origin!=INDEX_NONE; }
 };
@@ -455,6 +456,8 @@ struct FBattlefront
 	static constexpr int Slots=8;
 	static constexpr float HalfDepth=300;
 	static constexpr double TickSeconds=.05;
+	static constexpr float HookTime=1.45f;
+	static constexpr double HookGap=82.;
 	static constexpr double RockClearance=88., FriendlySpacing=108.;
 	static FVector2D Boulder(int Side) { return {Length*.5+Side*222.,Side*212.}; }
 	double Position=50.;
@@ -486,6 +489,9 @@ struct FBattlefront
 	const FOpeningOrder& OpeningOrder() const { return Opening; }
 	int OpeningTarget(const FFrontUnit& U,int TargetSlot) const;
 	int ArcTarget(int Target) const;
+	int HookTarget(const FFrontUnit& Holder) const;
+	// Present formation only. Positive pulls the opponent in, negative moves the holder.
+	static int HookDirection(const FFrontUnit& Holder,const FFrontUnit& Other);
 	int TargetFor(const FFrontUnit& U) const;
 	void PrepareRanks();
 	int Used() const;
