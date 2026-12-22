@@ -910,12 +910,23 @@ bool FEWCityAbilityTest::RunTest(const FString& Parameters)
 	Captain.At=Magic.Cities[1].At;
 	Magic.RevealField();
 	for (int I=0;I<3;++I) Captain.Army.Put(I,{I,I==2 ? 3 : 2,4});
+	// Separate city spell modifiers from Leon's cross-city trait with exactly
+	// the same armies and spells, led by a commander with no combat stat bonus.
+	auto Control=Magic;
+	Control.Leaders[0].Id=EHeroId::Kadir;
+	Control.Interact({FRealmObject::Actor(0),FRealmObject::Town(1)},ERealmIntent::Siege);
+	Control.Tick(3);
+	if (!TestTrue(TEXT("Control deployment"),Control.ConfirmDeployment() && Control.Engagement().Battle.Units.Num()>=4)) return false;
+	const auto& Unled=Control.Engagement().Battle.Units;
+	TestEqual(TEXT("City spell alone grants exactly two attack"),Unled[1].Stats.Attack,Moon.Attack+2);
 	Magic.Interact({FRealmObject::Actor(0),FRealmObject::Town(1)},ERealmIntent::Siege);
 	Magic.Tick(3);
 	if (!TestTrue(TEXT("Deploy city troops with learned spells"),Magic.ConfirmDeployment())) return false;
 	const auto& Ranks=Magic.Engagement().Battle.Units;
 	TestTrue(TEXT("Commander augments allied specialties only"),Ranks[0].Stats.CoverReach()==280 &&
-		Ranks[1].Stats.Attack==Moon.Attack+2 && Ranks[2].Stats.Empowered && !Ranks.Last().Stats.Empowered &&
+		Ranks[1].Stats.Attack==Moon.Attack+2+1 && Ranks[0].Stats.Attack==Unled[0].Stats.Attack+1 &&
+		Ranks[2].Stats.Attack==Unled[2].Stats.Attack+1 && Ranks.Last().Stats.Attack==Unled.Last().Stats.Attack &&
+		Ranks[2].Stats.Empowered && !Ranks.Last().Stats.Empowered &&
 		FMath::IsNearlyEqual(Ranks[1].Cooldown,Ranks[1].Stats.AttackSeconds()*.75f) &&
 		Ranks.Last().Cooldown==Moon.AttackSeconds());
 	const float OwnCharge=Ranks[1].Cooldown;
