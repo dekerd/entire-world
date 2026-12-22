@@ -270,9 +270,14 @@ void AEWFrontierHUD::RealmEncounter()
 	const auto* Name=Kind!=ECompany::Regular ? M.CompanyInfo(Kind).Name : Site.Estate() ? TEXT("영지 수비대") : TEXT("잿빛 늑대");
 	Label(1202,397,Name,24,Paper,1);
 	Label(1202,450,M.EncounterSite==FRealm::Den ? Num(M.Wolves)+TEXT("마리") : Num(Site.Guards)+(Wild ? TEXT("마리") : TEXT("명")),28,Enemy,1);
+	if (Site.Estate())
+	{
+		Label(476,519,TEXT("해방 시   ")+Site.LiberationReward().RewardText(),19,Gold,1);
+		Label(476,546,TEXT("이주 후   ")+Site.Benefit,16,Ally,1);
+	}
 	if (Site.Camp() || Wild)
 	{
-		Label(475,530,Wild ? Site.Benefit : TEXT("승리 시  ")+Site.Benefit+TEXT(" 해금"),18,Ally,1);
+		if (Site.Camp()) Label(475,530,TEXT("승리 시  ")+Site.Benefit+TEXT(" 해금"),18,Ally,1);
 		RealmCopy(1132,524,495,M.CompanyInfo(Kind).Skill,18,Gold,1);
 	}
 	Rect(212,563,1176,1,Rule);

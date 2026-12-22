@@ -59,7 +59,7 @@ const TCHAR* FCityBlueprint::Benefit(EGuild Craft)
 {
 	switch (Craft)
 	{
-	case EGuild::Settlers: return TEXT("인구 증가량 매일 +3명");
+	case EGuild::Settlers: return TEXT("매일 인구 +3명 · 경작지 주민 1명 수성");
 	case EGuild::Militia: return TEXT("1·2단계 정규병 체력 +4");
 	case EGuild::Exchange: return TEXT("영지마다 매일 2골드 · 최대 6골드");
 	case EGuild::Focus: return TEXT("정규병 공격 간격 10% 감소");
@@ -83,6 +83,12 @@ EGuild FRealm::GuildCraft(int City) const
 	const int Node=Works[City].GuildNode();
 	if (!Works[City].Has(Node)) return EGuild::None;
 	return Blueprint(City).Choices[Node-FCityBlueprint::Guild].Craft;
+}
+
+bool FRealm::CanCallResident(int City) const
+{
+	return Cities.IsValidIndex(City) && Cities[City].Friendly && Works[City].Available()>0 &&
+		UsesCraft(City,EGuild::Settlers) && Yield(City).Cultivated;
 }
 
 int FRealm::Partner(int City) const

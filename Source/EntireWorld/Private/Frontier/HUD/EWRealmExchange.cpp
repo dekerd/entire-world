@@ -83,7 +83,7 @@ void AEWFrontierHUD::RealmRoster(FRealmObject Holder,float X,float Y,float Width
 			if (Reserves[I])
 			{
 				Plate(L+6,Y+6,56,28,Base,Ally,4);
-				Label(L+34,Y+20,TEXT("주둔"),18,Ally,1);
+				Label(L+34,Y+20,Reserves[I]==FDefense::ResidentRank ? TEXT("주민") : TEXT("주둔"),18,Ally,1);
 			}
 			const FString Count=Num(S.Count)+(M.IsBeast(S.Company) ? TEXT("마리") : TEXT("명"));
 			Label(CX,Y+Height-20,LabelWidth(Count,20)<=W-6 ? Count : Num(S.Count),20,Hostile ? Enemy : Ally,1);

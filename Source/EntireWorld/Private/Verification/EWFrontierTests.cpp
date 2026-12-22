@@ -949,7 +949,8 @@ bool FEWFrontierRealmTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("Explicit report before return"),Land.Phase==ERoundStage::Report && Land.Engagement().Won &&
 			!Land.CanSettle(Id,0) && !Land.Defense.Sent());
 		Land.ResumeDayBattle(); Land.Tick(2);
-		TestTrue(TEXT("Liberation grants no income before settlement"),Land.Round==1 && Land.Leaders[0].Movement==Movement &&
+		TestTrue(TEXT("Liberation pays once but gives no production before settlement"),Land.Wealth==168 &&
+			Land.Round==1 && Land.Leaders[0].Movement==Movement &&
 			!Field.Guards && Field.City==-1 && !Land.Yield(0).Total && !Land.Explore(0,Id));
 		Land.Works[0].Residents=104;
 		TestTrue(TEXT("Must keep 100 residents"),!Land.CanSettle(Id,0) && !Land.CanSettle(Id,2));
@@ -1016,7 +1017,7 @@ bool FEWFrontierRealmTest::RunTest(const FString& Parameters)
 			Knights.Attack>M.UnitStats(0,4,true).Attack && !Land.Yield(1).Total);
 		const int People=Land.Works[0].Residents;
 		Land.EndDay(); Land.Tick(2);
-		TestTrue(TEXT("Daily settlement income"),Land.Wealth==162+Y.Gold && Land.Works[0].Residents==People+Y.Growth &&
+		TestTrue(TEXT("Daily settlement income"),Land.Wealth==168+Y.Gold && Land.Works[0].Residents==People+Y.Growth &&
 			Land.Tokens[1]==3 && Land.Tokens[0]==3 && Y.Count(EEstate::Shrine)>0 && Y.Count(EEstate::Ruins)>0 &&
 			Land.Tokens[2]==Y.Count(EEstate::Shrine) && Land.Tokens[3]==3+Y.Count(EEstate::Ruins));
 		Land.Cities[0].Friendly=false;

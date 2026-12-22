@@ -173,6 +173,7 @@ public:
 	void RealmSettlement(int Id);
 	void RealmEstates();
 	void RealmFieldOffice();
+	static int FieldArtTile(const EW::Frontier::FImprovement& Improvement);
 	void RealmOutskirtsAlert();
 	void RealmUnitInfo();
 	void RealmLineage();
@@ -230,6 +231,9 @@ public:
 	void PlayMoonChime();
 	void RealmAssault();
 	void RealmDialog();
+	void RealmTreasury();
+	void RealmTreasuryInput(const EW::Frontier::HUD::FRealmHit& Hit);
+	void RealmResourceChecks();
 	void RealmChecks();
 	void RealmHeroChecks();
 	void OpeningChecks();

@@ -1,5 +1,6 @@
 #include "EW/Frontier/EWFrontierBoard.h"
 #include "Engine/Texture2D.h"
+#include "Engine/World.h"
 #include "UnrealClient.h"
 
 #if !UE_BUILD_SHIPPING
@@ -24,6 +25,39 @@ void AEWFrontierHUD::RealmGrowthChecks()
 		ensureAlwaysMsgf(false,TEXT("City growth UI action %d/%d missing at %d"),int(Act),Id,Step);
 	};
 	constexpr int Guild=FCityBlueprint::Guild;
+	// Capture a normal opening at 20 fps. Drive the same hit targets as a player.
+	if (FParse::Param(FCommandLine::Get(),TEXT("EWCityReel")))
+	{
+		const int Frame=++Step-6;
+		if (Frame==-4)
+		{
+			const auto& Map=Board->Session.View();
+			M=FRealm(Map.Towns(),Map.Camps(),ERealmStart::NewGame,310);
+			FogRevision=0;
+			RealmUI={};
+			RealmUI.FocusTown=true;
+		}
+		if (Frame==-2) Hit(Action::OpenCity);
+		if (Frame<0) return;
+		if (Frame>=260)
+		{
+			ensure(M.Works[0].Has(1) && M.Works[0].Has(2) && M.Works[0].Has(Guild) && M.Round==1);
+			UE_LOG(LogTemp,Display,TEXT("CITY-REEL 260 frames, real first-day budget, three construction cues"));
+			FPlatformMisc::RequestExit(false);
+			return;
+		}
+		Capture(*FString::Printf(TEXT("CityMotion%03d.png"),Frame));
+		if (Frame==19) Hit(Action::Landmark,1);
+		if (Frame==43) Hit(Action::Build,1);
+		if (Frame==92) Hit(Action::Landmark,2);
+		if (Frame==112) Hit(Action::Build,2);
+		if (Frame==161) Hit(Action::Landmark,Guild);
+		if (Frame==184) Hit(Action::Build,Guild);
+		if (Frame==234) Hit(Action::Lots);
+		if (Frame==44 || Frame==113 || Frame==185)
+			UE_LOG(LogTemp,Display,TEXT("CITY-CHIME frame %d time %.3f"),Frame,GetWorld()->GetTimeSeconds());
+		return;
+	}
 	switch (++Step)
 	{
 	case 2:
@@ -44,10 +78,10 @@ void AEWFrontierHUD::RealmGrowthChecks()
 		Capture(TEXT("Growth02Technology.png")); Hit(Action::Build,1); break;
 	case 10:
 		ensure(RealmUI.Page==Page::City && RealmUI.RevealNode==1 && !M.Works[0].Unseen);
-		RealmUI.RevealStart=FPlatformTime::Seconds()-.29;
+		RealmUI.RevealStart=GetWorld()->GetTimeSeconds()-.29;
 		break;
 	case 11: Capture(TEXT("Growth03Raising.png")); break;
-	case 12: RealmUI.RevealStart=FPlatformTime::Seconds()-.85; break;
+	case 12: RealmUI.RevealStart=GetWorld()->GetTimeSeconds()-.85; break;
 	case 13:
 		Capture(TEXT("Growth04Windmill.png")); Hit(Action::Landmark,1);
 		ensure(RealmUI.Page==Page::Tech && RealmUI.Node==1); break;
@@ -77,7 +111,7 @@ void AEWFrontierHUD::RealmGrowthChecks()
 	case 38: Hit(Action::OpenCity); break;
 	case 40:
 		ensure(RealmUI.RevealNode==4 && !M.Works[0].Unseen);
-		RealmUI.RevealStart=FPlatformTime::Seconds()-.88; break;
+		RealmUI.RevealStart=GetWorld()->GetTimeSeconds()-.88; break;
 	case 41:
 		Capture(TEXT("Growth07Observatory.png")); Hit(Action::Map); break;
 	case 43:
@@ -113,7 +147,7 @@ void AEWFrontierHUD::RealmGrowthChecks()
 		M.EndDay(); M.Tick(1); break;
 	case 63:
 		ensure(M.GuildCraft(2)==EGuild::Alloy && RealmUI.RevealNode==Guild+1);
-		RealmUI.RevealStart=FPlatformTime::Seconds()-.84; break;
+		RealmUI.RevealStart=GetWorld()->GetTimeSeconds()-.84; break;
 	case 64: Capture(TEXT("Growth12Foundry.png")); break;
 	case 66:
 	{
@@ -174,8 +208,10 @@ void AEWFrontierHUD::RealmGrowthChecks()
 		M.Tick(4); RealmUI={}; RealmUI.Page=Page::City;
 		break;
 	case 94:
-		ensure(M.Works[0].Outskirts.Level==1 && M.Works[0].Available()>20);
-		Capture(TEXT("Growth20Harvest.png")); Hit(Action::FieldOffice); break;
+		ensure(M.Works[0].Outskirts.Level==1 && M.Works[0].Available()>20 &&
+			RealmUI.RevealLand && !M.Works[0].NewOutskirts);
+		RealmUI.RevealStart=GetWorld()->GetTimeSeconds()-.89; break;
+	case 95: Capture(TEXT("Growth20Harvest.png")); Hit(Action::FieldOffice); break;
 	case 96:
 		Capture(TEXT("Growth21Upgrade.png")); Hit(Action::Back); break;
 	case 98:
@@ -196,7 +232,8 @@ void AEWFrontierHUD::RealmGrowthChecks()
 		RealmUI={}; RealmUI.Page=Page::City; RealmUI.City=1;
 		break;
 	case 110:
-		ensure(!M.Cities[1].Friendly && !RealmUI.Targets.ContainsByPredicate([](const auto& Item)
+		ensure(!M.Cities[1].Friendly && RealmUI.Targets.ContainsByPredicate([](const auto& Item){return Item.Action==Action::Ledger;}) &&
+			!RealmUI.Targets.ContainsByPredicate([](const auto& Item)
 		{
 			return Item.Action==Action::Build || Item.Action==Action::Tech || Item.Action==Action::Guilds ||
 				Item.Action==Action::Pact || Item.Action==Action::Develop || Item.Action==Action::Landmark;
@@ -221,6 +258,25 @@ void AEWFrontierHUD::RealmGrowthChecks()
 		Capture(TEXT("Growth26Guarded.png")); Hit(Action::Back); break;
 	case 120:
 		ensure(RealmUI.Page==Page::Map);
+		[[fallthrough]];
+	case 124:
+	case 128:
+	{
+		const EProvince Province=Step==120 ? EProvince::Ocean : Step==124 ? EProvince::Grove : EProvince::Foundry;
+		const int City=M.Provinces.Slot(Province,Province==EProvince::Foundry ? 0 : 1);
+		if (!ensure(M.Cities.IsValidIndex(City) && M.Cities[City].Family==M.Provinces.OriginAt(City))) return;
+		M.Works[City].Garrison={};
+		M.Liberate(City); M.RewardTime=0;
+		RealmUI={}; RealmUI.Page=Page::City; RealmUI.City=City;
+		break;
+	}
+	case 122:
+	case 126:
+	case 130:
+		ensure(RealmUI.Page==Page::City && RealmUI.RevealNode<0 && M.Works[RealmUI.City].Original(2));
+		Capture(Step==122 ? TEXT("Growth27Harbor.png") : Step==126 ? TEXT("Growth28Grove.png") : TEXT("Growth29Caldera.png"));
+		break;
+	case 132:
 		UE_LOG(LogTemp,Display,TEXT("CITY-GROWTH cityscape, guilds, cooperation, outskirts, raid and inherited landmarks passed"));
 		FPlatformMisc::RequestExit(false);
 		break;

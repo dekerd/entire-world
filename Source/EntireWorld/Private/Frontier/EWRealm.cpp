@@ -413,6 +413,7 @@ void FRealm::MarkLost(int City)
 	W.Building=-1;
 	W.Flash=0;
 	W.Unseen=0;
+	W.NewOutskirts=false;
 	Pacts.RemoveAll([City](const auto& Pact){ return Pact.Other(City)!=INDEX_NONE; });
 	Cities[City].Friendly=false;
 }
@@ -479,8 +480,9 @@ void FRealm::Dawn(int Fallen)
 		Leaders[I].RefreshMovement();
 		Leaders[I].Rested=0;
 	}
-	Wealth+=Income();
-	for (int I=0;I<Cities.Num();++I) if (Cities[I].Friendly) AdvanceCity(I);
+	const auto IncomeToday=NextIncome();
+	Collect(IncomeToday.Funds);
+	for (int I=0;I<Cities.Num();++I) if (Cities[I].Friendly) AdvanceCity(I,IncomeToday.Growth[I]);
 	if (Round==RaidNight+1 && LastOutskirts.Result!=EOutskirtsResult::None)
 	{
 		if (LastOutskirts.Result==EOutskirtsResult::Grain) Works[0].Residents-=LastOutskirts.Lost;

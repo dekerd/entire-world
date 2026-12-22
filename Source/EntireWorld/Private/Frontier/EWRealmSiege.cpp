@@ -69,6 +69,7 @@ void FRealm::DeploySiege(int Hero,int City)
 
 FRealmArmy FRealm::NightFormation(int Hero,int* TownSlots) const
 {
+	if (TownSlots) FMemory::Memzero(TownSlots,sizeof(int)*FRealmArmy::Size);
 	const auto& H=Leaders[Hero];
 	auto Formation=H.Army;
 	if (!TargetKnown() || H.Remaining || !AtCity(Defense.Gate,H.At)) return Formation;
@@ -84,6 +85,14 @@ FRealmArmy FRealm::NightFormation(int Hero,int* TownSlots) const
 			Formation[Slot]=U;
 			if (TownSlots) TownSlots[Slot]=I+1;
 		}
+	// The settlers answer the call only on their home ground and only
+	// after permanent soldiers have had first choice of deployment slots.
+	while (Slot<FRealmArmy::Size && Formation[Slot].Count) ++Slot;
+	if (Slot<FRealmArmy::Size && CanCallResident(Defense.Gate))
+	{
+		Formation[Slot]=NativeStack(Defense.Gate,1,1);
+		if (TownSlots) TownSlots[Slot]=FDefense::ResidentRank;
+	}
 	return Formation;
 }
 
@@ -165,8 +174,15 @@ void FRealm::ReturnCompany(FDefense& Fight)
 	auto& Hero=Leaders[Fight.Leader].Army;
 	for (int I=0;I<FRealmArmy::Size;++I)
 	{
-		if (const int Slot=Fight.TownSlots[I])
-			Works[Fight.Gate].Garrison[Slot-1]=Party[I];
+		const int Slot=Fight.TownSlots[I];
+		if (Slot==FDefense::ResidentRank)
+		{
+			// The preview is read-only. Settle the actual loss after all healing.
+			const int Fallen=B.SlotSize[I]-Party[I].Count;
+			check(Fallen>=0 && Fallen<=1 && Works[Fight.Gate].Available()>=Fallen);
+			Works[Fight.Gate].Residents-=Fallen;
+		}
+		else if (Slot>0) Works[Fight.Gate].Garrison[Slot-1]=Party[I];
 		else Hero[I]=Party[I];
 	}
 }

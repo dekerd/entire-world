@@ -118,8 +118,7 @@ void AEWFrontierHUD::RealmFieldOffice()
 		const float X=600+I*443;
 		const auto Tint=Own || Working ? Ally : Block.IsEmpty() ? Gold : Rule;
 		Plate(X,319,422,392,Own ? Ink(0x12323a) : Well,Tint,8);
-		const int Tile=Watch ? (Level==1 ? 6 : 1) : Plan.Income ? (Level==1 ? 2 : 7) : (Level==1 ? 4 : 5);
-		CitySprite(3,Tile,X+211,483,162);
+		CitySprite(3,FieldArtTile(Plan),X+211,483,162);
 		Label(X+211,517,Plan.Name+TEXT("   ·   ")+Num(Level)+TEXT("단계"),23,Paper,1);
 		const auto Was=M.Improvement(City,Site,Selected.Use,Selected.Level);
 		FString Gains=Plan.Effect();
@@ -150,6 +149,13 @@ void AEWFrontierHUD::RealmFieldOffice()
 	const FString Footer=Crew.Active() ?
 		LabelSite(Crew.Site)+TEXT("   ·   ")+Num(Crew.People)+TEXT("명 작업 중   ·   남은 기간 ")+Num(Crew.Days)+TEXT("일") :
 		TEXT("한 번 정한 용도는 유지됩니다. 방어 시설은 도시마다 두 곳까지 세울 수 있습니다.");
-	Label(606,748,Footer,16,Crew.Active() ? Gold : Muted);
+	const bool Settler=M.UsesCraft(City,EGuild::Settlers) && !Crew.Active();
+	if (Settler)
+	{
+		const FString Volunteer=Output.Cultivated ? TEXT("성에 머무는 지휘관을 가용 주민 1명이 돕습니다. 전사하면 인구가 1명 줄어듭니다.") :
+			TEXT("개척민 조합    ·    인구를 늘리는 땅을 개발하면 주민 1명이 성을 지킵니다.");
+		Label(606,748,Volunteer,16,Ally);
+	}
+	else Label(606,748,Footer,16,Crew.Active() ? Gold : Muted);
 	Label(606,785,TEXT("완공한 방어 시설  ")+Num(Output.Bastions)+TEXT(" / ")+Num(FRealm::MaxBastions)+TEXT("    ·    성 방어 시 병사당 체력 +")+Num(Output.Protection),17,Paper);
 }

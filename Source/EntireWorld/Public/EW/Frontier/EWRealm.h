@@ -111,6 +111,7 @@ struct FCommander
 	bool Fang=false, EchoBell=false;
 	bool SecondLife=false;
 	int RowedDay=0;
+	int SuppliedDay=0;
 	int Sight() const
 	{
 		return 2200+(Equipped(EDiscovery::Light) ? 1100 : 0)+(Id==EHeroId::Serin ? 600 : 0)+
@@ -146,11 +147,41 @@ struct FCommander
 };
 
 enum class EEstate : uint8 { None, Wheat, Village, Pasture, Mill, GoldMine, Iron, Forge, Order, Abbey, Academy, Shrine, Ruins, Count };
+struct FRealmFunds
+{
+	static constexpr EEstate Sources[]={EEstate::Academy,EEstate::Abbey,EEstate::Shrine,EEstate::Ruins};
+	static constexpr const TCHAR* Names[]={TEXT("연구"),TEXT("기적"),TEXT("부적"),TEXT("유물")};
+	static constexpr int Schools=UE_ARRAY_COUNT(Sources);
+	static_assert(UE_ARRAY_COUNT(Names)==Schools);
+	int Gold=0, Tokens[Schools]{};
+	FString RewardText() const;
+};
+
+struct FRealmIncome
+{
+	FRealmFunds Funds;
+	int Taxes=0;
+	TArray<int,TInlineAllocator<32>> Growth;
+};
+
+enum class EFieldService : uint8 { March, Muster };
+struct FFieldOrder
+{
+	EFieldService Service=EFieldService::March;
+	int Hero=INDEX_NONE, Site=INDEX_NONE, City=INDEX_NONE, Day=0;
+	int School=INDEX_NONE, Tier=0, Slot=INDEX_NONE;
+	int Limit=0, Amount=0, Gold=0;
+	FString Block;
+	bool Ready() const { return Amount>0 && Block.IsEmpty(); }
+	bool operator==(const FFieldOrder&) const =default;
+};
+
 struct FEstateYield
 {
 	int Counts[int(EEstate::Count)]={};
 	int Total=0, Growth=0, Gold=0;
 	int Bastions=0, Protection=0, Harvest=0;
+	bool Cultivated=false;
 	int Count(EEstate Kind) const { return Counts[int(Kind)]; }
 	bool Granary() const { return Count(EEstate::Wheat) && Count(EEstate::Mill); }
 	bool Arsenal() const { return Count(EEstate::Iron) && Count(EEstate::Forge); }
@@ -208,6 +239,7 @@ struct FRealmSite
 	int RelicCity=INDEX_NONE;
 	FRealmArmy Guardians;
 	int BellFloor=0, Reopens=0;
+	int SuppliedDay=0;
 	FVector2D Landing=FVector2D::ZeroVector;
 	bool ChoseItem=false; // A site is resolved once. Equipping another item never rewrites this choice.
 	FDevelopment Development;
@@ -216,6 +248,7 @@ struct FRealmSite
 	bool OffersChoice() const { return Discovery!=EDiscovery::None; }
 	bool Camp() const { return Company!=ECompany::Regular; }
 	bool Estate() const { return Kind!=EEstate::None; }
+	FRealmFunds LiberationReward() const;
 	ECompany Habitat() const;
 	bool Supplies(int Town,ECompany Unit) const;
 };
@@ -240,7 +273,9 @@ struct FDefense
 	int Joined=0, Stationed=0;
 	FRealmArmy StoodDown;
 	int Conscripted=0;
-	// Each reinforcing battle slot remembers its original garrison slot plus one.
+	// Positive values identify garrison slots plus one. A temporary citizen
+	// returns to town life and must never be written into an army slot.
+	static constexpr int ResidentRank=-1;
 	int TownSlots[FRealmArmy::Size]{};
 	int Sent() const;
 	int Survivors(bool Friendly) const;
@@ -281,10 +316,11 @@ struct FCityWorks
 	static constexpr const TCHAR* BuiltText=TEXT("건설했음");
 	static constexpr int CivilianFloor=100;
 	static constexpr int RecruitGold=6, SpellGold=30;
-	int Income() const { return Residents/10; }
+	int Income(int Departures=0) const { return (Residents-Departures)/10; }
 	int Residents=120;
 	FDevelopment Outskirts;
 	FFieldCrew Crew;
+	bool NewOutskirts=false;
 	int Available() const { return FMath::Max(0,Residents-CivilianFloor-Crew.People); }
 	float Flash=0;
 	int FlashSlot=INDEX_NONE;
@@ -415,7 +451,7 @@ struct FRealm
 	static constexpr int Landmarks=4;
 	TArray<FRealmSite> Sites;
 	int EstateRegion(FVector2D At) const;
-	FEstateYield Yield(int City) const;
+	FEstateYield Yield(int City,int Settling=INDEX_NONE) const;
 	const FDevelopment* Land(int City,int Site) const;
 	FImprovement Improvement(int City,int Site,EDevelopment Use,int Level) const;
 	FString DevelopBlock(int City,int Site,EDevelopment Use) const;
@@ -492,7 +528,7 @@ struct FRealm
 	FString SpellEffect(int Index) const;
 	bool CanStudy(int City,int Hero,int Spell) const;
 
-	int Wealth=162, Tokens[4]={2,1,0,3};
+	int Wealth=162, Tokens[FRealmFunds::Schools]={2,1,0,3};
 	int Expedition=0, Source=2, Destination=1;
 	FRealmArmy Marching;
 	int Defender=0;
@@ -502,7 +538,14 @@ struct FRealm
 	ERoundStage Phase=ERoundStage::Manage;
 	ERealmEffect Interact(FRealmPair Pair,ERealmIntent Intent,int Amount=0,int Index=0,int Slot=-1);
 	int Owned() const;
-	int Income() const;
+	FRealmIncome NextIncome() const;
+	static constexpr int MarchLimit=4, MarchRate=FCityWorks::RecruitGold, DeliveryFee=FCityWorks::RecruitGold;
+	bool SupplyPost(int Site) const;
+	int SupplySite(int Hero) const;
+	int ResourceSite(int Hero,int School) const;
+	FFieldOrder FieldOrder(int Hero,EFieldService Service,int City=INDEX_NONE,int Amount=0) const;
+	bool Supply(const FFieldOrder& Shown);
+	int Income() const { return NextIncome().Funds.Gold; }
 	int Guard(int City) const { return Works[City].Garrison.Total(); }
 	int RecruitSlot(int City,int Preferred=INDEX_NONE,ECompany Kind=ECompany::Regular) const;
 	int MaxOrder(int City,int Preferred=INDEX_NONE,ECompany Kind=ECompany::Regular) const;
@@ -571,6 +614,7 @@ struct FRealm
 		int CanSave=0;
 	};
 	FSiegePlan SiegePlan(int Hero,int City,bool AfterDispatch=false) const;
+	bool CanCallResident(int City) const;
 	FRealmArmy NightFormation(int Hero,int* TownSlots=nullptr) const;
 	void EndDay();
 	static FBox2D DeploymentArea() { return {{75,-FBattlefront::HalfDepth},{600,FBattlefront::HalfDepth}}; }
@@ -624,7 +668,8 @@ private:
 	void SpawnVanguard(FBattlefront& Wave,int Reserved) const;
 	void ResumeManagement();
 	void Dawn(int Fallen=INDEX_NONE);
-	void AdvanceCity(int City);
+	void Collect(const FRealmFunds& Funds);
+	void AdvanceCity(int City,int Growth);
 	void AdvanceField(int City);
 	void CollectFields(int City,FEstateYield& Yield) const;
 	void ResolveOutskirts();
@@ -652,6 +697,7 @@ enum class ERealmPage : uint8 { Map, Ledger, HeroList, City, Plan, Offer, Reinfo
 enum class ERealmAction : uint8
 {
 	Map, Object, OpenCity, Plan, Offer, Stock, Back, Recruit, RecruitUnit, Slider, Order,
+	FindSource, SupplyHero, SupplyCity, SupplyAmount, BuyMarch, BuyMuster,
 	Tech, Node, School, Build, Districts, District, Exchange, GarrisonCard, ArmySlot, SplitBar, SplitAdjust, SplitCancel, Transfer, Magic, Learn, Next,
 	Assign, Deliver, Count, Reinforce, Assault, ViaBridge, Fight, Position, FirstTarget, BeginFight, Cast, Retreat, Organize, Restart,
 	NewRun, Ledger, Province, Locate, OriginPage, Title, Settings, Controls, Volume, Resolution, Sensitivity, Quit, Confirm, Cancel, Finish,
@@ -721,6 +767,13 @@ struct FRealmPanel
 			Ready=Now-Since>=.23;
 		}
 	} Hover;
+	struct FTreasury
+	{
+		int Hero=0, City=INDEX_NONE;
+		int Steps=0, Troops=0;
+		FFieldOrder March, Muster;
+	};
+	FTreasury Treasury;
 	double LastPickTime=-1;
 	FVector2D LastPickPoint=FVector2D::ZeroVector;
 	int DeploySlot=INDEX_NONE;
@@ -740,7 +793,7 @@ struct FRealmPanel
 	ECompany UnitCompany=ECompany::Regular, Recruiting=ECompany::Regular;
 	int District=int(EDistrict::Granary);
 	int Note=INDEX_NONE;
-	bool ShowLots=false;
+	bool ShowLots=false, RevealLand=false;
 	int TradePage=0, FieldSite=INDEX_NONE;
 	int RevealCity=INDEX_NONE, RevealNode=INDEX_NONE, RevealDay=INDEX_NONE;
 	double RevealStart=0;
