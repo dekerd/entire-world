@@ -185,7 +185,7 @@ struct FLineageOrders
 		default: break;
 		}
 		if (!Trigger) return false;
-		if (Target<0 || !Enemy(Target))
+		if (Target<0 || !Enemy(Target) || (Path.When==T::Kill && HP(Target)==0))
 		{
 			Target=Choose([&](int J){return Enemy(J) && HP(J)>0;},NearbyEnemy);
 			if (Target<0) Target=Choose(Enemy,NearbyEnemy);
@@ -227,7 +227,7 @@ struct FLineageOrders
 	void Schedule(const FCast& Cast,A Kind,int Percent,int Hits,float Wait)
 	{
 		const auto& U=Units[Cast.I];
-		State.Timers.Add({Kind,U.Friendly(),U.Slot,Units[Cast.Target].Slot,Power(Cast.Power,Percent),Hits,
+		State.Timers.Add({Kind,U.Friendly(),U.Slot,Units[Cast.Target].Slot,Percent ? Power(Cast.Power,Percent) : 0,Hits,
 			B.FightSeconds+Wait,Orders[Cast.Target].At});
 	}
 
@@ -240,6 +240,29 @@ struct FLineageOrders
 			--Effect.Remaining;
 			const bool Area=Effect.Kind==A::Mine || Effect.Kind==A::Fire;
 			const int Target=B.UnitAtSlot(!Effect.Allied,Effect.Target);
+			// Rollbacks and the outgoing tide arrive after the original displacement.
+			// The first follows a slot, the second stays on the ground.
+			if (Effect.Kind==A::Rewind)
+			{
+				if (Target>=0)
+				{
+					Pull(Target,Units[Target].Branch.Start,345.,0.);
+					B.Monsters.Signal(Units[Target].At(),Orders[Target].At,Lineage::ActionName(Effect.Kind),Effect.Allied);
+				}
+				continue;
+			}
+			if (Effect.Kind==A::Ebb)
+			{
+				const auto Found=Around(!Effect.Allied,Effect.Point,265.);
+				for (int K=0;K<FMath::Min(3,Found.Num());++K)
+				{
+					const int J=Found[K];
+					const auto Away=(Orders[J].At-Effect.Point).GetSafeNormal();
+					const auto D=Away.IsNearlyZero() ? FVector2D(Effect.Allied ? 1 : -1,0) : Away;
+					if (Move(J,D*230.)) B.Monsters.Signal(Effect.Point,Orders[J].At,Lineage::ActionName(Effect.Kind),Effect.Allied);
+				}
+				continue;
+			}
 			const double Radius=Effect.Kind==A::Mine ? 155. : 135.;
 			// A launched attack keeps its origin after its caster has fallen.
 			const FFrontUnit Source{Effect.Allied ? 0 : INDEX_NONE,1,Effect.Source,ERaidKind::Unknown,
@@ -377,7 +400,8 @@ struct FLineageOrders
 		case A::Draw: Pull(Tgt,Here,225.); break;
 		case A::Collapse: Group(!Ally,There,500.,2,Tgt,[&](int J){ Pull(J,There,315.,FBattlefront::FriendlySpacing); }); break;
 		case A::Blink: Move(I,There-Here+(There-Here).GetSafeNormal()*110.); break;
-		case A::Rewind: Pull(Tgt,V.Branch.Start,345.,0.); break;
+		case A::Rewind: Schedule(C,Action,0,1,1.5f); break;
+		case A::Ebb: Schedule(C,Action,0,1,1.f); break;
 		case A::Retreat: Move(I,(Here-There).GetSafeNormal()*195.); break;
 		case A::Delay: V.Cooldown+=1.2f; break;
 		case A::Hush: Group(!Ally,There,235.,3,-1,[&](int J){ Units[J].Cooldown+=.8f; }); break;
@@ -477,7 +501,8 @@ struct FLineageOrders
 			S.Reflect|=Gain.Reflect;
 			if (Gain.Shield)
 			{
-				const int Absorb=FMath::Min(Gain.Shield,O.Damage);
+				// A seal cannot spend charges on a wound already closed this tick.
+				const int Absorb=FMath::Min(Gain.Shield,FMath::Max(0,O.Damage-O.Healing));
 				O.Damage-=Absorb;
 				S.Shield+=Gain.Shield-Absorb;
 				B.Monsters.Signal(U.At(),U.At(),TEXT("보호막"),U.Friendly());

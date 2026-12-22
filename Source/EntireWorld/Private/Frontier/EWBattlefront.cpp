@@ -582,7 +582,9 @@ EPhase FBattlefront::Tick()
 	{
 		auto& U=Units[I];
 		const int Before=U.Count();
-		U.HP=FMath::Max(0,U.HP+Orders[I].Healing-Orders[I].Damage);
+		// Healing and a shield may prevent the same hit. Neither recruits a
+		// new front member. True returns are handled by the rebirth tactics.
+		U.HP=FMath::Clamp(U.HP+Orders[I].Healing-Orders[I].Damage,0,Before*U.Stats.Health);
 		if (Orders[I].Frost) U.Chilled=2;
 		const int Loss=Before-U.Count();
 		if (U.Friendly()) { AlliedLosses+=Loss; Fallen[U.Origin]+=Loss; }

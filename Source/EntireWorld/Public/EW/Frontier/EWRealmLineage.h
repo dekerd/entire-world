@@ -24,7 +24,7 @@ enum class EAction : uint8
 	Salute, Dome, Refuge, Mend, Shove, Draw, Collapse, Blink,
 	Rewind, Retreat, Delay, Hush, Snare, Reset, Refire, Rift,
 	Venom, Price, Reap, Curse, Feast, Grief, Thorn, Fire,
-	Silk, Hunt, Torrent, Dust, Count
+	Silk, Hunt, Torrent, Dust, Ebb, Count
 };
 
 struct FPath

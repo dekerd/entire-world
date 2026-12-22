@@ -158,7 +158,7 @@ constexpr FHouse Houses[]={
 			{{TEXT("닻아귀"),TEXT("묘지뼈고래"),TEXT("섬고래 하프구파")}, TEXT("섬이 닫힌 날"), TEXT("항구의 마지막 이빨"),
 			 TEXT("흰 말뚝이 전부 일어선 뒤에야 선원들은 항구가 배고픈 줄 알았다."), T::Trap, {A::Feast,A::Snare,A::Sweep}},
 			{{TEXT("쌍문아귀"),TEXT("갑문고래"),TEXT("해구의 문짝")}, TEXT("수문 뒤집기"), TEXT("바닥 없는 갑문"),
-			 TEXT("조수표에서 빈 한 칸을 뽑자 물과 배가 한꺼번에 쏟아졌다."), T::Near, {A::Collapse,A::Hush,A::Dust}}
+			 TEXT("조수표에서 빈 한 칸을 뽑자 물과 배가 한꺼번에 쏟아졌다."), T::Near, {A::Collapse,A::Hush,A::Ebb}}
 		}
 	},
 	{ // 별돛섬
@@ -254,7 +254,7 @@ constexpr FHouse Houses[]={
 			{{TEXT("불발굽짐승"),TEXT("혼불갈기"),TEXT("흔적을 먹는 붉은 신")}, TEXT("숲의 실종자"), TEXT("지워진 길의 무덤"),
 			 TEXT("뒤돌아본 순간 네 그림자가 앞에서 손짓할 것이다."), T::Lone, {A::Curse,A::Venom,A::Rewind}},
 			{{TEXT("두길산양"),TEXT("톱니발굽"),TEXT("어제의 뒤꿈치")}, TEXT("되밟은 내일"), TEXT("숲의 뒷문"),
-			 TEXT("마지막 발자국을 지우자 달려오던 병사의 첫발도 지워졌다."), T::Trap, {A::Rewind,A::Delay,A::Rift}}
+			 TEXT("마지막 발자국을 지우자 달려오던 병사의 첫발도 지워졌다."), T::Trap, {A::Delay,A::Rewind,A::Rift}}
 		}
 	},
 	{ // 만씨앗정
@@ -340,7 +340,7 @@ constexpr FActionText Actions[]={
 	{TEXT("회수"),TEXT("표적을 본대 쪽으로 225만큼 당김")}, // Draw
 	{TEXT("접속"),TEXT("주변 적 둘을 표적 쪽으로 끌어옴")}, // Collapse
 	{TEXT("통과"),TEXT("표적 너머로 건너감")}, // Blink
-	{TEXT("역행"),TEXT("표적을 배치 지점 쪽으로 최대 345 되돌림")}, // Rewind
+	{TEXT("역행"),TEXT("1.5초 뒤 표적을 배치 지점 쪽으로 최대 345 되돌림")}, // Rewind
 	{TEXT("이탈"),TEXT("적에게서 최대 195 물러남")}, // Retreat
 	{TEXT("정지"),TEXT("표적의 다음 공격을 1.2초 늦춤")}, // Delay
 	{TEXT("무음"),TEXT("표적 주변 적 셋의 공격을 0.8초 늦춤")}, // Hush
@@ -360,6 +360,7 @@ constexpr FActionText Actions[]={
 	{TEXT("추격"),TEXT("가장 다친 적 둘에 50%씩")}, // Hunt
 	{TEXT("범람"),TEXT("전장 후방 절반의 적 셋에 55%씩")}, // Torrent
 	{TEXT("흩어짐"),TEXT("표적 곁의 적 둘을 바깥으로 190 밀어냄")}, // Dust
+	{TEXT("썰물"),TEXT("1초 뒤 모인 적 셋을 수문 중심에서 230 밀어냄")}, // Ebb
 };
 static_assert(UE_ARRAY_COUNT(Actions)==int(EAction::Count));
 

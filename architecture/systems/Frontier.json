@@ -938,6 +938,7 @@
       "tests": [
         "EntireWorld.Map.FrontierLegions",
         "EntireWorld.Map.LegendLines",
+        "EntireWorld.Map.LegendTiming",
         "EntireWorld.Map.LegendForest",
         "EntireWorld.Map.LegendBranches",
         "EntireWorld.Map.LegendInheritance"
