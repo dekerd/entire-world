@@ -96,6 +96,7 @@
         "EntireWorld/Private/Verification/EWRealmContentTests.cpp#FEWCityBalanceTest::RunTest",
         "EntireWorld/Private/Verification/EWCityTacticsTests.cpp#FEWCityTacticsTest::RunTest",
         "EntireWorld/Private/Verification/EWOpeningTargetTests.cpp#FEWOpeningOrderTest::RunTest",
+        "EntireWorld/Private/Verification/EWOpeningWorldTests.cpp#FEWOpeningWorldTest::RunTest",
         "EntireWorld/Private/Verification/EWOpeningTargetTests.cpp#FEWOpeningCombatTest::RunTest",
         "EntireWorld/Private/Verification/EWOpeningTargetTests.cpp#FEWOpeningCampaignTest::RunTest",
         "EntireWorld/Private/Verification/EWOpeningTargetTests.cpp#FEWOpeningCoastTest::RunTest",

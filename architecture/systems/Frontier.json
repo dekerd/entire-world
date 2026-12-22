@@ -97,6 +97,7 @@
       },
       "tests": [
         "EntireWorld.Map.FrontierOpeningOrder",
+        "EntireWorld.Map.FrontierOpeningWorld",
         "EntireWorld.Map.FrontierOpeningCombat",
         "EntireWorld.Map.FrontierOpeningCampaign",
         "EntireWorld.Map.FrontierOpeningCoast",
