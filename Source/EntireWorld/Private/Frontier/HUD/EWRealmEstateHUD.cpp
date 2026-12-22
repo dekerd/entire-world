@@ -35,6 +35,8 @@ void AEWFrontierHUD::RealmSettlement(int Id)
 	const auto& M=Board->Realm.GetValue();
 	const auto& S=M.Sites[Id];
 	Label(544,747,S.Name,27,Gold);
+	if (!S.Guards && M.SupplySite(RealmUI.ActiveHero)==Id)
+		RealmButton(748,728,140,38,TEXT("원정 보급"),RA::Stock);
 	const bool Wild=M.IsBeast(S.Habitat());
 	if (S.Guards)
 	{
@@ -85,15 +87,21 @@ void AEWFrontierHUD::RealmSettlement(int Id)
 		return;
 	}
 	CastleView(M.Cities[Region].Family,955,742,146,98);
-	Label(1134,764,C.Name+TEXT(" 관할"),22,C.Friendly ? Ally : Enemy);
+	Label(1134,756,C.Name+TEXT(" 관할"),22,C.Friendly ? Ally : Enemy);
 	if (!C.Friendly)
 	{
 		Label(1134,818,TEXT("도시 점령 필요"),18,Muted);
 		return;
 	}
 	const int Available=FMath::Max(0,M.Works[Region].Residents-FCityWorks::CivilianFloor);
-	Label(1134,818,TEXT("이주 가능  ")+Num(Available)+TEXT("명"),17,Muted);
 	const bool OK=M.CanSettle(Id,Region);
+	Label(1134,OK ? 794 : 818,TEXT("이주 가능  ")+Num(Available)+TEXT("명"),17,Muted);
+	if (OK)
+	{
+		const auto Now=M.Yield(Region), After=M.Yield(Region,Id);
+		const int Coins=After.Gold-Now.Gold, People=After.Growth-Now.Growth;
+		Label(1134,830,FString::Printf(TEXT("매 턴  골드 %+d  인구 %+d"),Coins,People),16,Coins<0 ? Gold : Ally);
+	}
 	RealmButton(1358,764,176,56,OK ? Num(S.Settlers)+TEXT("명 이주") : Num(S.Settlers)+TEXT("명 필요"),RA::Settle,Region,Id,0,OK,true);
 }
 

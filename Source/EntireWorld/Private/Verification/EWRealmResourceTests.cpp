@@ -168,4 +168,310 @@ bool FEWRealmReceiptsTest::RunTest(const FString& Parameters)
 	}
 	return true;
 }
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FEWRealmSupplyTest,"EntireWorld.Map.RealmSupply",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+// EW: DP-FRONTIERTEST
+bool FEWRealmSupplyTest::RunTest(const FString& Parameters)
+{
+	using S=EFieldService;
+	FSession Session;
+	if (!TestTrue(TEXT("Frontier map loaded"),StartResourceMap(Session))) return false;
+	FRealm W(Session.View().Towns(),Session.View().Camps(),ERealmStart::NewGame,310);
+	const int Id=W.Sites.IndexOfByPredicate([&](const auto& Site)
+	{
+		return Site.Kind==EEstate::Wheat && W.Territory.Known(Site.At) && W.EstateRegion(Site.At)==0;
+	});
+	if (!TestTrue(TEXT("Select a known field"),Id>=0 && W.SupplySite(0)<0 && !W.FieldOrder(0,S::March).Ready() &&
+		!W.Supply({}) && !W.FieldOrder(-1,S::Muster,0).Ready())) return false;
+	if (!TestTrue(TEXT("Contact and victory precede an offer"),LeaveHome(W,18) && VisitEstate(W,Id) &&
+		W.Engagement().Won && !W.FieldOrder(0,S::March).Ready())) return false;
+	W.ResumeDayBattle(); W.Tick(3);
+	if (!TestTrue(TEXT("A small expedition can continue without moving settlers"),
+		W.SupplySite(0)==Id && W.Sites[Id].City==INDEX_NONE && W.FieldOrder(0,S::March).Ready() &&
+		!W.FieldOrder(0,S::Muster,0).Ready())) return false;
+
+	auto Early=W;
+	const auto Quote=Early.FieldOrder(0,S::March);
+	const double Before=Early.Leaders[0].Reach();
+	if (!TestTrue(TEXT("Pay only for movement actually restored"),Early.Supply(Quote) &&
+		Quote.Amount>0 && Quote.Amount<=4 && Early.Wealth==168-6*Quote.Amount &&
+		FMath::IsNearlyEqual(Early.Leaders[0].Reach()-Before,double(Quote.Amount*FCommander::StepDistance)) &&
+		!Early.Supply(Quote))) return false;
+	Early.Liberate(1);
+	Early.Leaders[1].At=Early.Leaders[0].At;
+	Early.Leaders[1].Movement=0;
+	TestTrue(TEXT("A second hero cannot reuse today's stores"),!Early.FieldOrder(1,S::March).Ready());
+	Early.EndDay(); Early.Tick(2);
+	Early.Leaders[1].Movement=0;
+	TestTrue(TEXT("A new morning allows one supply from this field"),!Early.Supply(Quote) &&
+		Early.Supply(Early.FieldOrder(1,S::March)) && Early.Leaders[1].Movement==4);
+	auto Poor=W;
+	Poor.Wealth=5;
+	TestTrue(TEXT("Below one point no gold can be spent"),!Poor.Supply(Quote) && !Poor.FieldOrder(0,S::March).Ready() &&
+		Poor.Wealth==5 && !Poor.FieldOrder(0,S::March,INDEX_NONE,MAX_int32).Ready());
+	Poor.Wealth=7;
+	TestTrue(TEXT("The last six gold buy one point"),Poor.Supply(Poor.FieldOrder(0,S::March)) && Poor.Wealth==1);
+	auto Away=W;
+	Away.Travel(0,Away.Cities[0].At);
+	TestTrue(TEXT("Do not supply a moving party"),!Away.Supply(Quote) && Away.Wealth==168);
+	Away.Tick(5);
+	TestTrue(TEXT("No delivery after leaving the field"),!Away.Supply(Quote) && Away.Wealth==168);
+
+	const FRealmPair Back{FBudgetTarget::Actor(0),FBudgetTarget::Site(Id)};
+	TestTrue(TEXT("A known cleared estate accepts a return order"),Away.Interact(Back,EBudgetAction::Command)==EBudgetResult::Moving);
+	Away.Tick(5);
+	TestTrue(TEXT("A return opens supply without another encounter"),Away.SupplySite(0)==Id && Away.EncounterHero<0 && Away.Wealth==168);
+	for (int Node=1;Node<=4;++Node) if (!W.Construct(0,Node,3)) return false;
+	if (!TestFalse(TEXT("No recruitment before inauguration"),W.FieldOrder(0,S::Muster,0).Ready())) return false;
+	W.EndDay(); W.Tick(2);
+	const auto Order=W.FieldOrder(0,S::Muster,0);
+	if (!TestTrue(TEXT("Two remaining relics can pay for two native troops"),Order.Ready() && Order.Site==Id &&
+		Order.Amount==2 && Order.Gold==24 && Order.School==3 && Order.Tier==3 && W.Wealth==55)) return false;
+	const auto Reject=[&](FRealm& Changed,const FFieldOrder& Request)
+	{
+		const int People=Changed.Works[0].Residents, Gold=Changed.Wealth, Relics=Changed.Tokens[3], Guard=Changed.Guard(0);
+		const int Army=Changed.Leaders[0].Total();
+		return !Changed.Supply(Request) && Changed.Wealth==Gold && Changed.Tokens[3]==Relics &&
+			Changed.Works[0].Residents==People && Changed.Guard(0)==Guard && Changed.Leaders[0].Total()==Army &&
+			!Changed.Leaders[0].SuppliedDay && !Changed.Sites[Id].SuppliedDay;
+	};
+	auto Forged=Order;
+	Forged.Gold=0;
+	TestTrue(TEXT("Reject forged offer"),Reject(W,Forged));
+	TestTrue(TEXT("No invalid amount or origin"),!W.FieldOrder(0,S::Muster,0,-2).Ready() &&
+		!W.FieldOrder(0,S::Muster,0,MAX_int32).Ready() && !W.FieldOrder(0,S::Muster,2).Ready() &&
+		!W.FieldOrder(0,S::Muster,INDEX_NONE).Ready());
+	auto Changed=W;
+	Changed.Wealth=23;
+	TestTrue(TEXT("Lower gold needs a new quantity"),Reject(Changed,Order) && Changed.FieldOrder(0,S::Muster,0).Limit==1);
+	Changed=W; Changed.Tokens[3]=1;
+	TestTrue(TEXT("Lower stock needs a new quantity"),Reject(Changed,Order) && Changed.FieldOrder(0,S::Muster,0).Limit==1);
+	Changed=W; Changed.Works[0].Residents=101;
+	TestTrue(TEXT("A single available resident cannot supply two"),Reject(Changed,Order) && Changed.FieldOrder(0,S::Muster,0).Limit==1);
+	Changed=W; Changed.Cities[0].Friendly=false;
+	TestTrue(TEXT("Source ownership checked again"),Reject(Changed,Order));
+	Changed=W; Changed.Sites[Id].City=1;
+	TestTrue(TEXT("No support from captured settlements"),Reject(Changed,Order));
+	Changed=W; Changed.Works[0].Building=5;
+	TestTrue(TEXT("Projects suspend deliveries"),Reject(Changed,Order));
+	Changed=W; Changed.Expedition=1; Changed.Destination=0;
+	TestTrue(TEXT("No delivery from a reserved city"),Reject(Changed,Order));
+	Changed=W; Changed.Leaders[0].Army[0].Count=Changed.Leaders[0].Capacity();
+	TestTrue(TEXT("Over capacity"),Reject(Changed,Order));
+	Changed=W;
+	for (int I=0;I<FRealmArmy::Size;++I) Changed.Leaders[0].Army[I]={0,1,1};
+	TestTrue(TEXT("No slot for the new tier"),Reject(Changed,Order));
+	const int People=W.Works[0].Residents, Guard=W.Guard(0), Army=W.Leaders[0].Total();
+	if (!TestTrue(TEXT("Dispatch fresh troops only and preserve the garrison"),W.Supply(Order) &&
+		W.Wealth==31 && W.Works[0].Residents==People-2 && W.Tokens[3]==0 && W.Guard(0)==Guard &&
+		W.Leaders[0].Total()==Army+2 && W.Leaders[0].Army[Order.Slot].Tier==3 &&
+		W.Leaders[0].Army[Order.Slot].City==0 && W.Leaders[0].Army[Order.Slot].Count==2)) return false;
+	W.Leaders[0].Movement=0;
+	TestTrue(TEXT("One action shared by both offers"),!W.Supply(Order) && !W.FieldOrder(0,S::March).Ready());
+	const int Other=W.Sites.IndexOfByPredicate([&](const auto& S){return S.Estate() && &S!=&W.Sites[Id];});
+	if (!TestTrue(TEXT("Another estate exists"),Other>=0)) return false;
+	W.Leaders[0].At=W.Sites[Other].At;
+	W.Sites[Other].Guards=0;
+	W.RevealField();
+	TestTrue(TEXT("The same hero cannot chain another estate"),W.SupplySite(0)==Other && !W.FieldOrder(0,S::March).Ready());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FEWRealmReachTest,"EntireWorld.Map.RealmReach",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+// EW: DP-FRONTIERTEST
+bool FEWRealmReachTest::RunTest(const FString& Parameters)
+{
+	FSession Session;
+	if (!TestTrue(TEXT("Frontier map loaded"),StartResourceMap(Session))) return false;
+	int Gained=0, TooFar=0, Seen=0, Hidden=0;
+	for (int Seed:{310,0,1948,9})
+	{
+		if (!Session.Restart(Seed)) return false;
+		const FRealm Home(Session.View().Towns(),Session.View().Camps(),ERealmStart::NewGame,Seed);
+		for (int I=0;I<FRealmFunds::Schools;++I)
+		{
+			const int Choice=Home.ResourceSite(0,I);
+			if (Choice<0)
+			{
+				++Hidden;
+				TestFalse(TEXT("No source silently skipped"),Home.Sites.ContainsByPredicate([&](const auto& S)
+					{return S.Kind==FRealmFunds::Sources[I] && Home.Territory.Known(S.At);}));
+				continue;
+			}
+			++Seen;
+			const auto& S=Home.Sites[Choice];
+			TestTrue(TEXT("Only known sources"),Home.Territory.Known(S.At) && S.Kind==FRealmFunds::Sources[I]);
+			auto Settled=Home;
+			Settled.Sites[Choice].City=0;
+			TestNotEqual(TEXT("No repeat directions to an annexed producer"),Settled.ResourceSite(0,I),Choice);
+		}
+		TestTrue(TEXT("Reject unknown faction or commander"),Home.ResourceSite(-1,1)<0 && Home.ResourceSite(0,4)<0);
+		int Fields=0, Free=0, Beyond=0, Opened=0, TotalCost=0, Minimal=MAX_int32;
+		for (int Id=FRealm::Landmarks;Id<Home.Sites.Num();++Id)
+		{
+			const auto& S=Home.Sites[Id];
+			if (!S.Estate() || !Home.Territory.Known(S.At) || Home.EstateRegion(S.At)!=0) continue;
+			auto W=Home;
+			if (!LeaveHome(W,18) || !VisitEstate(W,Id) || !W.Engagement().Won) continue;
+			W.ResumeDayBattle(); W.Tick(3);
+			const auto Offer=W.FieldOrder(0,EFieldService::March);
+			if (!Offer.Ready()) continue;
+			++Fields;
+			for (int Next=0;Next<W.Sites.Num();++Next)
+			{
+				const auto& Site=W.Sites[Next];
+				if (!W.Available(Next) || !W.Territory.Known(Site.At)) continue;
+				const FRealmPair Target{FBudgetTarget::Actor(0),FBudgetTarget::Site(Next)};
+				const auto Reaches=[&](FRealm& Trial)
+				{
+					return Trial.Interact(Target,EBudgetAction::Command)==EBudgetResult::Moving && Trial.Leaders[0].Site==Next;
+				};
+				auto Normal=W;
+				if (Reaches(Normal)) { ++Free; continue; }
+				int Cost=0;
+				for (int N=1;N<=Offer.Limit;++N)
+				{
+					auto Paid=W;
+					auto Q=Paid.FieldOrder(0,EFieldService::March,INDEX_NONE,N);
+					if (!TestTrue(TEXT("Pay for an exact number of steps"),Paid.Supply(Q) && Paid.Wealth==W.Wealth-6*N)) return false;
+					if (!Reaches(Paid)) continue;
+					Paid.Tick(6);
+					Cost=Q.Gold;
+					TestTrue(TEXT("The extra movement arrives before sunset"),
+						Paid.Round==1 && Paid.Leaders[0].Remaining==0 && Paid.Leaders[0].Site<0 &&
+						(Paid.EncounterSite==Next || Paid.Sites[Next].Taken));
+					if (!Opened) UE_LOG(LogTemp,Display,TEXT("EW-ECON path seed=%d from=%s to=%s steps=%d gold=%d"),
+						Seed,*S.Name,*Site.Name,N,Cost);
+					break;
+				}
+				if (!Cost) { ++Beyond; continue; }
+				TotalCost+=Cost;
+				Minimal=FMath::Min(Minimal,Cost);
+				++Opened;
+			}
+		}
+		UE_LOG(LogTemp,Display,TEXT("EW-ECON range seed=%d fields=%d normal=%d extra=%d beyond=%d min=%d sum=%d"),
+			Seed,Fields,Free,Opened,Beyond,Opened ? Minimal : 0,TotalCost);
+		Gained+=Opened;
+		TooFar+=Beyond;
+	}
+	TestTrue(TEXT("Sources both revealed and hidden"),Seen>0 && Hidden>0);
+	TestTrue(TEXT("Some new routes today, some remain beyond reach"),Gained>0 && TooFar>0);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FEWRealmSettlementTest,"EntireWorld.Map.RealmSettlement",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+// EW: DP-FRONTIERTEST
+bool FEWRealmSettlementTest::RunTest(const FString& Parameters)
+{
+	FSession Session;
+	if (!TestTrue(TEXT("Frontier map loaded"),StartResourceMap(Session))) return false;
+	const FRealm BaseMap(Session.View().Towns(),Session.View().Camps(),ERealmStart::NewGame,310);
+	const int Wheat=BaseMap.Sites.IndexOfByPredicate([&](const auto& S)
+		{return S.Kind==EEstate::Wheat && BaseMap.EstateRegion(S.At)==0 && BaseMap.Territory.Known(S.At);});
+	if (!TestTrue(TEXT("Opening field exists"),Wheat>=0)) return false;
+	constexpr int Rewards[]={0,6,12,12,18,18,18,24,24,0,0,0,0};
+	static_assert(UE_ARRAY_COUNT(Rewards)==int(EEstate::Count));
+	for (int K=1;K<int(EEstate::Count);++K)
+	{
+		const int Id=BaseMap.Sites.IndexOfByPredicate([&](const auto& S){return S.Kind==EEstate(K);});
+		if (!TestTrue(TEXT("All estate kinds are represented"),Id>=0)) return false;
+		for (int District:{int(INDEX_NONE),int(EDistrict::Exchange),int(EDistrict::Granary)})
+		{
+			auto W=BaseMap;
+			auto& S=W.Sites[Id];
+			auto& Home=W.Works[0];
+			const auto Stores=S.LiberationReward();
+			TestEqual(TEXT("Bounded first reward"),Stores.Gold,Rewards[K]);
+			S.At=W.Sites[Wheat].At;
+			Home.Residents=120;
+			if (District>=0) Home.Built|=1<<District;
+			if (K==int(EEstate::Mill)) { W.Sites[Wheat].Guards=0; W.Sites[Wheat].City=0; }
+			const auto Before=W.Yield(0);
+			TestEqual(TEXT("Guarded field offers no new income"),W.Yield(0,Id).Gold,Before.Gold);
+			S.Guards=0;
+			if (S.Settlers>Home.Residents-FCityWorks::CivilianFloor)
+			{
+				TestTrue(TEXT("Not enough population"),!W.CanSettle(Id,0) && W.Yield(0,Id).Total==Before.Total);
+				Home.Residents=FCityWorks::CivilianFloor+S.Settlers;
+			}
+			const auto Preview=W.Yield(0,Id);
+			const int People=Home.Residents-S.Settlers, Money=W.Wealth;
+			if (!TestTrue(TEXT("Migration quote preserves the field until confirmed"),
+				Preview.Total==Before.Total+1 && S.City==INDEX_NONE && W.Wealth==Money &&
+				W.Interact({FBudgetTarget::Site(Id),FBudgetTarget::Town(0)},EBudgetAction::Settle)==EBudgetResult::Done)) return false;
+			TestTrue(TEXT("Migration is not repeated in a second preview"),W.Yield(0,Id).Total==Preview.Total);
+			const auto Tomorrow=W.NextIncome();
+			const int Prior[4]={W.Tokens[0],W.Tokens[1],W.Tokens[2],W.Tokens[3]};
+			W.EndDay(); W.Tick(2);
+			TestTrue(TEXT("Net change includes tax lost to migration and bonuses"),
+				Home.Residents==People+Preview.Growth && W.Wealth==Money+Preview.Gold &&
+				Tomorrow.Funds.Gold==Preview.Gold && Tomorrow.Growth[0]==Preview.Growth);
+			for (int School=0;School<FRealmFunds::Schools;++School)
+				TestEqual(TEXT("School production"),W.Tokens[School],Prior[School]+Preview.Count(FRealmFunds::Sources[School]));
+			if (District==INDEX_NONE) UE_LOG(LogTemp,Display,TEXT("EW-ECON settle kind=%d stores=%d settlers=%d tax=%d gold=%d growth=%d"),
+				K,Stores.Gold,S.Settlers,Tomorrow.Taxes,Preview.Gold,Preview.Growth);
+		}
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FEWRealmResupplyTest,"EntireWorld.Map.RealmResupply",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+// EW: DP-FRONTIERTEST
+bool FEWRealmResupplyTest::RunTest(const FString& Parameters)
+{
+	FSession Session;
+	if (!TestTrue(TEXT("Frontier map loaded"),StartResourceMap(Session))) return false;
+	int Witnesses=0;
+	for (int Seed:{310,0,1948,9})
+	{
+		if (!Session.Restart(Seed)) return false;
+		FRealm W(Session.View().Towns(),Session.View().Camps(),ERealmStart::NewGame,Seed);
+		for (int Node=1;Node<=4;++Node) if (!W.Construct(0,Node,3)) return false;
+		W.EndDay(); W.Tick(2);
+		const int Id=W.Sites.IndexOfByPredicate([&](const auto& S)
+			{ return S.Kind==EEstate::Wheat && W.EstateRegion(S.At)==0 && W.Territory.Known(S.At); });
+		if (!TestTrue(TEXT("Take the original militia after construction"),Id>=0 && LeaveHome(W,18) &&
+			VisitEstate(W,Id) && W.Engagement().Won)) return false;
+		W.ResumeDayBattle(); W.Tick(3);
+		const auto Escort=W.FieldOrder(0,EFieldService::Muster,0,2);
+		const auto Ride=W.FieldOrder(0,EFieldService::March);
+		if (!TestTrue(TEXT("Three real choices from the same second-day field"),
+			W.Round==2 && W.Wealth==55 && Escort.Ready() && Escort.Gold==24 && Ride.Ready())) return false;
+		auto Fast=W, Strong=W;
+		if (!TestTrue(TEXT("The extra troops cannot also buy steps"),
+			Fast.Supply(Ride) && Strong.Supply(Escort) && !Strong.Supply(Ride) && !Fast.Supply(Escort) &&
+			W.Leaders[0].Reach()==Strong.Leaders[0].Reach() && W.Leaders[0].Reach()<Fast.Leaders[0].Reach() &&
+			W.Wealth==55 && Strong.Wealth==31 && Strong.Tokens[3]==0 && Fast.Tokens[3]==2)) return false;
+		int Duels=0, Saved=0;
+		for (int Next=0;Next<W.Sites.Num();++Next)
+		{
+			const auto& S=W.Sites[Next];
+			if (!S.Estate() || !W.Available(Next) || !W.Territory.Known(S.At)) continue;
+			auto A=W, B=Strong;
+			const bool Reached=VisitEstate(A,Next);
+			if (!TestEqual(TEXT("No movement bonus for recruitment"),VisitEstate(B,Next),Reached)) return false;
+			if (!Reached) continue;
+			++Duels;
+			const int Plain=W.Leaders[0].Total()-A.Leaders[0].Total();
+			const int Reinforced=Strong.Leaders[0].Total()-B.Leaders[0].Total();
+			if (B.Engagement().Won && (!A.Engagement().Won || Reinforced<Plain)) ++Witnesses;
+			Saved+=Plain-Reinforced;
+			UE_LOG(LogTemp,Display,TEXT("EW-ECON duel seed=%d kind=%d loss=%d supplied=%d won=%d/%d gold=%d/%d"),
+				Seed,int(S.Kind),Plain,Reinforced,A.Engagement().Won,B.Engagement().Won,A.Wealth,B.Wealth);
+		}
+		UE_LOG(LogTemp,Display,TEXT("EW-ECON provision seed=%d duels=%d saved=%d march=%d muster=%d"),
+			Seed,Duels,Saved,Ride.Gold,Escort.Gold);
+	}
+	TestTrue(TEXT("On at least one identical route the delivered units prevent a loss"),Witnesses>0);
+	return true;
+}
 #endif

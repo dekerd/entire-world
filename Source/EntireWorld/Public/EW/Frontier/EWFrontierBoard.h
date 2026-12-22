@@ -189,6 +189,9 @@ public:
 	void PlayMoonChime();
 	void RealmAssault();
 	void RealmDialog();
+	void RealmTreasury();
+	void RealmTreasuryInput(const EW::Frontier::HUD::FRealmHit& Hit);
+	void RealmResourceChecks();
 	void RealmChecks();
 	void AtlasChecks();
 	void RealmArt(UTexture2D* Art,float X=0,float Y=0,float W=1600,float H=900);

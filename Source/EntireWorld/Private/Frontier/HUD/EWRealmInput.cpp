@@ -344,7 +344,10 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 		if (M.HasHero(RealmUI.Hero)) M.Interact({RealmUI.Selected(),Obj::Front()},Intent::Appoint);
 		RealmUI.Page=RP::Plan;
 		break;
-	case RA::Stock: RealmUI.ReturnTo=RealmUI.Page; RealmUI.Page=RP::Stock; break;
+	case RA::Stock: case RA::FindSource: case RA::SupplyHero: case RA::SupplyCity:
+	case RA::SupplyAmount: case RA::BuyMarch: case RA::BuyMuster:
+		RealmTreasuryInput(Hit);
+		break;
 	case RA::Back: RealmUI.CloseWindow(); break;
 	case RA::Tavern: RealmUI.Page=RP::Tavern; break;
 	case RA::Hire:

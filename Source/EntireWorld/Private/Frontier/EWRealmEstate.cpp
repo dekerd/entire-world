@@ -201,15 +201,23 @@ bool FRealm::Annex(int Site,int City)
 	return true;
 }
 
-FEstateYield FRealm::Yield(int City) const
+FEstateYield FRealm::Yield(int City,int Settling) const
 {
 	using E=EEstate;
 	FEstateYield Y;
 	for (const auto& Site:Sites)
 		if (Site.City==City && Site.Estate()) { ++Y.Counts[int(Site.Kind)]; ++Y.Total; }
+	int Departures=0;
+	if (Settling>=0 && CanSettle(Settling,City))
+	{
+		const auto& S=Sites[Settling];
+		++Y.Counts[int(S.Kind)];
+		++Y.Total;
+		Departures=S.Settlers;
+	}
 	const int Agriculture=2*Y.Count(E::Wheat)+4*Y.Count(E::Village);
 	Y.Growth=(Works[City].Rate()+Agriculture*(2+Y.Count(E::Mill))/2)*(Y.Granary() ? 2 : 1);
-	Y.Gold=Works[City].Income()+5*Y.Count(E::GoldMine);
+	Y.Gold=Works[City].Income(Departures)+5*Y.Count(E::GoldMine);
 	if (Works[City].Has(EDistrict::Granary)) Y.Growth+=4+2*Y.Count(E::Wheat);
 	if (Works[City].Has(EDistrict::Exchange)) Y.Gold+=4+2*Y.Total;
 	return Y;

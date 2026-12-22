@@ -11,7 +11,6 @@ using RP=EW::Frontier::HUD::ERealmPage;
 namespace
 {
 constexpr auto& Funds=FRealmFunds::Names;
-const TCHAR* const Doctrines[]={TEXT("마법"),TEXT("신앙"),TEXT("주술"),TEXT("고대")};
 FString SecondsLeft(float T) { return HUD::Num(FMath::CeilToInt(T))+TEXT("초"); }
 const TCHAR* GroundName(ERealmGround Ground)
 {
@@ -184,7 +183,7 @@ void AEWFrontierHUD::DrawRealm()
 			const auto& Stack=RealmUI.Split.Source;
 			UnitCard(UnitArt(M.Cities[Stack.City].Family,Stack.Tier,Stack.Company),Mouse.X+12,Mouse.Y-28,83,Gold);
 		}
-		if (M.NoticeTime>0)
+		if (M.NoticeTime>0 && RealmUI.Page!=RP::Stock)
 		{
 			const int BannerY=RealmUI.Page==RP::Plan ? 80 : 107;
 			Plate(522,BannerY,556,45,Base,Border,8);
@@ -203,7 +202,8 @@ void AEWFrontierHUD::DrawRealm()
 	PlayerOwner->CurrentMouseCursor=RealmUI.DeploySlot>=0 ? EMouseCursor::GrabHandClosed : RealmUI.Targets.ContainsByPredicate([this](const auto& T){return T.Bounds.IsInside(Mouse);}) ?
 		EMouseCursor::Hand : EMouseCursor::Default;
 #if !UE_BUILD_SHIPPING
-	if (FParse::Param(FCommandLine::Get(),TEXT("EWAtlasChecks"))) AtlasChecks();
+	if (FParse::Param(FCommandLine::Get(),TEXT("EWResourceChecks"))) RealmResourceChecks();
+	else if (FParse::Param(FCommandLine::Get(),TEXT("EWAtlasChecks"))) AtlasChecks();
 	else if (FParse::Param(FCommandLine::Get(),TEXT("EWRealmChecks"))) RealmChecks();
 #endif
 }
@@ -260,8 +260,15 @@ void AEWFrontierHUD::RealmRouteGuide()
 	constexpr double Step=.5*FCommander::StepDistance;
 	for (double S=Step;S<Effort;S+=Step) Mark(S,false);
 	if (!Today && H.Movement) Mark(H.Reach(),true);
+	FString Arrival=Today ? TEXT("오늘 도착") : TEXT("오늘은 도중까지");
+	if (!Today)
+	{
+		const int Need=FMath::CeilToInt((Effort-H.Reach()-.0001)/FCommander::StepDistance);
+		const auto Extra=M.FieldOrder(RealmUI.Hero,EFieldService::March,INDEX_NONE,Need);
+		if (Extra.Ready()) Arrival=FString::Printf(TEXT("보급 +%d로 도착 (%d골드)"),Need,Extra.Gold);
+	}
 	Label(1112,730,FString::Printf(TEXT("%s ×%.1f   ·   이동력 %.1f   ·   %s"),GroundName(Ground),
-		FRealmTerrain::Resistance(Ground),Effort/FCommander::StepDistance,Today ? TEXT("오늘 도착") : TEXT("오늘은 도중까지")),
+		FRealmTerrain::Resistance(Ground),Effort/FCommander::StepDistance,*Arrival),
 		16,Today ? Ally : Gold,1);
 }
 
@@ -388,7 +395,11 @@ void AEWFrontierHUD::RealmMap()
 		Label(535,735,H.Name+TEXT("   Lv. ")+Num(H.Level),26,Paper);
 		const FString Task=H.Site>=0 ? M.Sites[H.Site].Name : H.Delivering ? TEXT("성물 운반") :
 			H.Assault>=0 ? M.Cities[H.Assault].Name+TEXT(" 공성") : H.Remaining>0 ? TEXT("이동 중") : TEXT("대기 중");
-		Label(535,777,Task+(H.Remaining>0 ? TEXT("  ")+SecondsLeft(H.Remaining) : TEXT("")),17,Ally);
+		const int Post=M.SupplySite(Id);
+		if (Post<0) Label(535,777,Task+(H.Remaining>0 ? TEXT("  ")+SecondsLeft(H.Remaining) : TEXT("")),17,Ally);
+		else if (H.SuppliedDay==M.Round || M.Sites[Post].SuppliedDay==M.Round)
+			Label(535,777,TEXT("오늘 보급 완료"),17,Muted);
+		else RealmButton(530,757,176,38,TEXT("원정 보급   ›"),RA::Stock);
 		Label(535,818,TEXT("이동력   ")+Num(H.Movement)+TEXT(" / ")+Num(H.MaxMovement()),17,H.Movement>0 ? Gold : Enemy);
 		Meter(535,842,167,6,H.Reach()/(H.MaxMovement()*FCommander::StepDistance),Gold);
 		Rect(729,719,1,150,Rule);
@@ -581,28 +592,10 @@ void AEWFrontierHUD::RealmDialog()
 {
 	using namespace EW::Frontier::HUD;
 	const auto& M=Board->Realm.GetValue();
+	if (RealmUI.Page==RP::Stock) { RealmTreasury(); return; }
 	Sheet(290,218,1020,497,Gold);
 	RealmButton(1237,239,48,42,TEXT("×"),RA::Back);
 	Rect(333,318,934,1,Rule);
-	if (RealmUI.Page==RP::Stock)
-	{
-		Label(345,272,TEXT("공유 금고"),29,Gold);
-		Icon(8,378,376,49);
-		Label(425,378,GoldAmount(M.Wealth)+TEXT("     턴당 +")+GoldAmount(M.Income()),23,Paper);
-		for (int I=0;I<4;++I)
-		{
-			const float X=445+235*I;
-			Icon(I+4,X,460,51);
-			Label(X,509,FString(Funds[I])+TEXT("   ")+Num(M.Tokens[I]),20,Schools[I],1);
-			Label(X,544,FString(Doctrines[I])+TEXT(" 사상"),16,Muted,1);
-		}
-		for (int I=0;I<2;++I)
-		{
-			const auto& S=M.Sites[I];
-			if (S.Taken) Label(350,608+42*I,S.Name+TEXT("      ")+S.Benefit,18,Ally);
-		}
-		return;
-	}
 	if (RealmUI.Page==RP::Offer)
 	{
 		const int Id=RealmUI.Visitor;

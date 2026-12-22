@@ -83,6 +83,7 @@ struct FCommander
 	bool Fang=false, EchoBell=false;
 	bool SecondLife=false;
 	int RowedDay=0;
+	int SuppliedDay=0;
 	int Sight() const { return Equipped(EDiscovery::Light) ? 3300 : 2200; }
 	void RecoverSteps(int Steps)
 	{
@@ -123,6 +124,18 @@ struct FRealmIncome
 	TArray<int,TInlineAllocator<32>> Growth;
 };
 
+enum class EFieldService : uint8 { March, Muster };
+struct FFieldOrder
+{
+	EFieldService Service=EFieldService::March;
+	int Hero=INDEX_NONE, Site=INDEX_NONE, City=INDEX_NONE, Day=0;
+	int School=INDEX_NONE, Tier=0, Slot=INDEX_NONE;
+	int Limit=0, Amount=0, Gold=0;
+	FString Block;
+	bool Ready() const { return Amount>0 && Block.IsEmpty(); }
+	bool operator==(const FFieldOrder&) const =default;
+};
+
 struct FEstateYield
 {
 	int Counts[int(EEstate::Count)]={};
@@ -155,6 +168,7 @@ struct FRealmSite
 	int RelicCity=INDEX_NONE;
 	FRealmArmy Guardians;
 	int BellFloor=0, Reopens=0;
+	int SuppliedDay=0;
 	FVector2D Landing=FVector2D::ZeroVector;
 	bool Belfry() const { return BellFloor>0; }
 	bool Shrine() const { return RelicCity!=INDEX_NONE; }
@@ -201,7 +215,7 @@ struct FCityWorks
 	static constexpr const TCHAR* BuiltText=TEXT("건설했음");
 	static constexpr int CivilianFloor=100;
 	static constexpr int RecruitGold=6, SpellGold=30;
-	int Income() const { return Residents/10; }
+	int Income(int Departures=0) const { return (Residents-Departures)/10; }
 	int Residents=120;
 	float Flash=0;
 	int FlashSlot=INDEX_NONE;
@@ -313,7 +327,7 @@ struct FRealm
 	static constexpr int Landmarks=4;
 	TArray<FRealmSite> Sites;
 	int EstateRegion(FVector2D At) const;
-	FEstateYield Yield(int City) const;
+	FEstateYield Yield(int City,int Settling=INDEX_NONE) const;
 	FUnitProfile UnitStats(int City,int Tier,bool Friendly,ECompany Kind=ECompany::Regular) const;
 	static constexpr int TreasureIcon=200, BellIcon=220, BellTop=3;
 	static constexpr int JourneyBase=320;
@@ -377,6 +391,12 @@ struct FRealm
 	ERealmEffect Interact(FRealmPair Pair,ERealmIntent Intent,int Amount=0,int Index=0,int Slot=-1);
 	int Owned() const;
 	FRealmIncome NextIncome() const;
+	static constexpr int MarchLimit=4, MarchRate=FCityWorks::RecruitGold, DeliveryFee=FCityWorks::RecruitGold;
+	bool SupplyPost(int Site) const;
+	int SupplySite(int Hero) const;
+	int ResourceSite(int Hero,int School) const;
+	FFieldOrder FieldOrder(int Hero,EFieldService Service,int City=INDEX_NONE,int Amount=0) const;
+	bool Supply(const FFieldOrder& Shown);
 	int Income() const { return NextIncome().Funds.Gold; }
 	int Guard(int City) const { return Works[City].Garrison.Total(); }
 	int RecruitSlot(int City,int Preferred=INDEX_NONE,ECompany Kind=ECompany::Regular) const;
@@ -489,6 +509,7 @@ enum class ERealmPage : uint8 { Map, Ledger, City, Plan, Offer, Reinforce, Assau
 enum class ERealmAction : uint8
 {
 	Map, Object, OpenCity, Plan, Offer, Stock, Back, Recruit, RecruitUnit, Slider, Order,
+	FindSource, SupplyHero, SupplyCity, SupplyAmount, BuyMarch, BuyMuster,
 	Tech, Node, School, Build, Districts, District, Exchange, GarrisonCard, ArmySlot, SplitBar, SplitAdjust, SplitCancel, Transfer, Magic, Learn, Next,
 	Assign, Deliver, Count, Reinforce, Assault, ViaBridge, Fight, Position, BeginFight, Cast, Retreat, Organize, Restart,
 	NewRun, Region, Ledger, Title, Settings, Controls, Volume, Resolution, Sensitivity, Quit, Confirm, Cancel, Finish,
@@ -525,6 +546,13 @@ struct FRealmField
 };
 struct FRealmPanel
 {
+	struct FTreasury
+	{
+		int Hero=0, City=INDEX_NONE;
+		int Steps=0, Troops=0;
+		FFieldOrder March, Muster;
+	};
+	FTreasury Treasury;
 	double LastPickTime=-1;
 	FVector2D LastPickPoint=FVector2D::ZeroVector;
 	int DeploySlot=INDEX_NONE;

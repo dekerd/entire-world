@@ -36,6 +36,8 @@ ERealmEffect FRealm::Interact(FRealmPair Pair,ERealmIntent Intent,int Amount,int
 		if (Actor && J==EncounterSite && (Intent==Action::Engage || Intent==Action::Withdraw))
 			return Apply(ResolveEncounter(I,Intent==Action::Engage));
 		if (Actor && Command && Available(J) && Explore(I,J)) return Result::Moving;
+		if (Actor && Command && EncounterHero<0 && SupplyPost(J) && Leaders[I].Site<0 && !Leaders[I].Delivering &&
+			Travel(I,ExplorePoint(J,Leaders[I].At))) return Result::Moving;
 		return Click ? Result::Inspect : Result::None;
 	}
 	if (B.Kind!=Kind::Town || !Cities.IsValidIndex(J)) return Result::None;
