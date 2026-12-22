@@ -3,6 +3,7 @@
 #include "Misc/AutomationTest.h"
 #include "../Frontier/HUD/EWRealmStories.h"
 #include "../Frontier/HUD/EWRealmCityLore.h"
+#include "../Frontier/HUD/EWRealmWitnesses.h"
 #include "EW/Frontier/EWFrontierBoard.h"
 
 using namespace EW::Frontier;
@@ -538,7 +539,10 @@ bool FEWRealmStoryTest::RunTest(const FString& Parameters)
 		const TCHAR* Line=Stories::Margin(Site,Index);
 		FString Words,Writer;
 		if (TestTrue(TEXT("A margin note has a signature"),Line && FString(Line).Split(TEXT("— "),&Words,&Writer) && !Writer.IsEmpty()))
+		{
+			TestEqual(TEXT("The signature matches the traveler, independent of seat"),Writer,FString(FHeroProfile::Get(Stories::Signature(Site,Index)).Name));
 			Writers.Add(Writer);
+		}
 	};
 	for (int I=0;I<int(D::None);++I)
 	{
@@ -551,6 +555,28 @@ bool FEWRealmStoryTest::RunTest(const FString& Parameters)
 	Tower.BellFloor=1;
 	ReadSignature(Tower,INDEX_NONE);
 	TestEqual(TEXT("Each traveler leaves a distinct note"),Writers.Num(),16);
+	static_assert(UE_ARRAY_COUNT(Stories::CityMemories[0].Buildings)==FCityBlueprint::End);
+	auto Testimony=W;
+	Testimony.Leaders[1].Id=EHeroId::Kadir;
+	TestFalse(TEXT("A hired merchant is not Serin"),FString(Stories::Inscription(Testimony,D::Beacon)).Contains(TEXT("세린")));
+	TestEqual(TEXT("The merchant tells his own story"),FString(Stories::Hero(Testimony,1)),FString(Stories::Witness(EHeroId::Kadir).First));
+	Testimony.Leaders.AddDefaulted();
+	++Testimony.HeroCount;
+	Testimony.Leaders[2].Id=EHeroId::Reve;
+	TestEqual(TEXT("A third recruit responds across the party"),FString(Stories::Hero(Testimony,1)),FString(Stories::Witness(EHeroId::Kadir).Together));
+	for (auto& Place:Testimony.Sites) if (Place.Discovery==D::Caravan) Place.Taken=true;
+	TestEqual(TEXT("Evidence takes precedence over hearsay"),FString(Stories::Hero(Testimony,1)),FString(Stories::Witness(EHeroId::Kadir).Testimony));
+	Testimony.Leaders[2].Id=EHeroId::Serin;
+	TestTrue(TEXT("The real Serin may join later"),FString(Stories::Inscription(Testimony,D::Beacon)).Contains(TEXT("세린")));
+	using G=EHeroGear;
+	for (int Item=0;Item<int(G::Count);++Item)
+		TestFalse(TEXT("No equipment is anonymous"),FString(Stories::Gear(W,G(Item))).IsEmpty());
+	Testimony.Leaders[0].Receive(G::Watch);
+	const FString Stopped=Stories::Gear(Testimony,G::Watch);
+	Testimony.Leaders[2].Receive(G::GateShield);
+	Testimony.Leaders[2].Receive(G::EchoBell);
+	TestTrue(TEXT("An unequipped bell held by another hero can explain the watch"),
+		!Testimony.Leaders[2].Wears(G::EchoBell) && Stopped!=Stories::Gear(Testimony,G::Watch));
 	const FString Before=Stories::Hero(W,1);
 	W.Leaders[0].Equipment=1<<int(D::Beacon);
 	TestTrue(TEXT("The companion recalls the horn"),Before!=Stories::Hero(W,1));
@@ -631,7 +657,8 @@ bool FEWRealmDiscoveriesTest::RunTest(const FString& Parameters)
 		TestNotEqual(TEXT("Using and keeping tell different stories"),FString(Stories::Outcome(W,Id)),FString(Stories::Outcome(Alt,Id)));
 		{
 			auto Changed=Alt;
-			Changed.Leaders[0].Equipment=0;
+			TestTrue(TEXT("The visitor actually takes off the equipment"),Changed.ToggleGear(0,FHeroCard::Find(Kind)) &&
+				!Changed.Leaders[0].Equipped(Kind));
 			TestTrue(TEXT("Putting away an item preserves the story and image in the notebook"),
 				Changed.Sites[Id].ChoseItem && !W.Sites[Id].ChoseItem &&
 				FString(Stories::Outcome(Changed,Id))==Stories::Visit(Kind).Kept);

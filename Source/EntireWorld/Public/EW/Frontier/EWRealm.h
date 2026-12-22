@@ -221,6 +221,7 @@ struct FDefense
 	float PowerFlash=0;
 	int Bounty=0, Recovered=0;
 	float EchoAt=0;
+	bool CastPower(const FCommander& Caster,int Page);
 	bool Exhausted() const { return SpellUsed && !EchoAt; }
 	float EchoWait() const { return FMath::Max(0.f,EchoAt-Battle.FightSeconds); }
 	int Joined=0, Stationed=0;
@@ -609,7 +610,7 @@ private:
 
 namespace HUD
 {
-enum class ERealmPage : uint8 { Map, Ledger, HeroList, City, Plan, Offer, Reinforce, Assault, Stock, Exchange, Character, Encounter, InspectUnit, Recruit, Tavern, Tech, Magic, Estates, Districts, Guilds, Skyline, FieldOffice, Journal };
+enum class ERealmPage : uint8 { Map, Ledger, HeroList, City, Plan, Offer, Reinforce, Assault, Stock, Exchange, Character, Encounter, InspectUnit, Recruit, Tavern, Tech, Magic, Estates, Districts, Guilds, Skyline, FieldOffice, Journal, Armory, HeroBook, HeroGifts };
 enum class ERealmAction : uint8
 {
 	Map, Object, OpenCity, Plan, Offer, Stock, Back, Recruit, RecruitUnit, Slider, Order,
@@ -617,7 +618,8 @@ enum class ERealmAction : uint8
 	Assign, Deliver, Count, Reinforce, Assault, ViaBridge, Fight, Position, BeginFight, Cast, Retreat, Organize, Restart,
 	NewRun, Ledger, Province, Locate, OriginPage, Title, Settings, Controls, Volume, Resolution, Sensitivity, Quit, Confirm, Cancel, Finish,
 	Character, Item, InspectUnit, InspectColumn, Forecast, RaidGoal, Engage, Withdraw, Choose, March, Spell, Front, Origin, Reward, PickVisitor, HeroList, FocusHero, Tavern, Hire, Settle, Estates, EndDay, Ascend,
-	Lots, Landmark, Guilds, TradePage, Pact, Dissolve, Skyline, FieldSite, Develop, FieldOffice, RaidWatch, ReadNote
+	Lots, Landmark, Guilds, TradePage, Pact, Dissolve, Skyline, FieldSite, Develop, FieldOffice, RaidWatch, ReadNote,
+	Armory, HeroBook, HeroGifts, PickGear, WearGear, PickLesson, PrepareSpell, ChooseGift
 };
 struct FRealmHit
 {
@@ -672,6 +674,8 @@ struct FRealmPanel
 	static constexpr int SpellId(int City){return City<3 ? 3+City : 10+WorldCityCount+City;}
 	static constexpr int GearId(EDiscovery Kind){return Kind<EDiscovery::Ferry ? 6+int(Kind) : 10+2*WorldCityCount+int(Kind);}
 	int Item=-1, Spell=0, UnitCity=0, UnitTier=1;
+	int GearPick=INDEX_NONE, Lesson=INDEX_NONE, PrizeHero=INDEX_NONE;
+	ERealmPage GiftParent=ERealmPage::Map;
 	bool EditingArmy() const { return Page==ERealmPage::Exchange || Page==ERealmPage::City || Page==ERealmPage::Character || Page==ERealmPage::Assault; }
 	ERealmPage Previous=ERealmPage::Map;
 	ERealmPage RecruitParent=ERealmPage::City;
@@ -700,6 +704,9 @@ struct FRealmPanel
 		switch (Window)
 		{
 		case P::Journal: return P::Character;
+		case P::Armory:
+		case P::HeroBook: return P::Character;
+		case P::HeroGifts: return GiftParent;
 		case P::InspectUnit: return Previous;
 		case P::HeroList:
 		case P::Ledger: return ReturnTo;

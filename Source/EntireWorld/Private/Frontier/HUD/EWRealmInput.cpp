@@ -230,7 +230,8 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 	if (M.Phase==ERoundStage::Fight)
 	{
 		if (Hit.Action==RA::Retreat) M.Retreat();
-		if (Hit.Action==RA::Cast) M.Interact({Obj::Actor(M.Engagement().Leader),Obj::Front()},Intent::Invoke);
+		if (Hit.Action==RA::Cast && M.Interact({Obj::Actor(M.Engagement().Leader),Obj::Front()},Intent::Invoke,A)!=Effect::Done)
+			M.Notify(TEXT("이 주문을 쓸 수 있는 대상이 없습니다"));
 		return;
 	}
 	if (M.Phase==ERoundStage::Report && Hit.Action==RA::Ascend)
@@ -323,6 +324,48 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 			RealmUI.Note=A;
 			RealmUI.Page=RP::Journal;
 		}
+		break;
+	case RA::Armory:
+		if (RealmUI.Page==RP::Character && M.HasHero(RealmUI.Hero))
+		{
+			RealmUI.GearPick=INDEX_NONE;
+			RealmUI.Page=RP::Armory;
+		}
+		break;
+	case RA::PickGear:
+		if (RealmUI.Page==RP::Armory && M.HasHero(RealmUI.Hero) && A>=0 && A<int(EHeroGear::Count) &&
+			M.Leaders[RealmUI.Hero].Owns(EHeroGear(A))) RealmUI.GearPick=A;
+		break;
+	case RA::WearGear:
+		if (RealmUI.Page==RP::Armory && Hit.B==RealmUI.Hero && A==RealmUI.GearPick && A>=0 && A<int(EHeroGear::Count))
+			M.ToggleGear(Hit.B,EHeroGear(A));
+		break;
+	case RA::HeroBook:
+		if (RealmUI.Page==RP::Character && M.HasHero(RealmUI.Hero))
+		{
+			const auto& H=M.Leaders[RealmUI.Hero];
+			RealmUI.Lesson=int(H.HasSecondSpell() ? H.Growth.Prepared : H.Id);
+			RealmUI.Page=RP::HeroBook;
+		}
+		break;
+	case RA::PickLesson:
+		if (RealmUI.Page==RP::HeroBook && A>=0 && A<FHeroProfile::Count+int(EHeroTalent::Count)) RealmUI.Lesson=A;
+		break;
+	case RA::PrepareSpell:
+		if (RealmUI.Page==RP::HeroBook && Hit.B==RealmUI.Hero && A==RealmUI.Lesson && A>=0 && A<FHeroProfile::Count)
+			M.PrepareSpell(Hit.B,EHeroId(A));
+		break;
+	case RA::HeroGifts:
+		if (M.HasHero(A) && M.NextClaimant(A)==A && (RealmUI.Page==RP::Map || (RealmUI.Page==RP::Character && RealmUI.Hero==A)))
+		{
+			RealmUI.PrizeHero=A;
+			RealmUI.GiftParent=RealmUI.Page;
+			RealmUI.Page=RP::HeroGifts;
+		}
+		break;
+	case RA::ChooseGift:
+		if (RealmUI.Page==RP::HeroGifts && Hit.B==RealmUI.PrizeHero && M.ClaimGift(Hit.B,Hit.C,A) &&
+			M.Leaders[Hit.B].Growth.Pending.IsEmpty()) RealmUI.CloseWindow();
 		break;
 	case RA::InspectColumn:
 	case RA::InspectUnit:

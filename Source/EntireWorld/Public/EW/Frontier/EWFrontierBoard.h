@@ -144,6 +144,11 @@ public:
 	void RealmJournal();
 	void RealmTavern();
 	void RealmHeroList();
+	void RealmArmory();
+	void RealmHeroBook();
+	void RealmGiftCards();
+	void HeroCardArt(EW::Frontier::FHeroCard Card,float X,float Y,float Size);
+	void HeroDetail(float X,float Y,const FString& Text,int Limit,float Size,FLinearColor Tint);
 	void HeroPortrait(EW::Frontier::EHeroId Id,float X,float Y,float Radius,FLinearColor Edge);
 	void CommanderPortrait(int Hero,float X,float Y,float Radius,FLinearColor Edge);
 	void RealmEncounter();
@@ -226,6 +231,9 @@ public:
 	UPROPERTY(Transient) TObjectPtr<UTexture2D> TreasuresArt;
 	UPROPERTY(Transient) TObjectPtr<UTexture2D> EstatesArt;
 	UPROPERTY(Transient) TObjectPtr<UTexture2D> HeroFaces;
+	UPROPERTY(Transient) TObjectPtr<UTexture2D> ArmoryArt;
+	UPROPERTY(Transient) TObjectPtr<UTexture2D> HeadwearArt;
+	UPROPERTY(Transient) TObjectPtr<UTexture2D> TalentsArt;
 	void RealmTile(UTexture2D* Atlas,int Tile,float X,float Y,float Size,int Columns=4,int Rows=3);
 	void RealmDiscovery();
 	void PlaceArt(int Tile,float X,float Y,float Size);

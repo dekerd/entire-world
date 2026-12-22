@@ -1,5 +1,6 @@
 #include "EW/Frontier/EWFrontierBoard.h"
 #include "EWHUDStyle.h"
+#include "EWRealmWitnesses.h"
 #include "Engine/Texture2D.h"
 
 using namespace EW::Frontier;
@@ -29,6 +30,7 @@ void AEWFrontierHUD::RealmTavern()
 	Label(1060,166,Num(M.TurnsToWave())+TEXT("턴 뒤 새 명단    ·    고용하면 빈자리만 교체"),18,Muted,1);
 	RealmButton(1381,141,58,47,TEXT("×"),A::Back);
 	Rect(154,211,1292,1,Rule);
+	const TCHAR* Introduction=nullptr;
 	for (int I=0;I<FTavern::SeatCount;++I)
 	{
 		const int Id=Slate.Seats[I];
@@ -43,6 +45,7 @@ void AEWFrontierHUD::RealmTavern()
 			continue;
 		}
 		const auto& P=FHeroProfile::Get(EHeroId(Id));
+		if (Hover) Introduction=Stories::Witness(EHeroId(Id)).First;
 		HeroPortrait(EHeroId(Id),Mid,337,80,Hover ? Gold : Ally);
 		Label(Mid,451,P.Name,29,Paper,1);
 		Label(Mid,494,P.Title,19,Gold,1);
@@ -53,7 +56,7 @@ void AEWFrontierHUD::RealmTavern()
 		RealmButton(X+32,655,356,52,Ready ? TEXT("고용  ")+GoldCost(M.HireGold) : GoldAmount(M.HireGold)+TEXT(" 필요"),
 			A::Hire,Id,City,Slate.Week,Ready,Hover);
 	}
-	Label(165,766,TEXT("1레벨로 합류합니다. 도시에서 병력을 건네 주세요."),18,Muted);
+	Label(165,766,Introduction ? Introduction : TEXT("1레벨로 합류합니다. 도시에서 병력을 건네 주세요."),18,Introduction ? Paper : Muted);
 	const FString Tip=M.HeroCount==1 ? TEXT("영웅이 한 명이면 첫 점령 때 세린이 합류합니다.") :
 		FString(TEXT("합류한 영웅   "))+Num(M.HeroCount)+TEXT(" / ")+Num(FHeroProfile::Count);
 	Label(1150,766,Tip,17,Gold,1);

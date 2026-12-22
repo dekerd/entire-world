@@ -1,3 +1,4 @@
+#include "EW/Frontier/EWRealmGrowth.h"
 #include "EW/Frontier/EWRealm.h"
 
 namespace EW::Frontier

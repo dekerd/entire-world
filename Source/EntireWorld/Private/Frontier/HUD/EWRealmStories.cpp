@@ -1,4 +1,5 @@
 #include "EWRealmStories.h"
+#include "EWRealmWitnesses.h"
 
 namespace EW::Frontier::Stories
 {
@@ -261,14 +262,45 @@ const TCHAR* Company(ECompany Kind)
 const TCHAR* Hero(const FRealm& World,int Id)
 {
 	const auto& H=World.Leaders[Id];
-	if (H.EchoBell) return Id ? TEXT("“종이 내 목소리로 대답해. 이번엔 내가 한발 앞서 볼게.”") :
-		TEXT("“한 번은 내가 불렀지. 두 번째는 돌아오지 못한 대원들의 목소리였어.”");
-	const bool Horn=World.Leaders[0].Equipped(EDiscovery::Beacon) || (World.HasHero(1) && World.Leaders[1].Equipped(EDiscovery::Beacon));
-	if (Id) return Horn ? TEXT("“점호 때마다 한 박자 늦게 불었어. 그래야 지기가 날 알아보거든.”") :
-		TEXT("“명부에는 실종으로 적혔겠지. 난 그냥 먼저 길을 보러 간 건데.”");
-	if (Horn && World.HeroCount>1) return TEXT("“나팔이 울리기도 전에 세린이 웃더군. 열한 번째 이름을 기억해 냈어.”");
-	if (H.Fang) return TEXT("“녀석이 마지막에 지키던 건 굴 안의 작은 발자국들이었어.”");
-	return TEXT("“성문이 닫히던 날, 멈추라고 외쳤어. 적도 아군도 내 말을 들었지.”");
+	const auto& Line=Witness(H.Id);
+	if (H.Id==EHeroId::Serin || H.Id==EHeroId::Leon)
+	{
+		const bool Guide=H.Id==EHeroId::Serin;
+		if (H.Wears(EHeroGear::EchoBell)) return Guide ? TEXT("“종이 내 목소리로 대답해. 이번엔 내가 한발 앞서 볼게.”") :
+			TEXT("“한 번은 내가 불렀지. 두 번째는 돌아오지 못한 대원들의 목소리였어.”");
+		if (World.FindHero(EHeroId::Serin)!=INDEX_NONE)
+			for (int I=0;I<World.HeroCount;++I) if (World.Leaders[I].Equipped(EDiscovery::Beacon))
+				return Guide ? TEXT("“점호 때마다 한 박자 늦게 불었어. 그래야 지기가 날 알아보거든.”") :
+					TEXT("“나팔이 울리기도 전에 세린이 웃더군. 열한 번째 이름을 기억해 냈어.”");
+	}
+	for (int I=0;I<World.Sites.Num();++I)
+		if (World.Sites[I].Taken && Recognizes(H.Id,World.Sites[I],I)) return Line.Testimony;
+	if (H.Id==EHeroId::Leon && H.Fang) return TEXT("“녀석이 마지막에 지키던 건 굴 안의 작은 발자국들이었어.”");
+	return World.FindHero(Line.Companion)!=INDEX_NONE ? Line.Together : Line.First;
+}
+
+const TCHAR* Gear(const FRealm& World,EHeroGear Item)
+{
+	using G=EHeroGear;
+	auto Found=[&](G Other)
+	{
+		for (int I=0;I<World.HeroCount;++I) if (World.Leaders[I].Owns(Other)) return true;
+		return false;
+	};
+	if (Item==G::Fang) return Found(G::WolfMantle) ?
+		TEXT("털을 헤치자 젖니가 빠진 자리와 꼭 맞는 자국이 있다.") : TEXT("송곳니 뿌리에 젖니 하나가 매달려 있다.");
+	if (Item==G::EchoBell) return Found(G::Watch) ?
+		TEXT("시계가 멎은 동안에도 종 안의 초침은 돌았다.") : TEXT("종 안쪽에 손톱으로 새긴 글씨가 있다. ‘먼저 대답하지 마.’");
+	if (Item>=G::Discovery) return Inscription(World,EDiscovery(int(Item)-int(G::Discovery)));
+	const auto& History=Heirlooms[int(Item)];
+	if (!Found(Item)) return History.Mark;
+	if (Item==G::WolfMantle) return Found(G::Fang) ? History.Origin : History.Mark;
+	if (Item==G::Watch) return Found(G::EchoBell) ? History.Origin : History.Mark;
+	if (Item==G::SailorBoots) return Found(FHeroCard::Find(EDiscovery::Ferry)) ? History.Origin : History.Mark;
+	for (int City=0;City<World.Cities.Num();++City)
+		if (World.Cities[City].Family==History.Family && World.Works[City].Offered)
+			return History.Origin;
+	return History.Mark;
 }
 
 const TCHAR* Region(EProvince Area,int Held)
@@ -326,7 +358,7 @@ const TCHAR* Inscription(const FRealm& World,EDiscovery Kind)
 		for (int I=0;I<World.HeroCount;++I) if (World.Leaders[I].Equipped(Item)) return true;
 		return false;
 	};
-	if (Kind==D::Beacon && World.HasHero(1)) return TEXT("세린이 열한 번째 이름을 짚는다. “지기가 아직도 날 부르는구나.”");
+	if (Kind==D::Beacon && World.FindHero(EHeroId::Serin)!=INDEX_NONE) return TEXT("세린이 열한 번째 이름을 짚는다. “지기가 아직도 날 부르는구나.”");
 	if (Kind==D::Hunt && Found(D::Beacon)) return TEXT("풀잎으로 나팔의 끝 음을 불자 풀숲에서 열한 번째 대답이 들린다.");
 	if (Kind==D::Tablet && Found(D::Anvil)) return TEXT("모루에서 빠진 이빨을 갖다 대자 내 그림자가 먼저 망치를 든다.");
 	if (Kind==D::Anvil && Found(D::Tablet)) return TEXT("뇌광석이 번쩍일 때만 군번표의 지워진 이름이 읽힌다.");

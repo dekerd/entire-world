@@ -67,29 +67,91 @@ void AEWFrontierHUD::RealmHeroChecks()
 		Capture(TEXT("HeroList.png"));
 		Hit(A::FocusHero,M.FindHero(EHeroId::Yura)); break;
 	case 13:
+	{
 		ensure(RealmUI.Hero==M.FindHero(EHeroId::Yura));
-		Hit(A::Character); break;
+		auto& H=M.Leaders[RealmUI.Hero];
+		H.Army.Put(0,{0,3,7});
+		H.Army.Put(1,{1,3,6,ECompany::Alchemist});
+		H.Army.Put(2,{2,2,5,ECompany::Warden});
+		H.Relics=4; H.Spells=3;
+		H.Gain(3);
+		H.Growth.Add(EHeroSource::Keep,H.Level);
+		Hit(A::Character);
+		break;
+	}
 	case 14:
-		ensure(RealmUI.Page==P::Character);
-		Capture(TEXT("HeroCharacter.png"));
-		Hit(A::Back); break;
-	case 15: Hit(A::Forecast); break;
-	case 16: Hit(A::HeroList); break;
-	case 17: Capture(TEXT("HeroDefenders.png")); Hit(A::FocusHero,M.FindHero(EHeroId::Yura)); break;
+		ensure(RealmUI.Page==P::Character && ArmoryArt && HeadwearArt && TalentsArt);
+		Hit(A::HeroGifts); break;
+	case 15: Capture(TEXT("HeroLevel.png")); Hit(A::Back); break;
+	case 16: Hit(A::HeroGifts); break;
+	case 17: Capture(TEXT("HeroReturn.png")); Hit(A::ChooseGift,1); break;
 	case 18:
+		ensure(M.Leaders[RealmUI.Hero].HasSecondSpell());
+		Capture(TEXT("HeroTreasure.png")); Hit(A::ChooseGift,0); break;
+	case 19:
+	{
+		auto& H=M.Leaders[RealmUI.Hero];
+		ensure(RealmUI.Page==P::Character && H.Growth.Pending.IsEmpty() && H.WornCount()==1);
+		for (auto Gear:{EHeroGear::OwlMask,EHeroGear::WolfMantle,EHeroGear::SailorBoots,EHeroGear::Watch,
+			EHeroGear::EchoBell,EHeroGear::RedHelm,EHeroGear::BellHood,EHeroGear::SpiritStaff,EHeroGear::GateShield,
+			EHeroGear::DarkMail,EHeroGear::Crescent,EHeroGear::ShadowBoots,EHeroGear::Fang,EHeroGear::Purse})
+			H.Receive(Gear);
+		for (int I:{0,4,7,9}) H.Receive(FHeroCard::Find(EDiscovery(I)));
+		H.Growth.Spells|=(1u<<int(EHeroId::Serin))|(1u<<int(EHeroId::Vian))|(1u<<int(EHeroId::Leon));
+		H.Growth.Prepared=EHeroId::Vian;
+		H.Growth.Ranks[int(EHeroTalent::Scout)]=1;
+		H.Growth.Ranks[int(EHeroTalent::Unity)]=2;
+		H.Growth.Ranks[int(EHeroTalent::Drums)]=1;
+		break;
+	}
+	case 21: Capture(TEXT("HeroCharacter.png")); Hit(A::Armory); break;
+	case 22:
+		ensure(RealmUI.Page==P::Armory && M.Leaders[RealmUI.Hero].WornCount()==6);
+		Hit(A::PickGear,int(EHeroGear::BellHood)); break;
+	case 23: Capture(TEXT("HeroArmory.png")); Hit(A::WearGear,int(EHeroGear::BellHood)); break;
+	case 24:
+		ensure(M.Leaders[RealmUI.Hero].Wears(EHeroGear::BellHood) && !M.Leaders[RealmUI.Hero].Wears(EHeroGear::OwlMask));
+		Capture(TEXT("HeroReplaced.png")); Hit(A::WearGear,int(EHeroGear::BellHood)); break;
+	case 25:
+		ensure(M.Leaders[RealmUI.Hero].WornCount()==5);
+		Hit(A::WearGear,int(EHeroGear::BellHood)); break;
+	case 26: Hit(A::Back); break;
+	case 27: Hit(A::HeroBook); break;
+	case 28: Hit(A::PickLesson,int(EHeroId::Serin)); break;
+	case 29: Capture(TEXT("HeroBook.png")); Hit(A::PrepareSpell,int(EHeroId::Serin)); break;
+	case 30:
+		ensure(M.Leaders[RealmUI.Hero].Growth.Prepared==EHeroId::Serin);
+		Hit(A::Back); break;
+	case 31: Hit(A::Back); break;
+	case 32: M.Leaders[RealmUI.Hero].Gain(3); break;
+	case 33: Capture(TEXT("HeroMapReward.png")); Hit(A::HeroGifts); break;
+	case 34: Hit(A::ChooseGift,0); break;
+	case 35: ensure(RealmUI.Page==P::Map); break;
+	case 36: Hit(A::Forecast); break;
+	case 37: Hit(A::HeroList); break;
+	case 38: Capture(TEXT("HeroDefenders.png")); Hit(A::FocusHero,M.FindHero(EHeroId::Yura)); break;
+	case 39:
 		ensure(M.Defender==M.FindHero(EHeroId::Yura) && RealmUI.Page==P::Plan);
 		Capture(TEXT("HeroPlan.png"));
 		RealmUI={};
 		M.Round=7; M.EndDay();
 		break;
-	case 20:
+	case 41:
 		ensure(M.Phase==ERoundStage::Draft);
 		Capture(TEXT("HeroDeploy.png"));
 		Hit(A::BeginFight); break;
-	case 21: Hit(A::Cast); break;
-	case 23:
+	case 42: Capture(TEXT("HeroDualCast.png")); Hit(A::Cast,0); break;
+	case 44:
 		ensure(M.Engagement().SpellUsed && M.Engagement().LastPower==TEXT("불씨 비"));
 		Capture(TEXT("HeroCast.png")); break;
-	case 26: UE_LOG(LogTemp,Display,TEXT("Hero HUD verified")); break;
+	case 45:
+		M.Engagement().Battle.FightSeconds+=3.f;
+		break;
+	case 46: Hit(A::Cast,1); break;
+	case 47:
+		ensure(M.Engagement().LastPower==TEXT("가속") && M.Engagement().Exhausted());
+		Capture(TEXT("HeroSecondCast.png"));
+		break;
+	case 49: UE_LOG(LogTemp,Display,TEXT("Hero HUD verified")); break;
 	}
 }
