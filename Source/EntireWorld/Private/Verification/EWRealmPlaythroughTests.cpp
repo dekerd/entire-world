@@ -33,13 +33,12 @@ FRealm ControlCampaign(const FSession& Session,int32 Seed,bool Crown)
 	Plan.Origins={0,1,2};
 	if (Crown)
 	{
+		Plan.Origins.SetNum(Atlas::First);
 		for (int D=0;D<KeepsPerProvince;++D)
 		{
 			constexpr int West[]={1,3,4}, East[]={2,5,6};
 			if (D>0)
 			{
-				Plan.Origins.Add(0);
-				Plan.Origins.Add(0);
 				Plan.Routes.Emplace(West[D-1],West[D]);
 				Plan.Routes.Emplace(East[D-1],East[D]);
 			}
