@@ -27,7 +27,7 @@ struct FGroundUse
 		double Gap=1500.;
 		for (const auto& Road:World.Roads)
 			for (const auto Q:Road.Points)
-				Gap=FMath::Min(Gap,(FGlobe::Near(Q,P.X)-P).Size());
+				Gap=FMath::Min(Gap,(FRealmGlobe::Near(Q,P.X)-P).Size());
 		Access=10-FMath::RoundToInt(Gap/150.);
 	}
 
@@ -87,7 +87,7 @@ int FRealm::EstateRegion(FVector2D At) const
 	double Best=DBL_MAX;
 	for (int I=0;I<Cities.Num();++I)
 	{
-		const double D=FGlobe::Distance(At,Cities[I].At);
+		const double D=FRealmGlobe::Distance(At,Cities[I].At);
 		if (D<Best) { Best=D; Region=I; }
 	}
 	return Region;
@@ -160,14 +160,14 @@ void FRealm::BuildEstates(int32 Seed,FVector2D Outpost)
 				if ((FMath::Abs(Offset.X)<=875 && Offset.Y<930 && Offset.Y>-1580) ||
 					Offset.Y>1370 || (I==0 && FMath::Abs(Offset.Y)>=1200)) continue;
 			}
-			const auto P=FGlobe::Canonical(Center+Offset);
+			const auto P=FRealmGlobe::Canonical(Center+Offset);
 			if (EstateRegion(P)!=Region || !Terrain.Dry(P,260)) continue;
-			double Space=FMath::Min3(1600.,SiteSpace(P,Local ? 300. : 2260.),FGlobe::Distance(P,Outpost));
+			double Space=FMath::Min3(1600.,SiteSpace(P,Local ? 300. : 2260.),FRealmGlobe::Distance(P,Outpost));
 			if (Space<=Score) continue;
 			// Prefer clearings off the road so the route remains legible.
 			for (const auto& Road:Roads)
 				for (const auto& Point:Road.Points)
-					Space=FMath::Min(Space,1050.+FVector2D::Distance(P,FGlobe::Near(Point,P.X)));
+					Space=FMath::Min(Space,1050.+FVector2D::Distance(P,FRealmGlobe::Near(Point,P.X)));
 			if (Space>Score) { Best=P; Score=Space; }
 			if (Space>=1600) break;
 		}

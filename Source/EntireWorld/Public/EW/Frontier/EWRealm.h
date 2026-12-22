@@ -75,7 +75,7 @@ struct FCommander
 	float Remaining=0, Duration=0;
 	FVector2D Goal() const { return Remaining>0 ? To : At; }
 	uint32 Relics=0;
-	bool Carries(int City) const { return City>=0 && City<FCity::Families && (Relics & (1u<<City)); }
+	bool Carries(int City) const { return City>=0 && City<WorldCityCount && (Relics & (1u<<City)); }
 	bool Delivering=false;
 	FRealmArmy Army;
 	int Spells=0;
@@ -269,13 +269,13 @@ struct FRealmRoad
 
 struct FRealm
 {
-	FRealm(TConstArrayView<FCity> Towns,TConstArrayView<FSite> Camps,ERealmStart Start=ERealmStart::NewGame,int32 Seed=0,ERealmRegion Scenario=ERealmRegion::West);
-	ERealmRegion Scenario=ERealmRegion::West;
+	FRealm(TConstArrayView<FCity> Towns,TConstArrayView<FSite> Camps,ERealmStart Start=ERealmStart::NewGame,int32 Seed=0);
+	FRealm(Atlas::FPlan Plan,ERealmStart Start,int32 Seed);
 	Atlas::FPlan Provinces;
 	int Held(EProvince Province) const;
 	int UnionMask() const;
 	const Atlas::FDomain* ProvincePrize(int City) const;
-	FExploration Territory;
+	FExploration Territory{FRealmGlobe::Scale};
 	static constexpr double CityReach=610.;
 	bool AtCity(int City,FVector2D Point) const;
 	FVector2D Approach(int City,FVector2D From) const;
@@ -324,7 +324,7 @@ struct FRealm
 	FDefense Defense;
 	FRealmTransition Transition;
 	TOptional<FDefense> DayBattle;
-	FCityWorks Works[FCity::Families];
+	FCityWorks Works[WorldCityCount];
 	int Round=1, HeroCount=1;
 	static constexpr int HireGold=60;
 	int Candidate() const { return HeroCount < int(UE_ARRAY_COUNT(Leaders)) ? HeroCount : INDEX_NONE; }
@@ -472,7 +472,7 @@ enum class ERealmAction : uint8
 	Map, Object, OpenCity, Plan, Offer, Stock, Back, Recruit, RecruitUnit, Slider, Order,
 	Tech, Node, School, Build, Districts, District, Exchange, GarrisonCard, ArmySlot, SplitBar, SplitAdjust, SplitCancel, Transfer, Magic, Learn, Next,
 	Assign, Deliver, Count, Reinforce, Assault, ViaBridge, Fight, Position, BeginFight, Cast, Retreat, Organize, Restart,
-	NewRun, Region, Ledger, Title, Settings, Controls, Volume, Resolution, Sensitivity, Quit, Confirm, Cancel, Finish,
+	NewRun, Ledger, Province, Locate, OriginPage, Title, Settings, Controls, Volume, Resolution, Sensitivity, Quit, Confirm, Cancel, Finish,
 	Character, Item, InspectUnit, InspectColumn, Forecast, RaidGoal, Engage, Withdraw, Choose, March, Spell, Front, Origin, Reward, PickVisitor, Tavern, Hire, Settle, Estates, EndDay, Ascend
 };
 struct FRealmHit
@@ -516,6 +516,12 @@ struct FRealmPanel
 	bool FocusTown=false, MarchSelected=false, ViewingColumn=false;
 	ECompany UnitCompany=ECompany::Regular, Recruiting=ECompany::Regular;
 	int District=int(EDistrict::Granary);
+	EProvince LedgerArea=EProvince::March;
+	int SourcePage=0;
+	static constexpr int SupplyPageSize=6;
+	static constexpr int RelicId(int City){return 10+City;}
+	static constexpr int SpellId(int City){return City<3 ? 3+City : 10+WorldCityCount+City;}
+	static constexpr int GearId(EDiscovery Kind){return Kind<EDiscovery::Ferry ? 6+int(Kind) : 10+2*WorldCityCount+int(Kind);}
 	int Item=-1, Spell=0, UnitCity=0, UnitTier=1;
 	bool EditingArmy() const { return Page==ERealmPage::Exchange || Page==ERealmPage::City || Page==ERealmPage::Character || Page==ERealmPage::Assault; }
 	ERealmPage Previous=ERealmPage::Map;

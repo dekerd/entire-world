@@ -84,10 +84,10 @@ void AEWFrontierHUD::DrawFog(const FExploration& Territory)
 	TArray<FCanvasUVTri> Mesh;
 	constexpr int Rows = 40;
 	Mesh.Reserve(2*Rows);
-	const double Shift = Board->Meridian/FGlobe::Circumference;
+	const double Shift = Board->Meridian/Board->WorldWidth();
 	auto Project = [&](double U,double V)
 	{
-		const FVector2D World(Board->Meridian+(U-.5)*W*FExploration::Cell,(V-.5)*H*FExploration::Cell);
+		const FVector2D World(Board->Meridian+(U-.5)*Board->WorldWidth(),(V-.5)*H*FExploration::Cell*Territory.WorldScale());
 		return FVector2D(Left,Top)+ProjectMap(World)*Scale;
 	};
 	for (int Row=0; Row<Rows; ++Row)

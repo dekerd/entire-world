@@ -25,8 +25,8 @@ void FRealm::JoinHero(int City)
 	const int Hero=Candidate();
 	auto& Newcomer=Leaders[Hero];
 	const auto Center=Cities[City].At;
-	const auto Side=FGlobe::Near(Leaders[0].At,Center.X).X<Center.X ? 550. : -550.;
-	Newcomer.At=FGlobe::Canonical(Center+FVector2D(Side,0));
+	const auto Side=FRealmGlobe::Near(Leaders[0].At,Center.X).X<Center.X ? 550. : -550.;
+	Newcomer.At=FRealmGlobe::Canonical(Center+FVector2D(Side,0));
 	++HeroCount;
 	RewardHero=Hero;
 	RewardIcon=14;

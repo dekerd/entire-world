@@ -24,6 +24,35 @@ bool StartCampaign(FSession& Session)
 	return Session.Start(Run,Board->Places,Board->Sites,310,{},ERules::Legions,ELevelSource::Generated);
 }
 
+// These limited theatres isolate the original third-week defense balance and
+// two province synergy comparisons. The full production map is played below.
+FRealm ControlCampaign(const FSession& Session,int32 Seed,bool Crown)
+{
+	const auto& Map=Session.View();
+	Atlas::FPlan Plan;
+	Plan.Origins={0,1,2};
+	if (Crown)
+	{
+		for (int D=0;D<KeepsPerProvince;++D)
+		{
+			constexpr int West[]={1,3,4}, East[]={2,5,6};
+			if (D>0)
+			{
+				Plan.Origins.Add(0);
+				Plan.Origins.Add(0);
+				Plan.Routes.Emplace(West[D-1],West[D]);
+				Plan.Routes.Emplace(East[D-1],East[D]);
+			}
+			Plan.Origins[West[D]]=Atlas::Domain(EProvince::March).Families[D];
+			Plan.Origins[East[D]]=Atlas::Domain(EProvince::Crown).Families[D];
+		}
+	}
+	for (int I=0;I<Plan.Size();++I) Plan.Places.Add(Map.Towns()[I].At);
+	for (int I=0;I<FRealm::Landmarks;++I) Plan.Landmarks.Add(Map.Camps()[I].At);
+	if (FRealmGlobe::Distance(Plan.Places[1],Plan.Places[2])<=FMatch::Reach) Plan.Routes.Insert({1,2},0);
+	return FRealm(MoveTemp(Plan),ERealmStart::NewGame,Seed);
+}
+
 // The driver knows the destinations but never edits the map, rosters, funds, hero or clock.
 struct FCampaignRoute
 {
@@ -32,7 +61,7 @@ struct FCampaignRoute
 	using O=FRealmObject;
 	FRealm& M;
 	const O Hero=O::Actor(0), Home=O::Town(0);
-	int Battles=0, Lost=0;
+	int Battles=0, Lost=0, LegStart=0;
 	int Acquired=0, Without=INDEX_NONE, WithoutSkill=INDEX_NONE, Spread=INDEX_NONE;
 	int WithoutUnion=INDEX_NONE;
 	enum class EPlan { NoRecruits, NoAbility, MoveCasters, NoUnion };
@@ -72,8 +101,8 @@ struct FCampaignRoute
 			for (const auto& U:M.Defense.Battle.Units) if (U.Friendly() && U.Origin>0) Acquired+=U.Count();
 			Without=Replay(EPlan::NoRecruits);
 			WithoutSkill=Replay(EPlan::NoAbility);
-			if (M.Scenario==ERealmRegion::West) Spread=Replay(EPlan::MoveCasters);
-			else WithoutUnion=Replay(EPlan::NoUnion);
+			Spread=Replay(EPlan::MoveCasters);
+			WithoutUnion=Replay(EPlan::NoUnion);
 		}
 		if (!M.ConfirmDeployment()) return false;
 		++Battles;
@@ -90,7 +119,7 @@ struct FCampaignRoute
 	}
 	bool Rest()
 	{
-		if (!M.CanEndTurn() || M.Round>35 || M.Ending!=ERealmEnding::None) return false;
+		if (!M.CanEndTurn() || M.Round-LegStart>35 || M.Ending!=ERealmEnding::None) return false;
 		const bool Battle=M.WaveTonight();
 		const int Day=M.Round;
 		M.EndDay();
@@ -211,7 +240,7 @@ bool FEWRealmCrownTest::RunTest(const FString& Parameters)
 	for (int Seed:{310,1948})
 	{
 		if (!Session.Restart(Seed)) return false;
-		FRealm Start(Session.View().Towns(),Session.View().Camps(),ERealmStart::NewGame,Seed,ERealmRegion::Crown);
+		FRealm Start=ControlCampaign(Session,Seed,true);
 		if (!TestTrue(TEXT("The four tower batteries start with four scribes each"),
 			Start.Cities[5].Family==4 && Start.Guard(5)==16 && Start.Works[5].Garrison.Groups()==4)) return false;
 		FCampaignRoute Intro{Start};
@@ -277,14 +306,14 @@ bool FEWRealmCampaignTest::RunTest(const FString& Parameters)
 	{
 		using O=FRealmObject;
 		FRealm Start(Session.View().Towns(),Session.View().Camps(),ERealmStart::NewGame,11);
-		TestTrue(TEXT("No province claims on a three-city game"),!Start.ProvincePrize(1) && !Start.ProvincePrize(0));
+		TestTrue(TEXT("No union prize on either opening attack"),!Start.ProvincePrize(1) && !Start.ProvincePrize(0));
 		if (!Start.Visit(0,0)) return false;
 		Start.Tick(4);
 		if (Start.Interact({O::Town(0),O::Actor(0)},ERealmIntent::MoveStack,23,0,0)!=ERealmEffect::Done) return false;
 		TestFalse(TEXT("A forecast does not reveal an unseen route"),Start.EarlierCrossing(0,1).IsSet());
 		Start.Territory.Reveal(Start.Cities[1].At,600);
 		auto Blind=Start;
-		Blind.Territory=FExploration{};
+		Blind.Territory=FExploration{FRealmGlobe::Scale};
 		Blind.Territory.Reveal(Start.Cities[1].At,600);
 		TestFalse(TEXT("Knowing only the gate cannot reveal a distant bridge"),Blind.EarlierCrossing(0,1).IsSet());
 		for (const auto& Road:Start.Roads)
@@ -309,7 +338,7 @@ bool FEWRealmCampaignTest::RunTest(const FString& Parameters)
 					if (W.Interact({O::Actor(0),O::Field(Via->At)},ERealmIntent::Command)!=ERealmEffect::Moving) return false;
 					TestFalse(TEXT("A moving hero never shows a stale bridge option"),W.EarlierCrossing(0,1).IsSet());
 					W.Tick(4);
-					Reached=FGlobe::Distance(H.At,Via->At)<1.;
+					Reached=FRealmGlobe::Distance(H.At,Via->At)<1.;
 				}
 				if (Reached && H.Movement)
 				{
@@ -339,7 +368,7 @@ bool FEWRealmCampaignTest::RunTest(const FString& Parameters)
 	for (int Seed:{310,0,1948,9})
 	{
 		if (!Session.Restart(Seed)) return false;
-		FRealm World(Session.View().Towns(),Session.View().Camps(),ERealmStart::NewGame,Seed);
+		FRealm World=ControlCampaign(Session,Seed,false);
 		FCampaignRoute Route{World};
 		const bool Opening=Route.Expedition();
 		if (!TestTrue(*FString::Printf(TEXT("Seed %d camp contract and first defense"),Seed),Opening)) continue;
@@ -371,6 +400,64 @@ bool FEWRealmCampaignTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("At least one final defense turns on the captured troops"),ChangedBattle>0);
 	TestTrue(TEXT("Their special attacks also save lives with equal headcounts"),ChangedLosses>0);
 	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FEWRealmWholeWorldTest,"EntireWorld.Map.FrontierWholeWorld",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+// EW: DP-FRONTIERTEST
+bool FEWRealmWholeWorldTest::RunTest(const FString& Parameters)
+{
+	FSession Session;
+	if (!TestTrue(TEXT("Open the production campaign"),StartCampaign(Session))) return false;
+	FRealm W(Session.View().Towns(),Session.View().Camps(),ERealmStart::NewGame,310);
+	FCampaignRoute Route{W};
+	auto& H=W.Leaders[0];
+	if (!TestTrue(TEXT("One visible home, normal opening and defense"),W.Cities.Num()==WorldCityCount && Route.Expedition())) return false;
+	using A=ERealmIntent;
+	using O=FRealmObject;
+	while (W.Owned()<W.Cities.Num())
+	{
+		int Next=INDEX_NONE;
+		double Best=DBL_MAX;
+		// The driver knows where to scout but uses the same march, siege,
+		// rotation of veterans and replenishment orders as a human player.
+		for (int I=1;I<W.Cities.Num();++I)
+		{
+			if (W.Cities[I].Friendly) continue;
+			const double D=FRealmGlobe::Distance(H.At,W.Cities[I].At);
+			if (D<Best) { Best=D; Next=I; }
+		}
+		const int Before=W.Owned();
+		const bool Captured=Route.Conquer(Next);
+		UE_LOG(LogTemp,Display,TEXT("WORLD keep %d family %d day %d troops %d held %d capture %d"),
+			Next,W.Cities[Next].Family,W.Round,H.Total(),W.Owned(),Captured);
+		if (!TestTrue(TEXT("Take one more city across the same map"),Captured && W.Owned()==Before+1 && Route.Visit(Next))) return false;
+		const int Tier=W.Cities[Next].Population;
+		int Slot=H.Army.FindSlot(Next,Tier);
+		if (Slot<0)
+		{
+			Slot=0;
+			for (int I=1;I<FRealmArmy::Size;++I)
+				if (H.Army[I].Count<H.Army[Slot].Count) Slot=I;
+			const auto& Stack=H.Army[Slot];
+			const int Spare=W.Works[Next].Garrison.FindSlot(Stack.City,Stack.Tier,Stack.Company);
+			if (!TestTrue(TEXT("Station a depleted squad before recruiting"),
+				W.Interact({Route.Hero,O::Town(Next)},A::MoveStack,Stack.Count,Slot,Spare)==ERealmEffect::Done)) return false;
+		}
+		const int N=FMath::Min(H.Capacity()-H.Total(),W.MaxOrder(Next));
+		if (N && !TestTrue(TEXT("Recruit local troops on arrival"),Route.Enlist(Next,N,Slot))) return false;
+		if (W.Wealth>=FCityWorks::SpellGold) W.Learn(Next,0);
+		TestTrue(TEXT("The army is within command capacity"),H.Total()<=H.Capacity());
+		Route.LegStart=W.Round;
+	}
+	while (W.Ending==ERealmEnding::None)
+		if (!TestTrue(TEXT("Hold the map until the final defense"),Route.Rest())) return false;
+	UE_LOG(LogTemp,Display,TEXT("WORLD final day %d battles %d territories %d cities %d"),
+		W.Round,Route.Battles,FMath::CountBits(uint64(W.UnionMask())),W.Owned());
+	return TestTrue(TEXT("Every province and the final defense on a single board"),
+		W.Ending==ERealmEnding::Victory && W.FinalWave && W.Owned()==WorldCityCount &&
+		FMath::CountBits(uint64(W.UnionMask()))==ProvinceCount);
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FEWRealmHabitatRouteTest,"EntireWorld.Map.FrontierHabitat",

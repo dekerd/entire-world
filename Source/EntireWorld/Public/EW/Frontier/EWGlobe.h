@@ -65,4 +65,21 @@ struct FGlobe
 		return (Near(Along(From,To,.01),From.X)-From).GetSafeNormal();
 	}
 };
+
+// The expedition is a single sphere with twice the circumference of the
+// authored board. Angular math and the original test arena stay unchanged.
+struct FRealmGlobe
+{
+	static constexpr int Scale=2;
+	static constexpr int Circumference=Scale*FGlobe::Circumference;
+	static constexpr double Radius=Scale*FGlobe::Radius;
+	static constexpr double Pole=Scale*FGlobe::Pole;
+	static constexpr double TerrainHeight=Scale*FGlobe::TerrainHeight;
+	static double Longitude(double X) { return Scale*FGlobe::Longitude(X/Scale); }
+	static FVector2D Canonical(FVector2D P) { return FGlobe::Canonical(P/Scale)*Scale; }
+	static FVector2D Near(FVector2D P,double X) { return FGlobe::Near(P/Scale,X/Scale)*Scale; }
+	static double Distance(FVector2D A,FVector2D B) { return Scale*FGlobe::Distance(A/Scale,B/Scale); }
+	static FVector2D Along(FVector2D A,FVector2D B,double T) { return FGlobe::Along(A/Scale,B/Scale,T)*Scale; }
+	static FVector2D Heading(FVector2D A,FVector2D B) { return FGlobe::Heading(A/Scale,B/Scale); }
+};
 }

@@ -23,21 +23,24 @@ void AEWFrontierHUD::AtlasChecks()
 		ensureAlwaysMsgf(false,TEXT("Atlas HUD missing action %d/%d at %d"),int(Action),Id,Step);
 	};
 	auto Look=[&](FVector2D At){ CastChecked<AEWFrontierController>(PlayerOwner)->LookAtMap(At); };
-	constexpr int Target=6;
+	using Panel=HUD::FRealmPanel;
+	const int Target=M.Provinces.Slot(EProvince::Night,2);
+	const int Town=M.Provinces.Slot(EProvince::Ocean,2);
 	switch (++Step)
 	{
-	case 500: ensure(M.Title); Hit(RA::Region,int(ERealmRegion::Atlas)); break;
-	case 502: ensure(Board->RegionChoice==ERealmRegion::Atlas); Capture(TEXT("AtlasTitle.png")); break;
+	case 500: ensure(M.Title && RealmUI.Targets.Num()==3); break;
+	case 502: ensure(M.Title); Capture(TEXT("AtlasTitle.png")); break;
 	case 503: Hit(RA::NewRun); break;
 	case 505:
-		if (!ensure(!M.Title && M.Cities.Num()==7 && M.Provinces.Left!=M.Provinces.Right))
+		if (!ensure(!M.Title && M.Cities.Num()==WorldCityCount && M.Owned()==1))
 		{
 			FPlatformMisc::RequestExit(false);
 			return;
 		}
-		for (int I=1;I<M.Cities.Num();++I) ensure(Atlas::HasArt(M.Cities[I].Family));
+		for (int I=1;I<M.Cities.Num();++I) ensure(Atlas::HasArt(M.Cities[I].Family)==(I>=Atlas::First));
 		Hit(RA::Ledger);
 		break;
+	case 506: Hit(RA::Province,int(EProvince::Night)); break;
 	case 507:
 		ensure(RealmUI.Page==RP::Ledger);
 		Capture(TEXT("AtlasFronts.png"));
@@ -50,32 +53,32 @@ void AEWFrontierHUD::AtlasChecks()
 	case 510:
 		ensure(RealmUI.Page==RP::Ledger); Hit(RA::Back);
 		for (const auto& City:M.Cities) M.Territory.Reveal(City.At,4300);
-		Look(M.Cities[4].At);
+		Look(M.Cities[Town].At);
 		break;
 	case 512:
 	case 513:
 	{
-		const auto P=Screen(M.Cities[4].At);
+		const auto P=Screen(M.Cities[Town].At);
 		RealmInput(EKeys::LeftMouseButton,FVector2D(P.X,P.Y-116));
 		break;
 	}
 	case 515:
-		ensure(RealmUI.Page==RP::City && RealmUI.City==4);
+		ensure(RealmUI.Page==RP::City && RealmUI.City==Town);
 		Capture(TEXT("AtlasEnemy.png"));
 		Hit(RA::Map);
-		for (int City:{1,3,4}) M.Liberate(City);
-		ensure(M.Held(M.Provinces.Left)==3 && M.Held(M.Provinces.Right)==0);
+		for (int K=0;K<KeepsPerProvince;++K) M.Liberate(M.Provinces.Slot(EProvince::Ocean,K));
+		ensure(M.Held(EProvince::Ocean)==3 && M.Held(EProvince::Night)==0);
 		M.RewardTime=0;
-		M.Leaders[0].At=M.Approach(4,M.Leaders[0].At);
+		M.Leaders[0].At=M.Approach(Town,M.Leaders[0].At);
 		RealmUI={};
 		RealmUI.FocusTown=true;
-		RealmUI.City=4;
+		RealmUI.City=Town;
 		break;
 	case 517:
 		Capture(TEXT("AtlasMap.png")); Hit(RA::OpenCity);
 		break;
 	case 519:
-		ensure(RealmUI.Page==RP::City && RealmUI.City==4);
+		ensure(RealmUI.Page==RP::City && RealmUI.City==Town);
 		Capture(TEXT("AtlasTown.png")); Hit(RA::Ledger);
 		break;
 	case 521:
@@ -93,7 +96,7 @@ void AEWFrontierHUD::AtlasChecks()
 		RealmUI={};
 		RealmUI.Hero=RealmUI.ActiveHero=0;
 		auto& H=M.Leaders[0];
-		H.At=FGlobe::Canonical(M.Sites[Id].At+FVector2D(800,0));
+		H.At=FRealmGlobe::Canonical(M.Sites[Id].At+FVector2D(800,0));
 		M.RevealField(); Look(M.Sites[Id].At);
 		ensure(M.Explore(0,Id));
 		M.Tick(4);
@@ -121,20 +124,20 @@ void AEWFrontierHUD::AtlasChecks()
 	{
 		TSet<int> Ids;
 		for (const auto& T:RealmUI.Targets) if (T.Action==RA::Item) Ids.Add(T.A);
-		ensure(Ids.Num()==29);
-		Hit(RA::Item,16);
+		ensure(Ids.Num()==3+int(EDiscovery::None)+2*WorldCityCount);
+		Hit(RA::Item,Panel::RelicId(WorldCityCount-1));
 		break;
 	}
-	case 533: ensure(RealmUI.Item==16); Hit(RA::Item,26); break;
-	case 534: ensure(RealmUI.Item==26); Hit(RA::Item,30+int(EDiscovery::Orchard)); break;
+	case 533: ensure(RealmUI.Item==Panel::RelicId(WorldCityCount-1)); Hit(RA::Item,Panel::SpellId(WorldCityCount-1)); break;
+	case 534: ensure(RealmUI.Item==Panel::SpellId(WorldCityCount-1)); Hit(RA::Item,Panel::GearId(EDiscovery::Orchard)); break;
 	case 536:
-		ensure(RealmUI.Page==RP::Character && RealmUI.Item==30+int(EDiscovery::Orchard));
+		ensure(RealmUI.Page==RP::Character && RealmUI.Item==Panel::GearId(EDiscovery::Orchard));
 		Capture(TEXT("AtlasInventory.png")); Hit(RA::Back);
 		break;
 	case 537:
 	{
 		auto& H=M.Leaders[0];
-		H.At=FGlobe::Canonical(M.Cities[Target].At+FVector2D(1050,0));
+		H.At=FRealmGlobe::Canonical(M.Cities[Target].At+FVector2D(1050,0));
 		H.RefreshMovement();
 		H.Equipment=H.Spells=0; H.Relics=0; H.Fang=H.EchoBell=false;
 		M.RewardTime=0;
@@ -173,21 +176,23 @@ void AEWFrontierHUD::AtlasChecks()
 		break;
 	case 551:
 		RealmNewGame(true); break;
-	case 552: Hit(RA::Region,int(ERealmRegion::Crown)); break;
+	case 552: ensure(M.Title && RealmUI.Targets.Num()==3); break;
 	case 553: Hit(RA::NewRun); break;
 	case 554:
-		ensure(M.Cities.Num()==7 && M.Provinces.Right==EProvince::Crown);
+		ensure(M.Cities.Num()==WorldCityCount && M.Owned()==1 && !M.UnionMask() && M.Round==1);
 		Hit(RA::Ledger); break;
-	case 555:
-		Capture(TEXT("AtlasCrown.png")); RealmNewGame(true); break;
-	case 556: Hit(RA::Region,int(ERealmRegion::World)); break;
-	case 557: Hit(RA::NewRun); break;
-	case 558:
-		ensure(M.Cities.Num()==7 && Atlas::HasArt(M.Cities[1].Family)!=Atlas::HasArt(M.Cities[2].Family));
-		Hit(RA::Ledger); break;
-	case 559: Capture(TEXT("AtlasWorld.png")); break;
+	case 555: Hit(RA::Province,int(EProvince::Crown)); break;
+	case 556: Capture(TEXT("AtlasCrown.png")); Hit(RA::Province,int(EProvince::March)); break;
+	case 557:
+		M.Territory.Reveal(M.Cities[2].At,1200);
+		break;
+	case 558: Hit(RA::Locate,2); break;
+	case 559:
+		ensure(RealmUI.Page==RP::Map && RealmUI.FocusTown && RealmUI.City==2);
+		ensure(FRealmGlobe::Distance({Board->Meridian,Board->CenterY},M.Cities[2].At)<1.);
+		Capture(TEXT("AtlasWorld.png")); break;
 	case 560:
-		UE_LOG(LogTemp,Display,TEXT("EWAtlasChecks completed. Map, regions, siege, discovery, inventory and three seven-city modes verified."));
+		UE_LOG(LogTemp,Display,TEXT("EWAtlasChecks completed. Single world, regions, siege, discovery, inventory and restart verified."));
 		FPlatformMisc::RequestExit(false); break;
 	}
 }

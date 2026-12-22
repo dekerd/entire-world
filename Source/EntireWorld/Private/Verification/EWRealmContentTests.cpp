@@ -408,7 +408,7 @@ bool FEWRealmBelfryTest::RunTest(const FString& Parameters)
 		const auto& Tower=A.Sites[I];
 		TestTrue(TEXT("One tower outside the estate deck"),Tower.At==RealmFixture(Seed).Sites[I].At &&
 			!Tower.Camp() && !Tower.Shrine() && !Tower.Estate() && Tower.Guards==8 && Tower.Guardians.Total()==8);
-		for (const auto& S:A.Sites) if (&S!=&Tower) TestTrue(TEXT("Tower clear of other sites"),FGlobe::Distance(S.At,Tower.At)>800.);
+		for (const auto& S:A.Sites) if (&S!=&Tower) TestTrue(TEXT("Tower clear of other sites"),FRealmGlobe::Distance(S.At,Tower.At)>800.);
 	}
 	auto Initial=RealmFixture();
 	Initial.Liberate(1);
@@ -683,7 +683,7 @@ bool FEWRealmRelicsTest::RunTest(const FString& Parameters)
 		M.Works[City].Built=127;
 		M.Cities[City].Population=4;
 		TestTrue(TEXT("Legend requires this city's relic"),!M.Construct(City,8,0));
-		H.At=FGlobe::Canonical(M.Cities[City].At+FVector2D(1200,0));
+		H.At=FRealmGlobe::Canonical(M.Cities[City].At+FVector2D(1200,0));
 		H.RefreshMovement();
 		TestTrue(TEXT("Remote offer can only travel"),M.Offer(0,City) && H.Delivering && !M.Works[City].Offered);
 		M.Tick(4);
