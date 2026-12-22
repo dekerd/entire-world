@@ -258,6 +258,25 @@ void AEWFrontierHUD::RealmGrowthChecks()
 		Capture(TEXT("Growth26Guarded.png")); Hit(Action::Back); break;
 	case 120:
 		ensure(RealmUI.Page==Page::Map);
+		[[fallthrough]];
+	case 124:
+	case 128:
+	{
+		const EProvince Province=Step==120 ? EProvince::Ocean : Step==124 ? EProvince::Grove : EProvince::Foundry;
+		const int City=M.Provinces.Slot(Province,Province==EProvince::Foundry ? 0 : 1);
+		if (!ensure(M.Cities.IsValidIndex(City) && M.Cities[City].Family==M.Provinces.OriginAt(City))) return;
+		M.Works[City].Garrison={};
+		M.Liberate(City); M.RewardTime=0;
+		RealmUI={}; RealmUI.Page=Page::City; RealmUI.City=City;
+		break;
+	}
+	case 122:
+	case 126:
+	case 130:
+		ensure(RealmUI.Page==Page::City && RealmUI.RevealNode<0 && M.Works[RealmUI.City].Original(2));
+		Capture(Step==122 ? TEXT("Growth27Harbor.png") : Step==126 ? TEXT("Growth28Grove.png") : TEXT("Growth29Caldera.png"));
+		break;
+	case 132:
 		UE_LOG(LogTemp,Display,TEXT("CITY-GROWTH cityscape, guilds, cooperation, outskirts, raid and inherited landmarks passed"));
 		FPlatformMisc::RequestExit(false);
 		break;

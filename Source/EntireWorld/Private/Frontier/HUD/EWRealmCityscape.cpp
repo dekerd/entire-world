@@ -17,7 +17,7 @@ using namespace EW::Frontier;
 
 namespace TownArt
 {
-enum ESheet { Branford, Moonwell, Stonecrest, Settlements, Wonders, Crowns, Meadow, MoonVale, StonePass, NumSheets };
+enum ESheet { Branford, Moonwell, Stonecrest, Settlements, Wonders, Crowns, Meadow, MoonVale, StonePass, Harbor, Grove, Caldera, NumSheets };
 struct FSprite { int Sheet, Tile; };
 struct FLot { int Node; float X, Foot, Width; };
 
@@ -36,6 +36,19 @@ int Architecture(int Family)
 		Moonwell,Stonecrest,Moonwell,Branford,Moonwell,Stonecrest};
 	static_assert(UE_ARRAY_COUNT(Style)>=Atlas::End);
 	return Style[Family];
+}
+
+int Panorama(int Family,EProvince Region)
+{
+	switch (Region)
+	{
+	case EProvince::Ocean: return Harbor;
+	case EProvince::Grove: return Grove;
+	case EProvince::Foundry: return Caldera;
+	case EProvince::Night: return MoonVale;
+	case EProvince::Peaks: return StonePass;
+	default: return Meadow+Architecture(Family);
+	}
 }
 
 FSprite Model(int Family,int Node,int School)
@@ -109,7 +122,8 @@ UTexture2D* AEWFrontierHUD::CitySheet(int Id)
 {
 	using namespace TownArt;
 	static const TCHAR* Files[]={TEXT("Branford.png"),TEXT("Moonwell.png"),TEXT("Stonecrest.png"),TEXT("Settlements.png"),
-		TEXT("Wonders.png"),TEXT("Crowns.png"),TEXT("Meadow.png"),TEXT("MoonVale.png"),TEXT("StonePass.png")};
+		TEXT("Wonders.png"),TEXT("Crowns.png"),TEXT("Meadow.png"),TEXT("MoonVale.png"),TEXT("StonePass.png"),
+		TEXT("Harbor.png"),TEXT("Grove.png"),TEXT("Caldera.png")};
 	static_assert(UE_ARRAY_COUNT(Files)==NumSheets);
 	if (CitySheets.IsEmpty()) CitySheets.SetNum(NumSheets);
 	if (!CitySheets[Id])
@@ -171,7 +185,7 @@ void AEWFrontierHUD::RealmCityscape()
 	auto& W=M.Works[Id];
 	const int School=FMath::Max(0,Town.School);
 	const bool Active=RealmUI.Page==ERealmPage::City && !M.Transition.Active() && !bRealmSettings && RealmConfirm==Action::Cancel;
-	const int Style=Architecture(Town.Family);
+	const int Scene=Panorama(Town.Family,M.Provinces.RegionOf(Id));
 	const double Now=GetWorld()->GetTimeSeconds();
 	if (Active && (RealmUI.RevealCity!=Id || RealmUI.RevealDay!=M.Round || Now-RealmUI.RevealStart>2.45))
 	{
@@ -209,7 +223,7 @@ void AEWFrontierHUD::RealmCityscape()
 		if (FCityBlueprint::IsDistrict(Node)) return Town.Population>=2 && W.District()<0;
 		return Node>0 && (Node+1)/2==Town.Population;
 	};
-	RealmArt(CitySheet(Meadow+Style),120,77,1480,649);
+	RealmArt(CitySheet(Scene),120,77,1480,649);
 	int Hovered=INDEX_NONE;
 	if (Active)
 		for (const auto& Lot:Lots)
