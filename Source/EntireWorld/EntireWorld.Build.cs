@@ -8,7 +8,11 @@ public class EntireWorld : ModuleRules
 	{
 		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
 		bEnableExceptions = true;
-		PrivateIncludePaths.Add(System.IO.Path.Combine(ModuleDirectory, "..", "..", "Intermediate", "Blueprint"));
+		// UBT discards a missing include directory before the project's PreBuildSteps
+		// generate the headers. Keep that path on the very first compile too.
+		var generatedHeaders = System.IO.Path.Combine(ModuleDirectory, "..", "..", "Intermediate", "Blueprint");
+		System.IO.Directory.CreateDirectory(generatedHeaders);
+		PrivateIncludePaths.Add(generatedHeaders);
 	
 		PublicDependencyModuleNames.AddRange(new string[] {
 			"Core", "CoreUObject", "Engine", "InputCore",

@@ -50,15 +50,15 @@ void AEWFrontierHUD::RealmGiftCards()
 	using namespace EW::Frontier::HUD;
 	using A=ERealmAction;
 	const auto& M=Board->Realm.GetValue();
-	const int Owner=RealmUI.PrizeHero;
-	if (!M.HasHero(Owner) || M.Leaders[Owner].Growth.Pending.IsEmpty()) { RealmUI.CloseWindow(); return; }
-	const auto& H=M.Leaders[Owner];
+	const int Claimant=RealmUI.PrizeHero;
+	if (!M.HasHero(Claimant) || M.Leaders[Claimant].Growth.Pending.IsEmpty()) { RealmUI.CloseWindow(); return; }
+	const auto& H=M.Leaders[Claimant];
 	const auto& G=H.Growth;
 	const auto& Claim=G.Pending[0];
 	const auto Hand=G.Deal(M.HeroSeed,H.Id);
 	const bool Level=Claim.Cause==EHeroSource::Level;
 	Sheet(102,110,1396,700,Gold);
-	CommanderPortrait(Owner,199,184,41,Gold);
+	CommanderPortrait(Claimant,199,184,41,Gold);
 	Label(264,181,H.Name+TEXT("    /    ")+FHeroCard::Source(Claim.Cause),27,Paper);
 	if (Level) Label(585,181,TEXT("Lv. ")+Num(Claim.Level),26,Gold);
 	Label(1050,184,TEXT("세 가지 중 하나를 고르세요    ·    남은 보상 ")+Num(G.Pending.Num()),19,Gold,1);
@@ -91,7 +91,7 @@ void AEWFrontierHUD::RealmGiftCards()
 			}
 		}
 		HeroDetail(Mid,625,Note,24,15,Muted);
-		RealmButton(X+32,665,362,49,Action,A::ChooseGift,I,Owner,Claim.Number,M.CanOutfit(Owner),Over);
+		RealmButton(X+32,665,362,49,Action,A::ChooseGift,I,Claimant,Claim.Number,M.CanOutfit(Claimant),Over);
 	}
 	Label(800,771,TEXT("미뤄 둔 보상은 지도와 영웅 화면에서 같은 후보로 다시 열 수 있습니다."),17,Muted,1);
 }

@@ -118,7 +118,9 @@ bool InvokePower(EHeroId Id,FDefense& L,const FCommander& Caster)
 	const auto Closest=[](const FFrontUnit& U){return -U.X;};
 	const int Source=Select(true,[](const auto& U){return U.X;});
 	const int Lead=Select(false,Closest);
-	if (Source<0 || Lead<0) return false;
+	// Leon and Serin issue untargeted orders to their entire side. Their
+	// command and echo timers are independent of individual unit targets.
+	if ((Source<0 || Lead<0) && Id!=EHeroId::Leon && Id!=EHeroId::Serin) return false;
 	auto Strike=[&](int Target,int Damage)
 	{
 		B.HeroBolts.Add({Units[Source].Slot,Units[Target].Slot,Damage});
@@ -232,9 +234,9 @@ bool InvokePower(EHeroId Id,FDefense& L,const FCommander& Caster)
 	}
 	default: return false;
 	}
-	if (Caster.Wears(EHeroGear::SpiritStaff))
+	if (Source>=0 && Lead>=0 && Caster.Wears(EHeroGear::SpiritStaff))
 		Strike(Lead,10+2*FMath::Min(B.AlliedLosses+B.EnemyLosses,10));
-	if (Caster.Wears(EHeroGear::Crescent))
+	if (Source>=0 && Caster.Wears(EHeroGear::Crescent))
 	{
 		auto& U=Units[Select(true,[](const auto& V){return V.Cooldown;})];
 		U.Cooldown=FMath::Max(0.f,U.Cooldown-2);

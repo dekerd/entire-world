@@ -187,13 +187,13 @@ void AEWFrontierHUD::DrawRealm()
 			if (RealmUI.Page==RP::Map)
 			{
 				if (M.RewardTime>0) RealmLoot();
-				const int Owner=M.NextClaimant(RealmUI.ActiveHero);
-				if (Owner!=INDEX_NONE)
+				const int Claimant=M.NextClaimant(RealmUI.ActiveHero);
+				if (Claimant!=INDEX_NONE)
 				{
-					const auto& H=M.Leaders[Owner];
+					const auto& H=M.Leaders[Claimant];
 					const auto& Gifts=H.Growth.Pending;
-					const FString Subject=Gifts[0].Cause==EHeroSource::Level ? TEXT("레벨업") : TEXT("전리품");
-					RealmButton(27,622,367,53,H.Name+TEXT("   ·   ")+Subject+TEXT(" 보상 선택    ")+Num(Gifts.Num()),RA::HeroGifts,Owner,0,0,true,true);
+					const FString PrizeName=Gifts[0].Cause==EHeroSource::Level ? TEXT("레벨업") : TEXT("전리품");
+					RealmButton(27,622,367,53,H.Name+TEXT("   ·   ")+PrizeName+TEXT(" 보상 선택    ")+Num(Gifts.Num()),RA::HeroGifts,Claimant,0,0,true,true);
 				}
 			}
 		}
