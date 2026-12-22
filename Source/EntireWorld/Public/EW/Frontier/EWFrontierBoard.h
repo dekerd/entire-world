@@ -137,6 +137,7 @@ public:
 	void RealmInput(FKey Key,TOptional<FVector2D> Pointer={});
 	void DrawRealm();
 	void RealmMap();
+	void RealmRouteGuide();
 	void RealmCharacter();
 	void RealmEncounter();
 	void RealmShrine();

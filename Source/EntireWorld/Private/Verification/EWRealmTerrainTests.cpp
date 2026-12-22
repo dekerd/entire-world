@@ -92,7 +92,10 @@ bool FEWRealmTerrainTest::RunTest(const FString& Parameters)
 		auto Big=World,Small=World;
 		Big.Travel(0,Goal);
 		Small.Travel(0,Goal);
+		const auto Preview=Terrain.Trace(At,Goal);
+		const auto Marker=FGlobe::Along(At,Goal,Preview.Fraction(Leader.Reach()));
 		Big.Tick(4);
+		TestTrue(*FString::Printf(TEXT("Seed %d daily movement marker"),Seed),FGlobe::Distance(Marker,Big.Leaders[0].At)<.05);
 		for (int I=0;I<100;++I) Small.Tick(.04f);
 		TestTrue(TEXT("Movement and cost survive frame splitting"),Small.Leaders[0].At.Equals(Big.Leaders[0].At,.01) &&
 			Small.Leaders[0].Movement==Big.Leaders[0].Movement && Small.Leaders[0].Reach()==0);

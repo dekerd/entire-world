@@ -204,6 +204,63 @@ void AEWFrontierHUD::DrawRealm()
 #endif
 }
 
+void AEWFrontierHUD::RealmRouteGuide()
+{
+	using namespace EW::Frontier::HUD;
+	const auto& M=Board->Realm.GetValue();
+	const auto& H=M.Leaders[RealmUI.Hero];
+	if (H.Remaining || M.Transition.Active() || bRealmSettings || RealmConfirm!=RA::Cancel ||
+		Mouse.Y<78 || Mouse.Y>=692 || Mouse.X<0 || Mouse.X>=1600) return;
+	FVector Origin,Ray;
+	if (!PlayerOwner->DeprojectScreenPositionToWorld(Left+Scale*Mouse.X,Top+Scale*Mouse.Y,Origin,Ray) || Ray.Z>=0) return;
+	const auto Point=Origin-Ray*(Origin.Z/Ray.Z);
+	auto Goal=FGlobe::Canonical({Point.Y,-Point.X});
+	const int HitIndex=RealmUI.Targets.FindLastByPredicate([&](const auto& T)
+	{
+		return T.Bounds.IsInside(Mouse) && (T.Action!=RA::Object || T.Object!=RealmUI.Selected());
+	});
+	if (HitIndex>=0)
+	{
+		const auto& Hit=RealmUI.Targets[HitIndex];
+		if (Hit.Action!=RA::Object) return;
+		if (Hit.Object==FRealmObject::Town(Hit.A)) Goal=M.Approach(Hit.A,H.At);
+		else if (Hit.Object==FRealmObject::Site(Hit.A)) Goal=M.ExplorePoint(Hit.A,H.At);
+		else return;
+	}
+	if (!M.Territory.Known(Goal))
+	{
+		Label(1112,730,TEXT("안개 속  ·  지형 미확인"),16,Muted,1);
+		return;
+	}
+	const auto Ground=M.Terrain.Ground(Goal);
+	const auto Path=M.Terrain.Trace(H.At,Goal);
+	const double Effort=Path.Cost();
+	const bool Today=Effort<=H.Reach()+.0001;
+	// Shorter gaps show more expensive terrain. Skip fog, buildings and HUD targets.
+	auto Mark=[&](double Used,bool Limit)
+	{
+		const auto At=FGlobe::Along(H.At,Goal,Path.Fraction(Used));
+		if (!M.Territory.Known(At)) return;
+		const auto P=Screen(At);
+		if (P.X<8 || P.X>=1592 || P.Y<91 || P.Y>=677 ||
+			RealmUI.Targets.ContainsByPredicate([&](const auto& T){return T.Bounds.IsInside(P);})) return;
+		if (Limit)
+		{
+			Gem(P.X,P.Y,10,Dark);
+			Gem(P.X,P.Y,8,Gold);
+			return;
+		}
+		Rect(P.X-3,P.Y-3,6,6,Dark);
+		Rect(P.X-2,P.Y-2,4,4,Used<=H.Reach() ? Ally : Muted);
+	};
+	constexpr double Step=.5*FCommander::StepDistance;
+	for (double S=Step;S<Effort;S+=Step) Mark(S,false);
+	if (!Today && H.Movement) Mark(H.Reach(),true);
+	Label(1112,730,FString::Printf(TEXT("%s ×%.1f   ·   이동력 %.1f   ·   %s"),GroundName(Ground),
+		FRealmTerrain::Resistance(Ground),Effort/FCommander::StepDistance,Today ? TEXT("오늘 도착") : TEXT("오늘은 도중까지")),
+		16,Today ? Ally : Gold,1);
+}
+
 void AEWFrontierHUD::RealmMap()
 {
 	using namespace EW::Frontier::HUD;
@@ -318,32 +375,7 @@ void AEWFrontierHUD::RealmMap()
 		Meter(535,842,167,6,H.Reach()/(H.MaxMovement()*FCommander::StepDistance),Gold);
 		Rect(729,719,1,150,Rule);
 		Label(755,730,TEXT("직속 부대"),18,Paper);
-		if (!H.Remaining && Mouse.Y>=78 && Mouse.Y<692 && Mouse.X>=0 && Mouse.X<1600)
-		{
-			FVector Origin,Ray;
-			if (PlayerOwner->DeprojectScreenPositionToWorld(Left+Scale*Mouse.X,Top+Scale*Mouse.Y,Origin,Ray) && Ray.Z<0)
-			{
-				const auto Point=Origin-Ray*(Origin.Z/Ray.Z);
-				auto Goal=FGlobe::Canonical({Point.Y,-Point.X});
-				const int HitIndex=RealmUI.Targets.FindLastByPredicate([&](const auto& T)
-				{
-					return T.Action==RA::Object && T.Bounds.IsInside(Mouse) && T.Object!=RealmUI.Selected();
-				});
-				const auto* Hit=HitIndex>=0 ? &RealmUI.Targets[HitIndex] : nullptr;
-				if (Hit && Hit->Object==FRealmObject::Town(Hit->A)) Goal=M.Approach(Hit->A,H.At);
-				if (Hit && Hit->Object==FRealmObject::Site(Hit->A)) Goal=M.ExplorePoint(Hit->A,H.At);
-				if (M.Territory.Known(Goal))
-				{
-					const auto Ground=M.Terrain.Ground(Goal);
-					const double Effort=M.TravelCost(H.At,Goal);
-					const bool Today=Effort<=H.Reach()+.0001;
-					Label(1112,730,FString::Printf(TEXT("%s ×%.1f   ·   이동력 %.1f   ·   %s"),GroundName(Ground),
-						FRealmTerrain::Resistance(Ground),Effort/FCommander::StepDistance,Today ? TEXT("오늘 도착") : TEXT("오늘은 도중까지")),
-						16,Today ? Ally : Gold,1);
-				}
-				else Label(1112,730,TEXT("안개 속  ·  지형 미확인"),16,Muted,1);
-			}
-		}
+		RealmRouteGuide();
 		Label(1459,725,TEXT("지도력   ")+Num(H.Total())+TEXT(" / ")+Num(H.Capacity()),18,Ally,2);
 		RealmRoster(FRealmObject::Actor(Id),745,751,807,112,false);
 		return;
