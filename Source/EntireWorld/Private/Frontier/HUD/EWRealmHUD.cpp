@@ -973,6 +973,7 @@ void AEWFrontierHUD::RealmDialog()
 	using namespace EW::Frontier::HUD;
 	const auto& M=Board->Realm.GetValue();
 	if (RealmUI.Page==RP::Stock) { RealmTreasury(); return; }
+	if (RealmUI.Page==RP::Reinforce) { RealmDispatch(); return; }
 	Sheet(290,218,1020,497,Gold);
 	RealmButton(1237,239,48,42,TEXT("×"),RA::Back);
 	Rect(333,318,934,1,Rule);
@@ -991,47 +992,6 @@ void AEWFrontierHUD::RealmDialog()
 		RealmButton(568,614,464,60,M.CanOffer(Id,RealmUI.City) ? TEXT("성물 봉헌") : H.Delivering ? TEXT("운반 중   ")+SecondsLeft(H.Remaining) : TEXT("도시로 운반"),RA::Deliver,0,0,0,!H.Delivering && H.Site<0,true);
 		return;
 	}
-	const int Target=RealmUI.ExpeditionTarget;
-	const int From=RealmUI.City;
-	if (!M.Cities.IsValidIndex(Target) || !M.Cities.IsValidIndex(From) || !M.Cities[From].Friendly || !M.Cities[Target].Friendly || From==Target) { RealmUI.Page=RP::Map; return; }
-	const int Max=M.Guard(From);
-	RealmUI.Troops=FMath::Clamp(RealmUI.Troops,0,Max);
-	const int Count=RealmUI.Troops;
-	Label(345,272,M.Cities[Target].Name+TEXT(" 증원"),29,Gold);
-	TArray<int,TInlineAllocator<WorldCityCount>> Sources;
-	for (int I=0;I<M.Cities.Num();++I)
-		if (I!=Target && M.Cities[I].Friendly && M.Guard(I)>0) Sources.Add(I);
-	const int PageSize=FRealmPanel::SupplyPageSize;
-	const int Pages=FMath::DivideAndRoundUp(Sources.Num(),PageSize);
-	RealmUI.SourcePage=FMath::Clamp(RealmUI.SourcePage,0,FMath::Max(0,Pages-1));
-	const int Page=RealmUI.SourcePage;
-	if (Pages>1)
-	{
-		RealmButton(370,304,49,35,TEXT("◀"),RA::OriginPage,Page-1,0,0,Page>0);
-		Label(482,321,Num(Page+1)+TEXT(" / ")+Num(Pages),16,Paper,1);
-		RealmButton(547,304,49,35,TEXT("▶"),RA::OriginPage,Page+1,0,0,Page+1<Pages);
-	}
-	for (int Slot=0;Slot<PageSize && Sources.IsValidIndex(Page*PageSize+Slot);++Slot)
-	{
-		const int I=Sources[Page*PageSize+Slot];
-		RealmButton(654+Slot%3*189,231+Slot/3*41,181,37,M.Cities[I].Name+TEXT("   ")+Num(M.Guard(I)),RA::Origin,I,0,0,true,I==From);
-	}
-	CastleView(M.Cities[From].Family,374,354,215,138);
-	CastleView(M.Cities[Target].Family,1011,354,215,138);
-	Label(481,530,M.Cities[From].Name+TEXT("   ·   잔류 ")+Num(Max-Count),20,Ally,1);
-	Label(1118,530,M.Cities[Target].Name+TEXT("   ·   수비 ")+Num(M.Guard(Target)),20,Ally,1);
-	Label(800,360,TEXT("증원군   ·   12초"),19,Gold,1);
-	RealmButton(669,398,49,52,TEXT("−"),RA::Count,-1,0,0,Count>0);
-	Label(800,424,Num(Count),26,Paper,1);
-	RealmButton(882,398,49,52,TEXT("+"),RA::Count,1,0,0,Count<Max);
-	RealmButton(691,467,102,43,TEXT("절반"),RA::Count,(Max+1)/2-Count,0,0,Max>1 && Count!=(Max+1)/2);
-	RealmButton(804,467,102,43,TEXT("최대"),RA::Count,Max-Count,0,0,Count<Max);
-	RealmTooltip(730,398,140,52,TEXT("증원 수량"),TEXT("휠로 한 명씩 조절합니다. 높은 단계부터 출발합니다."));
-	const bool Ready=M.CanReinforce(From,Target,Count);
-	Label(800,573,Ready ? TEXT("도착 후 주둔군  ")+Num(M.Guard(Target)+Count)+TEXT("    ·    높은 단계부터 출발") :
-		M.Expedition ? TEXT("증원군 이동 중") : Count ? TEXT("도착할 성에 빈칸이 부족합니다") : TEXT("보낼 병력을 정하세요"),18,Ready ? Ally : Gold,1);
-	RealmButton(394,612,390,59,TEXT("돌아가기"),RA::Map);
-	RealmButton(810,612,390,59,M.Expedition ? TEXT("이동 중   ")+SecondsLeft(M.March) : TEXT("증원 출발"),RA::Reinforce,0,0,0,Ready,true);
 }
 
 void AEWFrontierHUD::RealmAssault()

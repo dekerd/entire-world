@@ -93,18 +93,32 @@ int FDefense::Survivors(bool Friendly) const
 	return N;
 }
 
-bool FRealm::CanReinforce(int From,int Target,int Count) const
+TOptional<FRealm::FDispatch> FRealm::PlanReinforcement(int From,int Target,int Count,int FromSlot,int ToSlot) const
 {
-	if (Title || Transition.Active() || Phase!=ERoundStage::Manage || Expedition || From==Target ||
+	if (Title || Transition.Active() || Phase!=ERoundStage::Manage || Expedition || EncounterHero>=0 || From==Target ||
 		!Cities.IsValidIndex(From) || !Cities[From].Friendly || !Cities.IsValidIndex(Target) || !Cities[Target].Friendly ||
-		Contested(Target) || Count<=0 || Count>Guard(From)) return false;
-	auto Receiving=Works[Target].Garrison;
-	return Receiving.Receive(Works[From].Garrison.Pick(Count));
+		Contested(Target) || Count<=0 || Count>Guard(From)) return {};
+	const auto& Army=Works[From].Garrison;
+	FDispatch Plan;
+	if (FromSlot==INDEX_NONE)
+	{
+		if (ToSlot!=INDEX_NONE) return {};
+		Plan.Outbound=Army.Pick(Count);
+	}
+	else
+	{
+		if (!FRealmArmy::Valid(FromSlot) || Count>Army[FromSlot].Count) return {};
+		Plan.Outbound[FromSlot]=Army[FromSlot].WithCount(Count);
+	}
+	Plan.AfterArrival=Works[Target].Garrison;
+	if (!Plan.AfterArrival.Receive(Plan.Outbound,ToSlot)) return {};
+	return Plan;
 }
 
-bool FRealm::Reinforce(int From,int Target,int Count)
+bool FRealm::Reinforce(int From,int Target,int Count,int FromSlot,int ToSlot)
 {
-	if (!CanReinforce(From,Target,Count)) return false;
+	const auto Plan=PlanReinforcement(From,Target,Count,FromSlot,ToSlot);
+	if (!Plan) return false;
 	FRealmRoute Route;
 	if (!Roads.ContainsByPredicate([&](const auto& R){ return R.Connects(From,Target); }))
 	{
@@ -115,9 +129,9 @@ bool FRealm::Reinforce(int From,int Target,int Count)
 	Started=true;
 	Source=From;
 	Destination=Target;
-	auto& Army=Works[Source].Garrison;
-	Marching=Army.Pick(Count);
-	Army.Subtract(Marching);
+	Marching=Plan->Outbound;
+	ArrivalSlot=ToSlot;
+	Works[Source].Garrison.Subtract(Marching);
 	Expedition=Count;
 	March=12;
 	return true;
@@ -126,9 +140,10 @@ bool FRealm::Reinforce(int From,int Target,int Count)
 void FRealm::CompleteMarch()
 {
 	// The destination roster is reserved while travelling. The day cannot end in transit.
-	verify(Works[Destination].Garrison.Receive(Marching));
-	Notify(Cities[Destination].Name+FString::Printf(TEXT(" 증원군 %d명 도착"),Expedition));
+	verify(Works[Destination].Garrison.Receive(Marching,ArrivalSlot));
+	Notify(Cities[Destination].Name+FString::Printf(TEXT(" 증원군 %d 합류"),Expedition));
 	Marching={};
+	ArrivalSlot=INDEX_NONE;
 	Expedition=0;
 	March=0;
 }

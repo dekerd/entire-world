@@ -90,14 +90,15 @@ void FRealmArmy::Subtract(const FRealmArmy& Part)
 	}
 }
 
-bool FRealmArmy::Receive(const FRealmArmy& Part)
+bool FRealmArmy::Receive(const FRealmArmy& Part,int ArrivalSlot)
 {
+	if (ArrivalSlot!=INDEX_NONE && (!Valid(ArrivalSlot) || Part.Groups()!=1)) return false;
 	auto Next=*this;
 	for (const auto& Stack:Part.Stacks)
 	{
 		if (!Stack.Count) continue;
-		const int Slot=Next.FindSlot(Stack);
-		if (Slot==INDEX_NONE) return false;
+		const int Slot=ArrivalSlot==INDEX_NONE ? Next.FindSlot(Stack) : ArrivalSlot;
+		if (!Valid(Slot) || !Next[Slot].Fits(Stack)) return false;
 		Next.Put(Slot,Stack);
 	}
 	*this=Next;
