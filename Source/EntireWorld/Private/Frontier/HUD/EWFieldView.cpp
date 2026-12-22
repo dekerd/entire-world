@@ -103,6 +103,11 @@ void AEWFrontierHUD::DrawField(const HUD::FFieldView& V)
 		static const FVector2D Rim[]={{830,114},{844,79},{863,69},{880,56},{904,51},{934,38},{957,41},
 			{978,48},{987,74},{1013,66},{1038,73},{1052,100},{1052,118},{994,133},{897,125}};
 		const FVector2D Pivot(942,91),AtlasSize(1672,941);
+		const auto& Realm=Board->Realm.GetValue();
+		const int Site=Realm.Engagement().Site;
+		const int Shrine=Realm.Sites.IsValidIndex(Site) ? Realm.Sites[Site].RelicCity : INDEX_NONE;
+		const auto Tint=!V.DayBattle ? FLinearColor(.39f,.46f,.68f) : Shrine==1 ? FLinearColor(.36f,.62f,1.4f) :
+			Shrine==2 ? FLinearColor(1.f,.71f,.52f) : FLinearColor::White;
 		TArray<FCanvasUVTri> Rocks;
 		for (int Side:{-1,1})
 		{
@@ -118,7 +123,7 @@ void AEWFrontierHUD::DrawField(const HUD::FFieldView& V)
 				auto& T=Rocks.AddDefaulted_GetRef();
 				T.V0_Pos=Point(Pivot); T.V1_Pos=Point(A); T.V2_Pos=Point(B);
 				T.V0_UV=Pivot/AtlasSize; T.V1_UV=A/AtlasSize; T.V2_UV=B/AtlasSize;
-				T.V0_Color=T.V1_Color=T.V2_Color=V.DayBattle ? FLinearColor::White : FLinearColor(.39f,.46f,.68f);
+				T.V0_Color=T.V1_Color=T.V2_Color=Tint;
 			}
 		}
 		Canvas->K2_DrawTriangle(FieldArt,MoveTemp(Rocks));

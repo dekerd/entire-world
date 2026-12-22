@@ -7,6 +7,8 @@ void FRealm::Liberate(int City)
 	auto& Town=Cities[City];
 	Town.Friendly=true;
 	Territory.Reveal(Town.At,3300);
+	if (const auto* Sanctum=ShrineFor(City); Sanctum && !Sanctum->Taken)
+		Territory.Reveal(Sanctum->At,995);
 	if (Candidate()!=INDEX_NONE) JoinHero(City);
 }
 
@@ -68,6 +70,12 @@ void FRealm::DeployEncounter(int Hero,int Site)
 	L.Battle.Stage=Phase=ERoundStage::Draft;
 	NoticeTime=RewardTime=0;
 	DeployParty(L);
+	if (S.Shrine())
+	{
+		DeployGuardians(L.Battle,S);
+		ApplyCommander(L);
+		return;
+	}
 	const auto P=FBattlefront::Formation(0,1,false,Profile.Range>150);
 	L.Battle.EnemyTotal=Count;
 	L.Battle.Units.Add({INDEX_NONE,1,0,ERaidKind::Raiders,Profile,float(P.X),Count*Profile.Health,float(P.Y),Count});
@@ -80,6 +88,19 @@ void FRealm::FinishEncounter(const FDefense& Fight)
 	auto& Site=Sites[Fight.Site];
 	int& Count=Fight.Site==Den ? Wolves : Site.Guards;
 	Count=Fight.Won ? 0 : FMath::Max(1,Fight.Survivors(false));
+	if (Site.Shrine())
+	{
+		// A draw leaves a single defender in its original slot, just like a normal camp.
+		const bool LastStand=!Fight.Won && Fight.Survivors(false)==0;
+		FRealmArmy Living;
+		for (const auto& U:Fight.Battle.Units)
+			if (!U.Friendly()) Living.Put(U.Slot,{U.EnemyFamily,U.Tier,U.Count(),U.Company});
+		if (LastStand) Living=Site.Guardians.Pick(1);
+		Site.Guardians=Living;
+		Count=Site.Guardians.Total();
+		if (Fight.Won) TakeRelic(Fight.Leader,Site);
+		return;
+	}
 	if (!Fight.Won) return;
 	if (Site.Estate())
 	{

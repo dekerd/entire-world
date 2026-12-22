@@ -1370,7 +1370,7 @@ bool FEWFrontierRealmTest::RunTest(const FString& Parameters)
 	M.Sites[2].At={2200,0};
 	TestTrue(TEXT("One explorer per shrine"),M.Explore(0,2) && !M.Explore(1,2));
 	M.Tick(18);
-	TestTrue(TEXT("Carry the chalice before offering"),M.Leaders[0].Chalice && M.Offer(0) && !M.CanOffer(0));
+	TestTrue(TEXT("Carry the chalice before offering"),M.Leaders[0].Carries(0) && M.Offer(0) && !M.CanOffer(0));
 	M.Tick(30);
 	TestTrue(TEXT("Consume once at Branford"),M.CanOffer(0) && M.Offer(0) && M.Works[0].Offered && M.Cities[0].Population==4 && !M.Offer(0));
 	M=FRealm(Cities,Camps,ERealmStart::Developed);

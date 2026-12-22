@@ -34,14 +34,24 @@ void AEWFrontierHUD::RealmCharacter()
 		RealmButton(X,Y,70,70,{},RA::Item,Id);
 	};
 	if (H.Fang) Slot(0,FRealm::TreasureIcon+11,false);
-	if (H.Chalice) Slot(1,FRealm::TreasureIcon+8,false);
+	for (int City=0;City<M.Cities.Num();++City)
+		if (H.Carries(City)) Slot(10+City,FRealm::TreasureIcon+8+City,false);
 	for (int I=0;I<int(EDiscovery::None);++I)
 		if (H.Equipped(EDiscovery(I))) Slot(6+I,FRealm::TreasureIcon+I,false);
 	if (!Items) Label(741,404,TEXT("—"),18,Muted,1);
 	Slot(2,SpellArt,true);
 	for (int I=0;I<3;++I) if (H.Spells & (1<<I)) Slot(3+I,I+4,true);
 	Rect(589,568,751,1,Rule);
-	if (Item<0) return;
+	if (Item<0 || Item==1) return;
+	if (Item>=10)
+	{
+		const int City=Item-10;
+		if (!H.Carries(City) || !M.Cities.IsValidIndex(City)) return;
+		const auto& Town=M.Cities[City];
+		Label(589,629,M.RelicName(City),25,Gold);
+		Label(589,694,Town.Friendly || M.Territory.Known(Town.At) ? Town.Name+TEXT("에 봉헌해 5단계 건물을 해금") : TEXT("봉헌 도시 미발견"),20,Paper);
+		return;
+	}
 	if (Item>=6)
 	{
 		const auto& Info=M.DiscoveryInfo(EDiscovery(Item-6));
@@ -49,8 +59,8 @@ void AEWFrontierHUD::RealmCharacter()
 		Label(589,694,Info.Passive,20,Paper);
 		return;
 	}
-	const FString Name=Item==0 ? TEXT("늑대 송곳니") : Item==1 ? TEXT("태양의 성배") : Item==2 ? H.PowerName() : FRealm::SpellName(Item-3);
-	const FString Effect=Item==0 ? TEXT("장착 중   ·   지휘하는 부대 공격력 +1") : Item==1 ? TEXT("브랜포드에 봉헌하면 전설 건물의 성물 조건 충족") :
+	const FString Name=Item==0 ? TEXT("늑대 송곳니") : Item==2 ? H.PowerName() : FRealm::SpellName(Item-3);
+	const FString Effect=Item==0 ? TEXT("장착 중   ·   지휘하는 부대 공격력 +1") :
 		Item==2 ? (H.Power==FCommander::EPower::Delay ? TEXT("전투당 한 번   ·   적 공격 3초 지연") : TEXT("전투당 한 번   ·   공격 간격 35% 감소")) : FRealm::SpellEffect(Item-3);
 	Label(589,629,Name,25,Gold);
 	Label(589,694,Effect,20,Paper);
@@ -85,6 +95,36 @@ void AEWFrontierHUD::RealmDiscovery()
 	}
 }
 
+void AEWFrontierHUD::RealmShrine()
+{
+	using namespace EW::Frontier::HUD;
+	const auto& M=Board->Realm.GetValue();
+	const auto& Site=M.Sites[M.EncounterSite];
+	const auto& H=M.Leaders[M.EncounterHero];
+	Sheet(140,145,1320,609,Gold);
+	Label(800,201,Site.Name,31,Gold,1);
+	Rect(185,248,1230,1,Rule);
+	Portrait(M.EncounterHero,414,392,80,Ally);
+	Label(414,522,H.Name+TEXT("   ")+Num(H.Total())+TEXT("명"),25,Ally,1);
+	Label(689,417,TEXT("VS"),29,Gold,1);
+	int Order=0;
+	const int N=Site.Guardians.Groups();
+	for (const auto& U:Site.Guardians.Stacks)
+	{
+		if (!U.Count) continue;
+		const float X=1087+(Order++-(N-1)*.5f)*182;
+		UnitCard(UnitArt(U.City,U.Tier,U.Company),X,368,155,Enemy);
+		Label(X,483,M.UnitName(U.City,U.Tier,U.Company),18,Paper,1);
+		Label(X,519,Num(U.Count)+TEXT("명"),22,Enemy,1);
+	}
+	Rect(185,568,1230,1,Rule);
+	RealmBadge(FRealm::TreasureIcon+8+Site.RelicCity,239,656,90);
+	Label(310,635,TEXT("승리 보상"),16,Muted);
+	Label(310,671,M.RelicName(Site.RelicCity),22,Gold);
+	RealmButton(735,624,276,63,TEXT("이탈"),RA::Withdraw);
+	RealmButton(1039,624,340,63,H.Total() ? TEXT("교전") : TEXT("병력 없음"),RA::Engage,0,0,0,H.Total()>0,true);
+}
+
 void AEWFrontierHUD::RealmEncounter()
 {
 	using namespace EW::Frontier::HUD;
@@ -93,6 +133,7 @@ void AEWFrontierHUD::RealmEncounter()
 	if (!M.HasHero(Id)) { RealmUI.Page=RP::Map; return; }
 	const auto& H=M.Leaders[Id];
 	if (M.Sites[M.EncounterSite].OffersChoice()) { RealmDiscovery(); return; }
+	if (M.Sites[M.EncounterSite].Shrine()) { RealmShrine(); return; }
 	Sheet(171,184,1258,531,Gold);
 	const auto& Site=M.Sites[M.EncounterSite];
 	Label(800,249,Site.Name,30,Gold,1);
@@ -128,7 +169,7 @@ void AEWFrontierHUD::RealmLoot()
 	if (T<1)
 	{
 		RealmBadge(M.RewardIcon,At.X,At.Y-180*T*(1-T),46);
-		const int Token=M.RewardIcon==100 ? 6 : M.RewardIcon==0 ? 7 : -1;
+		const int Token=M.RewardIcon==100 ? 6 : M.RewardIcon>=FRealm::TreasureIcon+8 && M.RewardIcon<=FRealm::TreasureIcon+10 ? 7 : -1;
 		if (Token>=0) Icon(Token,FMath::Lerp(P.X,253.+97*(Token-4),double(T)),FMath::Lerp(P.Y,37.,double(T)),32);
 	}
 	Plate(479,570,642,73,Base,Gold,8);

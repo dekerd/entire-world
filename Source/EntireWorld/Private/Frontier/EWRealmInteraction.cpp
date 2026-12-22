@@ -61,7 +61,7 @@ ERealmEffect FRealm::Interact(FRealmPair Pair,ERealmIntent Intent,int Amount,int
 		if (!AtCity(J,Leaders[I].Goal())) return Result::Moving;
 		return Result::Visiting;
 	}
-	if (Intent==Action::Offer && J==0) return Apply(Offer(I));
+	if (Intent==Action::Offer) return Apply(Offer(I,J));
 	if (Visitor(J,I)!=I) return Result::None;
 	if (Intent==Action::Exchange) return Result::Preview;
 	if (Intent==Action::Learn) return Apply(Learn(J,I,Index-1));

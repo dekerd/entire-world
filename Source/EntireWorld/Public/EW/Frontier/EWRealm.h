@@ -65,7 +65,9 @@ struct FCommander
 	int Visiting=INDEX_NONE;
 	float Remaining=0, Duration=0;
 	FVector2D Goal() const { return Remaining>0 ? To : At; }
-	bool Chalice=false, Delivering=false;
+	uint32 Relics=0;
+	bool Carries(int City) const { return City>=0 && City<FCity::Families && (Relics & (1u<<City)); }
+	bool Delivering=false;
 	FRealmArmy Army;
 	int Spells=0;
 	int Experience=0;
@@ -114,6 +116,9 @@ struct FRealmSite
 	ECompany Company=ECompany::Regular;
 	int Recruits=0;
 	EDiscovery Discovery=EDiscovery::None;
+	int RelicCity=INDEX_NONE;
+	FRealmArmy Guardians;
+	bool Shrine() const { return RelicCity!=INDEX_NONE; }
 	bool OffersChoice() const { return Discovery!=EDiscovery::None; }
 	bool Camp() const { return Company!=ECompany::Regular; }
 	bool Estate() const { return Kind!=EEstate::None; }
@@ -314,11 +319,13 @@ struct FRealm
 	bool CanEndTurn() const;
 	bool Visit(int Hero,int City);
 	bool Available(int Site) const;
-	bool CanOffer(int Hero) const;
+	static FString RelicName(int City);
+	const FRealmSite* ShrineFor(int City) const;
+	bool CanOffer(int Hero,int City=0) const;
 
 	bool Assign(int Hero,int Front);
 	bool Explore(int Hero,int Site);
-	bool Offer(int Hero);
+	bool Offer(int Hero,int City=0);
 	bool Attack(int From,int Target,int Count);
 	bool Cast(int Front);
 	FBattlefront PreviewInvasion() const;
@@ -335,6 +342,9 @@ private:
 	void BuildEstates(int32 Seed);
 	void BuildCamps(int32 Seed);
 	void BuildDiscoveries(int32 Seed);
+	void BuildShrines(int32 Seed);
+	void DeployGuardians(FBattlefront& Battle,const FRealmSite& Site) const;
+	void TakeRelic(int Hero,FRealmSite& Site);
 	bool ChooseGift(int Hero,int Site,int Option);
 	void PayBounty(FDefense& Fight);
 	void ReturnCompany(FDefense& Fight);

@@ -139,6 +139,8 @@ public:
 	void RealmMap();
 	void RealmCharacter();
 	void RealmEncounter();
+	void RealmShrine();
+	UTexture2D* RealmFieldArt(int Site) const;
 	void RealmEstateMarker(int Id,FVector2D At);
 	void RealmSettlement(int Id);
 	void RealmEstates();
@@ -179,11 +181,15 @@ public:
 		int A=0,int B=0,int C=0,bool Active=true,bool Primary=false);
 	EW::Frontier::HUD::FRealmPanel RealmUI;
 	UPROPERTY(Transient) TObjectPtr<UTexture2D> FieldArt;
+	UPROPERTY(Transient) TObjectPtr<UTexture2D> LandmarksArt;
+	UPROPERTY(Transient) TObjectPtr<UTexture2D> GreenwayArt;
+	UPROPERTY(Transient) TObjectPtr<UTexture2D> MooncourtArt;
+	UPROPERTY(Transient) TObjectPtr<UTexture2D> StonehallArt;
 	UPROPERTY(Transient) TObjectPtr<UTexture2D> CompaniesArt;
 	UPROPERTY(Transient) TObjectPtr<UTexture2D> PlacesArt;
 	UPROPERTY(Transient) TObjectPtr<UTexture2D> TreasuresArt;
 	UPROPERTY(Transient) TObjectPtr<UTexture2D> EstatesArt;
-	void RealmTile(UTexture2D* Atlas,int Tile,float X,float Y,float Size);
+	void RealmTile(UTexture2D* Atlas,int Tile,float X,float Y,float Size,int Columns=4,int Rows=3);
 	void RealmDiscovery();
 	void PlaceArt(int Tile,float X,float Y,float Size);
 	float CityTop=622.f;

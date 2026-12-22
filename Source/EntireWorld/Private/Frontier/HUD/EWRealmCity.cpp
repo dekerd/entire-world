@@ -66,7 +66,7 @@ void AEWFrontierHUD::RealmMenu()
 	using namespace EW::Frontier::HUD;
 	auto& M=Board->Realm.GetValue();
 	const int Guest=M.Visitor(RealmUI.City,RealmUI.ActiveHero);
-	const bool Offering=Guest>=0 && RealmUI.City==0 && M.CanOffer(Guest);
+	const bool Offering=Guest>=0 && M.CanOffer(Guest,RealmUI.City);
 	constexpr int CityActions=3;
 	const int N=CityActions+(Guest<0 ? 0 : Offering ? 3 : 2);
 	constexpr float X=60, Pitch=94, GuestSpace=76;
@@ -294,7 +294,7 @@ void AEWFrontierHUD::RealmTech()
 	if (!Built && W.Building>=0) Label(609,736,TEXT("완공까지   ")+Num(W.BuildLeft)+TEXT("턴"),18,Gold);
 	else if (Block.IsEmpty()) Label(609,736,P.Turns==1 ? TEXT("즉시 완공") : TEXT("건설 중 모집 불가"),18,Muted);
 	const int Guest=M.Visitor(Id,RealmUI.ActiveHero);
-	if (!Built && Selected==8 && Id==0 && Guest>=0 && M.CanOffer(Guest))
+	if (!Built && Selected==8 && Guest>=0 && M.CanOffer(Guest,Id))
 		RealmButton(1107,667,339,72,TEXT("성물 봉헌"),RA::Offer,0,0,0,true,true);
 	else RealmButton(1107,667,339,72,Block.IsEmpty() ? TEXT("건설 시작 ")+GoldCost(P.Gold) : Block,RA::Build,Selected,Path,0,Block.IsEmpty(),true);
 }

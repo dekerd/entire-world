@@ -21,11 +21,11 @@ void AEWFrontierHUD::RealmArt(UTexture2D* Art,float X,float Y,float W,float H)
 	if (Art) DrawTexture(Art,Left+X*Scale,Top+Y*Scale,W*Scale,H*Scale,0,0,1,1);
 }
 
-void AEWFrontierHUD::RealmTile(UTexture2D* Atlas,int Tile,float X,float Y,float Size)
+void AEWFrontierHUD::RealmTile(UTexture2D* Atlas,int Tile,float X,float Y,float Size,int Columns,int Rows)
 {
-	if (!Atlas || Tile<0 || Tile>=12) return;
+	if (!Atlas || Tile<0 || Tile>=Columns*Rows) return;
 	DrawTexture(Atlas,Left+(X-Size*.5f)*Scale,Top+(Y-Size*.5f)*Scale,Size*Scale,Size*Scale,
-		(Tile%4)*.25f,(Tile/4)/3.f,.25f,1.f/3);
+		float(Tile%Columns)/Columns,float(Tile/Columns)/Rows,1.f/Columns,1.f/Rows);
 }
 
 void AEWFrontierHUD::PlaceArt(int Tile,float X,float Y,float Size)
@@ -63,6 +63,10 @@ void AEWFrontierHUD::DrawRealm()
 	{
 		const auto Path=FPaths::ProjectDir()/TEXT("Resources/Realm");
 		FieldArt=FImageUtils::ImportFileAsTexture2D(Path/TEXT("field.png"));
+		LandmarksArt=FImageUtils::ImportFileAsTexture2D(Path/TEXT("Landmarks.png"));
+		GreenwayArt=FImageUtils::ImportFileAsTexture2D(Path/TEXT("Greenway.png"));
+		MooncourtArt=FImageUtils::ImportFileAsTexture2D(Path/TEXT("Mooncourt.png"));
+		StonehallArt=FImageUtils::ImportFileAsTexture2D(Path/TEXT("Stonehall.png"));
 		CompaniesArt=FImageUtils::ImportFileAsTexture2D(Path/TEXT("Companies.png"));
 		PlacesArt=FImageUtils::ImportFileAsTexture2D(Path/TEXT("Places.png"));
 		TreasuresArt=FImageUtils::ImportFileAsTexture2D(Path/TEXT("Treasures.png"));
@@ -223,16 +227,16 @@ void AEWFrontierHUD::RealmMap()
 			RealmObjectHit(P.X-56,P.Y-56,112,98,FRealmObject::Site(I),I);
 			continue;
 		}
-		const int Icons[]={10,11,0,14};
-		Disc(P.X,P.Y-19,23,Base);
-		Gem(P.X,P.Y-19,31,S.Taken ? Ally : Gold);
-		RealmBadge(I==FRealm::Den ? 101 : Icons[I],P.X,P.Y-19,32);
-		if (FVector2D::Distance(P,Mouse)<60)
+		const int Tile=S.Shrine() ? 3+S.RelicCity : I==FRealm::Den ? 2 : I;
+		const bool Hovered=FVector2D::Distance(Mouse,P)<58 || RealmUI.Site==I;
+		const auto Edge=S.Taken ? Ally : S.Guards || I==FRealm::Den ? Enemy : Gold;
+		RealmTile(LandmarksArt,Tile,P.X,P.Y-15,Hovered ? 102 : 94,3,2);
+		if (Hovered || S.Shrine() || !S.Taken)
 		{
-			Plate(P.X-55,P.Y+11,110,31,Base,S.Taken ? Ally : Border,4);
-			Label(P.X,P.Y+26,S.Name,16,S.Taken ? Ally : Paper,1);
+			Plate(P.X-58,P.Y+17,116,26,Base,Hovered ? Paper : Edge,5);
+			Label(P.X,P.Y+30,S.Name,14,Edge,1);
 		}
-		RealmObjectHit(P.X-55,P.Y-50,110,94,FRealmObject::Site(I),I);
+		RealmObjectHit(P.X-58,P.Y-56,116,99,FRealmObject::Site(I),I);
 	}
 	for (int I=0;I<M.HeroCount;++I)
 	{
@@ -277,7 +281,7 @@ void AEWFrontierHUD::RealmMap()
 		const auto& H=M.Leaders[Id];
 		RealmButton(511,714,206,155,{},RA::Character);
 		Label(535,735,H.Name+TEXT("   Lv. ")+Num(H.Level),26,Paper);
-		const FString Task=H.Site>=0 ? M.Sites[H.Site].Name : H.Delivering ? TEXT("성배 운반") :
+		const FString Task=H.Site>=0 ? M.Sites[H.Site].Name : H.Delivering ? TEXT("성물 운반") :
 			H.Assault>=0 ? M.Cities[H.Assault].Name+TEXT(" 공성") : H.Remaining>0 ? TEXT("이동 중") : TEXT("대기 중");
 		Label(535,777,Task+(H.Remaining>0 ? TEXT("  ")+SecondsLeft(H.Remaining) : TEXT("")),17,Ally);
 		Label(535,818,TEXT("이동력   ")+Num(H.Movement)+TEXT(" / ")+Num(H.MaxMovement()),17,H.Movement>0 ? Gold : Enemy);
@@ -304,6 +308,21 @@ void AEWFrontierHUD::RealmMap()
 				RealmBadge(FRealm::TreasureIcon+int(S.Discovery),1140,787,78);
 				Label(1209,787,Info.Item,22,Paper);
 			}
+			return;
+		}
+		if (S.Shrine())
+		{
+			const auto& Town=M.Cities[S.RelicCity];
+			RealmBadge(FRealm::TreasureIcon+8+S.RelicCity,583,789,104);
+			Label(663,761,S.Name,24,Gold);
+			Label(663,811,M.RelicName(S.RelicCity),20,Paper);
+			if (Town.Friendly || M.Territory.Known(Town.At))
+			{
+				Label(1055,765,TEXT("봉헌 도시"),17,Muted,1);
+				Label(1055,811,Town.Name,22,Paper,1);
+			}
+			Label(1364,789,S.Taken ? TEXT("획득 완료") : S.Guards ? TEXT("수호대   ")+Soldiers(S.Guards) : TEXT("탐험 가능"),
+				23,S.Taken ? Ally : S.Guards ? Enemy : Gold,1);
 			return;
 		}
 		if (S.Camp())
@@ -414,10 +433,11 @@ void AEWFrontierHUD::RealmDialog()
 		Label(345,272,TEXT("전설 성물 봉헌"),29,Gold);
 		Portrait(Id,503,433,76,Ally);
 		Label(503,558,H.Name,24,Ally,1);
-		Label(800,427,TEXT("태양의 성배   →"),23,Gold,1);
+		RealmBadge(FRealm::TreasureIcon+8+RealmUI.City,800,415,112);
+		Label(800,511,M.RelicName(RealmUI.City),23,Gold,1);
 		CastleView(RealmUI.City,980,359,222,149);
 		Label(1091,558,M.Cities[RealmUI.City].Name,20,Paper,1);
-		RealmButton(568,614,464,60,M.CanOffer(Id) ? TEXT("성배 봉헌") : H.Delivering ? TEXT("운반 중   ")+SecondsLeft(H.Remaining) : TEXT("본성으로 운반"),RA::Deliver,0,0,0,!H.Delivering && H.Site<0,true);
+		RealmButton(568,614,464,60,M.CanOffer(Id,RealmUI.City) ? TEXT("성물 봉헌") : H.Delivering ? TEXT("운반 중   ")+SecondsLeft(H.Remaining) : TEXT("도시로 운반"),RA::Deliver,0,0,0,!H.Delivering && H.Site<0,true);
 		return;
 	}
 	const int Target=RealmUI.ExpeditionTarget;
@@ -479,11 +499,21 @@ void AEWFrontierHUD::RealmAssault()
 	RealmButton(600,650,400,64,Caption,RA::Assault,0,0,0,!Exhausted && M.CanAssault(I,J),true);
 }
 
+UTexture2D* AEWFrontierHUD::RealmFieldArt(int Site) const
+{
+	const auto& M=Board->Realm.GetValue();
+	if (!M.Sites.IsValidIndex(Site)) return FieldArt.Get();
+	const int City=M.Sites[Site].RelicCity;
+	if (City==1 && MooncourtArt) return MooncourtArt.Get();
+	if (City==2 && StonehallArt) return StonehallArt.Get();
+	return GreenwayArt ? GreenwayArt.Get() : FieldArt.Get();
+}
+
 void AEWFrontierHUD::RealmBattle()
 {
 	using namespace EW::Frontier::HUD;
 	const auto& M=Board->Realm.GetValue();
-	RealmArt(FieldArt);
+	RealmArt(RealmFieldArt(M.Engagement().Site));
 	if (!M.DayBattle)
 	{
 		Rect(0,0,1600,900,Ink(0x061443,.42f));
@@ -513,8 +543,8 @@ void AEWFrontierHUD::RealmBattle()
 			const auto Result=!L.Won ? TEXT(" 패배") : Den ? TEXT(" 토벌") : Site.Camp() ? TEXT(" 합류") : TEXT(" 해방");
 			Label(800,411,M.Sites[L.Site].Name+Result,34,L.Won ? Ally : Enemy,1);
 			Label(800,477,H.Name+TEXT("    생존  ")+Soldiers(H.Total())+TEXT("     전사  ")+Soldiers(L.Battle.AlliedLosses-L.Recovered),21,Paper,1);
-			const FString Spoils=Site.Camp() ? Site.Benefit+TEXT(" 해금     경험치 +2") : Den ? TEXT("늑대 송곳니     부적 +1     경험치 +3") : TEXT("경험치 +1");
-			Label(800,539,L.Won ? FString(Spoils) : TEXT("남은 적  ")+Num(L.Survivors(false))+(Den ? TEXT("마리") : TEXT("명")),20,Gold,1);
+			const FString Spoils=Site.Shrine() ? M.RelicName(Site.RelicCity)+TEXT("     유물 +1     경험치 +3") : Site.Camp() ? Site.Benefit+TEXT(" 해금     경험치 +2") : Den ? TEXT("늑대 송곳니     부적 +1     경험치 +3") : TEXT("경험치 +1");
+			Label(800,539,L.Won ? FString(Spoils) : TEXT("남은 적  ")+Num(Den ? M.Wolves : Site.Guards)+(Den ? TEXT("마리") : TEXT("명")),20,Gold,1);
 			RealmButton(598,610,404,60,L.Won && Site.Estate() ? TEXT("영지로 돌아가기") : TEXT("세계 지도로"),RA::Next,0,0,0,true,true);
 			return;
 		}

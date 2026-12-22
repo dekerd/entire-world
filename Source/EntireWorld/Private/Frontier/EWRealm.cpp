@@ -40,6 +40,7 @@ FRealm::FRealm(TConstArrayView<FCity> Towns,TConstArrayView<FSite> Camps,ERealmS
 	BuildEstates(Seed);
 	BuildCamps(Seed);
 	BuildDiscoveries(Seed);
+	BuildShrines(Seed);
 	Defense.Name=Cities[0].Name+TEXT(" 방어전");
 	RevealField();
 }
@@ -185,7 +186,7 @@ bool FRealm::Explore(int Hero,int Site)
 	if (H.Site>=0 || H.Delivering || EncounterHero==Hero) return false;
 	const auto& S=Sites[Site];
 	const double Distance=FGlobe::Distance(S.At,H.At);
-	const auto Target=(S.Estate() || S.Camp() || S.OffersChoice()) ? (Distance>490 ? FGlobe::Along(S.At,H.At,490./Distance) : H.At) : S.At;
+	const auto Target=(S.Estate() || S.Camp() || S.OffersChoice() || (S.Shrine() && S.Guards)) ? (Distance>490 ? FGlobe::Along(S.At,H.At,490./Distance) : H.At) : S.At;
 	if (!Travel(Hero,Target)) return false;
 	if (FGlobe::Distance(H.Goal(),Target)<.01)
 	{
@@ -199,31 +200,6 @@ bool FRealm::Assign(int Hero,int Front)
 {
 	if (Title || Phase!=ERoundStage::Manage || Transition.Active() || !HasHero(Hero) || Front!=0) return false;
 	Defender=Hero;
-	return true;
-}
-
-bool FRealm::CanOffer(int Hero) const
-{
-	const auto& H=Leaders[Hero];
-	return Cities[0].Friendly && !Works[0].Offered && H.Chalice && !H.Remaining && H.Site<0 && !H.Delivering && AtCity(0,H.At);
-}
-
-bool FRealm::Offer(int Hero)
-{
-	if (Phase!=ERoundStage::Manage || !HasHero(Hero)) return false;
-	auto& H=Leaders[Hero];
-	if (!Cities[0].Friendly || Works[0].Offered || !H.Chalice || H.Site>=0 || H.Delivering) return false;
-	if (CanOffer(Hero))
-	{
-		H.Chalice=false;
-		Works[0].Offered=true;
-		Notify(TEXT("태양의 성배 봉헌"));
-	}
-	else
-	{
-		if (!Visit(Hero,0)) return false;
-		H.Delivering=H.Visiting==0;
-	}
 	return true;
 }
 
@@ -241,23 +217,28 @@ void FRealm::UpdateHero(int Hero,float Seconds)
 	Territory.Reveal(H.At,2200);
 	if (H.Remaining>.0001f) return;
 	H.Remaining=0;
+	const int DestinationCity=H.Visiting;
 	Rest(Hero);
 	if (H.Site>=0)
 	{
 		const int Visited=H.Site;
 		H.Site=-1;
 		auto& S=Sites[Visited];
-		if (Visited==Den || S.Estate() || S.Camp() || S.OffersChoice())
+		if (Visited==Den || S.Guards || S.OffersChoice())
 		{
 			EncounterSite=Visited;
 			EncounterHero=Hero;
 			return;
 		}
-		S.Taken=true;
-		if (Visited==2) { H.Chalice=true; ++Tokens[3]; }
-		Award(Hero,Visited==2 ? 0 : 10+Visited,1,S.Name+TEXT("   ·   ")+S.Benefit);
+		if (S.Shrine()) TakeRelic(Hero,S);
+		else
+		{
+			S.Taken=true;
+			Award(Hero,10+Visited,1,S.Name+TEXT("   ·   ")+S.Benefit);
+		}
 	}
-	if (H.Delivering) Notify(H.Name+TEXT("  ·  브랜포드 도착, 성배 봉헌 가능"));
+	if (H.Delivering && Cities.IsValidIndex(DestinationCity))
+		Notify(H.Name+TEXT("   ")+Cities[DestinationCity].Name+TEXT(" 도착"));
 	H.Delivering=false;
 
 }

@@ -214,7 +214,11 @@ void AEWFrontierHUD::DrawRealmTransition()
 	const auto Metal=Ink(0xffdb92);
 	const auto Accent=Danger ? Ink(0xd9422c) : Ink(0x45d2ad);
 	const auto Lacquer=Danger ? Ink(0x801921) : Ink(0x10655d);
-	if (Cue.Site>=0) return DrawSiegeTransition(FieldArt ? FieldArt->GetResource() : nullptr);
+	if (Cue.Site>=0)
+	{
+		auto* Terrain=RealmFieldArt(Cue.Site);
+		return DrawSiegeTransition(Terrain ? Terrain->GetResource() : nullptr);
+	}
 	const auto& City=M.Cities[Cue.City];
 	auto* Picture=Cue.City ? TownViews[Cue.City-1].Get() : BranfordArt[City.Population-1].Get();
 	auto* Texture=Picture ? Picture->GetResource() : nullptr;

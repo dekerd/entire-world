@@ -624,12 +624,12 @@ void AEWFrontierHUD::RealmChecks()
 	case 60: ensure(M.Offer(0)); break;
 	case 61: ensure(M.Leaders[0].Delivering); M.Tick(20); RealmUI.Hero=-1; RealmUI.Page=RP::City; break;
 	case 62: ensure(M.CanOffer(0)); Capture(TEXT("RealmCityFullMenu.png")); Hit(RA::Offer); break;
-	case 63: ensure(RealmUI.Page==RP::Offer && RealmUI.InCity() && M.Leaders[0].Chalice); Capture(TEXT("RealmOffer.png")); Hit(RA::Back); break;
+	case 63: ensure(RealmUI.Page==RP::Offer && RealmUI.InCity() && M.Leaders[0].Carries(0)); Capture(TEXT("RealmOffer.png")); Hit(RA::Back); break;
 	case 64: Hit(RA::Tech); break;
 	case 65: Hit(RA::Node,8,EKeys::RightMouseButton); break;
 	case 66: Hit(RA::Offer,-1,EKeys::RightMouseButton); break;
 	case 67: Hit(RA::Deliver); break;
-	case 68: ensure(M.Works[0].Offered && !M.Leaders[0].Chalice && RealmUI.Page==RP::Tech); Hit(RA::Back); break;
+	case 68: ensure(M.Works[0].Offered && !M.Leaders[0].Carries(0) && RealmUI.Page==RP::Tech); Hit(RA::Back); break;
 	case 69: Capture(TEXT("RealmVisit.png")); Hit(RA::Exchange); break;
 	case 71: Hit(RA::GarrisonCard,0); Release(315,650); break;
 	case 72: Hit(RA::Transfer); break;
@@ -1101,7 +1101,7 @@ void AEWFrontierHUD::RealmChecks()
 	case 352:
 		M.Leaders[0].Equipment=15;
 		M.Leaders[0].Spells=7;
-		M.Leaders[0].Fang=M.Leaders[0].Chalice=true;
+		M.Leaders[0].Fang=true; M.Leaders[0].Relics=7;
 		Hit(RA::Item,7); break;
 	case 354:
 		ensure(RealmUI.Item==7 && RealmUI.Page==RP::Character);
@@ -1139,6 +1139,72 @@ void AEWFrontierHUD::RealmChecks()
 		ensure(RealmUI.Page==RP::Districts);
 		Capture(TEXT("RealmDistrictBuilt.png"));
 		UE_LOG(LogTemp,Display,TEXT("Realm district selection, build lock and completion verified"));
+		break;
+	case 373:
+	case 384:
+	{
+		ensure(LandmarksArt && MooncourtArt && StonehallArt && GreenwayArt);
+		const int City=Frame==373 ? 1 : 2;
+		const int Id=M.Sites.IndexOfByPredicate([City](const auto& S){return S.RelicCity==City;});
+		M.Liberate(City);
+		RealmUI={};
+		auto& H=M.Leaders[0];
+		H.Relics=0;
+		M.NoticeTime=M.RewardTime=0;
+		H.Army={};
+		H.Army.Put(0,{0,4,12});
+		H.Army.Put(1,{1,4,6,ECompany::Ranger});
+		H.Army.Put(2,{0,4,5,ECompany::Warden});
+		H.At=FGlobe::Canonical(M.Sites[Id].At+FVector2D(1040,0));
+		H.RefreshMovement();
+		M.RevealField();
+		RealmUI.Site=Id;
+		CastChecked<AEWFrontierController>(PlayerOwner)->LookAtMap(M.Sites[Id].At);
+		break;
+	}
+	case 375:
+	case 386:
+	{
+		const int Id=RealmUI.Site;
+		Capture(Frame==375 ? TEXT("RealmMoonMap.png") : TEXT("RealmStoneMap.png"));
+		RealmUI.Hero=0; RealmUI.Site=-1;
+		Object(Ref::Site(Id),EKeys::RightMouseButton);
+		M.Tick(5); break;
+	}
+	case 376:
+	case 387:
+		ensure(M.EncounterSite>=0 && M.Sites[M.EncounterSite].Shrine());
+		Capture(Frame==376 ? TEXT("RealmMoonTrial.png") : TEXT("RealmStoneTrial.png"));
+		Hit(RA::Engage); break;
+	case 377:
+	case 388:
+		ensure(M.Phase==ERoundStage::Draft);
+		Capture(Frame==377 ? TEXT("RealmMoonDraft.png") : TEXT("RealmStoneDraft.png"));
+		Hit(RA::BeginFight); break;
+	case 378:
+	case 389: M.Tick(3.8f); break;
+	case 379:
+	case 390:
+		Capture(Frame==379 ? TEXT("RealmMoonBattle.png") : TEXT("RealmStoneBattle.png"));
+		M.Tick(60); M.Tick(1); break;
+	case 380:
+	case 391:
+		ensure(M.Phase==ERoundStage::Report && M.Engagement().Won);
+		Capture(Frame==380 ? TEXT("RealmMoonWon.png") : TEXT("RealmStoneWon.png"));
+		Hit(RA::Next); break;
+	case 381:
+	case 392:
+		RealmUI={}; RealmUI.City=Frame==381 ? 1 : 2; RealmUI.Page=RP::City;
+		M.Leaders[0].At=M.Cities[RealmUI.City].At;
+		ensure(M.CanOffer(0,RealmUI.City)); break;
+	case 382:
+	case 393: Hit(RA::Offer); break;
+	case 383:
+	case 394:
+		Capture(Frame==383 ? TEXT("RealmMoonOffering.png") : TEXT("RealmStoneOffering.png"));
+		Hit(RA::Deliver);
+		ensure(M.Works[RealmUI.City].Offered && !M.Leaders[0].Carries(RealmUI.City));
+		if (Frame==394) UE_LOG(LogTemp,Display,TEXT("Realm moon and stone trials, battlefields and relic offerings verified"));
 		break;
 	case 185:
 		ensure(!M.DayBattle && M.Phase==ERoundStage::Manage && M.Round==4 && M.Visitor(1,0)==0 && RealmUI.Hero==0);

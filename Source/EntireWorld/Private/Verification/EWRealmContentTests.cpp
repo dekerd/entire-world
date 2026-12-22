@@ -253,4 +253,92 @@ bool FEWRealmDistrictsTest::RunTest(const FString& Parameters)
 	}
 	return true;
 }
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FEWRealmRelicsTest,"EntireWorld.Map.FrontierRelics",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+// EW: DP-FRONTIERTEST
+bool FEWRealmRelicsTest::RunTest(const FString& Parameters)
+{
+	using O=FRealmObject;
+	for (int City:{1,2})
+	{
+		auto M=RealmFixture();
+		const int Id=M.Sites.IndexOfByPredicate([City](const auto& S){return S.RelicCity==City;});
+		if (!TestTrue(TEXT("Each castle has a shrine"),Id>=0 && M.ShrineFor(0) && !M.ShrineFor(-1))) return false;
+		auto& S=M.Sites[Id];
+		auto& H=M.Leaders[0];
+		M.Liberate(City);
+		TestTrue(TEXT("Capture reveals full trial"),M.Territory.Known(S.At) && S.Guardians.Groups()==3 && S.Guards==S.Guardians.Total());
+		const FRealmPair Pair{O::Actor(0),O::Site(Id)};
+		H.At=S.At;
+		H.Army.Put(0,{0,1,1});
+		for (const bool Retry:{false,true})
+		{
+			if (Retry)
+			{
+				H.Army={};
+				H.Army.Put(0,{0,5,19});
+				H.Army.Put(1,{1,5,4,ECompany::Ranger});
+			}
+			if (!TestTrue(TEXT("Visit a trial"),M.Interact(Pair,ERealmIntent::Command)==ERealmEffect::Moving)) return false;
+			M.Tick(1);
+			if (!TestTrue(TEXT("Fight"),M.Interact(Pair,ERealmIntent::Engage)==ERealmEffect::Done)) return false;
+			M.Tick(3);
+			const auto& Battle=M.Engagement().Battle;
+			TestTrue(TEXT("All defenders shown in their slots"),Battle.EnemyTotal==S.Guards && M.Phase==ERoundStage::Draft);
+			for (const auto& U:Battle.Units)
+				if (!U.Friendly()) TestTrue(TEXT("Guard identity"),U.Company==S.Guardians[U.Slot].Company &&
+					U.Count()==S.Guardians[U.Slot].Count && U.EnemyFamily==City);
+			PlayBattle(M);
+			if (!TestTrue(*FString::Printf(TEXT("Relic trial city %d retry %d won %d, guards %d, total %d, relic %d"),
+				City,Retry,M.Engagement().Won,S.Guards,S.Guardians.Total(),H.Carries(City)),M.Phase==ERoundStage::Report && M.Engagement().Won==Retry &&
+				S.Taken==Retry && H.Carries(City)==Retry && S.Guards==S.Guardians.Total() && (S.Guards==0)==Retry)) return false;
+			M.ResumeDayBattle(); M.Tick(3);
+		}
+		TestTrue(TEXT("No repeat or substitution"),!M.Available(Id) && !M.Offer(1,City) && !M.Offer(0,0));
+		M.Wealth=600;
+		M.Tokens[0]=3;
+		M.Works[City].Built=127;
+		M.Cities[City].Population=4;
+		TestTrue(TEXT("Legend requires this city's relic"),!M.Construct(City,8,0));
+		H.At=FGlobe::Canonical(M.Cities[City].At+FVector2D(1200,0));
+		H.RefreshMovement();
+		TestTrue(TEXT("Remote offer can only travel"),M.Offer(0,City) && H.Delivering && !M.Works[City].Offered);
+		M.Tick(4);
+		TestTrue(TEXT("Visiting hero offers once"),M.CanOffer(0,City) && M.Interact({O::Actor(0),O::Town(City)},ERealmIntent::Offer)==ERealmEffect::Done &&
+			!M.Offer(0,City) && !H.Carries(City) && M.Works[City].Offered && !M.Works[0].Offered);
+		TestTrue(TEXT("Start first tier 5 project"),M.Construct(City,7,0));
+		M.EndDay(); M.Tick(2);
+		TestTrue(TEXT("Start legendary project"),M.Construct(City,8,0));
+		M.EndDay(); M.Tick(2); M.EndDay(); M.Tick(2);
+		TestTrue(TEXT("Fifth tier recruitable"),M.Cities[City].Population==5 && M.Recruit(City,1) &&
+			M.Works[City].Garrison[1].Tier==5 && M.Works[City].Garrison[1].Count==1);
+	}
+	// Wiped stacks have already been removed from FBattlefront::Units at settlement.
+	auto Draw=RealmFixture();
+	const int Trial=Draw.Sites.IndexOfByPredicate([](const auto& S){return S.RelicCity==2;});
+	if (Trial<0) return false;
+	auto& Sanctuary=Draw.Sites[Trial];
+	Draw.Leaders[0].At=Sanctuary.At;
+	Draw.Leaders[0].Army.Put(0,{0,1,1});
+	Sanctuary.Guardians={};
+	Sanctuary.Guardians.Put(2,{2,2,1,ECompany::Shade});
+	Sanctuary.Guards=1;
+	if (!Draw.Explore(0,Trial)) return false;
+	Draw.Tick(1);
+	if (!Draw.ResolveEncounter(0,true)) return false;
+	Draw.Tick(3);
+	for (auto& U:Draw.Engagement().Battle.Units)
+	{
+		U.HP=1; U.Stats.Range=150;
+		U.X=U.Friendly() ? 600 : 700;
+		U.Y=0;
+	}
+	PlayBattle(Draw);
+	TestTrue(TEXT("Mutual wipe keeps only one guardian, in its old slot"),Draw.Phase==ERoundStage::Report &&
+		!Draw.Engagement().Won && Sanctuary.Guards==1 && Sanctuary.Guardians.Total()==1 && Sanctuary.Guardians[2].Count==1 &&
+		Sanctuary.Guardians[2].Company==ECompany::Shade && !Sanctuary.Taken && !Draw.Leaders[0].Carries(2));
+	return true;
+}
 #endif

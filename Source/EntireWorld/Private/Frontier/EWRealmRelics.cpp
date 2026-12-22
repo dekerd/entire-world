@@ -1,0 +1,98 @@
+#include "EW/Frontier/EWRealm.h"
+
+namespace EW::Frontier
+{
+FString FRealm::RelicName(int City)
+{
+	static const TCHAR* const Names[]={TEXT("태양의 성배"),TEXT("초승달의 눈물"),TEXT("산의 심장")};
+	return City>=0 && City<int(UE_ARRAY_COUNT(Names)) ? Names[City] : TEXT("성물");
+}
+
+const FRealmSite* FRealm::ShrineFor(int City) const
+{
+	if (!Cities.IsValidIndex(City)) return nullptr;
+	return Sites.FindByPredicate([City](const auto& S){return S.RelicCity==City;});
+}
+
+void FRealm::BuildShrines(int32 Seed)
+{
+	// The starting chalice stays at the original star sanctuary.
+	Sites[2].RelicCity=0;
+	FRandomStream R(Seed ^ 0x136a25);
+	for (int City:{1,2})
+	{
+		const auto Point=FindSite(R,City,false);
+		auto& S=Sites.AddDefaulted_GetRef();
+		S.Name=City==1 ? TEXT("월식의 정원") : TEXT("심층의 전당");
+		S.At=Point;
+		S.RelicCity=City;
+		S.Benefit=RelicName(City);
+		if (City==1)
+		{
+			S.Guardians.Put(0,{City,3,5,ECompany::Warden});
+			S.Guardians.Put(1,{City,3,4});
+			S.Guardians.Put(2,{City,3,4,ECompany::Ranger});
+		}
+		else
+		{
+			S.Guardians.Put(0,{City,3,6});
+			S.Guardians.Put(1,{City,3,4,ECompany::Alchemist});
+			S.Guardians.Put(2,{City,2,6,ECompany::Shade});
+		}
+		S.Guards=S.Guardians.Total();
+	}
+}
+
+void FRealm::DeployGuardians(FBattlefront& Battle,const FRealmSite& Site) const
+{
+	int Order=0;
+	for (int Slot=0;Slot<FRealmArmy::Size;++Slot)
+	{
+		const auto& U=Site.Guardians[Slot];
+		if (!U.Count) continue;
+		const auto Profile=U.Company==ECompany::Regular ? Cities[U.City].Unit(U.Tier).Base : CompanyInfo(U.Company).Grades[U.Tier-1];
+		const auto P=FBattlefront::Formation(Order++,Site.Guardians.Groups(),false,Profile.Range>150);
+		Battle.Units.Add({INDEX_NONE,U.Tier,Slot,ERaidKind::Raiders,Profile,float(P.X),U.Count*Profile.Health,float(P.Y),U.Count});
+		auto& Guard=Battle.Units.Last();
+		Guard.Company=U.Company;
+		Guard.EnemyFamily=U.City;
+		Battle.EnemyTotal+=U.Count;
+	}
+}
+
+void FRealm::TakeRelic(int Hero,FRealmSite& Site)
+{
+	Leaders[Hero].Relics|=1u<<Site.RelicCity;
+	Site.Taken=true;
+	++Tokens[3];
+	Award(Hero,TreasureIcon+8+Site.RelicCity,Site.RelicCity==0 ? 1 : 3,RelicName(Site.RelicCity)+TEXT("    유물 +1"));
+}
+
+bool FRealm::CanOffer(int Hero,int City) const
+{
+	if (!HasHero(Hero) || !Cities.IsValidIndex(City)) return false;
+	const auto& H=Leaders[Hero];
+	return Cities[City].Friendly && !Works[City].Offered && H.Carries(City) && !H.Remaining && H.Site<0 &&
+		!H.Delivering && AtCity(City,H.At);
+}
+
+bool FRealm::Offer(int Hero,int City)
+{
+	if (Phase!=ERoundStage::Manage || Title || Transition.Active() || EncounterHero>=0 ||
+		!HasHero(Hero) || !Cities.IsValidIndex(City)) return false;
+	auto& H=Leaders[Hero];
+	if (!Cities[City].Friendly || Works[City].Offered || !H.Carries(City) || H.Site>=0 || H.Delivering) return false;
+	if (CanOffer(Hero,City))
+	{
+		H.Relics&=~(1u<<City);
+		Works[City].Offered=true;
+		Notify(RelicName(City)+TEXT(" 봉헌"));
+	}
+	else
+	{
+		if (!Visit(Hero,City)) return false;
+		H.Delivering=H.Visiting==City;
+	}
+	return true;
+}
+}

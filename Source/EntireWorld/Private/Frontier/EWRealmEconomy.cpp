@@ -99,7 +99,7 @@ FString FRealm::BuildBlock(int City,int Node,int School) const
 	if (W.Building>=0) return TEXT("건설 중");
 	if ((Node+1)/2>C.Population) return TEXT("선행 건물 필요");
 	if (Node==6 && Owned()<2) return TEXT("도시 2곳 필요");
-	if (Node==8 && !W.Offered) return TEXT("성배 봉헌 필요");
+	if (Node==8 && !W.Offered) return RelicName(City)+TEXT(" 필요");
 	if (Wealth<P.Gold) return TEXT("골드 부족");
 	if (P.School>=0 && !Tokens[P.School]) return TEXT("사상 자원 부족");
 	return {};
