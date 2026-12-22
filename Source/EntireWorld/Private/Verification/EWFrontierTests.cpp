@@ -906,7 +906,17 @@ bool FEWFrontierRealmTest::RunTest(const FString& Parameters)
 	M.Leaders[0].At=Cities[0].At;
 	M.Tick(1800);
 	TestTrue(TEXT("Day needs explicit end, no passive income"),M.CanEndTurn() && M.Wealth==162 && M.Round==1 && M.Works[0].Residents==120);
-	M.StartBattle();
+	for (int Day=1;Day<7;++Day)
+	{
+		const auto Balance=M.Wealth;
+		const int Residents=M.Works[0].Residents;
+		TestTrue(TEXT("No early wave"),!M.WaveTonight() && M.DaysToWave()==7-Day && M.Week()==1);
+		M.EndDay();
+		TestTrue(TEXT("Ordinary day goes directly to dawn"),M.Phase==ERoundStage::Manage && M.Round==Day+1 &&
+			!M.Transition.Active() && M.Wealth>Balance && M.Works[0].Residents==Residents+3 && M.Defense.Battle.Units.IsEmpty());
+	}
+	TestTrue(TEXT("First assault falls on day seven"),M.WaveTonight() && M.DaysToWave()==0);
+	M.EndDay();
 	TestTrue(TEXT("No change to orders at night"),!M.CanEndTurn() && !Move(Home,0,Leon,0,10) && !M.Recruit(0,1));
 	M.Tick(3);
 	M.ConfirmDeployment();
@@ -916,15 +926,16 @@ bool FEWFrontierRealmTest::RunTest(const FString& Parameters)
 	M=FRealm(Cities,Camps);
 	auto& Hero=M.Leaders[0];
 	Hero.At={0,0};
-	TestTrue(TEXT("First day orders"),M.Construct(0,1,0) && Move(Home,0,Leon,7,23) && M.Travel(0,{9000,0}) && !M.CanEndTurn());
+	M.Round=7;
+	TestTrue(TEXT("Orders on a wave day"),M.Construct(0,1,0) && Move(Home,0,Leon,7,23) && M.Travel(0,{9000,0}) && !M.CanEndTurn());
 	TestTrue(TEXT("A full day of movement takes three seconds"),FMath::IsNearlyEqual(Hero.Duration,3.f));
 	M.Tick(3);
 	TestTrue(TEXT("Movement exhausted, construction waits for dawn"),!Hero.Movement && !M.Visit(0,0) && M.Works[0].Building==1 &&
 		FMath::IsNearlyEqual(FGlobe::Distance(Hero.At,Cities[0].At),FCommander::StepDistance*FCommander::DailyMove,.05));
-	for (int Day=1;Day<=12;++Day)
+	for (int Week=1;Week<=12;++Week)
 	{
 		FRealm Sample(Cities,Camps);
-		Sample.Round=Day;
+		Sample.Round=7*Week;
 		const auto Wave=Sample.PreviewInvasion();
 		Sample.Cities[1].Friendly=true;
 		Sample.Cities[2].Population=5;
@@ -942,7 +953,7 @@ bool FEWFrontierRealmTest::RunTest(const FString& Parameters)
 				U.Kind==Other.Kind && U.Initial==Other.Initial && U.HP==Other.HP &&
 				U.Stats.Health==(Heavy ? 32 : 22) && U.Stats.Attack==(Heavy ? 6 : 3));
 		}
-		TestTrue(TEXT("Linear nightly headcount"),Count==6+2*(Day-1) && Count==Wave.EnemyTotal && Wave.Breakers==Count/10);
+		TestTrue(TEXT("Linear weekly headcount"),Count==6+2*(Week-1) && Count==Wave.EnemyTotal && Wave.Breakers==Count/10);
 	}
 	// Measure the same starting militia against successive nights without spells or reinforcements.
 	FRealm Opening(Cities,Camps);
@@ -950,12 +961,14 @@ bool FEWFrontierRealmTest::RunTest(const FString& Parameters)
 	if (!TestTrue(TEXT("Opening party"),Opening.Interact({Home,Leon},Intent::MoveStack,23,0,0)==Effect::Done)) return false;
 	for (int Night=1;Night<=5;++Night)
 	{
-		Opening.StartBattle();
+		for (int Day=1;Day<7;++Day) Opening.EndDay();
+		TestTrue(TEXT("Wave days are seven days apart"),Opening.Round==Night*7 && Opening.WaveTonight());
+		Opening.EndDay();
 		Opening.Tick(3);
 		Opening.ConfirmDeployment();
 		Opening.Tick(61);
 		const auto& Defense=Opening.Defense;
-		UE_LOG(LogTemp,Display,TEXT("Realm opening day %d sent %d vs %d returned %d"),Night,Defense.Sent(),
+		UE_LOG(LogTemp,Display,TEXT("Realm opening day %d sent %d vs %d returned %d"),Opening.Round,Defense.Sent(),
 			Defense.Battle.EnemyTotal,Defense.Survivors(true));
 		if (Night<=3) TestTrue(TEXT("Starting militia can defend the first three nights unaided"),Defense.Won);
 		if (!Defense.Won) break;
@@ -965,7 +978,7 @@ bool FEWFrontierRealmTest::RunTest(const FString& Parameters)
 	const int GuardBefore=M.Guard(1);
 	const auto Preview=M.PreviewInvasion();
 	TestTrue(TEXT("Reading the roster is free"),Preview.EnemyTotal==6 && M.PreviewInvasion().Units.Num()==2 && M.Guard(1)==GuardBefore);
-	M.StartBattle();
+	M.EndDay();
 	M.Tick(3);
 	M.Tick(120);
 	const auto& Deployed=M.Defense.Battle;
@@ -989,7 +1002,7 @@ bool FEWFrontierRealmTest::RunTest(const FString& Parameters)
 		Hero.Army[7].Count+M.Defense.Battle.AlliedLosses==23 && Hero.Total()==M.Defense.Survivors(true));
 	M.NextWave();
 	M.Tick(2);
-	TestTrue(TEXT("Next dawn pays and builds once"),M.Round==2 && Hero.Movement==12 && !Hero.Rested &&
+	TestTrue(TEXT("Next dawn pays and builds once"),M.Round==8 && Hero.Movement==12 && !Hero.Rested &&
 		M.Works[0].Has(1) && M.Wealth==154 && M.Works[0].Residents>120);
 	TestTrue(TEXT("Return home"),M.Visit(0,0));
 	M.Tick(30);
@@ -1004,8 +1017,12 @@ bool FEWFrontierRealmTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Begin multi-day project"),M.Construct(0,7,1) && Move(Home,0,Leon,2,29));
 	for (int Day=0;Day<2;++Day)
 	{
-		M.StartBattle(); M.Tick(3); M.ConfirmDeployment(); M.Cast(0); M.Tick(61);
-		M.NextWave(); M.Tick(2);
+		M.EndDay();
+		if (M.Transition.Active())
+		{
+			M.Tick(3); M.ConfirmDeployment(); M.Cast(0); M.Tick(61);
+			M.NextWave(); M.Tick(2);
+		}
 		TestTrue(TEXT("One turn of construction per dawn"),M.Works[0].BuildLeft==1-Day);
 	}
 	TestTrue(TEXT("Additional tier needs both buildings"),M.Works[0].Has(7) && M.Cities[0].Population==4 && M.Works[0].Rate()==12);
@@ -1013,8 +1030,12 @@ bool FEWFrontierRealmTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Legend requires offering and scheduled work"),M.Construct(0,8,1) && !M.Recruit(0,1));
 	for (int Day=0;Day<3;++Day)
 	{
-		M.StartBattle(); M.Tick(3); M.ConfirmDeployment(); M.Cast(0); M.Tick(61);
-		M.NextWave(); M.Tick(2);
+		M.EndDay();
+		if (M.Transition.Active())
+		{
+			M.Tick(3); M.ConfirmDeployment(); M.Cast(0); M.Tick(61);
+			M.NextWave(); M.Tick(2);
+		}
 	}
 	TestTrue(TEXT("New recruits keep a separate rank"),M.Cities[0].Population==5 && M.Recruit(0,1) &&
 		M.Works[0].Garrison[0].Tier==4 && M.Works[0].Garrison[1].Tier==5);
@@ -1032,7 +1053,9 @@ bool FEWFrontierRealmTest::RunTest(const FString& Parameters)
 	M.Leaders[0].At=Cities[0].At;
 	TestTrue(TEXT("Fill the defense party"),Move(Home,0,Leon,4,30));
 	TestTrue(TEXT("Conquest still needs the last defense"),M.Ending==ERealmEnding::None);
-	M.StartBattle();
+	for (int Day=4;Day<7;++Day) M.EndDay();
+	TestTrue(TEXT("Even the final defense waits for the weekly date"),M.Round==7 && M.Phase==ERoundStage::Manage);
+	M.EndDay();
 	M.Tick(3);
 	M.ConfirmDeployment();
 	M.Cast(0);
@@ -1179,10 +1202,11 @@ bool FEWFrontierRealmTest::RunTest(const FString& Parameters)
 	M.Tick(12);
 	TestTrue(TEXT("Liberation retains attacking units"),M.Cities[1].Friendly && M.Guard(1)==9 && M.Works[1].Garrison[0].City==2);
 	TestTrue(TEXT("Choose only deputy"),M.Assign(1,0) && M.Defender==1);
-	M.StartBattle();
+	for (int Day=4;Day<7;++Day) M.EndDay();
+	M.EndDay();
 	TestTrue(TEXT("End turn signals target"),M.Transition.Active() && M.Transition.City==M.Defense.Gate);
 	M.Tick(.15f);
-	M.StartBattle();
+	M.EndDay();
 	TestTrue(TEXT("Repeated orders do not restart the curtain"),M.Transition.Elapsed>.1f &&
 		M.Interact(Visit,Intent::Command)==Effect::None);
 	M.Tick(1.5f);
@@ -1196,7 +1220,7 @@ bool FEWFrontierRealmTest::RunTest(const FString& Parameters)
 		M.Guard(0)==46 && M.Cities[0].Population==4 && M.Cities[2].Friendly && M.Ending==ERealmEnding::None);
 	M.NextWave();
 	M.Tick(1);
-	TestTrue(TEXT("Defense retargets a friendly city"),M.Cities[M.Defense.Gate].Friendly && M.Round==5 && M.CanEndTurn());
+	TestTrue(TEXT("Defense retargets a friendly city"),M.Cities[M.Defense.Gate].Friendly && M.Round==8 && M.CanEndTurn() && M.DaysToWave()==6);
 	return true;
 }
 #endif

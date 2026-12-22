@@ -98,7 +98,7 @@ void AEWFrontierHUD::RealmEnding()
 	Gem(800,322,12,Edge);
 	for (int X:{406,832}) Rect(X,321,362,2,Edge);
 	Label(800,413,M.Defense.Name+(Won ? TEXT("   ·   최후 공세 격퇴") : TEXT("   ·   마지막 도시 함락")),27,Paper,1);
-	Label(800,480,Num(M.Round)+TEXT(" 라운드     ·     영토 ")+Num(M.Owned())+TEXT(" / ")+Num(M.Cities.Num()),21,Ally,1);
+	Label(800,480,Num(M.Round)+TEXT("일차     ·     영토 ")+Num(M.Owned())+TEXT(" / ")+Num(M.Cities.Num()),21,Ally,1);
 	RealmButton(515,620,274,65,TEXT("새 게임"),RA::NewRun,0,0,0,true,true);
 	RealmButton(811,620,274,65,TEXT("타이틀"),RA::Title);
 }

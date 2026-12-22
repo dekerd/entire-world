@@ -261,19 +261,24 @@ bool FRealm::CanEndTurn() const
 	return true;
 }
 
-void FRealm::StartBattle()
+void FRealm::EndDay()
 {
 	if (!CanEndTurn()) return;
 	Started=true;
+	if (!WaveTonight())
+	{
+		Dawn();
+		return;
+	}
 	Defense.Leader=Defender;
 	Transition={Defense.Gate};
 }
 
 FBattlefront FRealm::PreviewInvasion() const
 {
-	// Only the day advances the night army. Siege defenders remain local to the town.
+	// Only the week advances the night army. Siege defenders remain local to the town.
 	FBattlefront Wave;
-	Wave.EnemyTotal=6+2*(Round-1);
+	Wave.EnemyTotal=6+2*(Week()-1);
 	Wave.Breakers=Wave.EnemyTotal/10;
 	Wave.SpawnEnemies();
 	Wave.Stage=ERoundStage::Draft;
@@ -406,8 +411,13 @@ void FRealm::ResumeManagement()
 		if (Cities[Id].Friendly) { Defense.Gate=Id; break; }
 	}
 	Defense.Name=Cities[Defense.Gate].Name+TEXT(" 방어전");
-	++Round;
 	Phase=ERoundStage::Manage;
+	Dawn();
+}
+
+void FRealm::Dawn()
+{
+	++Round;
 	for (int I=0;I<HeroCount;++I)
 	{
 		Leaders[I].Movement=FCommander::DailyMove;

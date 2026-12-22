@@ -112,11 +112,12 @@ void AEWFrontierHUD::DrawRealm()
 			if (RealmUI.Page==RP::Map || RealmUI.Page==RP::City) RealmButton(12,6,614,64,{},RA::Stock);
 			if (RealmUI.Page==RP::Map)
 			{
-				Icon(5,1010,37,35);
-				Label(1036,38,Num(M.Round)+TEXT("일차   낮"),22,Gold);
-				RealmMark(1174,38,9,true,Enemy);
-				Label(1195,38,M.Cities[M.Defense.Gate].Name,18,Paper);
-				RealmButton(1300,14,112,47,TEXT("턴 종료"),RA::Plan,0,0,0,true,true);
+				Icon(5,850,37,35);
+				Label(878,38,Num(M.Round)+TEXT("일차"),22,Gold);
+				RealmMark(1003,38,9,true,Enemy);
+				Label(1024,38,M.Cities[M.Defense.Gate].Name,18,Paper);
+				Label(1206,38,M.WaveTonight() ? TEXT("오늘 밤 공세") : Num(M.DaysToWave())+TEXT("일 후 공세"),18,M.WaveTonight() ? Enemy : Muted,1);
+				RealmButton(1300,14,112,47,TEXT("턴 종료"),M.WaveTonight() ? RA::Plan : RA::EndDay,0,0,0,M.CanEndTurn(),true);
 			}
 			else if (InTown)
 			{

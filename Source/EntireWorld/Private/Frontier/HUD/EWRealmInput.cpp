@@ -125,7 +125,7 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 		if (Index>=0)
 		{
 			const auto Hit=RealmUI.Targets[Index];
-			if (Hit.Action==RA::Front || (Field && Hit.Action==RA::Plan))
+			if (M.WaveTonight() && (Hit.Action==RA::Front || (Field && Hit.Action==RA::Plan)))
 			{
 				if (RealmUI.Hero>=0) M.Interact({RealmUI.Selected(),Obj::Front()},Intent::Appoint);
 				else if (!RealmUI.FocusTown || !M.Cities[RealmUI.City].Friendly) return;
@@ -261,7 +261,11 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 	case RA::Spell: RealmUI.Spell=A; break;
 	case RA::PickVisitor: RealmUI.ActiveHero=A; break;
 	case RA::OpenCity: RealmUI.Page=RP::City; break;
+	case RA::EndDay:
+		if (Field && !M.WaveTonight()) M.EndDay();
+		break;
 	case RA::Plan:
+		if (!M.WaveTonight()) break;
 		if (M.HasHero(RealmUI.Hero)) M.Interact({RealmUI.Selected(),Obj::Front()},Intent::Appoint);
 		RealmUI.Page=RP::Plan;
 		break;
@@ -356,7 +360,7 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 	case RA::Attack:
 		if (M.Interact({RealmUI.Selected(),Obj::Town(RealmUI.ExpeditionTarget)},Intent::Siege,RealmUI.Troops)==Effect::Done) RealmUI.Page=RP::Map;
 		break;
-	case RA::Fight: M.StartBattle(); break;
+	case RA::Fight: if (RealmUI.Page==RP::Plan && M.WaveTonight()) M.EndDay(); break;
 	default: break;
 	}
 }
@@ -460,6 +464,10 @@ void AEWFrontierHUD::RealmChecks()
 		Click(1537,38);
 		ensure(RealmUI.Page==RP::Map && M.Guard(0)==52 && !RealmUI.Sliding);
 		break;
+	case 37:
+		for (int Day=4;Day<=6;++Day) M.EndDay();
+		ensure(M.Round==7 && M.WaveTonight());
+		break;
 	case 38:
 		M.Leaders[0].At=M.Cities[0].At;
 		M.Interact({Ref::Town(0),Ref::Actor(0)},ERealmIntent::MoveStack,18,0,0);
@@ -495,7 +503,7 @@ void AEWFrontierHUD::RealmChecks()
 	case 53: ensure(M.Phase==ERoundStage::Report && M.Defense.Sent()==M.Defense.Survivors(true)+M.Defense.Battle.AlliedLosses);
 		if (!Record) Capture(TEXT("RealmReport.png"));
 		Hit(RA::Next); break;
-	case 55: ensure(M.Round==5); Hit(RA::Restart); break;
+	case 55: ensure(M.Round==8 && M.DaysToWave()==6); Hit(RA::Restart); break;
 	case 57: ensure(!M.Started && M.Round==4 && M.Wealth==162); Object(Ref::Actor(0)); break;
 	case 59: ensure(RealmUI.Hero==0); Capture(TEXT("RealmHero.png")); M.Sites[2].At=M.Cities[0].At+FVector2D(1600,0); M.Explore(0,2); M.Tick(18); break;
 	case 60: ensure(M.Offer(0)); break;
@@ -541,7 +549,7 @@ void AEWFrontierHUD::RealmChecks()
 		ensure(RealmUI.Hero==0);
 		RealmInput(EKeys::RightMouseButton,FVector2D(1180,580));
 		ensure(M.Leaders[0].Remaining>0);
-		M.Tick(2);
+		M.Tick(.5f);
 		break;
 	}
 	case 95:
@@ -707,13 +715,15 @@ void AEWFrontierHUD::RealmChecks()
 		M.Liberate(1); M.Liberate(2);
 		M.Leaders[0].At=M.Cities[0].At;
 		M.Interact({Ref::Town(0),Ref::Actor(0)},ERealmIntent::MoveStack,23,0,0);
-		M.StartBattle(); M.Tick(3); M.ConfirmDeployment(); M.Cast(0); M.Tick(61); break;
+		for (int Day=1;Day<=7;++Day) M.EndDay();
+		M.Tick(3); M.ConfirmDeployment(); M.Cast(0); M.Tick(61); break;
 	case 250: ensure(M.Ending==ERealmEnding::Victory && M.Defense.Won); Hit(RA::Finish); break;
 	case 251: ensure(bRealmFinish); Capture(TEXT("RealmVictory.png")); Hit(RA::Title); break;
 	case 254: Hit(RA::NewRun); break;
 	case 257:
 		ensure(M.Guard(0)==46);
-		M.StartBattle(); M.Tick(3); M.ConfirmDeployment(); M.Cast(0); M.Tick(61); break;
+		for (int Day=1;Day<=7;++Day) M.EndDay();
+		M.Tick(3); M.ConfirmDeployment(); M.Cast(0); M.Tick(61); break;
 	case 260:
 		ensure(M.Ending==ERealmEnding::Defeat && !M.Defense.Won && M.Defense.CityLost);
 		Capture(TEXT("RealmCityLost.png")); Hit(RA::Finish); break;
@@ -728,14 +738,33 @@ void AEWFrontierHUD::RealmChecks()
 		Capture(TEXT("RealmReach.png"));
 		M.Visit(0,0); M.Tick(12);
 		M.Interact({Ref::Town(0),Ref::Actor(0)},ERealmIntent::MoveStack,23,0,0);
-		M.StartBattle(); M.Tick(3); M.ConfirmDeployment(); M.Cast(0); M.Tick(61); break;
+		for (int Day=1;Day<=7;++Day) M.EndDay();
+		M.Tick(3); M.ConfirmDeployment(); M.Cast(0); M.Tick(61); break;
 	case 272:
 		ensure(M.Phase==ERoundStage::Report && M.Defense.Won && M.Guard(0)==23);
 		Hit(RA::Next); break;
 	case 275:
-		ensure(M.Round==2 && M.Leaders[0].Movement==FCommander::DailyMove);
+		ensure(M.Round==8 && M.Leaders[0].Movement==FCommander::DailyMove);
 		Capture(TEXT("RealmDawn.png"));
 		UE_LOG(LogTemp,Display,TEXT("Realm adventure, equipment, settings, new run, vault, victory and defeat checks complete"));
+		break;
+	case 276: case 277: case 278: case 279: case 280: case 281:
+		ensure(RealmUI.Page==RP::Map && !M.WaveTonight() && M.Round==Frame-268);
+		Hit(RA::EndDay);
+		break;
+	case 282:
+		ensure(M.Round==14 && M.WaveTonight() && M.PreviewInvasion().EnemyTotal==8);
+		Capture(TEXT("RealmWaveDay.png"));
+		Hit(RA::Plan);
+		break;
+	case 283:
+		ensure(RealmUI.Page==RP::Plan && !M.Transition.Active());
+		Capture(TEXT("RealmSecondWeek.png"));
+		Hit(RA::Map);
+		break;
+	case 284:
+		ensure(RealmUI.Page==RP::Map && M.Round==14 && M.CanEndTurn());
+		UE_LOG(LogTemp,Display,TEXT("Realm weekly defense, day 14 preview and return verified"));
 		break;
 	case 185:
 		ensure(!M.Siege && M.Phase==ERoundStage::Manage && M.Round==4 && M.Visitor(1,0)==0 && RealmUI.Hero==0);

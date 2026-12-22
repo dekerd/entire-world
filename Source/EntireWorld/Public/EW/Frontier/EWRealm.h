@@ -225,6 +225,10 @@ struct FRealm
 	const FRealmArmy* Roster(FRealmObject Owner) const;
 	FStackMove PreviewMove(FRealmPair Pair,int From,int To) const;
 	bool Learn(int City,int Hero,int Spell=-1);
+	static constexpr int DaysPerWeek=7;
+	int Week() const { return 1+(Round-1)/DaysPerWeek; }
+	int DaysToWave() const { return Week()*DaysPerWeek-Round; }
+	bool WaveTonight() const { return DaysToWave()==0; }
 	bool CanEndTurn() const;
 	bool Visit(int Hero,int City);
 	bool Available(int Site) const;
@@ -236,7 +240,7 @@ struct FRealm
 	bool Attack(int From,int Target,int Count);
 	bool Cast(int Front);
 	FBattlefront PreviewInvasion() const;
-	void StartBattle();
+	void EndDay();
 	static FBox2D DeploymentArea() { return {{75,-FBattlefront::HalfDepth},{600,FBattlefront::HalfDepth}}; }
 	bool CanPlace(int Slot,FVector2D At) const;
 	bool PlaceUnit(int Slot,FVector2D At);
@@ -248,6 +252,7 @@ private:
 	void BuildRoads(int32 Seed);
 	void DeployDefense();
 	void ResumeManagement();
+	void Dawn();
 	void AdvanceCity(int City);
 	void Rest(int Hero);
 	bool MoveStack(FRealmPair Pair,int From,int To,int Count);
@@ -274,7 +279,7 @@ enum class ERealmAction : uint8
 	Tech, Node, School, Build, Status, Exchange, GarrisonCard, ArmySlot, SplitBar, SplitAdjust, SplitCancel, Transfer, Magic, Learn, Next,
 	Assign, Deliver, Count, Attack, Assault, Fight, Position, BeginFight, Cast, Restart,
 	NewRun, Title, Settings, Controls, Volume, Resolution, Sensitivity, Quit, Confirm, Cancel, Finish,
-	Character, Item, InspectUnit, Engage, Withdraw, March, Spell, Front, Origin, Reward, PickVisitor, Tavern, Hire
+	Character, Item, InspectUnit, Engage, Withdraw, March, Spell, Front, Origin, Reward, PickVisitor, Tavern, Hire, EndDay
 };
 struct FRealmHit
 {
