@@ -100,7 +100,8 @@ struct FCommander
 	FString PowerName() const { return Power==EPower::Delay ? TEXT("위압") : TEXT("가속"); }
 	int Total() const { return Army.Total(); }
 	int Capacity() const { return 22+Level+(Equipped(EDiscovery::Beacon) ? 3 : 0); }
-	FRealmRoute Route;
+	FRealmRoute Route, Onward;
+	int OnwardCity=INDEX_NONE, OnwardVersion=0;
 	double Spent=0;
 	void Move(FVector2D Destination,float Seconds,FRealmRoute Path={});
 };
@@ -287,8 +288,13 @@ struct FRealm
 	const FDefense& Engagement() const { return DayBattle ? DayBattle.GetValue() : Defense; }
 	void ResumeDayBattle();
 	FRealmTerrain Terrain;
-	double TravelCost(FVector2D From,FVector2D To) const { return Terrain.Trace(From,To).Cost(); }
-	bool Travel(int Hero,FVector2D Point);
+	double TravelCost(FVector2D From,FVector2D To) const
+	{
+		const auto Path=Terrain.Trace(From,To);
+		return Path.Reachable ? Path.Cost() : DBL_MAX;
+	}
+	FRealmRoute RouteTo(int Hero,FVector2D Point,int City=INDEX_NONE) const;
+	bool Travel(int Hero,FVector2D Point,int City=INDEX_NONE);
 	void RevealField();
 	TArray<FCity> Cities;
 	FCommander Leaders[2];
@@ -340,6 +346,7 @@ struct FRealm
 	float RewardTime=0;
 	FString Reward;
 	TArray<FRealmRoad> Roads;
+	FRealmRoute SupplyRoute;
 	const FRealmRoad* MarchRoad() const;
 	FVector2D MarchPoint(double Ahead=0) const;
 	void Liberate(int City);

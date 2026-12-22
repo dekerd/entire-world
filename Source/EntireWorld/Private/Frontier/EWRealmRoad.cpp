@@ -18,6 +18,7 @@ FVector2D FRealm::MarchPoint(double Ahead) const
 {
 	const double T=FMath::Clamp(1.-March/12.+Ahead,0.,1.);
 	if (const auto* Road=MarchRoad()) return Road->At(Source==Road->A ? T : 1.-T);
+	if (!SupplyRoute.Sections.IsEmpty()) return SupplyRoute.AtCost(SupplyRoute.Cost()*T);
 	return FRealmGlobe::Along(Cities[Source].At,Cities[Destination].At,T);
 }
 

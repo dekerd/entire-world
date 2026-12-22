@@ -20,7 +20,7 @@ bool FRealm::StartAssault(int Hero,int City)
 {
 	if (!CanAssault(Hero,City)) return false;
 	auto& H=Leaders[Hero];
-	if (!Travel(Hero,Approach(City,H.At))) return false;
+	if (!Travel(Hero,Approach(City,H.At),City)) return false;
 	if (!AtCity(City,H.Goal())) return true;
 	H.Assault=City;
 	if (!H.Remaining) BeginSiege(Hero);

@@ -140,6 +140,8 @@ public:
 	void DrawRealm();
 	void RealmMap();
 	void RealmRouteGuide();
+	FVector2D GuideMouse=FVector2D::ZeroVector;
+	double GuideChanged=0;
 	void RealmCharacter();
 	void RealmEncounter();
 	void RealmShrine();
@@ -205,6 +207,7 @@ public:
 	UPROPERTY(Transient) TObjectPtr<UTexture2D> SchoolsArt;
 	UPROPERTY(Transient) TObjectPtr<UTexture2D> WildsArt;
 	UPROPERTY(Transient) TObjectPtr<UTexture2D> BelfryArt;
+	UPROPERTY(Transient) TObjectPtr<UTexture2D> TerrainArt;
 	UPROPERTY(Transient) TObjectPtr<UTexture2D> BellChamberArt;
 	UPROPERTY(Transient) TObjectPtr<UTexture2D> SanctuariesArt;
 	UPROPERTY(Transient) TObjectPtr<UTexture2D> PlacesArt;

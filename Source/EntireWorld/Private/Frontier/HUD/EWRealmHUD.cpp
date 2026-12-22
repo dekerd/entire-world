@@ -19,7 +19,15 @@ const TCHAR* GroundName(ERealmGround Ground)
 	{
 	case ERealmGround::Forest: return TEXT("풀숲");
 	case ERealmGround::Ridge: return TEXT("바위 능선");
-	case ERealmGround::River: return TEXT("강");
+	case ERealmGround::River: return TEXT("여울");
+	case ERealmGround::Snow: return TEXT("눈밭");
+	case ERealmGround::Sand: return TEXT("모래밭");
+	case ERealmGround::Marsh: return TEXT("늪지");
+	case ERealmGround::Ash: return TEXT("화산재");
+	case ERealmGround::DeepWater: return TEXT("깊은 물");
+	case ERealmGround::Cliff: return TEXT("절벽");
+	case ERealmGround::Lava: return TEXT("용암");
+	case ERealmGround::Thorns: return TEXT("가시덤불");
 	case ERealmGround::Road: return TEXT("도로");
 	case ERealmGround::Bridge: return TEXT("다리");
 	default: return TEXT("평지");
@@ -76,6 +84,7 @@ void AEWFrontierHUD::DrawRealm()
 		const auto Path=FPaths::ProjectDir()/TEXT("Resources/Realm");
 		FieldArt=FImageUtils::ImportFileAsTexture2D(Path/TEXT("field.png"));
 		BelfryArt=FImageUtils::ImportFileAsTexture2D(Path/TEXT("Belfry.png"));
+		TerrainArt=FImageUtils::ImportFileAsTexture2D(Path/TEXT("Passages.png"));
 		BellChamberArt=FImageUtils::ImportFileAsTexture2D(Path/TEXT("BellChamber.png"));
 		LandmarksArt=FImageUtils::ImportFileAsTexture2D(Path/TEXT("Landmarks.png"));
 		GreenwayArt=FImageUtils::ImportFileAsTexture2D(Path/TEXT("Greenway.png"));
@@ -218,6 +227,14 @@ void AEWFrontierHUD::RealmRouteGuide()
 	FVector Origin,Ray;
 	if (!PlayerOwner->DeprojectScreenPositionToWorld(Left+Scale*Mouse.X,Top+Scale*Mouse.Y,Origin,Ray) || Ray.Z>=0) return;
 	const auto Point=Origin-Ray*(Origin.Z/Ray.Z);
+	if (!GuideMouse.Equals(Mouse,1.))
+	{
+		GuideMouse=Mouse;
+		GuideChanged=FPlatformTime::Seconds();
+		return;
+	}
+	if (FPlatformTime::Seconds()-GuideChanged<.14) return;
+	int City=INDEX_NONE;
 	auto Goal=FRealmGlobe::Canonical({Point.Y,-Point.X});
 	const int HitIndex=RealmUI.Targets.FindLastByPredicate([&](const auto& T)
 	{
@@ -227,7 +244,7 @@ void AEWFrontierHUD::RealmRouteGuide()
 	{
 		const auto& Hit=RealmUI.Targets[HitIndex];
 		if (Hit.Action!=RA::Object) return;
-		if (Hit.Object==FRealmObject::Town(Hit.A)) Goal=M.Approach(Hit.A,H.At);
+		if (Hit.Object==FRealmObject::Town(Hit.A)) { City=Hit.A; Goal=M.Approach(City,H.At); }
 		else if (Hit.Object==FRealmObject::Site(Hit.A)) Goal=M.ExplorePoint(Hit.A,H.At);
 		else return;
 	}
@@ -237,38 +254,33 @@ void AEWFrontierHUD::RealmRouteGuide()
 		return;
 	}
 	const auto Ground=M.Terrain.Ground(Goal);
-	const auto Path=M.Terrain.Trace(H.At,Goal);
+	const auto Path=M.RouteTo(RealmUI.Hero,Goal,City);
+	if (!Path.Reachable)
+	{
+		Label(1112,730,FString(GroundName(Ground))+TEXT("   ·   통행 불가"),16,Enemy,1);
+		return;
+	}
 	const double Effort=Path.Cost();
 	const bool Today=Effort<=H.Reach()+.0001;
-	// Shorter gaps show more expensive terrain. Skip fog, buildings and HUD targets.
-	auto Mark=[&](double Used,bool Limit)
-	{
-		const auto At=FRealmGlobe::Along(H.At,Goal,Path.Fraction(Used));
-		if (!M.Territory.Known(At)) return;
-		const auto P=Screen(At);
-		if (P.X<8 || P.X>=1592 || P.Y<91 || P.Y>=677 ||
-			RealmUI.Targets.ContainsByPredicate([&](const auto& T){return T.Bounds.IsInside(P);})) return;
-		if (Limit)
-		{
-			Gem(P.X,P.Y,10,Dark);
-			Gem(P.X,P.Y,8,Gold);
-			return;
-		}
-		Rect(P.X-3,P.Y-3,6,6,Dark);
-		Rect(P.X-2,P.Y-2,4,4,Used<=H.Reach() ? Ally : Muted);
-	};
-	constexpr double Step=.5*FCommander::StepDistance;
-	for (double S=Step;S<Effort;S+=Step) Mark(S,false);
-	if (!Today && H.Movement) Mark(H.Reach(),true);
-	Label(1112,730,FString::Printf(TEXT("%s ×%.1f   ·   이동력 %.1f   ·   %s"),GroundName(Ground),
-		FRealmTerrain::Resistance(Ground),Effort/FCommander::StepDistance,Today ? TEXT("오늘 도착") : TEXT("오늘은 도중까지")),
-		16,Today ? Ally : Gold,1);
+	Label(1112,730,FString::Printf(TEXT("%s ×%.1f   ·   %s %.1f   ·   %s"),GroundName(Ground),
+		FRealmTerrain::Resistance(Ground),Path.Detour ? TEXT("우회 이동력") : TEXT("이동력"),
+		Effort/FCommander::StepDistance,Today ? TEXT("오늘 도착") : TEXT("오늘은 도중까지")),16,Today ? Ally : Gold,1);
 }
 
 void AEWFrontierHUD::RealmMap()
 {
 	using namespace EW::Frontier::HUD;
 	const auto& M=Board->Realm.GetValue();
+	for (const auto At:M.Terrain.Relief())
+	{
+		if (FMath::Abs(FRealmGlobe::Longitude(At.X-Board->Meridian))>7500. || !M.Territory.Known(At)) continue;
+		const auto P=Screen(At);
+		if (P.X<-85 || P.X>1685 || P.Y<25 || P.Y>770) continue;
+		const auto Kind=M.Terrain.Tile(At);
+		if (FRealmTerrain::Passable(Kind)) continue;
+		const int Cell=Kind==ERealmGround::Cliff ? 0 : Kind==ERealmGround::Lava ? 1 : Kind==ERealmGround::Thorns ? 2 : 3;
+		RealmTile(TerrainArt,Cell,P.X,P.Y-(Cell==3 ? 0 : 11),Cell==3 ? 67 : 101,2,2);
+	}
 	DrawFog(M.Territory);
 	Fade(0,648,1600,252,Mist,Dark);
 	for (int I=0;I<M.Cities.Num();++I)
@@ -690,7 +702,7 @@ void AEWFrontierHUD::RealmAssault()
 	if (!M.Works[J].EverHeld)
 		Label(800,605,TEXT("첫 점령 시  ")+C.RecruitName()+TEXT(" ")+Soldiers(FRealm::Volunteers)+TEXT(" 귀순   ·   직속 부대 우선 합류"),17,Gold,1);
 	Rect(172,622,1256,1,Rule);
-	const double Distance=M.TravelCost(H.At,M.Approach(J,H.At));
+	const double Distance=M.RouteTo(I,M.Approach(J,H.At),J).Cost();
 	const int Cost=H.MoveCost(Distance);
 	const bool Exhausted=Distance>.0001 && !H.Movement;
 	const FString Caption=!H.Total() ? TEXT("병력 없음") : M.Contested(J) ? TEXT("공격 진행 중") :

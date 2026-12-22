@@ -22,7 +22,7 @@ public class EntireWorld : ModuleRules
 
 		PrivateDependencyModuleNames.AddRange(new string[] { "Slate", "SlateCore", "RenderCore" });
 		
-		RuntimeDependencies.Add("$(ProjectDir)/Resources/Realm/field.png", StagedFileType.UFS);
+		RuntimeDependencies.Add("$(ProjectDir)/Resources/Realm/*.png", StagedFileType.UFS);
 		RuntimeDependencies.Add("$(ProjectDir)/Resources/Realm/Atlas/*.png", StagedFileType.UFS);
 
 		// Uncomment if you are using online features

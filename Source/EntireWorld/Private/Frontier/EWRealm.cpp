@@ -55,7 +55,11 @@ FRealm::FRealm(Atlas::FPlan Plan,ERealmStart Start,int32 Seed)
 	BuildShrines(Seed);
 	BuildBelfry(Seed);
 	PlaceDen(Seed);
-	if (Provinces.Size()==WorldCityCount) BuildJourneys(Seed);
+	if (Provinces.Size()==WorldCityCount)
+	{
+		BuildJourneys(Seed);
+		Terrain.SetPassages(Cities,Sites,Provinces);
+	}
 	Defense.Name=Cities[0].Name+TEXT(" 방어전");
 	PlanRaid(1+(Seed&1));
 	RevealField();
@@ -94,6 +98,13 @@ bool FRealm::CanReinforce(int From,int Target,int Count) const
 bool FRealm::Reinforce(int From,int Target,int Count)
 {
 	if (!CanReinforce(From,Target,Count)) return false;
+	FRealmRoute Route;
+	if (!Roads.ContainsByPredicate([&](const auto& R){ return R.Connects(From,Target); }))
+	{
+		Route=Terrain.Trace(Cities[From].At,Cities[Target].At);
+		if (!Route.Reachable) return false;
+	}
+	SupplyRoute=MoveTemp(Route);
 	Started=true;
 	Source=From;
 	Destination=Target;
@@ -118,6 +129,9 @@ void FRealm::CompleteMarch()
 void FCommander::Move(FVector2D Destination,float Seconds,FRealmRoute Path)
 {
 	Route=MoveTemp(Path);
+	if (Route.Sections.IsEmpty()) Route.Start=At;
+	Onward={};
+	OnwardCity=INDEX_NONE;
 	Spent=0;
 	From=At;
 	To=Destination;
@@ -142,21 +156,41 @@ void FRealm::RevealField()
 	for (int I=0;I<HeroCount;++I) Territory.Reveal(Leaders[I].At,Leaders[I].Sight());
 }
 
-bool FRealm::Travel(int Hero,FVector2D Point)
+FRealmRoute FRealm::RouteTo(int Hero,FVector2D Point,int City) const
+{
+	const auto& H=Leaders[Hero];
+	if (!H.Onward.Sections.IsEmpty() && H.OnwardVersion==Terrain.Revision() &&
+		H.Onward.Start.Equals(H.At,.001) && H.OnwardCity==City &&
+		(City>=0 || H.Onward.End().Equals(Point,.001))) return H.Onward;
+	return Terrain.Trace(H.At,Point);
+}
+
+bool FRealm::Travel(int Hero,FVector2D Point,int City)
 {
 	if (Title || Phase!=ERoundStage::Manage || Transition.Active() || !HasHero(Hero) || EncounterHero==Hero || Point.ContainsNaN()) return false;
 	auto& H=Leaders[Hero];
 	Point=FRealmGlobe::Canonical(Point);
 	const double Distance=FRealmGlobe::Distance(H.At,Point);
 	if (Distance>.0001 && !H.Movement) { Notify(TEXT("이동력 소진")); return false; }
-	auto Route=Terrain.Trace(H.At,Point,H.Reach());
+	const auto Full=RouteTo(Hero,Point,City);
+	if (!Full.Reachable)
+	{
+		Notify(TEXT("통행 불가   ·   길이나 다리를 선택하세요"));
+		return false;
+	}
+	auto Route=Full.Slice(0.,H.Reach());
 	const double Effort=Route.Cost();
-	if (Effort>0 && Route.Sections.Last().Distance<Distance)
-		Point=FRealmGlobe::Along(H.At,Point,Route.Sections.Last().Distance/Distance);
+	Point=Route.End();
 	H.Site=H.Assault=H.Visiting=-1;
 	H.Delivering=false;
 	const float Duration=Effort/(FCommander::StepDistance*FCommander::MovePerSecond);
 	H.Move(Point,Effort<=.0001 ? 0.f : FMath::Max(.15f,Duration),MoveTemp(Route));
+	if (Effort<Full.Cost())
+	{
+		H.Onward=Full.Slice(Effort);
+		H.OnwardCity=City;
+		H.OnwardVersion=Terrain.Revision();
+	}
 	Started=true;
 	return true;
 }
@@ -181,7 +215,7 @@ void FRealm::Rest(int Hero)
 bool FRealm::Visit(int Hero,int City)
 {
 	if (!HasHero(Hero) || !Cities.IsValidIndex(City) || !Cities[City].Friendly ||
-		!Travel(Hero,Approach(City,Leaders[Hero].At))) return false;
+		!Travel(Hero,Approach(City,Leaders[Hero].At),City)) return false;
 	auto& H=Leaders[Hero];
 	if (AtCity(City,H.Goal()))
 	{
@@ -206,7 +240,15 @@ FVector2D FRealm::Contact(FVector2D Site,FVector2D From)
 FVector2D FRealm::ExplorePoint(int Site,FVector2D From) const
 {
 	const auto& S=Sites[Site];
-	return S.Estate() || S.Camp() || S.OffersChoice() || ((S.Shrine() || S.Belfry()) && S.Guards) ? Contact(S.At,From) : S.At;
+	const auto Stop=S.Estate() || S.Camp() || S.OffersChoice() || ((S.Shrine() || S.Belfry()) && S.Guards) ? Contact(S.At,From) : S.At;
+	if (Terrain.Passable(Stop)) return Stop;
+	// An entrance by a rock face or a bank cannot be approached from inside the obstacle.
+	for (int I=1;I<6;++I)
+	{
+		const auto P=FRealmGlobe::Along(Stop,S.At,I/6.);
+		if (Terrain.Passable(P)) return P;
+	}
+	return S.At;
 }
 
 bool FRealm::Explore(int Hero,int Site)
@@ -237,7 +279,7 @@ void FRealm::UpdateHero(int Hero,float Seconds)
 	if (H.Remaining<=0) return;
 	H.Remaining=FMath::Max(0.f,H.Remaining-Seconds);
 	const double Spent=H.Route.Cost()*(H.Remaining>.0001f ? 1.-H.Remaining/double(H.Duration) : 1.);
-	H.At=H.Remaining>.0001f ? FRealmGlobe::Along(H.From,H.To,H.Route.Fraction(Spent)) : H.To;
+	H.At=H.Remaining>.0001f ? H.Route.AtCost(Spent) : H.To;
 	const double Effort=Spent-H.Spent;
 	H.Spent=Spent;
 	const int Cost=H.MoveCost(Effort);

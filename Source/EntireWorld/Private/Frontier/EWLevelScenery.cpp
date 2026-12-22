@@ -171,7 +171,42 @@ UTexture2D* PaintGround(const FMatch& Game, const FRealmTerrain& Terrain,TConstA
 				const auto Pool=FMath::Lerp(FVector3f(80,167,155),FVector3f(19,69,98),FMath::SmoothStep(0.f,240.f,Depth));
 				Color=FMath::Lerp(Sand,Pool+FVector3f(32,30,24)*Foam+FVector3f(5,12,16)*(Fine+Noise),FMath::SmoothStep(-18.f,12.f,Depth));
 			}
-			Pixels[Y*W+X]=FColor(uint8(Color.X),uint8(Color.Y),uint8(Color.Z));
+			const auto Tile=Terrain.Tile({East,South});
+			const float GrainLight=Fine*20.f+Noise*19.f+Broad*16.f;
+			// Keep walkable shallows light. Solid tiles have dark faces
+			// with a lit north edge even when the overlay is hidden.
+			const float Land=(1.f-FMath::Max(Canopy,Shale))*(1.f-FMath::SmoothStep(-125.f,0.f,Depth));
+			const FVector3f GrainColor(GrainLight,GrainLight,GrainLight);
+			switch (Tile)
+			{
+			case ERealmGround::Snow: Color=FMath::Lerp(Color,FVector3f(179,205,212)+GrainColor,Land*.90f); break;
+			case ERealmGround::Ash: Color=FMath::Lerp(Color,FVector3f(126,93,80)+GrainColor,Land*.91f); break;
+			case ERealmGround::Sand: Color=FMath::Lerp(Color,FVector3f(195,154,89)+GrainColor,Land*.94f); break;
+			case ERealmGround::Marsh: Color=FMath::Lerp(Color,FVector3f(56,100,95)+GrainColor,Land*.9f); break;
+			case ERealmGround::DeepWater: Color=FVector3f(13,52,89)+GrainColor*.45f; break;
+			case ERealmGround::Lava:
+			{
+				const float Glow=1.f-FMath::SmoothStep(.024f,.105f,FMath::Abs(Fine+Broad*.45f));
+				Color=FMath::Lerp(FVector3f(65,43,49)+GrainColor*.6f,FVector3f(243,91,24),Glow);
+				break;
+			}
+			case ERealmGround::Thorns: Color=FVector3f(37,45,57)+GrainColor*.52f; break;
+			case ERealmGround::Cliff:
+			{
+				const float Face=FMath::Abs(Fine+Broad*.37f);
+				Color=FVector3f(68,65,72)+FVector3f(69,65,59)*Face+GrainColor*.55f;
+				if (Surface.Tone>.4f) Color+=FVector3f(35,48,60);
+				break;
+			}
+			default: break;
+			}
+			if (!FRealmTerrain::Passable(Tile))
+			{
+				if (FRealmTerrain::Passable(Terrain.Tile({East,South-29}))) Color+=FVector3f(42,47,46);
+				if (FRealmTerrain::Passable(Terrain.Tile({East,South+42}))) Color*=.58f;
+			}
+			auto Channel=[](float V){return uint8(FMath::Clamp(V,0.f,255.f));};
+			Pixels[Y*W+X]=FColor(Channel(Color.X),Channel(Color.Y),Channel(Color.Z));
 		}
 	}
 	PaintRoads(Pixels,W,H,Roads,Game.SeedValue(),Terrain);

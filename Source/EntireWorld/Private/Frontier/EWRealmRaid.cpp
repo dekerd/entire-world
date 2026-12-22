@@ -75,7 +75,8 @@ int FRealm::ArrivalDay(int Hero,int City) const
 {
 	if (!HasHero(Hero) || !Cities.IsValidIndex(City) || Leaders[Hero].Remaining) return INDEX_NONE;
 	const auto& H=Leaders[Hero];
-	return DayAtCost(Round,H,TravelCost(H.At,Approach(City,H.At)));
+	const auto Route=RouteTo(Hero,Approach(City,H.At),City);
+	return Route.Reachable ? DayAtCost(Round,H,Route.Cost()) : INDEX_NONE;
 }
 
 TOptional<FRealmCrossing> FRealm::EarlierCrossing(int Hero,int City) const
@@ -83,7 +84,9 @@ TOptional<FRealmCrossing> FRealm::EarlierCrossing(int Hero,int City) const
 	if (!CanAssault(Hero,City)) return {};
 	const auto& H=Leaders[Hero];
 	if (H.Remaining || H.Movement==0) return {};
-	double Best=TravelCost(H.At,Approach(City,H.At));
+	const auto March=RouteTo(Hero,Approach(City,H.At),City);
+	if (!March.Reachable) return {};
+	double Best=March.Cost();
 	const int Direct=DayAtCost(Round,H,Best);
 	if (Direct<=Round) return {};
 	TOptional<FRealmCrossing> Route;
@@ -92,11 +95,14 @@ TOptional<FRealmCrossing> FRealm::EarlierCrossing(int Hero,int City) const
 		{
 			// Do not reveal a bridge from a forecast, or suggest a detour that saves only part of a day.
 			if (!Territory.Known(P) || Terrain.Ground(P)!=ERealmGround::Bridge || FRealmGlobe::Distance(H.At,P)<1.) continue;
+			// Distances are lower bounds for both legs. Do not search remote bridges.
+			if (FRealmGlobe::Distance(H.At,P)+FRealmGlobe::Distance(P,Cities[City].At)-CityReach>=Best) continue;
 			const double ToBridge=TravelCost(H.At,P);
 			if (ToBridge>=Best) continue;
 			const double Total=ToBridge+TravelCost(P,Approach(City,P));
+			if (Total>=Best) continue;
 			const int Arrival=DayAtCost(Round,H,Total);
-			if (Total>=Best || Arrival>=Direct) continue;
+			if (Arrival>=Direct) continue;
 			Route=FRealmCrossing{P,Arrival};
 			Best=Total;
 		}
