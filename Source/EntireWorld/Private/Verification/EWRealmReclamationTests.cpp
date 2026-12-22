@@ -137,6 +137,24 @@ bool FEWReclaimReturnTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Occupation falls but the departed force remains hostile"),Late.Engagement().Won && Late.Guard(1)==1 &&
 		Late.Column.Count==4 && Late.PreviewInvasion().Units.Last().EnemyFamily==1 &&
 		Late.Guard(1)+Late.Column.Count+Late.Engagement().Battle.EnemyLosses==6);
+
+	// Hero rescue must use the original school, including when the slot
+	// still holds surviving soldiers and the town has a different academy.
+	auto Relief=ReclaimWorld();
+	if (!TestTrue(TEXT("A return march for Rakan"),LoseAtNight(Relief))) return false;
+	ResumeAfterLoss(Relief);
+	auto& Medic=Relief.Leaders[0];
+	Medic.Id=EHeroId::Rakan;
+	Medic.Army.Put(4,{1,3,4,ECompany::Regular,2});
+	const auto Original=Medic.Army[4];
+	if (!TestTrue(TEXT("Rakan enters with four veterans"),StartReclaim(Relief))) return false;
+	auto& Field=Relief.DayBattle->Battle;
+	Field.Units.RemoveAll([](const auto& U){ return !U.Friendly(); });
+	Field.Units[0].HP-=Field.Units[0].Stats.Health;
+	Field.AlliedLosses=1;
+	Relief.Tick(1);
+	TestTrue(TEXT("The hero restores one casualty to the surviving lineage"),
+		Relief.DayBattle->Won && Relief.DayBattle->Recovered==1 && Medic.Army[4]==Original && Relief.Guard(1)==4);
 	return true;
 }
 
