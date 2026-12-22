@@ -28,6 +28,7 @@ bool FEWRealmTerrainTest::RunTest(const FString& Parameters)
 	if (!Session.Start(Run,Board->Places,Board->Sites,310,{},ERules::Legions,ELevelSource::Generated)) return false;
 	TSet<int> Directions;
 	TSet<int> Sanctuary;
+	int Linked=0,Independent=0,Reachable=0,Wild=0,Mines=0,Rock=0,Farms=0,Open=0;
 	int West=0, Loops=0, NearMoon=0, BridgeWins=0, ShortDetours=0, LongDetours=0;
 	for (int Seed:{310,0,1948,9,1,2,3,4,5,6,7,8,11,12,21,77,96,311,MAX_int32,MIN_int32})
 	{
@@ -64,6 +65,20 @@ bool FEWRealmTerrainTest::RunTest(const FString& Parameters)
 		const auto Contact=FGlobe::Along(Camp->At,Leader.At,490./Out);
 		const double Trip=World.TravelCost(Leader.At,Contact)+World.TravelCost(Contact,World.Approach(0,Contact));
 		TestTrue(*FString::Printf(TEXT("Opening camp return on seed %d: %.0f"),Seed,Trip),Trip<=Leader.Reach());
+		const auto Wheat=World.ExplorePoint(FRealm::Landmarks,Leader.At);
+		const double WheatOut=World.TravelCost(Leader.At,Wheat);
+		const double WheatBack=World.TravelCost(Wheat,World.Approach(0,Wheat));
+		if (Seed==310)
+		{
+			const auto CampGate=World.Approach(0,Contact);
+			const auto After=World.ExplorePoint(FRealm::Landmarks,CampGate);
+			const double Second=World.TravelCost(CampGate,After)+World.TravelCost(After,World.Approach(0,After));
+			UE_LOG(LogTemp,Display,TEXT("Frontier wheat 310 gate %.0f %.0f field %.0f %.0f out %.2f back %.2f after camp %.2f"),
+				Leader.At.X,Leader.At.Y,World.Sites[FRealm::Landmarks].At.X,World.Sites[FRealm::Landmarks].At.Y,
+				WheatOut/480.,WheatBack/480.,Second/480.);
+			TestTrue(TEXT("First day's wheat sortie"),WheatOut+WheatBack<=Leader.Reach());
+			TestTrue(TEXT("Enough movement to visit both the camp and the wheat field"),Trip+Second<=Leader.Reach());
+		}
 		const double MoonCost=World.TravelCost(Leader.At,World.Approach(1,Leader.At));
 		const double StoneCost=World.TravelCost(Leader.At,World.Approach(2,Leader.At));
 		UE_LOG(LogTemp,Display,TEXT("Frontier costs %d moon %.1f stone %.1f return %.1f"),Seed,MoonCost,StoneCost,Trip);
@@ -95,6 +110,37 @@ bool FEWRealmTerrainTest::RunTest(const FString& Parameters)
 		if (!TestTrue(TEXT("A unique tower"),Tower!=INDEX_NONE)) return false;
 		const auto Belfry=World.Sites[Tower].At;
 		TestTrue(TEXT("Tower is a journey beyond the starting keep"),FGlobe::Distance(C[0],Belfry)>3300.);
+		const auto Den=World.Sites[FRealm::Den].At;
+		FVector2D Nearest=At;
+		double ToRoad=DBL_MAX;
+		for (const auto& Road:World.Roads)
+			for (const auto P:Road.Points)
+			{
+				const double Gap=FGlobe::Distance(P,Den);
+				if (Gap<ToRoad) { Nearest=P; ToRoad=Gap; }
+			}
+		FExploration Scouting;
+		Scouting.Reveal(World.ExplorePoint(Tower,At),2200);
+		Linked+=int(Scouting.Known(Den));
+		Scouting.Reveal(Nearest,2200);
+		Independent+=int(FGlobe::Distance(Den,Belfry)>5600.);
+		Reachable+=int(Scouting.Known(Den));
+		const auto DenGround=Terrain.Ground(Den);
+		Wild+=int(DenGround==ERealmGround::Forest || DenGround==ERealmGround::Ridge);
+		for (const auto& S:World.Sites)
+		{
+			const auto G=Terrain.Ground(S.At);
+			if (S.Kind==EEstate::GoldMine || S.Kind==EEstate::Iron)
+			{
+				++Mines;
+				Rock+=int(G==ERealmGround::Ridge);
+			}
+			if (S.Kind==EEstate::Wheat || S.Kind==EEstate::Pasture)
+			{
+				++Farms;
+				Open+=int(G==ERealmGround::Plain || G==ERealmGround::Road);
+			}
+		}
 		const auto Stop=World.ExplorePoint(Tower,At);
 		const double Via=World.TravelCost(At,Stop);
 		const double Extra=Via+FMath::Min(World.TravelCost(Stop,World.Approach(1,Stop))-MoonCost,
@@ -126,6 +172,13 @@ bool FEWRealmTerrainTest::RunTest(const FString& Parameters)
 	}
 	UE_LOG(LogTemp,Display,TEXT("Frontier sample west %d directions %d loops %d nearer moon %d"),West,Directions.Num(),Loops,NearMoon);
 	UE_LOG(LogTemp,Display,TEXT("Frontier strategic choices bridges %d short %d long %d"),BridgeWins,ShortDetours,LongDetours);
+	UE_LOG(LogTemp,Display,TEXT("Frontier ecology dens in sight %d linked %d separate %d sheltered %d, ridge mines %d/%d, open farms %d/%d"),
+		Reachable,Linked,Independent,Wild,Rock,Mines,Open,Farms);
+	TestEqual(TEXT("A wolf den can be found by following a road or exploring the bell tower"),Reachable,20);
+	TestTrue(TEXT("Some dens invite a chained expedition, others compete with the tower"),Linked>0 && Independent>0);
+	TestTrue(TEXT("More than a third of mines are on a ridge"),Mines && Rock*3>Mines);
+	TestTrue(TEXT("Most fields and pastures are open"),Farms && Open*2>Farms);
+	TestTrue(TEXT("Most wolf dens have cover"),Wild>10);
 	TestTrue(TEXT("Bridges sometimes beat the straight line"),BridgeWins>0);
 	TestTrue(TEXT("Both small and costly tower detours"),ShortDetours>0 && LongDetours>0);
 	TestEqual(TEXT("Both roads can hold the star sanctuary"),Sanctuary.Num(),2);
