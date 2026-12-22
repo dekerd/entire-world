@@ -103,7 +103,8 @@ bool FEWRealmBudgetTest::RunTest(const FString& Parameters)
 
 		for (int Node=1;Node<=4;++Node)
 			if (!TestTrue(TEXT("First four projects need no extra income"),W.Construct(0,Node,0))) return false;
-		if (!TestTrue(TEXT("Research competes with a second hero"),W.Wealth==37 && !W.CanHire(0,1))) return false;
+		if (!TestTrue(TEXT("Research competes with a second hero"),W.Wealth==37 && W.Taverns[0].Seats[0]>0 &&
+			!W.CanHire(0,W.Taverns[0].Seats[0]))) return false;
 		W.EndDay(); W.Tick(2);
 		TestTrue(TEXT("Tier three is usable the next morning"),W.Round==2 && W.Wealth==49 && W.Cities[0].Population==3);
 		if (!TestTrue(TEXT("Budget for one group of three school recruits"),W.Recruit(0,3,INDEX_NONE,ECompany::Astronomer))) return false;
@@ -196,13 +197,16 @@ bool FEWRealmSupplyTest::RunTest(const FString& Parameters)
 	const auto Quote=Early.FieldOrder(0,S::March);
 	const double Before=Early.Leaders[0].Reach();
 	if (!TestTrue(TEXT("Pay only for movement actually restored"),Early.Supply(Quote) &&
-		Quote.Amount>0 && Quote.Amount<=4 && Early.Wealth==168-6*Quote.Amount &&
+		Quote.Amount==2 && Early.Wealth==168-6*Quote.Amount &&
 		FMath::IsNearlyEqual(Early.Leaders[0].Reach()-Before,double(Quote.Amount*FCommander::StepDistance)) &&
 		!Early.Supply(Quote))) return false;
 	Early.Liberate(1);
 	Early.Leaders[1].At=Early.Leaders[0].At;
 	Early.Leaders[1].Movement=0;
 	TestTrue(TEXT("A second hero cannot reuse today's stores"),!Early.FieldOrder(1,S::March).Ready());
+	TestTrue(TEXT("Migration upgrades the post but cannot reset today's use"),
+		Early.Interact({FBudgetTarget::Site(Id),FBudgetTarget::Town(0)},EBudgetAction::Settle)==EBudgetResult::Done &&
+		!Early.FieldOrder(1,S::March).Ready());
 	Early.EndDay(); Early.Tick(2);
 	Early.Leaders[1].Movement=0;
 	TestTrue(TEXT("A new morning allows one supply from this field"),!Early.Supply(Quote) &&
@@ -267,7 +271,7 @@ bool FEWRealmSupplyTest::RunTest(const FString& Parameters)
 	if (!TestTrue(TEXT("Dispatch fresh troops only and preserve the garrison"),W.Supply(Order) &&
 		W.Wealth==31 && W.Works[0].Residents==People-2 && W.Tokens[3]==0 && W.Guard(0)==Guard &&
 		W.Leaders[0].Total()==Army+2 && W.Leaders[0].Army[Order.Slot].Tier==3 &&
-		W.Leaders[0].Army[Order.Slot].City==0 && W.Leaders[0].Army[Order.Slot].Count==2)) return false;
+		W.Leaders[0].Army[Order.Slot]==W.NativeStack(0,3,2) && W.Leaders[0].Army[Order.Slot].School==3)) return false;
 	W.Leaders[0].Movement=0;
 	TestTrue(TEXT("One action shared by both offers"),!W.Supply(Order) && !W.FieldOrder(0,S::March).Ready());
 	const int Other=W.Sites.IndexOfByPredicate([&](const auto& S){return S.Estate() && &S!=&W.Sites[Id];});
@@ -287,7 +291,7 @@ bool FEWRealmReachTest::RunTest(const FString& Parameters)
 {
 	FSession Session;
 	if (!TestTrue(TEXT("Frontier map loaded"),StartResourceMap(Session))) return false;
-	int Gained=0, TooFar=0, Seen=0, Hidden=0;
+	int Gained=0, TooFar=0, Seen=0, Hidden=0, Upgraded=0;
 	for (int Seed:{310,0,1948,9})
 	{
 		if (!Session.Restart(Seed)) return false;
@@ -304,13 +308,16 @@ bool FEWRealmReachTest::RunTest(const FString& Parameters)
 			}
 			++Seen;
 			const auto& S=Home.Sites[Choice];
-			TestTrue(TEXT("Only known sources"),Home.Territory.Known(S.At) && S.Kind==FRealmFunds::Sources[I]);
+			TestTrue(TEXT("Only known and usable sources"),Home.Territory.Known(S.At) && !S.Taken &&
+				(S.Kind==FRealmFunds::Sources[I] || S.Discovery==EDiscovery::Tablet ||
+				(I==2 && Choice==FRealm::Den) || (I==3 && S.Shrine())));
 			auto Settled=Home;
-			Settled.Sites[Choice].City=0;
-			TestNotEqual(TEXT("No repeat directions to an annexed producer"),Settled.ResourceSite(0,I),Choice);
+			if (S.Estate()) Settled.Sites[Choice].City=0;
+			else Settled.Sites[Choice].Taken=true;
+			TestNotEqual(TEXT("No repeat directions to an exhausted source"),Settled.ResourceSite(0,I),Choice);
 		}
 		TestTrue(TEXT("Reject unknown faction or commander"),Home.ResourceSite(-1,1)<0 && Home.ResourceSite(0,4)<0);
-		int Fields=0, Free=0, Beyond=0, Opened=0, TotalCost=0, Minimal=MAX_int32;
+		int Fields=0, Free=0, Beyond=0, Opened=0, TotalCost=0, Minimal=MAX_int32, Extra=0;
 		for (int Id=FRealm::Landmarks;Id<Home.Sites.Num();++Id)
 		{
 			const auto& S=Home.Sites[Id];
@@ -348,19 +355,36 @@ bool FEWRealmReachTest::RunTest(const FString& Parameters)
 						Seed,*S.Name,*Site.Name,N,Cost);
 					break;
 				}
-				if (!Cost) { ++Beyond; continue; }
+				if (!Cost)
+				{
+					++Beyond;
+					auto Annexed=W;
+					if (Annexed.Interact({FBudgetTarget::Site(Id),FBudgetTarget::Town(0)},EBudgetAction::Settle)!=EBudgetResult::Done) continue;
+					auto Migrants=Annexed;
+					const auto Full=Annexed.FieldOrder(0,EFieldService::March);
+					if (Reaches(Migrants)) continue;
+					if (Full.Ready() && Annexed.Supply(Full) && Reaches(Annexed))
+					{
+						++Extra;
+						if (Extra==1) UE_LOG(LogTemp,Display,TEXT("EW-ECON post seed=%d from=%s to=%s steps=%d gold=%d settlers=%d"),
+							Seed,*S.Name,*Site.Name,Full.Amount,Full.Gold,S.Settlers);
+					}
+					continue;
+				}
 				TotalCost+=Cost;
 				Minimal=FMath::Min(Minimal,Cost);
 				++Opened;
 			}
 		}
-		UE_LOG(LogTemp,Display,TEXT("EW-ECON range seed=%d fields=%d normal=%d extra=%d beyond=%d min=%d sum=%d"),
-			Seed,Fields,Free,Opened,Beyond,Opened ? Minimal : 0,TotalCost);
+		UE_LOG(LogTemp,Display,TEXT("EW-ECON range seed=%d fields=%d normal=%d extra=%d beyond=%d min=%d sum=%d settled=%d"),
+			Seed,Fields,Free,Opened,Beyond,Opened ? Minimal : 0,TotalCost,Extra);
 		Gained+=Opened;
 		TooFar+=Beyond;
+		Upgraded+=Extra;
 	}
 	TestTrue(TEXT("Sources both revealed and hidden"),Seen>0 && Hidden>0);
 	TestTrue(TEXT("Some new routes today, some remain beyond reach"),Gained>0 && TooFar>0);
+	TestTrue(TEXT("There is a real route unlocked by bringing settlers"),Upgraded>0);
 	return true;
 }
 
@@ -472,6 +496,89 @@ bool FEWRealmResupplyTest::RunTest(const FString& Parameters)
 			Seed,Duels,Saved,Ride.Gold,Escort.Gold);
 	}
 	TestTrue(TEXT("On at least one identical route the delivered units prevent a loss"),Witnesses>0);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FEWRealmFreightTest,"EntireWorld.Map.RealmFreight",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+// EW: DP-FRONTIERTEST
+bool FEWRealmFreightTest::RunTest(const FString& Parameters)
+{
+	FSession Session;
+	if (!TestTrue(TEXT("Frontier map loaded"),StartResourceMap(Session))) return false;
+	for (int Seed:{310,0,1948,9})
+	{
+		if (!Session.Restart(Seed)) return false;
+		FRealm W(Session.View().Towns(),Session.View().Camps(),ERealmStart::NewGame,Seed);
+		const int First=W.Sites.IndexOfByPredicate([&](const auto& S)
+			{ return S.Kind==EEstate::Wheat && W.EstateRegion(S.At)==0 && W.Territory.Known(S.At); });
+		if (!TestTrue(TEXT("Starter wheat is locally supplied"),First>=0 && W.FreightRate(0,First)==6 &&
+			!W.FreightRate(-1,First) && !W.FreightRate(0,-1))) return false;
+		int Band[3]{}, Local=0, Savings=0, Far=INDEX_NONE;
+		for (int I=0;I<W.Sites.Num();++I)
+		{
+			const auto& S=W.Sites[I];
+			if (!S.Estate()) continue;
+			const int Fee=W.FreightRate(0,I);
+			if (!TestTrue(TEXT("Three prices only"),Fee==6 || Fee==12 || Fee==18)) return false;
+			++Band[Fee/6-1];
+			const int Nearest=W.EstateRegion(S.At);
+			const int Nearby=W.FreightRate(Nearest,I);
+			if (Nearby==6) ++Local;
+			if (Nearby<Fee) ++Savings;
+			if (Fee==18 && Nearby==6 && Far<0) Far=I;
+		}
+		UE_LOG(LogTemp,Display,TEXT("EW-ECON freight seed=%d cities=%d near=%d middle=%d far=%d local=%d cheaper=%d"),
+			Seed,W.Cities.Num(),Band[0],Band[1],Band[2],Local,Savings);
+		if (!TestTrue(TEXT("Home, intermediate and frontier prices all occur"),Band[0] && Band[1] && Band[2] && Far>=0)) return false;
+
+		// Isolate the transport decision on the generated map. The two schools
+		// have the same tier, population, budget and stock for the comparison.
+		const int Town=W.EstateRegion(W.Sites[Far].At);
+		W.Liberate(Town);
+		W.Sites[Far].Guards=0;
+		W.Leaders[0].At=W.Sites[Far].At;
+		W.RevealField();
+		W.Wealth=72; W.Tokens[3]=6;
+		for (int City:{0,Town})
+		{
+			auto& C=W.Cities[City];
+			C.School=3; C.Population=3;
+			auto& Home=W.Works[City];
+			Home.Garrison={}; Home.Built=(1<<5)-1;
+			Home.Residents=106;
+		}
+		auto Veteran=W.NativeStack(Town,3,1);
+		Veteran.School=0;
+		W.Leaders[0].Army.Put(0,Veteran);
+		const auto Remote=W.FieldOrder(0,EFieldService::Muster,0);
+		const auto Close=W.FieldOrder(0,EFieldService::Muster,Town);
+		if (!TestTrue(TEXT("Seventy-two gold buys three or six depending on origin"),
+			Remote.Ready() && Close.Ready() && Remote.Freight==18 && Close.Freight==6 &&
+			Remote.Amount==3 && Close.Amount==6 && Remote.Gold==72 && Close.Gold==72)) return false;
+		auto FalseQuote=Remote;
+		FalseQuote.Freight=6;
+		auto Changed=W;
+		TestTrue(TEXT("Fee cannot be forged"),!Changed.Supply(FalseQuote) && Changed.Wealth==72 && Changed.Tokens[3]==6);
+		Changed.Works[Town].Crew.People=5;
+		TestTrue(TEXT("Crew cannot be drafted by a field order"),!Changed.Supply(Close) &&
+			Changed.FieldOrder(0,EFieldService::Muster,Town).Limit==1 && Changed.Works[Town].Residents==106);
+		auto Frontier=W;
+		TestTrue(TEXT("Do not merge an older school into the new stack"),Frontier.Supply(Close) && Close.Slot!=0 && Frontier.Leaders[0].Army[0]==Veteran &&
+			Frontier.Leaders[0].Army[Close.Slot]==Frontier.NativeStack(Town,3,6) &&
+			Frontier.Works[Town].Residents==100 && Frontier.Wealth==0 && Frontier.Tokens[3]==0);
+		TestTrue(TEXT("Remote transport debits the original city, leaves local population alone"),W.Supply(Remote) &&
+			W.Leaders[0].Army[Remote.Slot]==W.NativeStack(0,3,3) && W.Wealth==0 && W.Tokens[3]==3 &&
+			W.Works[0].Residents==103 && W.Works[Town].Residents==106);
+		W.Cities[0].At={FRealmGlobe::Circumference*.5-100.,0};
+		for (const int Extra:{0,1})
+			for (const int Days:{1,2})
+			{
+				W.Sites[Far].At=FRealmGlobe::Canonical(W.Cities[0].At+FVector2D(Days*FRealm::FreightRange+Extra,0));
+				TestEqual(TEXT("Freight bands cross the world seam"),W.FreightRate(0,Far),6*(Days+Extra));
+			}
+	}
 	return true;
 }
 #endif

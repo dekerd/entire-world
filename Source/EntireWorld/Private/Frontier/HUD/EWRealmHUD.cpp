@@ -91,9 +91,10 @@ void AEWFrontierHUD::RealmHeader()
 	Rect(0,75,1600,2,Border);
 	if (Stock) RealmButton(12,6,556,64,{},RA::Stock);
 	Icon(8,43,37,41);
-	Label(72,37,Num(M.Wealth),28,Gold);
-	Label(226,37,TEXT("+")+Num(M.Income()),20,Ally,2);
-	RealmTooltip(12,6,222,64,TEXT("골드"),TEXT("매 턴 ")+GoldAmount(M.Income())+TEXT(" 수입"),Stock ? TEXT("클릭  자원 내역") : TEXT(""));
+	const int Income=M.Income();
+	Label(72,37,Num(M.Wealth),M.Wealth>=100000 ? 20 : M.Wealth>=10000 ? 24 : 28,Gold);
+	Label(226,37,TEXT("+")+Num(Income),Income>=1000 ? 16 : 20,Ally,2);
+	RealmTooltip(12,6,222,64,TEXT("골드"),TEXT("매 턴 ")+GoldAmount(Income)+TEXT(" 수입"),Stock ? TEXT("클릭  공유 금고 · 원정 보급") : TEXT(""));
 	Rect(242,18,1,39,Rule);
 	for (int I=0;I<4;++I)
 	{
@@ -101,7 +102,7 @@ void AEWFrontierHUD::RealmHeader()
 		Icon(4+I,X,37,34);
 		Label(X+21,37,Num(M.Tokens[I]),21,Paper);
 		if (Mouse.Y<71 && Mouse.X>=X-22 && Mouse.X<X+58)
-			RealmTooltip(X-22,6,80,64,Funds[I],FMatch::SchoolName(I)+TEXT(" 학파 건설에 사용"),Stock ? TEXT("클릭  자원 내역") : TEXT(""));
+			RealmTooltip(X-22,6,80,64,Funds[I],FString(FRealmFunds::Branches[I])+TEXT(" 학파 건설과 원정 충원에 사용"),Stock ? TEXT("클릭  공유 금고 · 원정 보급") : TEXT(""));
 	}
 	if (Page==RP::Map)
 	{

@@ -93,6 +93,7 @@
         "EntireWorld/Private/Verification/EWRealmResourceTests.cpp#FEWRealmReachTest::RunTest",
         "EntireWorld/Private/Verification/EWRealmResourceTests.cpp#FEWRealmSettlementTest::RunTest",
         "EntireWorld/Private/Verification/EWRealmResourceTests.cpp#FEWRealmResupplyTest::RunTest",
+        "EntireWorld/Private/Verification/EWRealmResourceTests.cpp#FEWRealmFreightTest::RunTest",
         "EntireWorld/Private/Verification/EWAtlasTests.cpp#FEWRealmAtlasTest::RunTest",
         "EntireWorld/Private/Verification/EWAtlasTests.cpp#FEWJourneyTest::RunTest",
         "EntireWorld/Private/Verification/EWAtlasTests.cpp#FEWLegendTest::RunTest",
