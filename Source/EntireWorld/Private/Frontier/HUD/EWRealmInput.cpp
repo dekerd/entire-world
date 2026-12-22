@@ -450,6 +450,16 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 		if (M.Interact(RealmUI.VisitPair(),Intent::Offer)==Effect::Done) RealmUI.Page=RealmUI.ReturnTo;
 		break;
 	case RA::Count: RealmUI.Troops+=A; break;
+	case RA::ViaBridge:
+		if (RealmUI.Page==RP::Assault)
+			if (const auto Via=M.EarlierCrossing(RealmUI.Hero,RealmUI.City))
+				if (M.Interact({RealmUI.Selected(),Obj::Field(Via->At)},Intent::Command)==Effect::Moving)
+				{
+					RealmUI.VisitHero=RealmUI.VisitCity=INDEX_NONE;
+					RealmUI.Page=RP::Map;
+					M.Notify(TEXT("다리 방향으로 이동   ·   도착 후 적 성을 다시 우클릭하세요"));
+				}
+		break;
 	case RA::Assault:
 		if (M.Interact({RealmUI.Selected(),Obj::Town(RealmUI.City)},Intent::Siege)==Effect::Moving)
 			RealmUI.Page=RP::Map;
@@ -732,6 +742,46 @@ void AEWFrontierHUD::RealmChecks()
 			UE_LOG(LogTemp,Display,TEXT("CITY-TEST Captured Moonfall and cast it against the departed column"));
 			break;
 		case 40: FPlatformMisc::RequestExit(false); break;
+		}
+		return;
+	}
+	if (FParse::Param(FCommandLine::Get(),TEXT("EWBridgeChecks")))
+	{
+		switch (++Frame)
+		{
+		case 2:
+		{
+			const auto& Map=Board->Session.View();
+			M=FRealm(Map.Towns(),Map.Camps(),ERealmStart::NewGame,Map.SeedValue());
+			RealmUI={};
+			M.Visit(0,0); M.Tick(4);
+			M.Interact({Ref::Town(0),Ref::Actor(0)},ERealmIntent::MoveStack,23,0,0);
+			ensure(!M.EarlierCrossing(0,1).IsSet());
+			M.Territory.Reveal(M.Cities[1].At,600);
+			for (const auto& Road:M.Roads)
+				for (const auto& P:Road.Points) if (M.Terrain.Ground(P)==ERealmGround::Bridge) M.Territory.Reveal(P,250);
+			M.NoticeTime=0;
+			RealmUI.Hero=0;
+			RealmUI.City=1;
+			RealmUI.Page=RP::Assault;
+			FogRevision=0;
+			break;
+		}
+		case 4:
+		{
+			const auto Via=M.EarlierCrossing(0,1);
+			if (!ensure(Via.IsSet() && Via->Day<M.ArrivalDay(0,1))) { FPlatformMisc::RequestExit(false); break; }
+			Capture(TEXT("ConquestBridge.png"));
+			Hit(RA::ViaBridge);
+			ensure(RealmUI.Page==RP::Map && M.Leaders[0].Remaining>0 && M.Leaders[0].Assault==INDEX_NONE);
+			M.Tick(4);
+			break;
+		}
+		case 6:
+			ensure(M.Phase==ERoundStage::Manage && !M.DayBattle);
+			UE_LOG(LogTemp,Display,TEXT("CITY-TEST Earlier bridge selects the route without committing a siege"));
+			break;
+		case 9: FPlatformMisc::RequestExit(false); break;
 		}
 		return;
 	}

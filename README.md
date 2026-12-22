@@ -39,7 +39,10 @@ UE 5.9와 Frontier 로컬 콘텐츠가 필요하다. 프로젝트 루트에서 P
 - 야간 방어전과 영웅의 공성전은 **부대 배치**에서 대기한다. 전장의 부대나 하단 슬롯을 아군 영역으로 드래그한다. 바위, 다른 부대와 겹치는 곳, 영역 밖에 놓으면 원래 자리를 유지한다. **배치 완료 · 전투 시작**을 누르면 현재 대형에서 실시간 전투가 시작된다.
 - 날이 바뀔 때마다 각 성의 주민 10명당 1골드를 거둔 뒤 인구가 늘고 건설이 한 턴 진행된다. 모든 영웅의 이동력과 성 방문 회복 기회가 초기화된다.
 
-`-EWRealm -EWRealmChecks -EWConquestChecks -EWSeed=310`으로 개발 빌드를 시작하면 첫 공성부터 달빛 술사 귀순, 양쪽 술사가 맞붙는 방어전까지 재현한다. 실행 후 `Saved/ConquestReward.png`, `Saved/ConquestBoth.png`, `Saved/ConquestImpact.png`에서 세 장면을 확인한다.
+`-EWRealm -EWRealmChecks -EWConquestChecks -EWSeed=310`으로 개발 빌드를 시작하면 첫 공성부터 달빛 술사 귀순, 양쪽 술사가 맞붙는 방어전까지 재현한다. 공성 직후 `Saved/ConquestReward.png`와 방어 직후 `Saved/ConquestDefended.png`에서 같은 기술의 주인이 바뀌는 순간을 확인한다. 배치와 적중 장면은 `Saved/ConquestBoth.png`, `Saved/ConquestImpact.png`에 남는다.
+
+- `-EWRealm -EWRealmChecks -EWBridgeChecks -EWSeed=11`은 성문과 다리를 정찰한 상태에서 직행과 다리 경유의 성 도착일을 비교한다. `Saved/ConquestBridge.png`에 두 경로가 남는다. 버튼을 눌러도 공성은 자동으로 시작되지 않는다.
+- `-EWRealm -EWRealmChecks -EWCitySkillChecks -EWSeed=310`은 위치와 조합을 정한 전투에서 왕의 관문·별의 첨탑·잿빛 성소·심연의 눈을 차례로 시험한다. `Saved/Tactic*.png` 아홉 장은 각 전술의 예고와 발동을 보여 준다.
 
 `-EWRealm -EWRealmChecks -EWDoctrineChecks -EWSeed=310`은 사절단 영입, 학파 전환, 전술 선택과 전설 단계의 단독 사용, 방어전과 답례까지 실제 화면으로 재현한다. 캡처는 `Saved/School*.png`에 남긴다.
 

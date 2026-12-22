@@ -88,6 +88,7 @@
         "EntireWorld/Private/Verification/EWFrontierTests.cpp#FEWFrontierTest::RunTest",
         "EntireWorld/Private/Verification/EWFrontierTests.cpp#FEWFrontierRealmTest::RunTest",
         "EntireWorld/Private/Verification/EWAtlasTests.cpp#FEWRealmAtlasTest::RunTest",
+        "EntireWorld/Private/Verification/EWAtlasTests.cpp#FEWJourneyTest::RunTest",
         "EntireWorld/Private/Verification/EWAtlasTests.cpp#FEWLegendTest::RunTest",
         "EntireWorld/Private/Verification/EWRealmContentTests.cpp#FEWCityAbilityTest::RunTest",
         "EntireWorld/Private/Verification/EWRealmContentTests.cpp#FEWCityConquestTest::RunTest",
@@ -112,6 +113,8 @@
         "EntireWorld/Private/Verification/EWRealmContentTests.cpp#FEWRealmRelicsTest::RunTest",
         "EntireWorld/Private/Verification/EWRealmContentTests.cpp#FEWRealmVanguardTest::RunTest",
         "EntireWorld/Private/Verification/EWRealmTerrainTests.cpp#FEWRealmTerrainTest::RunTest",
+        "EntireWorld/Private/Verification/EWRealmTerrainTests.cpp#FEWRealmProvinceTerrainTest::RunTest",
+        "EntireWorld/Private/Verification/EWRealmPlaythroughTests.cpp#FEWRealmHabitatRouteTest::RunTest",
         "EntireWorld/Private/Verification/EWRealmPlaythroughTests.cpp#FEWRealmCampaignTest::RunTest"
       ]
     }

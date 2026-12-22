@@ -30,7 +30,8 @@ FRealmTerrain::FSurface FRealmTerrain::Surface(FVector2D At) const
 	const auto& D=Cells[Index(I+1,J+1)];
 	const float U=float(X-I),V=float(Y-J);
 	return {FMath::BiLerp(A.Cover,B.Cover,C.Cover,D.Cover,U,V),
-		FMath::BiLerp(A.Water,B.Water,C.Water,D.Water,U,V)};
+		FMath::BiLerp(A.Water,B.Water,C.Water,D.Water,U,V),
+		FMath::BiLerp(A.Tone,B.Tone,C.Tone,D.Tone,U,V)};
 }
 
 ERealmGround FRealmTerrain::Ground(FVector2D At) const
@@ -63,9 +64,97 @@ void FRealmTerrain::OpenRoad(const FRealmRoad& Road)
 	}
 }
 
+// Two stretches per province: the road stays open through the pass,
+// while a straight march can cut through the landscape at its usual cost.
+void FRealmTerrain::ShapeRegion(int32 Seed,EProvince Region,const FRealmRoad& Road,
+	TConstArrayView<FCity> Towns,TConstArrayView<FVector2D> Landmarks)
+{
+	FRandomStream R(Seed^0x176b451^(Road.A*73+Road.B*317));
+	FVector2D Gate=Road.At(.5);
+	double Best=-DBL_MAX;
+	for (int I=0;I<12;++I)
+	{
+		const auto P=Road.At(R.FRandRange(.32f,.68f));
+		double Gap=FGlobe::Pole-FMath::Abs(P.Y);
+		for (const auto& City:Towns) Gap=FMath::Min(Gap,FGlobe::Distance(P,City.At)-1080.);
+		for (const auto Q:Landmarks) Gap=FMath::Min(Gap,FGlobe::Distance(P,Q)-540.);
+		const double Score=FMath::Min(2350.,Gap)+R.FRandRange(0.f,410.f);
+		if (Score>Best) { Best=Score; Gate=P; }
+	}
+	const auto Forward=FGlobe::Heading(Gate,Towns[Road.B].At);
+	const auto Side=FVector2D(-Forward.Y,Forward.X)*(R.RandRange(0,1) ? 1. : -1.);
+	auto Position=[&](double X,double Y){return FGlobe::Canonical(Gate+Forward*X+Side*Y);};
+	auto Patch=[&](FVector2D P,double Radius,float Cover,float Tone)
+	{
+		Brush(P,Radius,[=](FCell& C,float D)
+		{
+			const float Alpha=FMath::SmoothStep(.0f,.56f,1.f-float(D/Radius));
+			C.Cover=FMath::Lerp(C.Cover,Cover,Alpha);
+			C.Tone=FMath::Lerp(C.Tone,Tone,Alpha);
+		});
+	};
+	const double Scale=R.FRandRange(.82f,1.13f);
+	switch (Region)
+	{
+	case EProvince::Peaks:
+		// Stagger two cliffs on either side of a saddle.
+		for (int Sign:{1,-1})
+			for (int I=0;I<8;++I)
+			{
+				const auto P=Position(Sign*(290.+I*133.)+R.FRandRange(-210.f,210.f),Sign*(830.+I*350.)*Scale);
+				Patch(P,R.FRandRange(650.f,990.f),-1.f,.9f);
+			}
+		break;
+	case EProvince::Ocean:
+		// Two widening inlets with a narrow causeway between them.
+		for (int Sign:{1,-1})
+			for (int I=0;I<28;++I)
+			{
+				const double T=I/27.;
+				const auto P=Position(520.*FMath::Sin(T*3.8)*Sign,Sign*T*2800.*Scale);
+				const double InletRadius=(275.+T*T*(Sign<0 ? 975. : 685.))*Scale;
+				if (FMath::Abs(P.Y)>FGlobe::Pole-InletRadius-250.) break;
+				if (Towns.ContainsByPredicate([&](const auto& C){return FGlobe::Distance(C.At,P)<1080.+InletRadius;})) break;
+				if (Landmarks.ContainsByPredicate([&](const auto Q){return FGlobe::Distance(Q,P)<490.+InletRadius;})) break;
+				Brush(P,InletRadius+320.,[&](FCell& C,float D){ C.Water=FMath::Max(C.Water,float(InletRadius)-D); });
+			}
+		break;
+	case EProvince::Foundry:
+		// A caldera with two gaps. The middle stays open.
+		Patch(Gate,2040.*Scale,0.f,-.65f);
+		for (int I=0;I<24;++I)
+		{
+			if (I%12<=1) continue;
+			const double A=UE_DOUBLE_PI*I/12.;
+			const auto P=Position(FMath::Cos(A)*1730.*Scale,FMath::Sin(A)*1350.);
+			Patch(P,R.FRandRange(490.f,830.f),-1.f,-1.f);
+		}
+		break;
+	case EProvince::Night:
+		// Forest broken by a chain of clearings beside the main road.
+		Patch(Gate,3040.*Scale,.9f,-.68f);
+		for (int I=-3;I<=3;++I)
+		{
+			Patch(Position(I*610.,-1590.+R.FRandRange(-400.f,400.f)),R.FRandRange(680.f,1090.f),1.f,-.92f);
+			Patch(Position(I*615.,1340.-I*I*135.),R.FRandRange(480.f,850.f),0.f,-.3f);
+		}
+		break;
+	case EProvince::March:
+		Patch(Gate,2650.*Scale,0.f,.25f);
+		for (int Sign:{1,-1})
+			Patch(Position(420.*Sign,1840.*Sign),1380.*Scale,.94f,.18f);
+		break;
+	case EProvince::Crown:
+		for (int I=-4;I<=4;++I)
+			Patch(Position(I*500.,R.FRandRange(-220.f,220.f)),1090.*Scale,0.f,.44f);
+		break;
+	default: break;
+	}
+}
+
 // EW: DP-RANDOMMAP
 FRealmTerrain FRealmTerrain::Build(int32 Seed,TConstArrayView<FCity> Towns,
-	TConstArrayView<FVector2D> Landmarks,TConstArrayView<FRealmRoad> Roads)
+	TConstArrayView<FVector2D> Landmarks,TConstArrayView<FRealmRoad> Roads,const Atlas::FPlan* Regions)
 {
 	FRealmTerrain Field;
 	Field.Cells.SetNum(Width*Height);
@@ -171,13 +260,20 @@ FRealmTerrain FRealmTerrain::Build(int32 Seed,TConstArrayView<FCity> Towns,
 		}
 		if (Branch.Num()==N+1) for (const auto At:Branch) Stream(At,W*.72);
 	}
+	if (Regions && Regions->Size()==FCity::Families)
+		for (const auto& Road:Roads)
+		{
+			const auto Province=Regions->RegionOf(Road.A);
+			if (Province!=EProvince::None && Province==Regions->RegionOf(Road.B))
+				Field.ShapeRegion(Seed,Province,Road,Towns,Landmarks);
+		}
 	for (const auto& Town:Towns)
 		Field.Brush(Town.At,1200.,[](FCell& C,float D){ C.Cover*=FMath::SmoothStep(790.f,1200.f,D); });
 	for (const auto& Road:Roads) Field.OpenRoad(Road);
 	return Field;
 }
 
-TArray<FVector2D> FRealmTerrain::Banks() const
+TArray<FVector2D> FRealmTerrain::Banks(TFunction<bool(FVector2D)> Clear) const
 {
 	for (int I=6;I+6<Channel.Num();I+=3)
 	{
@@ -189,7 +285,8 @@ TArray<FVector2D> FRealmTerrain::Banks() const
 		{
 			const auto A=FGlobe::Canonical(P+Normal*D), B=FGlobe::Canonical(P-Normal*D);
 			if (Dry(A,230) && Dry(B,230) && Ground(A)!=ERealmGround::Road &&
-				Ground(B)!=ERealmGround::Road && FGlobe::Distance(A,B)>1040) return {A,B};
+				Ground(B)!=ERealmGround::Road && FGlobe::Distance(A,B)>1040 &&
+				(!Clear || (Clear(A) && Clear(B)))) return {A,B};
 		}
 	}
 	return {};

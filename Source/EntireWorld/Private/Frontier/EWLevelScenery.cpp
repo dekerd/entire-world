@@ -148,6 +148,20 @@ UTexture2D* PaintGround(const FMatch& Game, const FRealmTerrain& Terrain,TConstA
 			Color=FMath::Lerp(Color,FVector3f(43.f+Leaves*.55f,87.f+Leaves,52.f+Leaves*.55f),Canopy);
 			const float Rock=Leaves*.68f+FMath::Abs(Fine)*32.f;
 			Color=FMath::Lerp(Color,FVector3f(125.f+Rock,108.f+Rock,90.f+Rock),Shale);
+			// The same canopy and rock silhouettes carry the movement rules.
+			// Snow, soot and cool shadows distinguish the two deeper regions.
+			if (Surface.Tone>0)
+			{
+				const auto Frost=FVector3f(197+Rock,207+Rock,209+Rock);
+				Color=FMath::Lerp(Color,Frost,Surface.Tone*(.14f+.63f*Shale));
+			}
+			else if (Surface.Tone<0)
+			{
+				const auto Pines=FVector3f(29+Leaves*.4f,61+Leaves*.6f,69+Leaves*.7f);
+				const auto Basalt=FVector3f(80+Rock+28*FMath::Abs(Broad),63+Rock,70+Rock);
+				const auto Shade=FMath::Lerp(FMath::Lerp(Color*.81f,Pines,Canopy),Basalt,Shale);
+				Color=FMath::Lerp(Color,Shade,-Surface.Tone);
+			}
 			const float Depth=Surface.Water-Fine*36.f-Noise*14.f;
 			if (Depth>-164)
 			{

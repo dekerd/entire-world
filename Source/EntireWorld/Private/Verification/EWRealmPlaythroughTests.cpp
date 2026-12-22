@@ -12,6 +12,18 @@ using namespace EW::Frontier;
 
 namespace
 {
+bool StartCampaign(FSession& Session)
+{
+	auto* Level=UWorld::FindWorldInPackage(LoadPackage(nullptr,TEXT("/Game/Levels/Frontier"),LOAD_None));
+	if (!Level) return false;
+	AEWFrontierBoard* Board=nullptr;
+	for (auto Actor:Level->PersistentLevel->Actors)
+		if (auto* Found=Cast<AEWFrontierBoard>(Actor)) Board=Found;
+	if (!Board) return false;
+	auto* Run=NewObject<UEWRunStateSubsystem>(NewObject<UGameInstance>());
+	return Session.Start(Run,Board->Places,Board->Sites,310,{},ERules::Legions,ELevelSource::Generated);
+}
+
 // A reproducible route for the generated campaign. The driver knows the three
 // destinations but never edits the map, rosters, funds, hero or clock.
 struct FCampaignRoute
@@ -22,13 +34,23 @@ struct FCampaignRoute
 	FRealm& M;
 	const O Hero=O::Actor(0), Home=O::Town(0);
 	int Battles=0;
-	int Acquired=0, Without=INDEX_NONE, WithoutSkill=INDEX_NONE;
-	// Two controls before charging begins. Preserve commander, position and weapon cadence.
-	int Replay(bool LeaveTroops) const
+	int Acquired=0, Without=INDEX_NONE, WithoutSkill=INDEX_NONE, Spread=INDEX_NONE;
+	enum class EPlan { NoRecruits, NoAbility, MoveCasters };
+	// Two controls isolate the benefit of conquest. A third replay uses the player's deployment tool.
+	int Replay(EPlan Variant) const
 	{
 		auto Copy=M;
 		auto& B=Copy.Defense.Battle;
-		if (LeaveTroops)
+		if (Variant==EPlan::MoveCasters)
+		{
+			for (const auto& U:B.Units)
+				if (U.Friendly() && U.Stats.Skill==ECitySkill::Moonfall)
+				{
+					const double Y=U.Y<0 ? -260. : 260.;
+					if (!Copy.PlaceUnit(U.Slot,{100,Y})) Copy.PlaceUnit(U.Slot,{100,-Y});
+				}
+		}
+		else if (Variant==EPlan::NoAbility)
 		{
 			for (auto& U:B.Units)
 				if (U.Friendly() && U.Origin>0) U.Stats.Skill=ECitySkill::None;
@@ -46,8 +68,9 @@ struct FCampaignRoute
 		if (M.FinalWave && !M.DayBattle)
 		{
 			for (const auto& U:M.Defense.Battle.Units) if (U.Friendly() && U.Origin>0) Acquired+=U.Count();
-			Without=Replay(false);
-			WithoutSkill=Replay(true);
+			Without=Replay(EPlan::NoRecruits);
+			WithoutSkill=Replay(EPlan::NoAbility);
+			Spread=Replay(EPlan::MoveCasters);
 		}
 		if (!M.ConfirmDeployment()) return false;
 		++Battles;
@@ -146,15 +169,70 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FEWRealmCampaignTest,"EntireWorld.Map.FrontierC
 // EW: DP-FRONTIERTEST
 bool FEWRealmCampaignTest::RunTest(const FString& Parameters)
 {
-	auto* Level=UWorld::FindWorldInPackage(LoadPackage(nullptr,TEXT("/Game/Levels/Frontier"),LOAD_None));
-	if (!TestNotNull(TEXT("Campaign world"),Level)) return false;
-	AEWFrontierBoard* Board=nullptr;
-	for (auto Actor:Level->PersistentLevel->Actors)
-		if (auto* Found=Cast<AEWFrontierBoard>(Actor)) Board=Found;
-	if (!TestNotNull(TEXT("Campaign board"),Board)) return false;
-	auto* Run=NewObject<UEWRunStateSubsystem>(NewObject<UGameInstance>());
 	FSession Session;
-	if (!Session.Start(Run,Board->Places,Board->Sites,310,{},ERules::Legions,ELevelSource::Generated)) return false;
+	if (!TestTrue(TEXT("Generated campaign board"),StartCampaign(Session))) return false;
+	// Compare two orders to the same gate after scouting. Each leg consumes actual movement.
+	if (!Session.Restart(11)) return false;
+	{
+		using O=FRealmObject;
+		FRealm Start(Session.View().Towns(),Session.View().Camps(),ERealmStart::NewGame,11);
+		if (!Start.Visit(0,0)) return false;
+		Start.Tick(4);
+		if (Start.Interact({O::Town(0),O::Actor(0)},ERealmIntent::MoveStack,23,0,0)!=ERealmEffect::Done) return false;
+		TestFalse(TEXT("A forecast does not reveal an unseen route"),Start.EarlierCrossing(0,1).IsSet());
+		Start.Territory.Reveal(Start.Cities[1].At,600);
+		auto Blind=Start;
+		Blind.Territory=FExploration{};
+		Blind.Territory.Reveal(Start.Cities[1].At,600);
+		TestFalse(TEXT("Knowing only the gate cannot reveal a distant bridge"),Blind.EarlierCrossing(0,1).IsSet());
+		for (const auto& Road:Start.Roads)
+			for (const auto& P:Road.Points) if (Start.Terrain.Ground(P)==ERealmGround::Bridge) Start.Territory.Reveal(P,250);
+		const int Direct=Start.ArrivalDay(0,1);
+		const auto Via=Start.EarlierCrossing(0,1);
+		if (!TestTrue(TEXT("A bridge on the scouted map saves a day"),Via.IsSet() && Via->Day<Direct)) return false;
+		const auto At=Start.Leaders[0].At;
+		const double Straight=Start.TravelCost(At,Start.Approach(1,At));
+		const double Detour=Start.TravelCost(At,Via->At)+Start.TravelCost(Via->At,Start.Approach(1,Via->At));
+		UE_LOG(LogTemp,Display,TEXT("CITY-ROUTE seed 11 direct %.3f day %d bridge %.3f day %d"),
+			Straight/FCommander::StepDistance,Direct,Detour/FCommander::StepDistance,Via->Day);
+		for (bool Crossing:{false,true})
+		{
+			auto W=Start;
+			auto& H=W.Leaders[0];
+			bool Reached=!Crossing;
+			for (int Day=1;Day<=4;++Day)
+			{
+				if (!Reached)
+				{
+					if (W.Interact({O::Actor(0),O::Field(Via->At)},ERealmIntent::Command)!=ERealmEffect::Moving) return false;
+					TestFalse(TEXT("A moving hero never shows a stale bridge option"),W.EarlierCrossing(0,1).IsSet());
+					W.Tick(4);
+					Reached=FGlobe::Distance(H.At,Via->At)<1.;
+				}
+				if (Reached && H.Movement)
+				{
+					W.Interact({O::Actor(0),O::Town(1)},ERealmIntent::Siege);
+					W.Tick(4);
+					if (W.Transition.Active()) W.Tick(3);
+					if (W.Phase==ERoundStage::Draft) break;
+				}
+				W.EndDay(); W.Tick(1);
+			}
+			TestTrue(TEXT("Arrival prediction agrees with the actual military order"),
+				W.Phase==ERoundStage::Draft && W.DayBattle && W.Round==(Crossing ? Via->Day : Direct));
+		}
+		auto& Leader=Start.Leaders[0];
+		Leader.Riding=3;
+		Leader.RefreshMovement();
+		TestFalse(TEXT("A temporary mount removes the full-day advantage"),Start.EarlierCrossing(0,1).IsSet());
+		Leader.StepProgress=125.;
+		Leader.Movement=12;
+		const int AfterPartial=Start.ArrivalDay(0,1);
+		TestTrue(TEXT("A mount expiring at dawn does not add another day's riding points"),AfterPartial==Direct);
+		Leader.Movement=0;
+		Leader.StepProgress=0;
+		TestFalse(TEXT("No movement left today"),Start.EarlierCrossing(0,1).IsSet());
+	}
 	int ChangedBattle=0, ChangedLosses=0;
 	for (int Seed:{310,0,1948,9})
 	{
@@ -174,10 +252,10 @@ bool FEWRealmCampaignTest::RunTest(const FString& Parameters)
 				UE_LOG(LogTemp,Display,TEXT("Realm campaign seed %d camp %s first %d split %d day %d battles %d gold %d troops %d cities %d victory %d"),
 					Seed,Camp ? *Camp->Name : TEXT("-"),First,Divide,Branch.Round,Route.Battles+Plan.Battles,Branch.Wealth,
 					Branch.Leaders[0].Total(),Branch.Owned(),Won);
-				UE_LOG(LogTemp,Display,TEXT("Realm comparison seed %d first %d split %d acquired %d survivors %d without %d plain %d"),
-					Seed,First,Divide,Plan.Acquired,Branch.Defense.Survivors(true),Plan.Without,Plan.WithoutSkill);
+				UE_LOG(LogTemp,Display,TEXT("Realm comparison seed %d first %d split %d acquired %d survivors %d without %d plain %d wings %d"),
+					Seed,First,Divide,Plan.Acquired,Branch.Defense.Survivors(true),Plan.Without,Plan.WithoutSkill,Plan.Spread);
 				if (Won) TestTrue(TEXT("Both controls reached the final encounter with captured troops available"),
-					Plan.Acquired>0 && Plan.Without>=0 && Plan.WithoutSkill>=0);
+					Plan.Acquired>0 && Plan.Without>=0 && Plan.WithoutSkill>=0 && Plan.Spread>=0);
 				if (Won && Plan.Without==0) ++ChangedBattle;
 				if (Won && Plan.WithoutSkill<Branch.Defense.Survivors(true)) ++ChangedLosses;
 				if (First==1 && !Divide)
@@ -190,6 +268,63 @@ bool FEWRealmCampaignTest::RunTest(const FString& Parameters)
 	}
 	TestTrue(TEXT("At least one final defense turns on the captured troops"),ChangedBattle>0);
 	TestTrue(TEXT("Their special attacks also save lives with equal headcounts"),ChangedLosses>0);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FEWRealmHabitatRouteTest,"EntireWorld.Map.FrontierHabitat",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+// EW: DP-FRONTIERTEST
+bool FEWRealmHabitatRouteTest::RunTest(const FString& Parameters)
+{
+	using A=ERealmIntent;
+	using E=ERealmEffect;
+	using O=FRealmObject;
+	FSession Session;
+	if (!TestTrue(TEXT("Generated campaign board"),StartCampaign(Session))) return false;
+	constexpr auto Beast=ECompany::BriarBoar;
+	for (const int Seed:{310,0,1948,9})
+	{
+		if (!Session.Restart(Seed)) return false;
+		FRealm W(Session.View().Towns(),Session.View().Camps(),ERealmStart::NewGame,Seed);
+		FCampaignRoute Route{W};
+		const int Id=W.Sites.IndexOfByPredicate([&](const auto& S)
+		{
+			return S.Habitat()==Beast && W.Territory.Known(S.At) && W.EstateRegion(S.At)==0;
+		});
+		if (!TestTrue(*FString::Printf(TEXT("Seed %d one town, one commander and a visible field"),Seed),
+			Id>=0 && W.Owned()==1 && W.HeroCount==1 && !W.OffersUnit(0,Beast))) return false;
+		const auto Field=O::Site(Id);
+		const FRealmPair Target{Route.Hero,Field};
+		const int Guard=W.Guard(0);
+		if (!TestTrue(TEXT("Take a partial militia stack from the home garrison"),
+			Route.Visit(0) && W.Interact({Route.Home,Route.Hero},A::MoveStack,18,0,0)==E::Done &&
+			W.Guard(0)==Guard-18 && W.Interact(Target,A::Command)==E::Moving)) return false;
+		W.Tick(4);
+		if (!TestTrue(TEXT("Reach the field, defeat its guards and return to the map"),
+			W.Interact(Target,A::Engage)==E::Done && Route.Fight() && !W.Sites[Id].Guards)) return false;
+		const int Residents=W.Works[0].Residents;
+		if (!TestTrue(TEXT("Migration unlocks local recruitment, victory alone cannot"),
+			!W.OffersUnit(0,Beast) && W.Interact({Field,Route.Home},A::Settle)==E::Done &&
+			W.Works[0].Residents==Residents-W.Sites[Id].Settlers && W.WeeklyStock(0,Beast)==3)) return false;
+		if (!TestTrue(TEXT("Return within normal first-day movement"),Route.Visit(0) && W.Round==1)) return false;
+		const int Gold=W.Wealth;
+		if (!TestTrue(TEXT("Recruit the weekly allotment into the second slot"),
+			Route.Enlist(0,3,1,Beast) && W.Wealth==Gold-3*W.UnitCost(Beast) &&
+			!W.MaxOrder(0,-1,Beast) && W.Leaders[0].Army[1].Company==Beast && W.Guard(0)==Guard-18)) return false;
+		const int Before=W.Leaders[0].Total();
+		for (int Day=1;Day<7;++Day)
+			if (!TestTrue(TEXT("Do not replenish the local supply before the next week"),
+				Route.Rest() && W.Round==Day+1 && !W.WeeklyStock(0,Beast))) return false;
+		W.EndDay(); W.Tick(3);
+		if (!TestTrue(TEXT("Three tamed creatures and the surviving militia defend without the garrison"),
+			W.Phase==ERoundStage::Draft && W.Defense.Battle.SlotCompany[1]==Beast &&
+			W.Defense.Battle.SlotSize[1]==3 && W.Defense.Sent()==Before)) return false;
+		if (!TestTrue(TEXT("Win the first defense and refresh the habitat on day eight"),
+			Route.Fight() && Route.Battles==2 && W.Round==8 && W.WeeklyStock(0,Beast)==3)) return false;
+		UE_LOG(LogTemp,Display,TEXT("Realm habitat route seed %d recruited day 1 spent %d field losses %d defenders %d returned %d next stock %d"),
+			Seed,3*W.UnitCost(Beast),21-Before,Before,W.Leaders[0].Total(),W.WeeklyStock(0,Beast));
+	}
 	return true;
 }
 #endif

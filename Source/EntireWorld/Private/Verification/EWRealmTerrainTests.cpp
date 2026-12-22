@@ -10,19 +10,24 @@
 
 using namespace EW::Frontier;
 
+static AEWFrontierBoard* FindTerrainBoard()
+{
+	auto* Level=UWorld::FindWorldInPackage(LoadPackage(nullptr,TEXT("/Game/Levels/Frontier"),LOAD_None));
+	if (!Level) return nullptr;
+	AEWFrontierBoard* Board=nullptr;
+	for (auto Actor:Level->PersistentLevel->Actors)
+		if (auto* Found=Cast<AEWFrontierBoard>(Actor)) Board=Found;
+	return Board;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FEWRealmTerrainTest,"EntireWorld.Map.FrontierTerrain",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 // EW: DP-FRONTIERTEST
 bool FEWRealmTerrainTest::RunTest(const FString& Parameters)
 {
-	auto* Level=UWorld::FindWorldInPackage(LoadPackage(nullptr,TEXT("/Game/Levels/Frontier"),LOAD_None));
-	if (!TestNotNull(TEXT("Frontier level"),Level)) return false;
-	AEWFrontierBoard* Board=nullptr;
-	for (auto Actor:Level->PersistentLevel->Actors)
-		if (auto* Found=Cast<AEWFrontierBoard>(Actor)) Board=Found;
+	auto* Board=FindTerrainBoard();
 	if (!TestNotNull(TEXT("Generated board"),Board)) return false;
-
 	auto* Run=NewObject<UEWRunStateSubsystem>(NewObject<UGameInstance>());
 	FSession Session;
 	if (!Session.Start(Run,Board->Places,Board->Sites,310,{},ERules::Legions,ELevelSource::Generated)) return false;
@@ -185,6 +190,85 @@ bool FEWRealmTerrainTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Both east, both west and both ways to split the front"),Directions.Num(),4);
 	TestTrue(TEXT("Both open and triangular road networks"),Loops>0 && Loops<20);
 	TestTrue(TEXT("Neither reward always costs less"),NearMoon>0 && NearMoon<20);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FEWRealmProvinceTerrainTest,"EntireWorld.Map.FrontierProvinceTerrain",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+// EW: DP-FRONTIERTEST
+bool FEWRealmProvinceTerrainTest::RunTest(const FString& Parameters)
+{
+	auto* Board=FindTerrainBoard();
+	if (!TestNotNull(TEXT("Frontier board"),Board)) return false;
+	auto* Run=NewObject<UEWRunStateSubsystem>(NewObject<UGameInstance>());
+	FSession Session;
+	if (!Session.Start(Run,Board->Places,Board->Sites,310,{},ERules::Legions,ELevelSource::Generated)) return false;
+	TSet<EProvince> Seen;
+	int Stretches=0, Crossings=0;
+	for (int Seed:{310,0,1948,9,1,2,3,4,5,6,7,8,11,12,21,77,96,311,MAX_int32,MIN_int32})
+	{
+		const auto Mode=Seed==MAX_int32 ? ERealmRegion::Crown : Seed==MIN_int32 ? ERealmRegion::World : ERealmRegion::Atlas;
+		if (!TestTrue(TEXT("Generate the next region pair"),Session.Restart(Seed))) return false;
+		FRealm World(Session.View().Towns(),Session.View().Camps(),ERealmStart::NewGame,Seed,Mode);
+		if (!TestEqual(TEXT("One capital and two regions"),World.Cities.Num(),7)) return false;
+		const auto& Terrain=World.Terrain;
+		TestEqual(*FString::Printf(TEXT("Ferry available on seed %d"),Seed),Terrain.Banks().Num(),2);
+		int Total[7]{};
+		TSet<EEstate> Near[7];
+		for (int I=0;I<World.Sites.Num();++I)
+		{
+			const auto& S=World.Sites[I];
+			TestTrue(*FString::Printf(TEXT("Seed %d dry %s"),Seed,*S.Name),Terrain.Dry(S.At,200));
+			if (S.Estate())
+			{
+				const int Id=World.EstateRegion(S.At);
+				++Total[Id];
+				if (FGlobe::Distance(S.At,World.Cities[Id].At)<=3300.) Near[Id].Add(S.Kind);
+			}
+			for (int J=0;J<I;++J)
+				if (FGlobe::Distance(S.At,World.Sites[J].At)<=850.)
+					AddError(FString::Printf(TEXT("Seed %d overlap %s (%d) and %s (%d)"),Seed,*S.Name,I,*World.Sites[J].Name,J));
+		}
+		for (int I=0;I<World.Cities.Num();++I)
+			TestTrue(*FString::Printf(TEXT("Seed %d city %d estates %d near %d"),Seed,I,Total[I],Near[I].Num()),Total[I]==8 && Near[I].Num()==6);
+
+		for (int I:{1,2,3,5})
+		{
+			const int J=I==1 ? 3 : I==2 ? 5 : I+1;
+			const auto* Road=World.Roads.FindByPredicate([&](const auto& P){ return P.Connects(I,J); });
+			if (!TestNotNull(TEXT("Approach, middle, inner keep"),Road)) return false;
+			const auto Kind=World.Provinces.RegionOf(I);
+			Seen.Add(Kind);
+			++Stretches;
+			bool Signature=false;
+			for (int K=1;K<Road->Points.Num();++K)
+			{
+				const auto P=Road->Points[K];
+				if (FGlobe::Distance(P,Road->Points[K-1])>320.)
+					AddError(FString::Printf(TEXT("Seed %d discontinuity on road %d to %d"),Seed,I,J));
+				if (Kind==EProvince::Ocean)
+				{
+					Signature|=Terrain.Ground(P)==ERealmGround::Bridge;
+					continue;
+				}
+				if (Signature || K%3) continue;
+				const auto D=FGlobe::Heading(P,World.Cities[J].At);
+				for (double Side:{-1620.,-900.,0.,900.,1620.})
+				{
+					const auto S=Terrain.Surface(P+FVector2D(-D.Y,D.X)*Side);
+					if (Kind==EProvince::Peaks) Signature|=S.Cover<-.42f && S.Tone>.5f;
+					else if (Kind==EProvince::Foundry) Signature|=S.Cover<-.42f && S.Tone<-.5f;
+					else if (Kind==EProvince::Night) Signature|=S.Cover>.42f && S.Tone<-.5f;
+					else Signature|=FMath::Abs(S.Cover)<.42f && S.Tone>.15f;
+				}
+			}
+			TestTrue(*FString::Printf(TEXT("Seed %d %s landscape on road %d to %d"),Seed,Atlas::Domain(Kind).Name,I,J),Signature);
+			Crossings+=int(Kind==EProvince::Ocean && Signature);
+		}
+	}
+	UE_LOG(LogTemp,Display,TEXT("Frontier provinces %d regional roads %d ocean crossings %d"),Seen.Num(),Stretches,Crossings);
+	TestEqual(TEXT("All province landscapes sampled"),Seen.Num(),int(EProvince::Count)-1);
 	return true;
 }
 #endif
