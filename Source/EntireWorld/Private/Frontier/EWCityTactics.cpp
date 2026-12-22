@@ -109,11 +109,18 @@ TArray<FCityTactic> FBattlefront::PlanTactics() const
 		{
 			const bool Ash=Skill==ECitySkill::Rekindle;
 			if (Ash && Reserved(0)) continue;
+			// A garrison of only scribes can echo ordinary bolts. In a mixed army they cannot
+			// substitute one another when another scribe has already claimed the source.
+			const bool OnlyScribes=!Ash && !Units.ContainsByPredicate([&](const auto& Other)
+			{
+				return Other.Friendly()==Link.Allied && Other.Stats.Skill!=ECitySkill::Echo;
+			});
 			double Best=FMath::Square(FCityTactic::LinkReach);
 			for (const auto& Friend:Units)
 			{
 				if (&Friend==&U || Friend.Friendly()!=U.Friendly() || Friend.Company==ECompany::Warlord) continue;
-				if (Ash ? Friend.Initial<4 : (Friend.Company!=ECompany::Regular || Reserved(Friend.Slot))) continue;
+				if (Ash ? Friend.Initial<4 : (Friend.Company!=ECompany::Regular || Reserved(Friend.Slot) ||
+					(!OnlyScribes && Friend.Stats.Skill==ECitySkill::Echo))) continue;
 				const double D=(Friend.At()-U.At()).SizeSquared();
 				if (D>Best) continue;
 				Best=D;
