@@ -6,7 +6,7 @@ namespace EW::Frontier
 {
 namespace
 {
-constexpr double Contact = 490.*FMatch::RoadScale;
+constexpr double RoadContactRadius = 490.*FMatch::RoadScale;
 int Melee(int Soldiers) { return 4*FMath::Min(Soldiers,5); }
 }
 
@@ -86,7 +86,7 @@ void FBattleState::ResolveRoads(FMatch& Game,float Seconds)
 			const auto& Other = Columns[J];
 			if (Other.Friendly==G.Friendly || G.From!=Other.To || G.To!=Other.From) continue;
 			if (Target!=INDEX_NONE && Other.Progress<=Columns[Target].Progress) continue;
-			if (FGlobe::Distance(At,Game.Location(Other))<=Contact) Target=J;
+			if (FGlobe::Distance(At,Game.Location(Other))<=RoadContactRadius) Target=J;
 		}
 		if (Target!=INDEX_NONE) Mode = ECombat::Field;
 		// A scout standing on the spawn point cannot pin the whole army inside its keep.
