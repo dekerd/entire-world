@@ -13,10 +13,10 @@ void AEWFrontierHUD::RealmGrowthChecks()
 	static int Step=0;
 	if (M.Transition.Active()) { M.Tick(4); return; }
 	auto Capture=[](const TCHAR* Name){ FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/Name,false,false); };
-	auto Hit=[&](Action Act,int Id=INDEX_NONE)
+	auto Hit=[&](Action Act,int Id=INDEX_NONE,int Branch=INDEX_NONE)
 	{
 		for (const auto& Target:RealmUI.Targets)
-			if (Target.Action==Act && (Id==INDEX_NONE || Target.A==Id))
+			if (Target.Action==Act && (Id==INDEX_NONE || Target.A==Id) && (Branch==INDEX_NONE || Target.B==Branch))
 			{
 				const auto Where=Target.Bounds.GetCenter();
 				RealmInput(EKeys::LeftMouseButton,Where);
@@ -25,6 +25,117 @@ void AEWFrontierHUD::RealmGrowthChecks()
 		ensureAlwaysMsgf(false,TEXT("City growth UI action %d/%d missing at %d"),int(Act),Id,Step);
 	};
 	constexpr int Guild=FCityBlueprint::Guild;
+	if (FParse::Param(FCommandLine::Get(),TEXT("EWTechChecks")))
+	{
+		auto Button=[&](Action Act,int Node=INDEX_NONE,int Branch=INDEX_NONE)
+		{
+			return RealmUI.Targets.FindByPredicate([&](const auto& T)
+			{
+				return T.Action==Act && (Node<0 || T.A==Node) && (Branch<0 || T.B==Branch);
+			});
+		};
+		auto CheckTree=[&]()
+		{
+			ensureAlways(RealmUI.Page==Page::Tech);
+			int BaseCount=0;
+			for (int Node:{0,1,2,3,5,7}) if (Button(Action::Node,Node)) ++BaseCount;
+			ensureAlways(BaseCount==6);
+			for (int Branch=0;Branch<4;++Branch)
+			{
+				double LastX=0,RowY=0;
+				for (int Node:{4,6,8})
+				{
+					const auto* Card=Button(Action::Node,Node,Branch);
+					if (!ensureAlways(Card)) return;
+					const auto At=Card->Bounds.GetCenter();
+					const int Index=RealmUI.HitIndex(At);
+					ensureAlways(Index>=0 && Card==&RealmUI.Targets[Index] && At.X>LastX && (!RowY || At.Y==RowY));
+					if (const auto* Prev=Branch ? Button(Action::Node,Node,Branch-1) : nullptr)
+						ensureAlways(Prev->Bounds.Max.Y<Card->Bounds.Min.Y);
+					LastX=At.X;
+					RowY=At.Y;
+				}
+			}
+		};
+		++Step;
+		if (Step>=21 && Step<=33)
+		{
+			CheckTree();
+			const int N=Step-21;
+			if (N>0)
+			{
+				ensureAlways(RealmUI.Node==4+2*((N-1)%3) && RealmUI.School==(N-1)/3 &&
+					M.Cities[0].School<0 && M.Wealth==77 && M.Tokens[1]==1 && M.Works[0].Building<0);
+				if (RealmUI.School==2) ensureAlways(!Button(Action::Build));
+			}
+			if (N==7) Capture(TEXT("Tree03Ritual.png"));
+			if (N==12) Capture(TEXT("Tree04Relic.png"));
+			else Hit(Action::Node,4+2*(N%3),N/3);
+			return;
+		}
+		switch (Step)
+		{
+		case 2:
+		{
+			const auto& Map=Board->Session.View();
+			M=FRealm(Map.Towns(),Map.Camps(),ERealmStart::NewGame,310);
+			RealmUI={}; RealmUI.FocusTown=true; FogRevision=0;
+			break;
+		}
+		case 4: Hit(Action::OpenCity); break;
+		case 6: Hit(Action::Tech); break;
+		case 8: CheckTree(); Hit(Action::Build,1); break;
+		case 10: Hit(Action::Tech); break;
+		case 12:
+			CheckTree();
+			ensureAlways(M.Works[0].Has(1) && !M.Works[0].Has(2) && RealmUI.Node==2);
+			Capture(TEXT("Tree01Branford.png")); Hit(Action::Build,2); break;
+		case 14: Hit(Action::Tech); break;
+		case 16: Hit(Action::Build,3); break;
+		case 18: Hit(Action::Tech); break;
+		case 20:
+			CheckTree();
+			ensureAlways(RealmUI.Node==4 && RealmUI.School==INDEX_NONE && !Button(Action::Build));
+			Capture(TEXT("Tree02Choice.png")); break;
+		case 35: Hit(Action::Node,4,1); break;
+		case 37: Capture(TEXT("Tree05Faith.png")); Hit(Action::Build,4,1); break;
+		case 39:
+			ensureAlways(M.Wealth==37 && M.Tokens[1]==0 && M.Tokens[0]==2 && M.Tokens[3]==3 &&
+				M.Cities[0].School==1 && M.Cities[1].School==INDEX_NONE && M.Works[0].Building==4);
+			Hit(Action::Tech); break;
+		case 41:
+			CheckTree(); ensureAlways(RealmUI.Node==4 && RealmUI.School==1);
+			Capture(TEXT("Tree06Building.png")); Hit(Action::Back); break;
+		case 43: Hit(Action::Map); break;
+		case 45: Hit(Action::EndDay); break;
+		case 46: RealmUI.FocusTown=true; break;
+		case 47: Hit(Action::OpenCity); break;
+		case 49: Hit(Action::Tech); break;
+		case 51:
+			CheckTree();
+			ensureAlways(M.Cities[0].Population==3 && M.Works[0].Has(4) && Button(Action::Build,5,1));
+			Capture(TEXT("Tree07FaithBuilt.png")); Hit(Action::Node,6,3); break;
+		case 53:
+			CheckTree();
+			ensureAlways(!Button(Action::Build) && RealmUI.School==3 && M.Cities[0].School==1);
+			Capture(TEXT("Tree08Locked.png")); Hit(Action::Node,5); break;
+		case 55:
+			ensureAlways(RealmUI.School==INDEX_NONE && Button(Action::Build,5,1));
+			Hit(Action::Build,5,1); break;
+		case 57:
+			ensureAlways(M.Cities[0].School==1 && M.Works[0].Building==5);
+			RealmUI={}; RealmUI.City=M.Provinces.Slot(EProvince::Ocean,1);
+			M.Works[RealmUI.City].Garrison={}; M.Liberate(RealmUI.City); M.RewardTime=0;
+			RealmUI.Page=Page::City; break;
+		case 59: Hit(Action::Tech); break;
+		case 61: CheckTree(); Hit(Action::Node,8,1); break;
+		case 63: Capture(TEXT("Tree09Harbor.png")); break;
+		case 65:
+			UE_LOG(LogTemp,Display,TEXT("CITY-TREE 6 shared, 4 x 3 branch targets; preview, build, fixed school, common project and conquered city passed"));
+			FPlatformMisc::RequestExit(false); break;
+		}
+		return;
+	}
 	// Capture a normal opening at 20 fps. Drive the same hit targets as a player.
 	if (FParse::Param(FCommandLine::Get(),TEXT("EWCityReel")))
 	{
@@ -98,7 +209,7 @@ void AEWFrontierHUD::RealmGrowthChecks()
 	case 26:
 		ensure(M.GuildCraft(0)==EGuild::Settlers && M.Yield(0).Growth==9);
 		Hit(Action::Tech); break;
-	case 28: Hit(Action::Node,4); break;
+	case 28: Hit(Action::Node,4,0); break;
 	case 30: Hit(Action::Build,4); break;
 	case 32:
 		ensure(M.Works[0].Building==4 && M.Works[0].BuildLeft==1 && !M.Works[0].Has(4));
@@ -223,7 +334,7 @@ void AEWFrontierHUD::RealmGrowthChecks()
 	case 102:
 		ensure(RealmUI.Page==Page::City);
 		Hit(Action::Tech); break;
-	case 104: Hit(Action::School,2); break;
+	case 104: Hit(Action::Node,4,2); break;
 	case 106:
 		ensure(RealmUI.Node==4 && RealmUI.School==2 && M.Cities[0].School<0);
 		Capture(TEXT("Growth23School.png")); break;

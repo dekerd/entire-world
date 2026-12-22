@@ -211,6 +211,7 @@ public:
 	void RealmQuantityPresets(float X,float Y,int Value,int Limit);
 	void RealmSplitDialog();
 	void RealmTech();
+	void RealmTechDetail();
 	void RealmGuilds();
 	void RealmCityscape();
 	void BlueprintIcon(int Family,int Node,int School,float X,float Bottom,float Width);

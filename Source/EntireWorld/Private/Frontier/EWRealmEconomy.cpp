@@ -85,7 +85,7 @@ FProject FRealm::Project(int City,int Node,int School) const
 		const auto& D=DistrictInfo(Node);
 		return {D.Name,Cost(D.Gold,D.Turns),Duration(D.Turns),-1};
 	}
-	const bool Academy=Node>=4 && !(Node%2);
+	const bool Academy=FCityBlueprint::SchoolBuilding(Node);
 	const int Tuition=Academy && UsesCraft(City,EGuild::Scholars) ? 12 : 0;
 	const FString Name=Node==8 ? Lineage::Landmark(Cities[City].Family,School) : FString(Plan.Buildings[Node]);
 	return {Name,FMath::Max(0,Cost(Gold[Node],Turns[Node])-Tuition),Duration(Turns[Node]),Academy ? School : -1};

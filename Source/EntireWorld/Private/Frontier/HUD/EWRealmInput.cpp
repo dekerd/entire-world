@@ -626,9 +626,8 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 	{
 		const int City=RealmUI.City;
 		if (!M.Cities.IsValidIndex(City) || !M.Cities[City].Friendly || A<0 || A>=FCityBlueprint::End) break;
-		RealmUI.School=FMath::Max(0,M.Cities[City].School);
 		RealmUI.BranchParent=RealmUI.Page==RP::City ? RP::City : RP::Tech;
-		if (Hit.Action==RA::Landmark) RealmUI.Node=FMath::Min(A,FCityBlueprint::Core-1);
+		if (Hit.Action==RA::Landmark && A<FCityBlueprint::Core) RealmUI.PreviewBuilding(A,M.Cities[City].School);
 		if (Hit.Action==RA::Guilds || FCityBlueprint::IsGuild(A))
 		{
 			RealmUI.TradePage=0;
@@ -655,11 +654,7 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 		RealmUI.BranchParent=RealmUI.Page==RP::City ? RP::City : RP::Tech;
 		const int Current=M.Works[RealmUI.City].District();
 		RealmUI.District=Current>=0 ? Current : int(EDistrict::Granary);
-		if (RealmUI.Page==RP::City)
-		{
-			RealmUI.Node=0;
-			RealmUI.School=FMath::Max(0,M.Cities[RealmUI.City].School);
-		}
+		if (RealmUI.Page==RP::City) RealmUI.PreviewBuilding(0);
 		RealmUI.Page=RP::Districts;
 		break;
 	}
@@ -667,16 +662,17 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 	case RA::Tech:
 	{
 		const int City=RealmUI.City;
-		RealmUI.School=FMath::Max(0,M.Cities[City].School);
-		RealmUI.Node=M.Works[City].Building>=0 && M.Works[City].Building<int(EDistrict::Granary) ? M.Works[City].Building : FMath::Min(8,M.Cities[City].Population*2-1);
-		if (M.Works[City].Has(RealmUI.Node)) RealmUI.Node=FMath::Min(8,RealmUI.Node+1);
+		const auto& Work=M.Works[City];
+		const int Last=FCityBlueprint::Core-1;
+		int Next=FMath::Min(Last,M.Cities[City].Population*2-1);
+		if (Work.Building>=0 && Work.Building<=Last) Next=Work.Building;
+		else if (Work.Has(Next)) Next=FMath::Min(Last,Next+1);
+		RealmUI.PreviewBuilding(Next,M.Cities[City].School);
 		RealmUI.Page=RP::Tech;
 		break;
 	}
-	case RA::Node: RealmUI.Node=A; break;
-	case RA::School:
-		RealmUI.School=A;
-		if (RealmUI.Node<4 || RealmUI.Node%2) RealmUI.Node=4;
+	case RA::Node:
+		if (RealmUI.Page==RP::Tech) RealmUI.PreviewBuilding(A,Hit.B);
 		break;
 	case RA::Build:
 		if (M.Construct(RealmUI.City,A,Hit.B))
@@ -782,11 +778,11 @@ void AEWFrontierHUD::RealmChecks()
 	{
 		FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/Name,false,false);
 	};
-	auto Hit=[&](RA Action,int Value=INDEX_NONE,FKey Key=EKeys::LeftMouseButton)
+	auto Hit=[&](RA Action,int Value=INDEX_NONE,FKey Key=EKeys::LeftMouseButton,int Branch=INDEX_NONE)
 	{
 		if (Action==RA::Restart) { Board->StartRealm(); RealmUI={}; FogRevision=0; return; }
 		for (const auto& T:RealmUI.Targets)
-			if (T.Action==Action && (Value==INDEX_NONE || T.A==Value))
+			if (T.Action==Action && (Value==INDEX_NONE || T.A==Value) && (Branch==INDEX_NONE || T.B==Branch))
 			{
 				const auto P=T.Bounds.GetCenter();
 				RealmInput(Key,P);
@@ -1530,7 +1526,7 @@ void AEWFrontierHUD::RealmChecks()
 	case 62: ensure(M.CanOffer(0)); Capture(TEXT("RealmCityFullMenu.png")); Hit(RA::Offer); break;
 	case 63: ensure(RealmUI.Page==RP::Offer && RealmUI.InCity() && M.Leaders[0].Carries(0)); Capture(TEXT("RealmOffer.png")); Hit(RA::Back); break;
 	case 64: Hit(RA::Tech); break;
-	case 65: Hit(RA::Node,8,EKeys::RightMouseButton); break;
+	case 65: Hit(RA::Node,8,EKeys::RightMouseButton,M.Cities[RealmUI.City].School); break;
 	case 66: Hit(RA::Offer,-1,EKeys::RightMouseButton); break;
 	case 67: Hit(RA::Deliver); break;
 	case 68: ensure(M.Works[0].Offered && !M.Leaders[0].Carries(0) && RealmUI.Page==RP::Tech); Hit(RA::Back); break;
@@ -2220,11 +2216,13 @@ void AEWFrontierHUD::RealmChecks()
 		break;
 	}
 	case 418: Hit(RA::Tech); break;
-	case 419: Capture(TEXT("RealmAstronomer.png")); Hit(RA::School,1); break;
-	case 420: Capture(TEXT("RealmVowguard.png")); Hit(RA::School,2); break;
-	case 421: Capture(TEXT("RealmMedium.png")); Hit(RA::School,3); break;
-	case 422: Capture(TEXT("RealmRiftblade.png")); Hit(RA::Build); break;
+	case 419: Hit(RA::Node,4,EKeys::LeftMouseButton,0); break;
+	case 420: Capture(TEXT("RealmAstronomer.png")); Hit(RA::Node,4,EKeys::LeftMouseButton,1); break;
+	case 421: Capture(TEXT("RealmVowguard.png")); Hit(RA::Node,4,EKeys::LeftMouseButton,2); break;
+	case 422: Capture(TEXT("RealmMedium.png")); Hit(RA::Node,4,EKeys::LeftMouseButton,3); break;
 	case 423:
+		ensure(RealmUI.Node==4 && RealmUI.School==3 && M.Cities[0].School<0);
+		Capture(TEXT("RealmRiftblade.png")); Hit(RA::Build);
 		ensure(M.Works[0].Building==4 && M.Cities[0].School==3 && M.Graduate(0)==ECompany::Regular);
 		RealmUI={}; M.EndDay(); M.Tick(2);
 		RealmUI.Page=RP::City;

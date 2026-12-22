@@ -356,6 +356,10 @@ struct FGuildSite
 struct FCityBlueprint
 {
 	static constexpr int Core=int(EDistrict::Granary), Guild=int(EDistrict::End), End=Guild+2;
+	static constexpr bool SchoolBuilding(int Node)
+	{
+		return Node>=2*(Lineage::FirstTier-1) && Node<Core && Node%2==0;
+	}
 	static bool IsGuild(int Node) { return Node>=Guild && Node<End; }
 	static bool IsDistrict(int Node) { return Node>=Core && Node<Guild; }
 	const TCHAR* Buildings[Core];
@@ -829,7 +833,7 @@ enum class ERealmAction : uint8
 {
 	Map, Object, OpenCity, Plan, Offer, Stock, Back, Recruit, RecruitUnit, Slider, Order,
 	FindSource, SupplyHero, SupplyCity, SupplyAmount, BuyMarch, BuyMuster,
-	Tech, Node, School, Build, Districts, District, Exchange, GarrisonCard, ArmySlot, SplitBar, SplitAdjust, SplitCancel, Transfer, Magic, Learn, Next,
+	Tech, Node, Build, Districts, District, Exchange, GarrisonCard, ArmySlot, SplitBar, SplitAdjust, SplitCancel, Transfer, Magic, Learn, Next,
 	Assign, Deliver, Count, Reinforce, SendSlot, Assault, ViaBridge, Fight, Position, FirstTarget, BeginFight, Cast, Retreat, Organize, Restart,
 	ReviewBattle, LeaveReview, ReviewSpeed,
 	NewRun, Ledger, Province, Locate, LocateWonder, MarchToSite, OriginPage, Title, Settings, Controls, Volume, Resolution, Sensitivity, Quit, Confirm, Cancel, Finish,
@@ -921,7 +925,14 @@ struct FRealmPanel
 	}
 	ERealmPage Page=ERealmPage::Map;
 	int City=0, Hero=-1, ActiveHero=0, Site=-1, Troops=12;
-	int Quantity=1, RecruitAt=INDEX_NONE, Node=7, School=1, Visitor=-1;
+	int Quantity=1, RecruitAt=INDEX_NONE, Visitor=-1;
+	int Node=0, School=INDEX_NONE;
+	void PreviewBuilding(int Building,int Branch=INDEX_NONE)
+	{
+		if (Building<0 || Building>=FCityBlueprint::Core) return;
+		Node=Building;
+		School=FCityBlueprint::SchoolBuilding(Node) && Lineage::Valid(Branch) ? Branch : INDEX_NONE;
+	}
 	bool FocusTown=false, MarchSelected=false, ViewingColumn=false;
 	ECompany UnitCompany=ECompany::Regular, Recruiting=ECompany::Regular;
 	int District=int(EDistrict::Granary);
