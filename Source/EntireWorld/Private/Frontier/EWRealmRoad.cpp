@@ -122,7 +122,7 @@ void FRealm::BuildRoads(int32 Seed)
 	}
 	TArray<FVector2D> Land;
 	for (const auto& Site:Sites) Land.Add(Site.At);
-	Terrain=FRealmTerrain::Build(Seed,Cities,Land,Roads);
+	Terrain=FRealmTerrain::Build(Seed,Cities,Land,Roads,&Provinces);
 }
 
 // Let a player discover the den by following a road or by scouting the
