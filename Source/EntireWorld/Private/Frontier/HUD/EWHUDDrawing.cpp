@@ -7,6 +7,9 @@
 #include "Engine/Engine.h"
 #include "Engine/Texture2D.h"
 #include "Styling/CoreStyle.h"
+#include "Framework/Application/SlateApplication.h"
+#include "Rendering/SlateRenderer.h"
+#include "Fonts/FontMeasure.h"
 
 using namespace EW::Frontier;
 
@@ -50,12 +53,28 @@ void AEWFrontierHUD::Gem(float X,float Y,float R,FLinearColor Tint)
 	Line(X,Y-R*.55f,X,Y+R*.55f,Tint,3);
 }
 
+namespace
+{
+FSlateFontInfo HUDLabelFont(float Size,float Scale)
+{
+	return FCoreStyle::GetDefaultFontStyle(Size>=18 ? "Bold" : "Regular",FMath::Max(7,FMath::RoundToInt(Size*Scale*.75f)));
+}
+}
+
+float AEWFrontierHUD::LabelWidth(const FString& Text,float Size) const
+{
+	if (Text.IsEmpty()) return 0;
+	const auto Measure=FSlateApplication::Get().GetRenderer()->GetFontMeasureService();
+	return Measure->Measure(FStringView(Text),HUDLabelFont(Size,Scale)).X/Scale;
+}
+
 void AEWFrontierHUD::Label(float X,float Y,FString Text,float Size,FLinearColor Tint,float Align)
 {
-	const auto Font = FCoreStyle::GetDefaultFontStyle(Size>=18 ? "Bold" : "Regular",FMath::Max(7,FMath::RoundToInt(Size*Scale*.75f)));
+	const auto Font=HUDLabelFont(Size,Scale);
+	if (Align==2) X-=LabelWidth(Text,Size);
 	FCanvasTextItem Item(FVector2D(FMath::RoundToFloat(Left+X*Scale),FMath::RoundToFloat(Top+Y*Scale)),FText::FromString(Text),GEngine->GetLargeFont(),Tint);
 	Item.SlateFontInfo = Font;
-	Item.bCentreX = Align > 0;
+	Item.bCentreX = Align == 1;
 	Item.bCentreY = true;
 	if (Tint.GetLuminance() > .4f) Item.EnableShadow(FLinearColor(0,0,0,.48f),FVector2D(1,1));
 	Canvas->DrawItem(Item);

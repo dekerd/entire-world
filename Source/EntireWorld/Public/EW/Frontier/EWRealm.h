@@ -472,7 +472,7 @@ enum class ERealmAction : uint8
 	Tech, Node, School, Build, Districts, District, Exchange, GarrisonCard, ArmySlot, SplitBar, SplitAdjust, SplitCancel, Transfer, Magic, Learn, Next,
 	Assign, Deliver, Count, Reinforce, Assault, ViaBridge, Fight, Position, BeginFight, Cast, Retreat, Organize, Restart,
 	NewRun, Region, Ledger, Title, Settings, Controls, Volume, Resolution, Sensitivity, Quit, Confirm, Cancel, Finish,
-	Character, Item, InspectUnit, InspectColumn, Forecast, RaidGoal, Engage, Withdraw, Choose, March, Spell, Front, Origin, Reward, PickVisitor, Tavern, Hire, Settle, Estates, EndDay, Ascend
+	Character, Item, InspectUnit, InspectColumn, Forecast, RaidGoal, Engage, Withdraw, Choose, March, Spell, Front, Origin, Reward, PickVisitor, Tavern, Hire, Settle, Estates, EndDay, Ascend, VisitTown
 };
 struct FRealmHit
 {
@@ -597,6 +597,17 @@ struct FRealmPanel
 		Page=ERealmPage::Exchange;
 	}
 	TArray<FRealmHit> Targets;
+
+	// Use the same stacking order for pointer feedback, commands and clicks.
+	static bool OnMap(FVector2D P) { return P.X>=0 && P.X<1600 && P.Y>=77 && P.Y<692; }
+	int HitIndex(FVector2D P,bool Command=false) const
+	{
+		return Targets.FindLastByPredicate([&](const FRealmHit& Hit)
+		{
+			if (!Hit.Bounds.IsInsideOrOn(P)) return false;
+			return !(Command && Hero>=0 && Hit.Action==ERealmAction::Object && Hit.Object==Selected());
+		});
+	}
 };
 }
 }

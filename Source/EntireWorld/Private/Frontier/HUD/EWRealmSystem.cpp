@@ -18,6 +18,7 @@ void AEWFrontierHUD::RealmNewGame(bool ToTitle)
 	Board->Realm->Title=ToTitle;
 	Board->Realm->Started=!ToTitle;
 	RealmUI={};
+	if (!ToTitle && Board->Realm->HasHero(0)) RealmUI.Hero=0;
 	bRealmSettings=bRealmKeys=bRealmFinish=false;
 	RealmConfirm=RA::Cancel;
 	FogRevision=0;
@@ -27,7 +28,7 @@ void AEWFrontierHUD::RealmSystem()
 {
 	using namespace EW::Frontier::HUD;
 	const auto& M=Board->Realm.GetValue();
-	RealmUI.Targets.Reset();
+	RealmLayer();
 	if (M.Title)
 	{
 		RealmArt(BranfordArt.Last());
@@ -42,7 +43,7 @@ void AEWFrontierHUD::RealmSystem()
 		RealmButton(806,664,190,54,TEXT("종료"),RA::Quit);
 	}
 	if (!bRealmSettings && RealmConfirm==RA::Cancel) return;
-	RealmUI.Targets.Reset();
+	RealmLayer();
 	Rect(0,0,1600,900,Ink(0x050c16,.79f));
 	if (RealmConfirm!=RA::Cancel)
 	{
@@ -123,7 +124,7 @@ bool AEWFrontierHUD::RealmSystemInput(FKey Key,TOptional<FVector2D> Pointer)
 	float X,Y;
 	if (Pointer) Mouse=*Pointer;
 	else if (PlayerOwner->GetMousePosition(X,Y)) Mouse={(X-Left)/Scale,(Y-Top)/Scale};
-	const int Index=RealmUI.Targets.FindLastByPredicate([this](const auto& T){return T.Bounds.IsInside(Mouse);});
+	const int Index=RealmUI.HitIndex(Mouse);
 	if (Index<0) return Modal;
 	const auto Hit=RealmUI.Targets[Index];
 	auto Action=Hit.Action;

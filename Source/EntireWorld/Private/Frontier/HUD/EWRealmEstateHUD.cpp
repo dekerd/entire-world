@@ -16,15 +16,13 @@ void AEWFrontierHUD::RealmEstateMarker(int Id,FVector2D At)
 	RealmTile(EstatesArt,int(S.Kind)-1,X,Y,Hover ? 89 : 80);
 	if (S.Guards)
 	{
-		Disc(X+27,Y+19,13,Dark);
-		Label(X+27,Y+19,Num(S.Guards),14,Enemy,1);
+		Disc(X+27,Y+19,17,Dark);
+		Label(X+27,Y+19,Num(S.Guards),18,Enemy,1);
 	}
-	if (Hover || !S.Guards)
+	else
 	{
-		const FString Title=S.City>=0 && Hover ? M.Cities[S.City].Name+TEXT("  ")+S.Name : S.Name;
-		const float Width=FMath::Max(84,Title.Len()*16+18);
-		Plate(X-Width/2,Y+32,Width,27,Base,Hover ? Tint : Border,4);
-		Label(X,Y+45,Title,15,Tint,1);
+		Disc(X+27,Y+19,15,Dark);
+		Gem(X+27,Y+19,9,Tint);
 	}
 	RealmObjectHit(X-41,Y-38,82,96,FRealmObject::Site(Id),Id);
 }

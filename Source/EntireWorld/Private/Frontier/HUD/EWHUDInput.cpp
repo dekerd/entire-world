@@ -11,6 +11,7 @@ bool AEWFrontierHUD::BeginMapPress(FVector2D Pixel)
 	using namespace EW::Frontier::HUD;
 	if (!Board.IsValid() || bHelp || Board->Session.View().Encounter().Active() || Ended(Board->Session.View().Phase())) return false;
 	const FVector2D P=(Pixel-FVector2D(Left,Top))/Scale;
+	if (Board->Realm && !FRealmPanel::OnMap(P)) return false;
 	if (UnitOpen() || bBattlefront) return false;
 	if (InDialog()) return ValidInteraction() && Interaction && Interaction->Friendly && BeginTroopPress(P);
 	if (P.X<0 || P.X>1600 || P.Y<0 || P.Y>900 || MiniBounds.IsInsideOrOn(P) ||

@@ -138,7 +138,7 @@ void AEWFrontierHUD::RealmSplitDialog()
 	const auto& M=Board->Realm.GetValue();
 	const auto Move=D.Preview(M);
 	const int Max=Move.Limit;
-	RealmUI.Targets.Reset();
+	RealmLayer();
 	if (Max<=0) { D={}; return; }
 	if (D.Adjusting) RealmSplitAmount(Mouse.X);
 	D.Amount=FMath::Clamp(D.Amount,1,Max);

@@ -22,6 +22,15 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 		return;
 	}
 	const bool Field=M.Phase==ERoundStage::Manage && RealmUI.Page==RP::Map;
+	if (Field && Key==EKeys::Tab && M.HeroCount>0)
+	{
+		const int Next=(RealmUI.Hero+1)%M.HeroCount;
+		RealmUI.FocusTown=RealmUI.MarchSelected=false;
+		RealmUI.Hero=RealmUI.ActiveHero=Next;
+		RealmUI.Site=INDEX_NONE;
+		if (auto* PC=Cast<AEWFrontierController>(PlayerOwner)) PC->LookAtMap(M.Leaders[Next].At);
+		return;
+	}
 	auto& Split=RealmUI.Split;
 	if (Split.Active() && (Key==EKeys::Escape || (!Split.Picked && Key==EKeys::RightMouseButton)))
 	{
@@ -55,7 +64,7 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 	if (Pointer) Mouse=*Pointer;
 	else if (PlayerOwner->GetMousePosition(X,Y)) Mouse={(X-Left)/Scale,(Y-Top)/Scale};
 	else return;
-	if (Field && MiniBounds.IsInside(Mouse))
+	if (Field && MiniBounds.IsInsideOrOn(Mouse))
 	{
 		NavigateMinimap(Mouse,M.Cities[0].At.X);
 		bMiniDrag=Key==EKeys::LeftMouseButton;
@@ -111,13 +120,7 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 		}
 		M.Started=true;
 	};
-	const auto Index=RealmUI.Targets.FindLastByPredicate([&](const auto& Target)
-	{
-		if (!Target.Bounds.IsInside(Mouse)) return false;
-		if (Field && Key==EKeys::RightMouseButton && Target.Action==RA::Object &&
-			RealmUI.Hero>=0 && Target.Object==RealmUI.Selected()) return false;
-		return true;
-	});
+	const int Index=RealmUI.HitIndex(Mouse,Field && Key==EKeys::RightMouseButton);
 	if (RealmUI.EditingArmy() && Split.Picked)
 	{
 		if (Index>=0 && (RealmUI.Targets[Index].Action==RA::ArmySlot || RealmUI.Targets[Index].Action==RA::GarrisonCard))
@@ -185,7 +188,7 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 			RealmUI.CloseWindow();
 			return;
 		}
-		if (Mouse.X<0 || Mouse.X>1600 || Mouse.Y<78 || Mouse.Y>=692) return;
+		if (!FRealmPanel::OnMap(Mouse)) return;
 		if (Index>=0)
 		{
 			const auto Hit=RealmUI.Targets[Index];
@@ -200,7 +203,7 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 	}
 	if (Index<0)
 	{
-		if (Field && Mouse.Y>=78 && Mouse.Y<692)
+		if (Field && FRealmPanel::OnMap(Mouse))
 		{
 			RealmUI.Hero=RealmUI.Site=-1;
 			RealmUI.FocusTown=RealmUI.MarchSelected=false;
@@ -264,6 +267,10 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 	if (M.Phase!=ERoundStage::Manage) return;
 	switch (Hit.Action)
 	{
+	case RA::VisitTown:
+		if (Field && M.HasHero(RealmUI.Hero) && M.Cities.IsValidIndex(A) && M.Cities[A].Friendly)
+			Interact(Obj::Town(A),A,Intent::Command);
+		break;
 	case RA::Ledger: RealmUI.ReturnTo=RealmUI.Page; RealmUI.Page=RP::Ledger; break;
 	case RA::Map: RealmUI.CloseWindow(true); break;
 	case RA::Object:
