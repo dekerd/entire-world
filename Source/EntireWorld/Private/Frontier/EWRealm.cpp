@@ -50,6 +50,7 @@ FRealm::FRealm(TConstArrayView<FCity> Towns,TConstArrayView<FSite> Camps,ERealmS
 	BuildShrines(Seed);
 	BuildBelfry(Seed);
 	PlaceDen(Seed);
+	if (Provinces.Size()>3) BuildJourneys(Seed);
 	Defense.Name=Cities[0].Name+TEXT(" 방어전");
 	PlanRaid(1+(Seed&1));
 	RevealField();
@@ -133,7 +134,7 @@ FVector2D FRealm::Approach(int City,FVector2D From) const
 void FRealm::RevealField()
 {
 	for (const auto& C : Cities) if (C.Friendly) Territory.Reveal(C.At,3300);
-	for (int I=0;I<HeroCount;++I) Territory.Reveal(Leaders[I].At,2200);
+	for (int I=0;I<HeroCount;++I) Territory.Reveal(Leaders[I].At,Leaders[I].Sight());
 }
 
 bool FRealm::Travel(int Hero,FVector2D Point)
@@ -166,6 +167,7 @@ void FRealm::Rest(int Hero)
 	const uint32 Bit=1u<<City;
 	if (H.Rested & Bit) return;
 	H.Rested|=Bit;
+	if (H.Equipped(EDiscovery::Orchard)) AdvanceWorks(City,1);
 	if (Saddle) H.Riding=3;
 	H.RefreshMovement();
 	Notify(H.Name+TEXT("   ·   이동력 회복"));
@@ -236,7 +238,7 @@ void FRealm::UpdateHero(int Hero,float Seconds)
 	const int Cost=H.MoveCost(Effort);
 	H.Movement-=Cost;
 	H.StepProgress=H.Movement ? FMath::Max(0.,H.StepProgress+Effort-Cost*FCommander::StepDistance) : 0.;
-	Territory.Reveal(H.At,2200);
+	Territory.Reveal(H.At,H.Sight());
 	if (H.Remaining>.0001f) return;
 	H.Remaining=0;
 	const int DestinationCity=H.Visiting;
@@ -339,6 +341,15 @@ bool FRealm::ConfirmDeployment()
 	if (Phase!=ERoundStage::Draft || Transition.Active()) return false;
 	auto& B=Engagement().Battle;
 	B.Monsters.Boons=UnionMask();
+	const int Leader=Engagement().Leader;
+	if (HasHero(Leader))
+	{
+		auto& H=Leaders[Leader];
+		B.Monsters.Magnet=H.Equipped(EDiscovery::Anvil);
+		B.Monsters.Whistle=H.Equipped(EDiscovery::Hunt);
+		B.Monsters.SecondLife=H.SecondLife;
+		H.SecondLife=false;
+	}
 	B.PrepareRanks();
 	B.Stage=Phase=ERoundStage::Fight;
 	return true;
@@ -349,13 +360,17 @@ void FRealm::ApplyCommander(FDefense& Encounter)
 	if (Encounter.Leader<0) return;
 	const auto& Leader=Leaders[Encounter.Leader];
 	int KnownFamilies=0;
+	int Bookmark=INDEX_NONE;
+	if (Leader.Equipped(EDiscovery::Shelf))
+		for (int I=0;I<FRealmArmy::Size;++I)
+			if (Leader.Army[I].Count && Leader.Army[I].Company==ECompany::Regular) { Bookmark=I; break; }
 	for (int I=0;I<Cities.Num();++I)
 		if (Leader.Spells & (1<<I)) KnownFamilies|=1<<Cities[I].Family;
 	for (auto& U:Encounter.Battle.Units)
 	{
 		if (!U.Friendly()) continue;
 		U.Stats.Attack+=Leader.Level/3+(Leader.Fang ? 1 : 0);
-		U.Stats.Empowered=U.Stats.Skill!=ECitySkill::None && Cities.IsValidIndex(U.Origin) && (Leader.Spells & (1<<U.Origin));
+		U.Stats.Empowered=U.Stats.Skill!=ECitySkill::None && Cities.IsValidIndex(U.Origin) && (U.Slot==Bookmark || (Leader.Spells & (1<<U.Origin)));
 		if (KnownFamilies & (1<<1)) U.Stats.Attack+=2;
 		if (KnownFamilies & (1<<2)) U.Stats.ScaleInterval(90);
 		if (KnownFamilies & (1<<0))
@@ -370,7 +385,7 @@ bool FRealm::Retreat()
 {
 	if (!DayBattle || Phase!=ERoundStage::Fight || Transition.Active() || DayBattle->RetreatLeft>0 ||
 		DayBattle->Battle.Stage!=ERoundStage::Fight) return false;
-	DayBattle->RetreatLeft=3.f;
+	DayBattle->RetreatLeft=HasHero(DayBattle->Leader) && Leaders[DayBattle->Leader].Equipped(EDiscovery::Sleep) ? 1.f : 3.f;
 	return true;
 }
 
