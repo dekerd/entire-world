@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include <functional>
 #include "EW/Frontier/EWLegions.h"
+#include "EW/Frontier/EWRealmLineage.h"
 #include <utility>
 #include "EW/Frontier/EWGlobe.h"
 #include "EW/Run/EWRunDataTypes.h"
@@ -50,6 +51,7 @@ struct FUnitProfile
 	ECitySkill Skill=ECitySkill::None;
 	static constexpr double MoonRadius=160.;
 	bool Empowered=false;
+	int School=INDEX_NONE, Family=INDEX_NONE;
 	double CoverReach() const { return Empowered ? 280. : 200.; }
 	float ChargeTime() const { return AttackSeconds()*(Empowered ? .75f : 1.f); }
 	static constexpr int FrontRank=6;
@@ -79,7 +81,7 @@ struct FCity
 	int32 UpgradeCost() const { return UnitRank<MaxRank ? 60*UnitRank : 0; }
 	FUnitProfile Profile(int32 Tier,int32 Doctrine,int32 Rank) const;
 	TArray<int32,TInlineAllocator<3>> GuardStacks() const;
-	FUnitProfile RealmProfile(int32 Tier) const;
+	FUnitProfile RealmProfile(int32 Tier,int32 Branch=INDEX_NONE) const;
 	FUnitProfile Recruits() const { return Profile(Population,School,Friendly ? UnitRank : 1); }
 	int32 Assault = 0, Armor = 0;
 	float BasePeriod = 1.f, Speed = 480;
@@ -330,6 +332,7 @@ struct FFrontUnit
 	bool Shifted=false, Turned=false;
 	int Teeth=0, StoredDream=0;
 	bool UsedTrait=false, PaperGuard=false, Hesitate=false;
+	Lineage::FUnitState Branch;
 	FVector2D AimAt(const FFrontUnit& Other) const;
 	double PriorityOf(const FFrontUnit& Other) const;
 	static constexpr float RiftDelay=.8f;
@@ -402,6 +405,7 @@ struct FFrontIntent
 	bool Waiting=false, Betray=false;
 	int StrikeAt=INDEX_NONE, Strength=0, Teeth=0, Dream=0;
 	bool Opening=false, Displaced=false;
+	int NativeTarget=INDEX_NONE, StruckBy=INDEX_NONE;
 };
 
 enum class ERoundStage : uint8 { Manage, Draft, Fight, Report };
@@ -426,6 +430,7 @@ struct FBattlefront
 	TArray<FFrontStrike> Strikes;
 	TArray<FCityTactic> Tactics;
 	FMonsterBattle Monsters;
+	Lineage::FBattle Lineages;
 	FCityFeat FriendlyFeat, EnemyFeat;
 	FString MonsterHighlight;
 	FString BattleHighlight(bool PreferEnemy) const;
@@ -435,6 +440,8 @@ struct FBattlefront
 	int Levy[FCity::Families]{}, Ranks[FCity::Families]{}, Fallen[FCity::Families]{};
 	int EnemyTotal=0, Breakers=0;
 	ECompany SlotCompany[Slots]{};
+	// Kept after a unit dies, for its original portrait and infirmary return.
+	int SlotSchool[Slots]={-1,-1,-1,-1,-1,-1,-1,-1};
 	int SlotOrigin[Slots]{}, SlotSize[Slots]{}, SlotTier[Slots]{};
 	static FVector2D Formation(int Slot,int Total,bool Friendly,bool Ranged);
 	bool RealmBattle=false;
@@ -454,6 +461,8 @@ private:
 	double Pending=0;
 	void RecordMonster(const TCHAR* Caption,int Value,int Score);
 	void BeginMonsters();
+	friend struct FLineageOrders;
+	void ResolveLineages(TArrayView<FFrontIntent> Orders);
 	int MonsterPower(FFrontUnit& U,const FFrontUnit& Target,int Power);
 	void MonsterGuard(TArrayView<FFrontIntent> Orders,int Target,const FFrontUnit& Source,int& Damage,bool Contact);
 	void MonsterOrders(TArrayView<FFrontIntent> Orders,float Delta);

@@ -347,6 +347,21 @@ const FPath* Path(int Family,int School)
 	return Known(Family) && Valid(School) ? &Houses[Family].Paths[School] : nullptr;
 }
 
+int GuardianSchool(int Family)
+{
+	if (!Known(Family)) return INDEX_NONE;
+	const int Chosen=Atlas::Origin(Family).School;
+	if (Valid(Chosen)) return Chosen;
+	// Only a shrine with no city doctrine uses its own rite.
+	switch (Family)
+	{
+	case 0: case 5: return 1;
+	case 3: case 7: return 3;
+	case 10: case 13: case 16: return 2;
+	default: return 0;
+	}
+}
+
 const TCHAR* Question(int Family)
 {
 	return Known(Family) ? Houses[Family].Question : TEXT("");

@@ -38,6 +38,7 @@
         "EntireWorld/Private/Frontier/EWRealm.cpp",
         "EntireWorld/Private/Frontier/EWRealmEconomy.cpp",
         "EntireWorld/Private/Frontier/EWRealmArmy.cpp",
+        "EntireWorld/Private/Frontier/EWRealmPromotion.cpp",
         "EntireWorld/Private/Frontier/EWRealmAdventure.cpp",
         "EntireWorld/Private/Frontier/EWRealmCompanies.cpp",
         "EntireWorld/Private/Frontier/EWRealmWilds.cpp",
@@ -100,6 +101,7 @@
         "EntireWorld/Private/Frontier/EWBattlefront.cpp",
         "EntireWorld/Private/Frontier/EWCityTactics.cpp#FBattlefront::PlanTactics",
         "EntireWorld/Private/Frontier/EWAtlasBattle.cpp",
+        "EntireWorld/Private/Frontier/EWLineageBattle.cpp",
         "EntireWorld/Private/Frontier/EWArena.cpp"
       ]
     },
@@ -900,12 +902,14 @@
       },
       "tests": [
         "EntireWorld.Map.FrontierLegions",
-        "EntireWorld.Map.LegendLines"
+        "EntireWorld.Map.LegendLines",
+        "EntireWorld.Map.LegendBranches",
+        "EntireWorld.Map.LegendInheritance"
       ],
       "implementation": [
         "EntireWorld/Private/Frontier/EWFrontierCity.cpp#FCity::Unit",
         "EntireWorld/Public/EW/Frontier/EWRealmLineage.h",
-        "EntireWorld/Private/Frontier/EWRealmLineage.cpp#Lineage::Path"
+        "EntireWorld/Private/Frontier/EWRealmLineage.cpp#Path"
       ]
     },
     {

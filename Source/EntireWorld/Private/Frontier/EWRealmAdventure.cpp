@@ -107,7 +107,7 @@ void FRealm::FinishEncounter(const FDefense& Fight)
 		const bool LastStand=!Fight.Won && Fight.Survivors(false)==0;
 		FRealmArmy Living;
 		for (const auto& U:Fight.Battle.Units)
-			if (!U.Friendly()) Living.Put(U.Slot,{U.EnemyFamily,U.Tier,U.Count(),U.Company});
+			if (!U.Friendly()) Living.Put(U.Slot,{U.EnemyFamily,U.Tier,U.Count(),U.Company,U.Stats.School});
 		if (LastStand) Living=Site.Guardians.Pick(1);
 		Site.Guardians=Living;
 		Count=Site.Guardians.Total();
