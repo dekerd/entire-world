@@ -14,13 +14,6 @@ struct FCityMemory
 	const TCHAR* Buildings[15];
 };
 
-struct FSkyline
-{
-	const TCHAR* Title;
-	const TCHAR* Trace;
-	const TCHAR* Reply;
-};
-
 inline constexpr FCityMemory CityMemories[]={
 	{ // 0
 		TEXT("성문의 빈칸"),
@@ -519,26 +512,4 @@ static_assert([]() constexpr
 	}
 	return true;
 }());
-
-inline const TCHAR* BuildingMemory(int Family,int Node)
-{
-	check(Family>=0 && Family<int(UE_ARRAY_COUNT(CityMemories)));
-	const auto& Local=CityMemories[Family];
-	check(Node>=0 && Node<int(UE_ARRAY_COUNT(Local.Buildings)));
-	return Local.Buildings[Node];
-}
-
-// The town view pairs a recurring opening image with evidence from completed
-// construction. Building inspection retains access to every earlier clue.
-inline FSkyline Skyline(int Family,int Built,bool Offered)
-{
-	check(Family>=0 && Family<int(UE_ARRAY_COUNT(CityMemories)));
-	const auto& Local=CityMemories[Family];
-	int Witness=0;
-	for (int I=int(UE_ARRAY_COUNT(Local.Buildings))-1;I>0;--I)
-		if ((Built & (1<<I))!=0) { Witness=I; break; }
-	if (Offered)
-		return {Local.Mystery,Local.Buildings[Witness],Local.Consecrated};
-	return {Local.Mystery,Local.Buildings[0],Witness ? Local.Buildings[Witness] : Local.Rumour};
-}
 }

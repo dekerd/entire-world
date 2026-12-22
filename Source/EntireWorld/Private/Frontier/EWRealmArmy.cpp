@@ -194,6 +194,16 @@ bool FRealm::MoveStack(FRealmPair Pair,int From,int To,int Count)
 	};
 	auto& A=Army(Pair.From);
 	auto& B=Army(Pair.To);
+	if (Pair.From.Kind==K::Actor && Pair.To.Kind==K::Actor && Pair.From!=Pair.To)
+	{
+		auto HandOver=[&](const FRealmStack& Unit,int Amount,int FromHero,int ToHero)
+		{
+			if (Unit.Company==ECompany::Regular)
+				Remember(ERealmWitness::Transfer,Unit.City,Amount,FromHero,ToHero);
+		};
+		HandOver(A[From],Count,Pair.From.Id,Pair.To.Id);
+		if (Move.Swap) HandOver(B[To],B[To].Count,Pair.To.Id,Pair.From.Id);
+	}
 	if (Move.Swap) Swap(A[From],B[To]);
 	else B.Put(To,A.Take(From,Count));
 	if (Pair.To.Kind==K::Town) FlashSlot(Pair.To.Id,To);

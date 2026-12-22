@@ -13,6 +13,7 @@ void FRealm::Liberate(int City)
 	Territory.Reveal(Town.At,3300);
 	if (const auto* Sanctum=ShrineFor(City); Sanctum && !Sanctum->Taken)
 		Territory.Reveal(Sanctum->At,995);
+	HintWonder(Provinces.RegionOf(City));
 	if (Candidate()!=INDEX_NONE) JoinHero(City,EHeroId::Serin);
 }
 
@@ -34,7 +35,8 @@ bool FRealm::ResolveEncounter(int Hero,bool Fight)
 	if (Phase!=ERoundStage::Manage || !HasHero(Hero) || EncounterHero!=Hero || !Sites.IsValidIndex(EncounterSite)) return false;
 	if (Fight)
 	{
-		if (Sites[EncounterSite].OffersChoice() || !Leaders[Hero].Total()) return false;
+		if (Sites[EncounterSite].OffersChoice() || !Leaders[Hero].Total() ||
+			(Sites[EncounterSite].ExpeditionSite() && !Sites[EncounterSite].Guards)) return false;
 		Transition={INDEX_NONE,false,false,Hero};
 		Transition.Site=EncounterSite;
 	}
@@ -45,6 +47,11 @@ bool FRealm::ResolveEncounter(int Hero,bool Fight)
 void FRealm::DeployEncounter(int Hero,int Site)
 {
 	auto& S=Sites[Site];
+	if (S.HasDepth() && DayBattle && DayBattle->Site==Site)
+	{
+		S.Guardians=WonderGuard(S.Wonder,++S.Chamber);
+		S.Guards=S.Guardians.Total();
+	}
 	if (S.Belfry() && DayBattle && DayBattle->Site==Site)
 	{
 		S.Guardians=BellGuard(++S.BellFloor);
@@ -59,7 +66,7 @@ void FRealm::DeployEncounter(int Hero,int Site)
 	L.Battle.Stage=Phase=ERoundStage::Draft;
 	NoticeTime=RewardTime=0;
 	DeployParty(L);
-	if (S.Shrine() || S.Belfry())
+	if (S.Shrine() || S.Belfry() || S.ExpeditionSite())
 	{
 		DeployGuardians(L.Battle,S);
 		ApplyCommander(L);
@@ -77,6 +84,11 @@ void FRealm::DeployEncounter(int Hero,int Site)
 void FRealm::FinishEncounter(const FDefense& Fight)
 {
 	auto& Site=Sites[Fight.Site];
+	if (Site.ExpeditionSite())
+	{
+		SettleWonder(Fight);
+		return;
+	}
 	if (Site.Belfry())
 	{
 		SettleBelfry(Fight);

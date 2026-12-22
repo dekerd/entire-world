@@ -235,6 +235,7 @@ void PrepareHomecoming(EW::Frontier::FRealm& M)
 
 void AEWFrontierBoard::StartRealm()
 {
+	PaintedRoads=0;
 	const auto& Match=Session.View();
 	const bool Example=WITH_EDITOR && !Realm && FParse::Param(FCommandLine::Get(),TEXT("EWHomecoming"));
 	const bool Fixture=!Example && FParse::Param(FCommandLine::Get(),TEXT("EWRealmChecks")) && (!Realm || !Realm->Title);

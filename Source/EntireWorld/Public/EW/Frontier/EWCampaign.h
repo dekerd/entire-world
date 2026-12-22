@@ -454,6 +454,7 @@ struct FBattlefront
 	static constexpr float Length=1384.f;
 	static constexpr int Slots=8;
 	static constexpr float HalfDepth=300;
+	static constexpr double TickSeconds=.05;
 	static constexpr double RockClearance=88., FriendlySpacing=108.;
 	static FVector2D Boulder(int Side) { return {Length*.5+Side*222.,Side*212.}; }
 	double Position=50.;
@@ -496,7 +497,7 @@ struct FBattlefront
 	bool Deploy(FCityState& City);
 	void Spawn(TConstArrayView<FCity> Cities);
 	void SpawnEnemies(int Reserved=0);
-	EPhase Step(float Seconds);
+	EPhase Step(float Seconds,float TimeLimit=0);
 private:
 	double Pending=0;
 	FOpeningOrder Opening;

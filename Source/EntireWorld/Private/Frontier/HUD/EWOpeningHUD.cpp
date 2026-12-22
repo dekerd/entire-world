@@ -9,13 +9,26 @@ void AEWFrontierHUD::DeploymentInput(FKey Key,TOptional<FVector2D> Pointer)
 {
 	using namespace EW::Frontier::HUD;
 	auto& M=Board->Realm.GetValue();
-	const auto& B=M.Engagement().Battle;
+	auto* Trial=M.Review.Current();
+	const auto& B=M.DisplayBattle().Battle;
 	const auto& Order=B.OpeningOrder();
+	auto MarkFirst=[&](int Source,int Slot)
+	{
+		if (Trial) M.Review.Select(Source,Slot);
+		else M.OrderOpening(Source,Slot);
+	};
+	if (Trial && Key==EKeys::Escape && (B.Stage!=ERoundStage::Draft || (!Order.Active() && RealmUI.OpeningSlot<0)))
+	{
+		M.Review.Close();
+		RealmUI.OpeningSlot=INDEX_NONE;
+		RealmUI.Targets.Reset();
+		return;
+	}
 	const bool Right=Key==EKeys::RightMouseButton;
 	if (Key==EKeys::Escape || (Right && RealmUI.DeploySlot>=0))
 	{
 		if (RealmUI.DeploySlot<0 && Order.Active() && (RealmUI.OpeningSlot<0 || RealmUI.OpeningSlot==Order.Source))
-			M.OrderOpening(Order.Source,Order.Target);
+			MarkFirst(Order.Source,Order.Target);
 		RealmUI.DeploySlot=RealmUI.OpeningSlot=INDEX_NONE;
 		return;
 	}
@@ -28,14 +41,30 @@ void AEWFrontierHUD::DeploymentInput(FKey Key,TOptional<FVector2D> Pointer)
 	{
 		const int Mark=RealmUI.OpeningMarkAt(Mouse);
 		if (Mark<0) RealmUI.OpeningSlot=INDEX_NONE;
-		else if (RealmUI.OpeningSlot>=0) M.OrderOpening(RealmUI.OpeningSlot,Mark);
-		else if (Order.Active() && Mark==Order.Target) M.OrderOpening(Order.Source,Mark);
+		else if (RealmUI.OpeningSlot>=0) MarkFirst(RealmUI.OpeningSlot,Mark);
+		else if (Order.Active() && Mark==Order.Target) MarkFirst(Order.Source,Mark);
 		return;
 	}
 	RealmUI.DeploySlot=INDEX_NONE;
 	const int Index=RealmUI.Targets.FindLastByPredicate([this](const auto& Hit){return Hit.Bounds.IsInside(Mouse);});
 	if (Index<0) { RealmUI.OpeningSlot=INDEX_NONE; return; }
 	const auto& Hit=RealmUI.Targets[Index];
+	if (Trial)
+	{
+		if (Hit.Action==ERealmAction::LeaveReview) M.Review.Close();
+		else if (Hit.Action==ERealmAction::ReviewBattle) M.OpenReview();
+		else if (Hit.Action==ERealmAction::ReviewSpeed) M.Review.ToggleSpeed();
+		else if (Hit.Action==ERealmAction::BeginFight) M.Review.Play();
+		else if (Hit.Action==ERealmAction::Position && B.Stage==ERoundStage::Draft)
+		{
+			RealmUI.OpeningSlot=Hit.A;
+			return;
+		}
+		else return;
+		RealmUI.OpeningSlot=INDEX_NONE;
+		RealmUI.Targets.Reset();
+		return;
+	}
 	if (Hit.Action==ERealmAction::BeginFight)
 	{
 		if (M.ConfirmDeployment()) RealmUI.OpeningSlot=INDEX_NONE;
@@ -71,6 +100,7 @@ FString OpeningResult(const FOpeningOrder& Order)
 
 void AEWFrontierHUD::DrawOpening(const FBattlefront& B)
 {
+	if (B.Stage==ERoundStage::Report) return;
 	using namespace EW::Frontier::HUD;
 	using Field=FRealmField;
 	const auto& Order=B.OpeningOrder();

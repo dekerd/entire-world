@@ -5,7 +5,7 @@ namespace EW::Frontier
 {
 namespace
 {
-constexpr float TickTime=.05f;
+constexpr float TickTime=float(FBattlefront::TickSeconds);
 constexpr double CombatSpacing=79.;
 
 int OathKeeper(TConstArrayView<FFrontUnit> Army,int Target)
@@ -615,14 +615,17 @@ EPhase FBattlefront::Tick()
 	return EPhase::Playing;
 }
 
-EPhase FBattlefront::Step(float Seconds)
+EPhase FBattlefront::Step(float Seconds,float TimeLimit)
 {
 	Pending+=Seconds;
-	while (Pending+1e-8>=.05)
+	while (Pending+1e-8>=TickSeconds)
 	{
-		Pending-=.05;
+		Pending-=TickSeconds;
 		const auto Result=Tick();
 		if (Result!=EPhase::Playing) { Pending=0; return Result; }
+		// Finish on the same tick even if an entire minute arrives in a single frame.
+		// Accumulating 1,200 single-precision ticks can land just below 60 seconds.
+		if (TimeLimit>0 && FightSeconds+TickTime*.5f>=TimeLimit) { Pending=0; return EPhase::Lost; }
 	}
 	return EPhase::Playing;
 }

@@ -37,6 +37,8 @@ FRealmTerrain::FSurface FRealmTerrain::Surface(FVector2D At) const
 ERealmGround FRealmTerrain::Ground(FVector2D At) const
 {
 	using G=ERealmGround;
+	const auto Tag=Tile(At);
+	if (!Passable(Tag)) return Tag;
 	const auto S=Surface(At);
 	const int I=FMath::FloorToInt(Wrap(At.X)/Step)+Width/2;
 	const int J=FMath::FloorToInt(At.Y/Step)+Height/2;
@@ -44,7 +46,7 @@ ERealmGround FRealmTerrain::Ground(FVector2D At) const
 	if (S.Water>=0) return G::River;
 	if (S.Cover>.42f) return G::Forest;
 	if (S.Cover<-.42f) return G::Ridge;
-	return G::Plain;
+	return Tag;
 }
 
 bool FRealmTerrain::Dry(FVector2D At,float Clearance) const
@@ -54,13 +56,84 @@ bool FRealmTerrain::Dry(FVector2D At,float Clearance) const
 
 void FRealmTerrain::OpenRoad(const FRealmRoad& Road)
 {
+	++RoadCount;
 	const double Radius=Road.B<0 ? 110. : 172.;
 	for (int I=1;I<Road.Points.Num();++I)
 	{
 		const auto A=Road.Points[I-1],B=FRealmGlobe::Near(Road.Points[I],A.X);
 		const int N=FMath::Max(1,FMath::CeilToInt((B-A).Size()/Step));
 		for (int J=0;J<=N;++J)
-			Brush(A+(B-A)*(double(J)/N),Radius,[](FCell& Cell,float){Cell.Road=true;});
+		{
+			const auto P=A+(B-A)*(double(J)/N);
+			Brush(P,Radius,[](FCell& Cell,float){Cell.Road=true;});
+			if (Tiles.IsEmpty()) continue;
+			// An opened path also clears the corner cells crossed by its banks.
+			for (int Y:{-1,0,1}) for (int X:{-1,0,1})
+			{
+				const int Id=TileIndex(P+FVector2D(X,Y)*Radius*.79);
+				if (!Passable(Tiles[Id])) Tiles[Id]=ERealmGround::Plain;
+			}
+		}
+	}
+}
+
+
+// Each landmark has a recognisable approach. Sculpt only the land layer;
+// do not relocate a ford, conceal a road or move a reserved landing.
+void FRealmTerrain::FrameWonders(TConstArrayView<FCity> Towns,TConstArrayView<FRealmSite> Sites)
+{
+	for (const auto& S:Sites)
+	{
+		if (!S.ExpeditionSite()) continue;
+		auto Land=[&](FVector2D P,double Range,float HeightValue,float Tint)
+		{
+			Brush(P,Range,[=](FCell& C,float D)
+			{
+				if (C.Road || C.Water>-135) return;
+				const float Part=FMath::SmoothStep(0.f,.53f,1.f-float(D/Range));
+				C.Cover=FMath::Lerp(C.Cover,HeightValue,Part);
+				C.Tone=FMath::Lerp(C.Tone,Tint,Part);
+			});
+		};
+		switch (S.Wonder)
+		{
+		case EWonder::Hart:
+		{
+			// Only the back of the spring has cover. Following the road
+			// straight into it and circling into the trees are different.
+			const auto Back=FRealmGlobe::Heading(Towns[0].At,S.At);
+			Land(S.At-Back*415.,510.,0.f,.18f);
+			Land(S.At+Back*500.,760.,1.f,.32f);
+			break;
+		}
+		case EWonder::Gate:
+		{
+			const auto D=FRealmGlobe::Heading(S.At,Towns[S.Ends.Y].At);
+			const FVector2D Side(-D.Y,D.X);
+			for (int I=-5;I<=5;++I)
+			{
+				const auto Point=FRealmGlobe::Canonical(S.At+D*(920.+170.*FMath::Cos(I*1.4))+Side*(I*340.));
+				Land(Point,640.,-1.f,.93f);
+			}
+			break;
+		}
+		case EWonder::Nest:
+			// Two visible mouths through an outer ring of hot rock.
+			for (int I=0;I<18;++I)
+			{
+				if (I%9<2) continue;
+				const double A=I*UE_DOUBLE_PI/9;
+				Land(S.At+FVector2D(FMath::Cos(A),FMath::Sin(A))*1250.,490.,-1.f,-1.f);
+			}
+			break;
+		case EWonder::Observatory:
+			Land(S.At,790.,0.f,-.87f);
+			break;
+		case EWonder::Crown:
+			Land(S.At,960.,0.f,.36f);
+			break;
+		default: break;
+		}
 	}
 }
 
@@ -138,6 +211,18 @@ void FRealmTerrain::ShapeRegion(int32 Seed,EProvince Region,const FRealmRoad& Ro
 			Patch(Position(I*610.,-1590.+R.FRandRange(-400.f,400.f)),R.FRandRange(680.f,1090.f),1.f,-.92f);
 			Patch(Position(I*615.,1340.-I*I*135.),R.FRandRange(480.f,850.f),0.f,-.3f);
 		}
+		break;
+	case EProvince::Grove:
+		// A thorn horseshoe, a sunlit arena, and a dark cave by the trail.
+		Patch(Gate,3450.*Scale,.74f,.37f);
+		for (int I=-9;I<=9;++I)
+		{
+			const double A=I*UE_DOUBLE_PI/24.;
+			Patch(Position(1770.*Scale*FMath::Cos(A),1590.*FMath::Sin(A)),
+				R.FRandRange(480.f,690.f),1.f,-.91f);
+		}
+		Patch(Gate,1290.*Scale,.04f,.77f);
+		Patch(Position(-1850.,-1380.),850.,-1.f,.64f);
 		break;
 	case EProvince::March:
 		Patch(Gate,2650.*Scale,0.f,.25f);
@@ -293,7 +378,7 @@ TArray<FVector2D> FRealmTerrain::Banks(TFunction<bool(FVector2D)> Clear,
 	auto Survey=[&](int I,int Half,double Slant)
 	{
 		const auto P=Channel[I];
-		if (Ground(P)!=ERealmGround::River || FMath::Abs(P.Y)>FRealmGlobe::Pole-2300.) return;
+		if ((Ground(P)!=ERealmGround::River && Ground(P)!=ERealmGround::DeepWater) || FMath::Abs(P.Y)>FRealmGlobe::Pole-2300.) return;
 		const auto Tangent=(FRealmGlobe::Near(Channel[I+Half],Channel[I-Half].X)-Channel[I-Half]).GetSafeNormal();
 		const auto Normal=(FVector2D(-Tangent.Y,Tangent.X)+Slant*Tangent).GetSafeNormal();
 		auto Shore=[&](double Sign,FVector2D& Point)
@@ -315,7 +400,8 @@ TArray<FVector2D> FRealmTerrain::Banks(TFunction<bool(FVector2D)> Clear,
 		if (!Right || FRealmGlobe::Distance(A,B)<=1040.) return;
 		// At high latitudes the short arc between the banks bows away from
 		// the map's straight line. Check that it actually crosses open water.
-		if (Ground(FRealmGlobe::Along(A,B,Left/(Left+Right)))!=ERealmGround::River) return;
+		const auto Crossing=Ground(FRealmGlobe::Along(A,B,Left/(Left+Right)));
+		if (Crossing!=ERealmGround::River && Crossing!=ERealmGround::DeepWater) return;
 		const double FromEnd=FMath::Min3(1800.,FRealmGlobe::Distance(Channel[0],P),FRealmGlobe::Distance(Channel.Last(),P));
 		const double Value=Opportunity ? Opportunity(A,B) : 0.;
 		const double Score=Value+FromEnd/1200.+Surface(P).Water/500.-(Left+Right)/4600.;
@@ -335,70 +421,22 @@ TArray<FVector2D> FRealmTerrain::Banks(TFunction<bool(FVector2D)> Clear,
 	return Pair;
 }
 
-double FRealmTerrain::Resistance(ERealmGround Kind)
+double FRealmTerrain::Resistance(ERealmGround Kind,bool ForestPath)
 {
 	switch (Kind)
 	{
-	case ERealmGround::Forest: return 1.4;
+	case ERealmGround::Forest: return ForestPath ? 1. : 1.4;
 	case ERealmGround::Ridge: return 1.8;
 	case ERealmGround::River: return 3.;
+	case ERealmGround::Snow: return 1.5;
+	case ERealmGround::Sand: return 1.3;
+	case ERealmGround::Ash: return 1.2;
+	case ERealmGround::Marsh: return 2.;
+	case ERealmGround::Cliff:
+	case ERealmGround::DeepWater:
+	case ERealmGround::Thorns:
+	case ERealmGround::Lava: return DBL_MAX;
 	default: return 1.;
 	}
-}
-
-// Integrate once per order. Cost boundaries are independent of frame rate;
-// a partial last section spends exactly the movement left for today.
-FRealmRoute FRealmTerrain::Trace(FVector2D From,FVector2D To,double Budget) const
-{
-	FRealmRoute Path;
-	const double Distance=FRealmGlobe::Distance(From,To);
-	if (Distance<=.0001 || Budget<=0) return Path;
-	const double End=FMath::Min(Distance,Budget);
-	constexpr double Interval=Step/6.;
-	const int Steps=FMath::CeilToInt(End/Interval);
-	auto Rate=[&](double D){ return Resistance(Ground(FRealmGlobe::Along(From,To,D/Distance))); };
-	double Start=0.,Factor=Rate(0.);
-	auto Append=[&](double D)
-	{
-		const double Used=Path.Cost(), Cost=Used+(D-Start)*Factor;
-		if (Cost>=Budget)
-		{
-			Path.Sections.Add({Start+(Budget-Used)/Factor,Budget});
-			return false;
-		}
-		if (D>Start) Path.Sections.Add({D,Cost});
-		Start=D;
-		return true;
-	};
-	for (int I=1;I<=Steps;++I)
-	{
-		double High=FMath::Min(End,I*Interval);
-		const double Next=Rate(High);
-		if (Next==Factor) continue;
-		double Low=(I-1)*Interval;
-		for (int J=0;J<16;++J)
-		{
-			const double Middle=(Low+High)*.5;
-			if (Rate(Middle)==Factor) Low=Middle;
-			else High=Middle;
-		}
-		if (!Append((Low+High)*.5)) return Path;
-		Factor=Next;
-	}
-	Append(End);
-	return Path;
-}
-
-double FRealmRoute::Fraction(double Spent) const
-{
-	if (Spent>=Cost()) return 1.;
-	FSection Last{0,0};
-	for (const auto& Part:Sections)
-	{
-		if (Spent<=Part.Cost)
-			return FMath::Lerp(Last.Distance,Part.Distance,(Spent-Last.Cost)/(Part.Cost-Last.Cost))/Sections.Last().Distance;
-		Last=Part;
-	}
-	return 1.;
 }
 }

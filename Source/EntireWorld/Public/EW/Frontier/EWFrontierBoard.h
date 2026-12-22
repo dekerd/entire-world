@@ -155,6 +155,8 @@ public:
 	FRealmTooltip RealmTip;
 	void RealmInterfaceChecks();
 	void RealmRouteGuide();
+	FVector2D GuideMouse=FVector2D::ZeroVector;
+	double GuideChanged=0;
 	void RealmCharacter();
 	void RealmJournal();
 	void RealmTavern();
@@ -223,7 +225,12 @@ public:
 	void RealmBattle();
 	void DeploymentInput(FKey Key,TOptional<FVector2D> Pointer);
 	void DrawOpening(const EW::Frontier::FBattlefront& Battle);
+	void DrawBattleReview(const EW::Frontier::FDefense& Trial);
 	void RealmBelfryReport();
+	void WonderPortrait(EW::Frontier::EWonder Kind,int Part,float X,float Y,float Size);
+	void RealmWonderVisit();
+	void RealmWonderReport();
+	void WonderGuards(const EW::Frontier::FRealmArmy& Army,float X,float Y);
 	void DrawRealmTransition();
 	void DrawSiegeTransition(const FTexture* Panorama,int Family=INDEX_NONE);
 	int RealmCueStage=0;
@@ -239,6 +246,7 @@ public:
 	void OpeningChecks();
 	void AtlasChecks();
 	void LineageChecks();
+	void WonderChecks();
 	void RealmArt(UTexture2D* Art,float X=0,float Y=0,float W=1600,float H=900);
 	void RealmButton(float X,float Y,float W,float H,FString Text,EW::Frontier::HUD::ERealmAction Action,
 		int A=0,int B=0,int C=0,bool Active=true,bool Primary=false);
@@ -253,7 +261,11 @@ public:
 	UPROPERTY(Transient) TObjectPtr<UTexture2D> SchoolsArt;
 	UPROPERTY(Transient) TObjectPtr<UTexture2D> WildsArt;
 	UPROPERTY(Transient) TObjectPtr<UTexture2D> BelfryArt;
+	UPROPERTY(Transient) TObjectPtr<UTexture2D> TerrainArt;
+	UPROPERTY(Transient) TObjectPtr<UTexture2D> WonderArt;
+	UPROPERTY(Transient) TObjectPtr<UTexture2D> LanternArt;
 	UPROPERTY(Transient) TObjectPtr<UTexture2D> BellChamberArt;
+	UPROPERTY(Transient) TObjectPtr<UTexture2D> NestArt;
 	UPROPERTY(Transient) TObjectPtr<UTexture2D> SanctuariesArt;
 	UPROPERTY(Transient) TObjectPtr<UTexture2D> PlacesArt;
 	UPROPERTY(Transient) TObjectPtr<UTexture2D> TreasuresArt;

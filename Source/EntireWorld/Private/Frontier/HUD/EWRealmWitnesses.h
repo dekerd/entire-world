@@ -1,15 +1,9 @@
 #pragma once
 
-#include "EW/Frontier/EWRealm.h"
+#include "EW/Frontier/EWRealmStories.h"
 
 namespace EW::Frontier::Stories
 {
-struct FWitness
-{
-	EHeroId Id, Companion;
-	const TCHAR *First, *Testimony, *Together;
-};
-
 inline constexpr FWitness Witnesses[]={
 	{EHeroId::Leon,EHeroId::Serin,
 		TEXT("“성문이 닫힐 때 멈추라고 외쳤어. 적도 아군도 내 말을 들었지.”"),
@@ -176,31 +170,4 @@ static_assert([]() constexpr
 		if (int(Heirlooms[I].Item)!=I || Heirlooms[I].Family>=Atlas::End) return false;
 	return true;
 }());
-
-inline const FWitness& Witness(EHeroId Id)
-{
-	check(Id<EHeroId::Count);
-	return Witnesses[int(Id)];
-}
-
-inline EHeroId Signature(const FRealmSite& S,int Index)
-{
-	using I=EHeroId;
-	constexpr I Visits[]={I::Reve,I::Noa,I::Kadir,I::Yeonhwa,I::Mire,I::Toran,
-		I::Arin,I::Vian,I::Nisha,I::Bor,I::Rakan,I::Yura};
-	static_assert(UE_ARRAY_COUNT(Visits)==int(EDiscovery::None));
-	if (S.OffersChoice()) return Visits[int(S.Discovery)];
-	if (S.Belfry()) return I::Ciel;
-	if (Index==FRealm::Den) return I::Orba;
-	if (Index==0) return I::Somok;
-	if (Index==1) return I::Heda;
-	return I::Count;
-}
-
-inline bool Recognizes(EHeroId Id,const FRealmSite& S,int Index)
-{
-	if (Id==EHeroId::Serin) return S.Discovery==EDiscovery::Beacon;
-	if (Id==EHeroId::Leon) return S.Shrine() && S.RelicCity==0;
-	return Id!=EHeroId::Count && Signature(S,Index)==Id;
-}
 }

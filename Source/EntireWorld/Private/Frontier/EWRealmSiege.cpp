@@ -20,7 +20,7 @@ bool FRealm::StartAssault(int Hero,int City)
 {
 	if (!CanAssault(Hero,City)) return false;
 	auto& H=Leaders[Hero];
-	if (!Travel(Hero,Approach(City,H.At))) return false;
+	if (!Travel(Hero,Approach(City,H.At),City)) return false;
 	if (!AtCity(City,H.Goal())) return true;
 	H.Assault=City;
 	if (!H.Remaining) BeginSiege(Hero);
@@ -132,6 +132,8 @@ void FRealm::DeployFormation(FDefense& Encounter,const FRealmArmy& Formation) co
 
 void FRealm::ReturnCompany(FDefense& Fight)
 {
+	const auto& Order=Fight.Battle.OpeningOrder();
+	Remember(ERealmWitness::Clash,Order.HomeClashCity,Order.Damage,Fight.Leader);
 	PayBounty(Fight);
 	FRealmArmy Party;
 	const auto& B=Fight.Battle;
@@ -204,6 +206,11 @@ void FRealm::ResolveDayBattle()
 	if (L.Won)
 	{
 		const bool First=!Works[L.Gate].EverHeld;
+		if (!First)
+		{
+			Remember(ERealmWitness::Return,L.Gate,1,L.Leader);
+			Remember(ERealmWitness::Rescue,L.Gate,L.StoodDown.Total(),L.Leader);
+		}
 		Liberate(L.Gate);
 		auto& H=Leaders[L.Leader];
 		H.Gain(2);
@@ -223,8 +230,20 @@ void FRealm::ResolveDayBattle()
 
 void FRealm::ResumeDayBattle()
 {
+	if (Review.Current()) return;
 	if (!DayBattle || Phase!=ERoundStage::Report || Transition.Active()) return;
 	if (DayBattle->Won && DayBattle->Site>=0 && Sites[DayBattle->Site].Belfry()) ClaimBelfry(DayBattle.GetValue());
+	if (DayBattle->Site>=0 && Sites[DayBattle->Site].ExpeditionSite())
+	{
+		auto& S=Sites[DayBattle->Site];
+		if (DayBattle->Won && S.HasDepth()) ClaimWonder(DayBattle->Leader,DayBattle->Site);
+		else if (!DayBattle->Won)
+		{
+			S.Chamber=1;
+			S.Guardians=WonderGuard(S.Wonder,1);
+			S.Guards=S.Guardians.Total();
+		}
+	}
 	Transition={DayBattle->Gate,true,!DayBattle->Won,DayBattle->Leader};
 	Transition.Site=DayBattle->Site;
 }

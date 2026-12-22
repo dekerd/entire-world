@@ -19,7 +19,7 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 	const double PreviousPick=RealmUI.LastPickTime;
 	RealmUI.LastPickTime=-1;
 	if (M.Transition.Active() || RealmSystemInput(Key,Pointer)) return;
-	if (M.Phase==ERoundStage::Draft)
+	if (M.Phase==ERoundStage::Draft || M.Review.Current())
 	{
 		DeploymentInput(Key,Pointer);
 		return;
@@ -239,6 +239,11 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 			M.Notify(TEXT("이 주문을 쓸 수 있는 대상이 없습니다"));
 		return;
 	}
+	if (M.Phase==ERoundStage::Report && Hit.Action==RA::ReviewBattle)
+	{
+		if (M.OpenReview()) RealmUI.OpeningSlot=INDEX_NONE;
+		return;
+	}
 	if (M.Phase==ERoundStage::Report && Hit.Action==RA::Ascend)
 	{
 		if (M.DayBattle && M.Interact({Obj::Actor(Hit.A),Obj::Site(Hit.B)},Intent::Ascend)==Effect::Done)
@@ -283,6 +288,26 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 		break;
 	case RA::Province:
 		if (RealmUI.Page==RP::Ledger && A>0 && A<=ProvinceCount) RealmUI.LedgerArea=EProvince(A);
+		break;
+	case RA::MarchToSite:
+		if (Field && M.HasHero(Hit.B) && !M.Leaders[Hit.B].Remaining &&
+			(RealmUI.Site==A || (RealmUI.Hero==Hit.B && M.Leaders[Hit.B].OnwardSite==A)) &&
+			M.Interact({Obj::Actor(Hit.B),Obj::Site(A)},Intent::Command)==Effect::Moving)
+		{
+			RealmUI.ActiveHero=RealmUI.Hero=Hit.B;
+			RealmUI.FocusTown=RealmUI.MarchSelected=false;
+			RealmUI.Site=INDEX_NONE;
+			if (auto* PC=Cast<AEWFrontierController>(PlayerOwner)) PC->LookAtMap(M.Leaders[Hit.B].At);
+		}
+		break;
+	case RA::LocateWonder:
+		if (RealmUI.Page==RP::Ledger && M.Sites.IsValidIndex(A) && M.Sites[A].ExpeditionSite() && M.Territory.Known(M.Sites[A].At))
+		{
+			RealmUI.CloseWindow(true);
+			RealmUI.Site=A; RealmUI.Hero=INDEX_NONE;
+			RealmUI.FocusTown=RealmUI.MarchSelected=false;
+			if (auto* PC=Cast<AEWFrontierController>(PlayerOwner)) PC->LookAtMap(M.Sites[A].At);
+		}
 		break;
 	case RA::Locate:
 		if (RealmUI.Page==RP::Ledger && M.Cities.IsValidIndex(A) &&
@@ -429,7 +454,12 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 			M.Interact({RealmUI.Selected(),Obj::Site(Hit.B)},Intent::Choose,A)==Effect::Done)
 		{
 			RealmUI.Page=RP::Map;
-			if (M.HasHero(M.RewardHero))
+			if (M.Sites.IsValidIndex(Hit.B) && M.Sites[Hit.B].Wonder==EWonder::Lantern && M.LanternGoal!=INDEX_NONE)
+			{
+				RealmUI.Hero=M.LanternHero;
+				if (auto* PC=Cast<AEWFrontierController>(PlayerOwner)) PC->LookAtMap(M.Sites[M.LanternGoal].At);
+			}
+			else if (M.HasHero(M.RewardHero))
 				if (auto* PC=Cast<AEWFrontierController>(PlayerOwner)) PC->LookAtMap(M.Leaders[M.RewardHero].At);
 		}
 		break;
@@ -1118,21 +1148,21 @@ void AEWFrontierHUD::RealmChecks()
 			RealmUI={};
 			M.Visit(0,0); M.Tick(4);
 			M.Interact({Ref::Town(0),Ref::Actor(0)},ERealmIntent::MoveStack,23,0,0);
-			ensure(!M.EarlierCrossing(0,1).IsSet());
-			M.Territory.Reveal(M.Cities[1].At,600);
+			ensure(!M.EarlierCrossing(0,2).IsSet());
+			M.Territory.Reveal(M.Cities[2].At,600);
 			for (const auto& Road:M.Roads)
 				for (const auto& P:Road.Points) if (M.Terrain.Ground(P)==ERealmGround::Bridge) M.Territory.Reveal(P,250);
 			M.NoticeTime=0;
 			RealmUI.Hero=0;
-			RealmUI.City=1;
+			RealmUI.City=2;
 			RealmUI.Page=RP::Assault;
 			FogRevision=0;
 			break;
 		}
 		case 4:
 		{
-			const auto Via=M.EarlierCrossing(0,1);
-			if (!ensure(Via.IsSet() && Via->Day<M.ArrivalDay(0,1))) { FPlatformMisc::RequestExit(false); break; }
+			const auto Via=M.EarlierCrossing(0,2);
+			if (!ensure(Via.IsSet() && Via->Day<M.ArrivalDay(0,2))) { FPlatformMisc::RequestExit(false); break; }
 			Capture(TEXT("ConquestBridge.png"));
 			Hit(RA::ViaBridge);
 			ensure(RealmUI.Page==RP::Map && M.Leaders[0].Remaining>0 && M.Leaders[0].Assault==INDEX_NONE);
@@ -1278,7 +1308,7 @@ void AEWFrontierHUD::RealmChecks()
 		// The previous room stays on screen until the curtain covers the ascent.
 		const bool BetweenFloors=T.Offensive() && !T.Returning && T.Elapsed<EW::Frontier::FRealmTransition::Cover &&
 			M.DayBattle && M.DayBattle->Won && M.DayBattle->Site==T.Site && M.Sites.IsValidIndex(T.Site) &&
-			M.Sites[T.Site].Belfry() && M.Sites[T.Site].BellFloor<M.BellTop;
+			(M.Sites[T.Site].HasDepth() || (M.Sites[T.Site].Belfry() && M.Sites[T.Site].BellFloor<M.BellTop));
 		ensure(!M.Engagement().Battle.FightSeconds || ((T.Returning || BetweenFloors) && M.Phase==ERoundStage::Report));
 		ensure(RealmUI.Targets.IsEmpty());
 		return;
