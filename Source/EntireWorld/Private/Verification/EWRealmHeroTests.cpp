@@ -309,4 +309,48 @@ bool FEWRealmArmoryTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Owning everything cannot stack two in one slot"),Worn==6 && Worn==H.WornCount() && H.Relics==5);
 	return true;
 }
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FEWRealmSpellbookTest,"EntireWorld.Map.FrontierHeroSpellbook",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+// EW: DP-FRONTIERTEST
+bool FEWRealmSpellbookTest::RunTest(const FString& Parameters)
+{
+	auto M=HeroTestWorld();
+	auto& H=M.Leaders[0];
+	auto& L=M.Defense;
+	L.Leader=0;
+	H.Receive(EHeroGear::SpiritStaff);
+	H.Receive(EHeroGear::BellHood);
+	H.Receive(EHeroGear::Watch);
+	H.Receive(EHeroGear::EchoBell);
+	H.Growth.Ranks[int(EHeroTalent::Drums)]=2;
+	H.Growth.Spells=(1u<<int(EHeroId::Kadir))|(1u<<int(EHeroId::Arin));
+	TestTrue(TEXT("Only learned, foreign spells can occupy the second page"),!M.PrepareSpell(0,H.Id) &&
+		!M.PrepareSpell(0,EHeroId::Vian) && M.PrepareSpell(0,EHeroId::Arin));
+	M.Phase=L.Battle.Stage=ERoundStage::Fight;
+	auto& B=L.Battle;
+	B.Units.Add({0,2,0,ERaidKind::Unknown,{50,5,90,1000},310,183,0,4,2.f});
+	B.Units.Add({INDEX_NONE,2,0,ERaidKind::Infantry,{60,7,90,1500},840,360,0,6,2.f});
+	B.AlliedLosses=2; B.EnemyLosses=1;
+	B.PrepareRanks();
+	TestTrue(TEXT("Invalid page or missing archers consumes no charge or proc"),!M.Cast(0,2) && !M.Cast(0,1) &&
+		!L.SpellUsed && B.HeroBolts.IsEmpty() && !M.PrepareSpell(0,EHeroId::Kadir));
+	H.Growth.Prepared=EHeroId::Kadir;
+	const int Gold=M.Wealth;
+	auto Practice=L;
+	using O=FRealmObject;
+	const FRealmPair Order={O::Actor(0),O::Front()};
+	if (!TestTrue(TEXT("Prepared spell uses the combat button's page"),M.Interact(Order,ERealmIntent::Invoke,1)==ERealmEffect::Done &&
+		L.PromisedGold==8 && L.EchoWait()==3 && !M.Cast(0) && !M.Cast(0,1) && B.HeroBolts.Num()==1 &&
+		FMath::IsNearlyEqual(B.Units[1].Cooldown,8.7f) && FMath::IsNearlyEqual(B.Units[0].Cooldown,1.2f))) return false;
+	TestTrue(TEXT("Rehearsal touches only a copied fight, never the campaign"),Practice.CastPower(H,1) && Practice.PromisedGold==8 &&
+		L.PromisedGold==8 && Practice.Battle.HeroBolts.Num()==1 && B.HeroBolts.Num()==1 && M.Wealth==Gold);
+	B.Step(.05f);
+	TestTrue(TEXT("The staff resolves one strike for both sides' casualties"),B.HeroBolts.IsEmpty() && B.Units[1].HP==344);
+	B.FightSeconds=3;
+	TestTrue(TEXT("Watch plus bell doubles the cast count only once"),M.Cast(0) && L.LastPower==H.PowerName() &&
+		L.Exhausted() && !M.Cast(0,1) && !M.Cast(0) && M.Wealth==Gold);
+	return true;
+}
 #endif

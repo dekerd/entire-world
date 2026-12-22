@@ -255,20 +255,28 @@ bool FRealm::Cast(int Front,int Page)
 {
 	if (Transition.Active() || Phase!=ERoundStage::Fight || Front!=0) return false;
 	auto& L=Engagement();
-	if (L.Battle.Stage!=ERoundStage::Fight || !HasHero(L.Leader) || L.Exhausted() || L.EchoWait()>0 ||
-		L.LastStrike>0 || L.RetreatLeft>0) return false;
+	if (!HasHero(L.Leader)) return false;
 	const auto& Caster=Leaders[L.Leader];
+	if (!L.CastPower(Caster,Page)) return false;
+	Notify(Caster.Name+TEXT("  ·  ")+L.LastPower);
+	return true;
+}
+
+// A rehearsal may cast on its own copy of a fight with the original loadout.
+// This never consults the world, awards money, or changes a hero.
+bool FDefense::CastPower(const FCommander& Caster,int Page)
+{
+	if (Battle.Stage!=ERoundStage::Fight || Exhausted() || EchoWait()>0 || LastStrike>0 || RetreatLeft>0) return false;
 	if (Page!=0 && (Page!=1 || !Caster.HasSecondSpell())) return false;
 	const auto Id=Page==0 ? Caster.Id : Caster.Growth.Prepared;
-	if (!InvokePower(Id,L,Caster)) return false;
+	if (!InvokePower(Id,*this,Caster)) return false;
 	const int Wait=Caster.EchoSeconds();
-	L.EchoAt=Wait && !L.SpellUsed ? L.Battle.FightSeconds+Wait : 0.f;
-	L.SpellUsed=true;
+	EchoAt=Wait && !SpellUsed ? Battle.FightSeconds+Wait : 0.f;
+	SpellUsed=true;
 	if (Caster.Equipped(EDiscovery::Tablet))
-		for (auto& U:L.Battle.Units) if (U.Friendly()) U.Cooldown=0;
-	L.LastPower=FHeroProfile::Get(Id).Spell;
-	L.PowerFlash=2.2f;
-	Notify(Caster.Name+TEXT("  ·  ")+L.LastPower);
+		for (auto& U:Battle.Units) if (U.Friendly()) U.Cooldown=0;
+	LastPower=FHeroProfile::Get(Id).Spell;
+	PowerFlash=2.2f;
 	return true;
 }
 }

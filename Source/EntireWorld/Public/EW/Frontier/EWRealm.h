@@ -185,6 +185,7 @@ struct FDefense
 	float PowerFlash=0;
 	int Bounty=0, Recovered=0;
 	float EchoAt=0;
+	bool CastPower(const FCommander& Caster,int Page);
 	bool Exhausted() const { return SpellUsed && !EchoAt; }
 	float EchoWait() const { return FMath::Max(0.f,EchoAt-Battle.FightSeconds); }
 	int Joined=0, Stationed=0;

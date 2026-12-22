@@ -94,6 +94,7 @@
         "EntireWorld/Private/Verification/EWRealmHeroTests.cpp#FEWRealmSignaturesTest::RunTest",
         "EntireWorld/Private/Verification/EWRealmHeroTests.cpp#FEWRealmGrowthTest::RunTest",
         "EntireWorld/Private/Verification/EWRealmHeroTests.cpp#FEWRealmArmoryTest::RunTest",
+        "EntireWorld/Private/Verification/EWRealmHeroTests.cpp#FEWRealmSpellbookTest::RunTest",
         "EntireWorld/Private/Verification/EWRealmContentTests.cpp#FEWCityAbilityTest::RunTest",
         "EntireWorld/Private/Verification/EWRealmContentTests.cpp#FEWCityConquestTest::RunTest",
         "EntireWorld/Private/Verification/EWRealmContentTests.cpp#FEWCityRaidTest::RunTest",
