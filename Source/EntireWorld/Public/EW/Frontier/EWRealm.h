@@ -236,6 +236,40 @@ struct FRealmRoad
 	bool Connects(int From,int To) const { return (From==A && To==B) || (From==B && To==A); }
 };
 
+struct FDelegation
+{
+	ECompany Company=ECompany::Regular;
+	int School=INDEX_NONE;
+	bool operator==(const FDelegation&) const =default;
+};
+
+class FEnvoys
+{
+	FDelegation Routes[2];
+	int Signal=INDEX_NONE, Arrival=INDEX_NONE;
+	int32 Seed=0;
+	int Draw=0;
+	friend struct FRealm;
+	TArray<ECompany,TInlineAllocator<8>> Travellers;
+public:
+	static constexpr int SignalCost=12, PartySize=3, Gift=2;
+	int Week=0;
+	enum class EDeal : uint8 { Open, Supplies, Enlisted };
+	EDeal Deal=EDeal::Open;
+	int Host=INDEX_NONE;
+private:
+	void Prepare(int32 WorldSeed,TConstArrayView<ECompany> Absent);
+	void OpenWeek(int NewWeek);
+	void Reveal();
+	void Guide(int Route) { Signal=Route; }
+public:
+	bool Guided() const { return Signal!=INDEX_NONE; }
+	const FDelegation& Route(int Id) const { check(Id==0 || Id==1); return Routes[Id]; }
+	int Chance(int Id) const { return !Guided() ? 50 : Signal==Id ? 75 : 25; }
+	int Chosen() const { return Arrival; }
+	const FDelegation* Visitor() const { return Arrival==INDEX_NONE ? nullptr : &Routes[Arrival]; }
+};
+
 struct FRealm
 {
 	FRealm(TConstArrayView<FCity> Towns,TConstArrayView<FSite> Camps,ERealmStart Start=ERealmStart::NewGame,int32 Seed=0);
@@ -271,6 +305,11 @@ struct FRealm
 	FString UnitName(int City,int Tier,ECompany Kind) const;
 	const FRealmSite* CampFor(ECompany Kind) const;
 	bool CanSettle(int Site,int City) const;
+	FEnvoys Envoys;
+	bool GuideEnvoy(int Route,int WeekId);
+	bool TakeSupplies(int WeekId);
+	FString EnvoyBlock(int City) const;
+	bool HireEnvoy(int City,int WeekId);
 	FDefense Defense;
 	FRealmTransition Transition;
 	TOptional<FDefense> DayBattle;
@@ -359,6 +398,9 @@ struct FRealm
 	void Tick(float Seconds);
 	void Notify(FString Text);
 private:
+	bool CanAnswerEnvoy(int WeekId) const;
+	void InviteEnvoys(int32 Seed);
+	void Raise(int City,int Count,int Preferred,ECompany Kind);
 	void PlanRaid(int First);
 	void SendRaid();
 	void ResupplyRaid();
@@ -401,10 +443,10 @@ private:
 
 namespace HUD
 {
-enum class ERealmPage : uint8 { Map, City, Plan, Offer, Reinforce, Assault, Stock, Exchange, Character, Encounter, InspectUnit, Recruit, Tavern, Tech, Magic, Estates, Districts };
+enum class ERealmPage : uint8 { Map, City, Plan, Envoys, Offer, Reinforce, Assault, Stock, Exchange, Character, Encounter, InspectUnit, Recruit, Tavern, Tech, Magic, Estates, Districts };
 enum class ERealmAction : uint8
 {
-	Map, Object, OpenCity, Plan, Offer, Stock, Back, Recruit, RecruitUnit, Slider, Order,
+	Map, Object, OpenCity, Envoys, GuideEnvoy, Supplies, HireEnvoy, Plan, Offer, Stock, Back, Recruit, RecruitUnit, Slider, Order,
 	Tech, Node, School, Build, Districts, District, Exchange, GarrisonCard, ArmySlot, SplitBar, SplitAdjust, SplitCancel, Transfer, Magic, Learn, Next,
 	Assign, Deliver, Count, Reinforce, Assault, Fight, Position, BeginFight, Cast, Retreat, Organize, Restart,
 	NewRun, Title, Settings, Controls, Volume, Resolution, Sensitivity, Quit, Confirm, Cancel, Finish,

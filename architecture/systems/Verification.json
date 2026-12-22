@@ -93,6 +93,7 @@
         "EntireWorld/Private/Verification/EWRealmContentTests.cpp#FEWCityBalanceTest::RunTest",
         "EntireWorld/Private/Verification/EWRealmContentTests.cpp#FEWRealmCompaniesTest::RunTest",
         "EntireWorld/Private/Verification/EWRealmContentTests.cpp#FEWRealmSchoolsTest::RunTest",
+        "EntireWorld/Private/Verification/EWRealmSchoolTests.cpp#FEWEnvoysTest::RunTest",
         "EntireWorld/Private/Verification/EWRealmContentTests.cpp#FEWRealmDiscoveriesTest::RunTest",
         "EntireWorld/Private/Verification/EWRealmContentTests.cpp#FEWRealmDistrictsTest::RunTest",
         "EntireWorld/Private/Verification/EWRealmContentTests.cpp#FEWRealmRelicsTest::RunTest",

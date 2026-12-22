@@ -41,6 +41,7 @@ FRealm::FRealm(TConstArrayView<FCity> Towns,TConstArrayView<FSite> Camps,ERealmS
 	BuildRoads(Seed);
 	BuildEstates(Seed);
 	BuildCamps(Seed);
+	InviteEnvoys(Seed);
 	BuildDiscoveries(Seed);
 	BuildShrines(Seed);
 	Defense.Name=Cities[0].Name+TEXT(" 방어전");
@@ -416,6 +417,7 @@ void FRealm::Dawn()
 	++Round;
 	if ((Round-1)%DaysPerWeek==0)
 	{
+		Envoys.OpenWeek(Week());
 		ResupplyRaid();
 		PlanRaid(RaidCity+1);
 		for (auto& S:Sites) if (S.Camp() && S.Taken) S.Recruits=CompanyLimit;
@@ -425,6 +427,12 @@ void FRealm::Dawn()
 		Leaders[I].Riding=0;
 		Leaders[I].RefreshMovement();
 		Leaders[I].Rested=0;
+	}
+	if (TurnsToWave()==4)
+	{
+		Envoys.Reveal();
+		const auto& VisitorInfo=*Envoys.Visitor();
+		Notify(FMatch::SchoolName(VisitorInfo.School)+TEXT(" 사절단 도착   ·   ")+CompanyInfo(VisitorInfo.Company).Name);
 	}
 	Wealth+=Income();
 	for (int I=0;I<Cities.Num();++I) if (Cities[I].Friendly) AdvanceCity(I);

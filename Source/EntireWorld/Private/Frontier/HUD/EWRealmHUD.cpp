@@ -118,6 +118,7 @@ void AEWFrontierHUD::DrawRealm()
 				DrawFog(M.Territory);
 				Rect(0,0,1600,900,Ink(0x050e18,.78f));
 				if (RealmUI.Page==RP::Plan) RealmPlan();
+				else if (RealmUI.Page==RP::Envoys) RealmEnvoys();
 				else if (RealmUI.Page==RP::Assault) RealmAssault();
 				else if (RealmUI.Page==RP::Character) RealmCharacter();
 				else if (RealmUI.Page==RP::Encounter) RealmEncounter();
@@ -142,9 +143,10 @@ void AEWFrontierHUD::DrawRealm()
 				const FString Source=M.RaidCount() ? M.Cities[M.RaidCity].Name+(M.Column.Count ? TEXT(" 출병") : TEXT(" 집결")) :
 					M.Owned()==M.Cities.Num() ? TEXT("최후의 공세") : TEXT("출병 차단");
 				RealmButton(645,14,166,47,Source+TEXT("  ›"),RA::Forecast);
-				Icon(5,850,37,35);
-				Label(878,38,Num(M.Round)+TEXT("일차"),22,Gold);
-				Label(1130,38,TEXT("다음 웨이브까지 ")+Num(M.TurnsToWave())+TEXT("턴"),20,M.WaveTonight() ? Enemy : Paper,1);
+				const bool Arrived=M.Envoys.Visitor() && M.Envoys.Deal==FEnvoys::EDeal::Open;
+				RealmButton(822,14,132,47,Arrived ? TEXT("사절단 도착") : TEXT("사절단"),RA::Envoys,0,0,0,true,Arrived);
+				Label(1012,38,Num(M.Round)+TEXT("일차"),20,Gold,1);
+				Label(1174,38,TEXT("다음 웨이브까지 ")+Num(M.TurnsToWave())+TEXT("턴"),18,M.WaveTonight() ? Enemy : Paper,1);
 				RealmButton(1300,14,112,47,TEXT("턴 종료"),M.WaveTonight() ? RA::Plan : RA::EndDay,0,0,0,M.CanEndTurn(),true);
 			}
 			else if (InTown)

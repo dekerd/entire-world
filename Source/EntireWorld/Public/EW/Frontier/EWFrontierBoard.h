@@ -165,6 +165,7 @@ public:
 	void RealmSplitAmount(double X);
 	void RealmSplitDialog();
 	void RealmTech();
+	void RealmEnvoys();
 	void RealmDistricts();
 	void RealmRecruit();
 	void RealmMenu();

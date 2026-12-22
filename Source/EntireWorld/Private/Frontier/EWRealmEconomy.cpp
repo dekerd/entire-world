@@ -31,16 +31,21 @@ int FRealm::MaxOrder(int City,int Preferred,ECompany Kind) const
 bool FRealm::Recruit(int City,int Count,int Preferred,ECompany Kind)
 {
 	if (Count<=0 || Count>MaxOrder(City,Preferred,Kind)) return false;
+	if (Kind>=ECompany::Ranger && Kind<=ECompany::Hunter)
+		for (auto& S:Sites) if (S.Company==Kind) { S.Recruits-=Count; break; }
+	Raise(City,Count,Preferred,Kind);
+	return true;
+}
+
+void FRealm::Raise(int City,int Count,int Preferred,ECompany Kind)
+{
 	auto& W=Works[City];
 	const int Slot=RecruitSlot(City,Preferred,Kind);
 	W.Garrison.Put(Slot,{City,Cities[City].Population,Count,Kind});
-	if (Kind>=ECompany::Ranger && Kind<=ECompany::Hunter)
-		for (auto& S:Sites) if (S.Company==Kind) { S.Recruits-=Count; break; }
 	FlashSlot(City,Slot);
 	W.Residents-=Count;
 	Wealth-=Count*UnitCost(Kind);
 	Started=true;
-	return true;
 }
 
 const FDistrictDefinition& FRealm::DistrictInfo(int Node)

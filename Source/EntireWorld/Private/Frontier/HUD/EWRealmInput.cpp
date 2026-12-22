@@ -247,6 +247,10 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 	switch (Hit.Action)
 	{
 	case RA::Map: RealmUI.CloseWindow(true); break;
+	case RA::Envoys: RealmUI.Page=RP::Envoys; break;
+	case RA::GuideEnvoy: M.GuideEnvoy(A,Hit.B); break;
+	case RA::Supplies: M.TakeSupplies(Hit.B); break;
+	case RA::HireEnvoy: M.HireEnvoy(A,Hit.B); break;
 	case RA::Object:
 	{
 		const double Now=FPlatformTime::Seconds();
