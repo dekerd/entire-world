@@ -36,10 +36,17 @@ struct FRepeatOrder
 {
 	int32 Destination, Count;
 };
+enum class ECitySkill : uint8 { None, Hold, Moonfall, Crush };
+
 struct FUnitProfile
 {
 	int32 Health, Attack, Range;
 	int32 IntervalMs;
+	ECitySkill Skill=ECitySkill::None;
+	static constexpr double MoonRadius=235.;
+	static constexpr double CoverReach=200.;
+	static constexpr int FrontRank=6;
+	const TCHAR* Specialty() const;
 	float AttackSeconds() const { return IntervalMs/1000.f; }
 	void ScaleInterval(int32 Percent) { IntervalMs=(IntervalMs*Percent+50)/100; }
 };
@@ -61,6 +68,7 @@ struct FCity
 	int32 UpgradeCost() const { return UnitRank<MaxRank ? 60*UnitRank : 0; }
 	FUnitProfile Profile(int32 Tier,int32 Doctrine,int32 Rank) const;
 	TArray<int32,TInlineAllocator<3>> GuardStacks() const;
+	FUnitProfile RealmProfile(int32 Tier) const;
 	FUnitProfile Recruits() const { return Profile(Population,School,Friendly ? UnitRank : 1); }
 	int32 Assault = 0, Armor = 0;
 	float BasePeriod = 1.f, Speed = 480;
@@ -320,6 +328,7 @@ struct FFrontStrike
 	float Age=0;
 	ECompany Company=ECompany::Regular;
 	bool Blocked=false;
+	ECitySkill Skill=ECitySkill::None;
 };
 
 enum class ERoundStage : uint8 { Manage, Draft, Fight, Report };
@@ -342,6 +351,9 @@ struct FBattlefront
 	ECompany SlotCompany[Slots]{};
 	int SlotOrigin[Slots]{}, SlotSize[Slots]{}, SlotTier[Slots]{};
 	static FVector2D Formation(int Slot,int Total,bool Friendly,bool Ranged);
+	bool RealmBattle=false;
+	int TargetFor(const FFrontUnit& U) const;
+	void PrepareRanks();
 	int Used() const;
 	bool Divide(TConstArrayView<FCity> Cities,int Index,int Change);
 	float FightSeconds=0;

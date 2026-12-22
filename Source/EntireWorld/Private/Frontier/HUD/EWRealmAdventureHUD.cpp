@@ -195,7 +195,9 @@ void AEWFrontierHUD::RealmUnitInfo()
 	Rect(444,312,706,1,Rule);
 	UnitCard(UnitArt(Id,Tier,Kind),598,461,205,Border);
 	Label(598,613,M.UnitName(Id,Tier,Kind),27,Paper,1);
-	if (Kind!=ECompany::Regular) Label(800,659,M.CompanyInfo(Kind).Skill,19,Ally,1);
+	Label(800,659,Kind==ECompany::Regular ? Stats.Specialty() : M.CompanyInfo(Kind).Skill,19,Ally,1);
+	if (Stats.Skill==ECitySkill::Moonfall)
+		Label(1014,606,FString::Printf(TEXT("주문 주기 %.1f초"),Stats.AttackSeconds()),16,Gold,1);
 	const int StatsList[]={Stats.Attack,Stats.Health,Stats.Range};
 	const TCHAR* const TitleList[]={TEXT("공격력"),TEXT("체력"),TEXT("사거리")};
 	for (int I=0;I<3;++I)

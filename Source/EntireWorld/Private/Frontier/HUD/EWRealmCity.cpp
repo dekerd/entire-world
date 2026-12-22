@@ -192,6 +192,7 @@ void AEWFrontierHUD::RealmRecruit()
 	Label(476,562,M.UnitName(Id,C.Population,Kind),28,Paper,1);
 	Label(476,601,Num(C.Population)+TEXT("단계"),18,Gold,1);
 	const auto Stats=M.UnitStats(Id,C.Population,C.Friendly,Kind);
+	if (!Contract) Label(990,318,Stats.Specialty(),17,Ally,1);
 	if (Contract)
 	{
 		Label(990,318,M.CompanyInfo(Kind).Skill,17,Ally,1);

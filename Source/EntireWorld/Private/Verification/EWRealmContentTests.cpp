@@ -341,4 +341,53 @@ bool FEWRealmRelicsTest::RunTest(const FString& Parameters)
 		Sanctuary.Guardians[2].Company==ECompany::Shade && !Sanctuary.Taken && !Draw.Leaders[0].Carries(2));
 	return true;
 }
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FEWCityAbilityTest,"EntireWorld.Map.FrontierCityAbility",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+// EW: DP-FRONTIERTEST
+bool FEWCityAbilityTest::RunTest(const FString& Parameters)
+{
+	const auto World=RealmFixture();
+	const auto Guard=World.UnitStats(0,2,true), Moon=World.UnitStats(1,2,false), Stone=World.UnitStats(2,3,false);
+	TestTrue(TEXT("City ability follows recruits, not the flag"),Moon.Skill==ECitySkill::Moonfall &&
+		World.UnitStats(1,2,true).Skill==Moon.Skill && Stone.Skill==ECitySkill::Crush && Guard.Skill==ECitySkill::Hold &&
+		World.UnitStats(1,2,true,ECompany::Ranger).Skill==ECitySkill::None);
+
+	FBattlefront Line;
+	Line.Units.Add({0,2,0,ERaidKind::Unknown,Guard,580,Guard.Health*8,0,8});
+	Line.Units.Add({1,2,1,ERaidKind::Unknown,Moon,460,Moon.Health*5,0,5});
+	Line.Units.Add({-1,3,0,ERaidKind::Infantry,Stone,390,Stone.Health*3,0,3});
+	TestEqual(TEXT("Nearby guard draws melee from the caster"),Line.TargetFor(Line.Units[2]),0);
+	Line.Units[0].X=720;
+	TestEqual(TEXT("Distant guard cannot intercept"),Line.TargetFor(Line.Units[2]),1);
+
+	FBattlefront Ring;
+	Ring.Units.Add({1,2,0,ERaidKind::Unknown,Moon,400,Moon.Health*3,0,3});
+	for (int I=0;I<3;++I)
+		Ring.Units.Add({-1,3,I,ERaidKind::Infantry,Stone,680,Stone.Health*5,float(140*I),5});
+	Ring.PrepareRanks();
+	TestEqual(TEXT("First moon strike must charge"),Ring.Units[0].Cooldown,Moon.AttackSeconds());
+	Ring.Units[0].Cooldown=.1f;
+	Ring.Step(.05f);
+	TestTrue(TEXT("No premature damage"),Ring.Strikes.IsEmpty());
+	Ring.Step(.05f);
+	TestTrue(TEXT("Moonfall strikes exactly the two units in range"),Ring.Strikes.Num()==2 &&
+		Ring.Units[1].HP==Ring.Units[2].HP && Ring.Units[1].HP<Stone.Health*5 && Ring.Units[3].HP==Stone.Health*5);
+
+	auto Hit=[&](int Count)
+	{
+		FBattlefront B;
+		B.Units.Add({2,3,0,ERaidKind::Unknown,Stone,600,Stone.Health*12,0,12});
+		B.Units.Add({-1,2,0,ERaidKind::Infantry,Guard,684,Guard.Health*Count,0,Count});
+		B.PrepareRanks();
+		B.Step(.05f);
+		return Guard.Health*Count-B.Units.Last().HP;
+	};
+	TestEqual(TEXT("Front rank limits the strike"),Hit(6),Stone.Attack*FUnitProfile::FrontRank);
+	TestTrue(TEXT("Crush rewards striking a dense formation"),Hit(12)>Hit(6) && Hit(6)>Hit(3));
+
+
+	return true;
+}
 #endif

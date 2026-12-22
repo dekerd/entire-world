@@ -137,6 +137,28 @@ void AEWFrontierHUD::DrawField(const HUD::FFieldView& V)
 		Order.Add(I);
 		Positions.Add(ScreenAt(V.Units[I].At()));
 	}
+	if (Board->Realm)
+	{
+		const auto& Battle=Board->Realm->Engagement().Battle;
+		for (int I:Order)
+		{
+			const auto& U=V.Units[I];
+			const bool Moon=U.Stats.Skill==ECitySkill::Moonfall;
+			const bool Selected=Placing && ((U.Friendly() && RealmUI.DeploySlot==U.Slot) ||
+				(Mouse-Positions[I]+FVector2D(0,40)).SizeSquared()<42.*42.);
+			if (!Selected && (!Moon || Placing || U.Cooldown>1.8f)) continue;
+			const int J=Battle.TargetFor(U);
+			if (J<0) continue;
+			const auto A=Positions[I],B=Positions[J];
+			const auto Mark=U.Friendly() ? Ally : Enemy;
+			Line(A.X,A.Y,B.X,B.Y,Mark,1.5f);
+			if (Moon)
+			{
+				const auto Rim=ScreenAt(V.Units[J].At()+FVector2D(FUnitProfile::MoonRadius,FUnitProfile::MoonRadius));
+				Oval(B.X,B.Y,Rim.X-B.X,Rim.Y-B.Y,Mark,2);
+			}
+		}
+	}
 	Order.Sort([&](int A,int B){return V.Units[A].Y<V.Units[B].Y;});
 	for (int I : Order)
 	{
@@ -186,6 +208,11 @@ void AEWFrontierHUD::DrawField(const HUD::FFieldView& V)
 		Label(X,Y+1,Num(U.Count()),16,Paper,1);
 		Rect(X-20,Y+11,40,6,Dark);
 		Rect(X-19,Y+12,38.f*U.HP/(U.Initial*U.Stats.Health),4,Team);
+		if (!Placing && U.Stats.Skill==ECitySkill::Moonfall)
+		{
+			const float Charge=FMath::Clamp(1.f-U.Cooldown/U.Stats.AttackSeconds(),0.f,1.f);
+			Meter(X-22,Y+20,44,5,Charge,Ink(0xcbb7ff));
+		}
 	}
 	TArray<FVector2D,TInlineAllocator<48>> Labels;
 	for (const auto& P : Positions) Labels.Add(P+FVector2D(0,11));
@@ -197,12 +224,14 @@ void AEWFrontierHUD::DrawField(const HUD::FFieldView& V)
 		if (Hit.Ranged && Hit.Age<.2f)
 		{
 			const bool Bomb=Hit.Company==ECompany::Alchemist;
-			const auto Trail=Bomb ? 0xff9245 : Hit.Company==ECompany::Ranger ? 0xabed64 : 0x60d4ff;
+			const auto Trail=Hit.Skill==ECitySkill::Moonfall ? 0xcbb7ff : Bomb ? 0xff9245 : Hit.Company==ECompany::Ranger ? 0xabed64 : 0x60d4ff;
 			Line(A.X,A.Y,B.X,B.Y,Ink(Trail,.56f),7);
 			if (Bomb) Disc(B.X,B.Y,10+Hit.Age*170,Ink(0xff6b23,.55f-2.5f*Hit.Age));
+			if (Hit.Skill==ECitySkill::Moonfall) Oval(B.X,B.Y,22+Hit.Age*90,38+Hit.Age*80,Ink(0xd8ceff),3);
 			if (Hit.Blocked) Disc(B.X,B.Y,34,Ink(0x70bfff,.55f-2.5f*Hit.Age));
 			Line(A.X,A.Y,B.X,B.Y,Paper,2);
 		}
+		if (Hit.Skill==ECitySkill::Crush && Hit.Age<.25f) Oval(B.X,B.Y+48,20+Hit.Age*160,6+Hit.Age*75,Gold,3);
 		if (Hit.Age<.2f)
 		{
 			const auto Point=Hit.Ranged ? B : (A+B)*.5;

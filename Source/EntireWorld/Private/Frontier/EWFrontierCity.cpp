@@ -67,6 +67,32 @@ FUnitProfile FCity::Profile(int32 Tier,int32 Doctrine,int32 Rank) const
 	return Result;
 }
 
+FUnitProfile FCity::RealmProfile(int32 Tier) const
+{
+	auto Result=Profile(Tier,Tier>=3 ? School : -1,1);
+	switch (Family)
+	{
+	case 0: Result.Skill=ECitySkill::Hold; break;
+	case 1:
+		Result.Skill=ECitySkill::Moonfall;
+		Result.IntervalMs=Result.IntervalMs*13/2;
+		break;
+	case 2: Result.Skill=ECitySkill::Crush; break;
+	}
+	return Result;
+}
+
+const TCHAR* FUnitProfile::Specialty() const
+{
+	switch (Skill)
+	{
+	case ECitySkill::Hold: return TEXT("전열 사수  ·  인접 아군 대신 근접 공격을 받음");
+	case ECitySkill::Moonfall: return TEXT("달빛 낙하  ·  주문이 완성되면 원 안의 적을 함께 공격");
+	case ECitySkill::Crush: return TEXT("분쇄  ·  상대 부대가 클수록 강한 일격");
+	default: return TEXT("");
+	}
+}
+
 void FCityState::Found(const TArray<FVector2D>& Places)
 {
 	static const TCHAR* Titles[] = {TEXT("브랜포드"),TEXT("달샘"),TEXT("돌마루"),TEXT("왕의 관문"),TEXT("별의 첨탑"),TEXT("잿빛 성소"),TEXT("심연의 눈")};

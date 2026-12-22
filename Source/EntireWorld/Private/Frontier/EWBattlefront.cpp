@@ -165,6 +165,41 @@ void FMatch::FightRound(float Seconds)
 	if (Outcome==EPhase::Lost) State=EPhase::Lost;
 }
 
+// During deployment and combat use the same target selection, including bodyguards.
+int FBattlefront::TargetFor(const FFrontUnit& U) const
+{
+	double Best=TNumericLimits<double>::Max();
+	int Target=INDEX_NONE;
+	for (int J=0;J<Units.Num();++J)
+	{
+		const auto& Other=Units[J];
+		if (Other.Friendly()==U.Friendly()) continue;
+		const double Gap=(U.At()-Other.At()).SizeSquared();
+		const bool Priority=U.Company==ECompany::Shade && Target!=INDEX_NONE &&
+			(Other.Stats.Range>150)!=(Units[Target].Stats.Range>150);
+		if (Priority ? Other.Stats.Range>150 : Gap<Best) { Target=J; Best=Gap; }
+	}
+	if (Target==INDEX_NONE || U.Stats.Range>150 || Units[Target].Stats.Skill==ECitySkill::Hold) return Target;
+	const auto& Protected=Units[Target];
+	double Distance=TNumericLimits<double>::Max();
+	for (int J=0;J<Units.Num();++J)
+	{
+		const auto& Guard=Units[J];
+		if (Guard.Friendly()==U.Friendly() || Guard.Stats.Skill!=ECitySkill::Hold ||
+			(Guard.At()-Protected.At()).SizeSquared()>FMath::Square(FUnitProfile::CoverReach)) continue;
+		const double Gap=(U.At()-Guard.At()).SizeSquared();
+		if (Gap<Distance) { Target=J; Distance=Gap; }
+	}
+	return Target;
+}
+
+void FBattlefront::PrepareRanks()
+{
+	RealmBattle=true;
+	for (auto& U:Units)
+		if (U.Stats.Skill==ECitySkill::Moonfall) U.Cooldown=U.Stats.AttackSeconds();
+}
+
 EPhase FBattlefront::Tick()
 {
 	FightSeconds+=TickTime;
@@ -181,42 +216,43 @@ EPhase FBattlefront::Tick()
 		U.Flash=FMath::Max(0.f,U.Flash-TickTime);
 		U.Swing=FMath::Max(0.f,U.Swing-TickTime);
 		U.Cooldown=FMath::Max(0.f,U.Cooldown-TickTime);
-		double NearestSquared=TNumericLimits<double>::Max();
-		int Target=INDEX_NONE;
-		for (int J=0;J<Units.Num();++J)
-		{
-			const auto& Other=Units[J];
-			if (Other.Friendly()==U.Friendly()) continue;
-			const double GapSquared=(U.At()-Other.At()).SizeSquared();
-			const bool PreferRanged=U.Company==ECompany::Shade && Target!=INDEX_NONE &&
-				(Other.Stats.Range>150)!=(Units[Target].Stats.Range>150);
-			if (PreferRanged ? Other.Stats.Range>150 : GapSquared<NearestSquared) { Target=J; NearestSquared=GapSquared; }
-		}
+		const int Target=TargetFor(U);
 		Orders[I].At=U.At();
 		if (Target==INDEX_NONE) continue;
 		const auto& Victim=Units[Target];
+		const double NearestSquared=(U.At()-Victim.At()).SizeSquared();
 		if (NearestSquared<=FMath::Square(U.Stats.Range+.01))
 		{
 			if (U.Cooldown>1.e-5f) continue;
 			U.Cooldown=U.Stats.AttackSeconds();
 			U.Swing=.25f;
-			const int Power=U.Stats.Attack*U.Count()*(U.Company==ECompany::Ranger && !U.HasStruck ? 2 : 1);
+			const int Fighters=RealmBattle ? FMath::Min(FUnitProfile::FrontRank,U.Count()) : U.Count();
+			int Power=U.Stats.Attack*Fighters;
+			const bool Moon=U.Stats.Skill==ECitySkill::Moonfall;
+			if (Moon) Power=(Power*11+2)/5;
+			else if (U.Stats.Skill==ECitySkill::Crush)
+				Power=(Power*(6+FMath::Min(24,Victim.Count()))+6)/12;
+			else if (U.Company==ECompany::Ranger && !U.HasStruck) Power*=2;
 			U.HasStruck=true;
 			const bool Ranged=U.Stats.Range>150;
 			for (int J=0;J<Units.Num();++J)
 			{
 				const auto& Hit=Units[J];
 				if (Hit.Friendly()==U.Friendly()) continue;
-				if (J!=Target && (U.Company!=ECompany::Alchemist || (Hit.At()-Victim.At()).SizeSquared()>145.*145.)) continue;
+				if (J!=Target)
+				{
+					const double Radius=Moon ? FUnitProfile::MoonRadius : U.Company==ECompany::Alchemist ? 145. : 0.;
+					if (!Radius || (Hit.At()-Victim.At()).SizeSquared()>FMath::Square(Radius)) continue;
+				}
 				bool Shielded=false;
 				if (Ranged)
 					for (const auto& Guard:Units)
 						if (Guard.Company==ECompany::Warden && Guard.Friendly()==Hit.Friendly() &&
 							(Guard.At()-Hit.At()).SizeSquared()<=175.*175.) { Shielded=true; break; }
-				const int Raw=J==Target ? Power : (Power+1)/2;
+				const int Raw=(J==Target || Moon) ? Power : (Power+1)/2;
 				const int Damage=Shielded ? (Raw*3+2)/5 : Raw;
 				Orders[J].Damage+=Damage;
-				Strikes.Add({U.At(),Hit.At(),Damage,U.Friendly(),Ranged,0,U.Company,Shielded});
+				Strikes.Add({U.At(),Hit.At(),Damage,U.Friendly(),Ranged,0,U.Company,Shielded,U.Stats.Skill});
 			}
 			continue;
 		}

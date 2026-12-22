@@ -327,6 +327,7 @@ bool FRealm::ConfirmDeployment()
 {
 	if (Phase!=ERoundStage::Draft || Transition.Active()) return false;
 	auto& B=Engagement().Battle;
+	B.PrepareRanks();
 	B.Stage=Phase=ERoundStage::Fight;
 	return true;
 }
@@ -360,7 +361,7 @@ bool FRealm::Cast(int Front)
 	for (auto& U : L.Battle.Units)
 	{
 		if (Slow && !U.Friendly()) U.Cooldown+=3;
-		if (!Slow && U.Friendly()) U.Stats.ScaleInterval(65);
+		if (!Slow && U.Friendly()) { U.Stats.ScaleInterval(65); U.Cooldown*=.65f; }
 		if (U.Friendly() && Caster.Equipped(EDiscovery::Tablet)) U.Cooldown=0;
 	}
 	Notify(Caster.Name+(Slow ? TEXT("  ·  적 공격 3초 지연") : TEXT("  ·  아군 공격 간격 35% 감소")));

@@ -476,6 +476,7 @@ void AEWFrontierHUD::RealmAssault()
 	const auto& H=M.Leaders[I];
 	Sheet(122,169,1356,577,Gold);
 	Label(179,226,TEXT("공성 준비"),28,Gold);
+	Label(834,226,M.UnitStats(J,C.Population,false).Specialty(),21,Gold,1);
 	RealmButton(1381,201,50,46,TEXT("×"),RA::Map);
 	Rect(172,277,1256,1,Rule);
 	Portrait(I,255,382,64,Ally);
@@ -605,6 +606,7 @@ void AEWFrontierHUD::RealmBattle()
 	Label(819,45,Soldiers(L.Survivors(true)+L.Recovered)+TEXT("   VS   ")+Num(L.Survivors(false))+(Field.Wolves ? TEXT("마리") : TEXT("명")),22,Paper,1);
 	Label(1090,45,Placing ? TEXT("부대 배치") : Clock(L.Battle.FightSeconds),21,Gold,1);
 	if (!Placing) Meter(451,72,698,6,L.Battle.Position*.01,Ally);
+	else Label(800,76,FString::Printf(TEXT("부대마다 앞 %d명 공격   ·   부대에 마우스를 올려 표적 확인"),FUnitProfile::FrontRank),15,Muted,1);
 	if (L.Leader>=0)
 	{
 		const auto& H=M.Leaders[L.Leader];
