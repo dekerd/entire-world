@@ -50,6 +50,13 @@ void AEWFrontierHUD::RealmCharacter()
 		const auto& Info=M.DiscoveryInfo(Kind);
 		Pack.Add({FRealmPanel::GearId(Kind),FRealm::GiftIcon(Kind,true),Info.Item,Info.Passive});
 	}
+	for (int I=0;I<int(EWonder::None);++I)
+	{
+		const auto Kind=EWonder(I);
+		if (!H.Gift(Kind)) continue;
+		const auto& Info=M.WonderInfo(Kind);
+		Pack.Add({FRealmPanel::WonderId(Kind),FRealm::WonderIcon+I,Info.Name,Info.Prize});
+	}
 	const bool Dense=Pack.Num()>9 || Magic.Num()>8;
 	Label(589,396,TEXT("소지품"),20,Muted);
 	Label(589,Dense ? 552 : 490,TEXT("마법"),20,Muted);
@@ -166,6 +173,7 @@ void AEWFrontierHUD::RealmEncounter()
 	const int Id=M.EncounterHero;
 	if (!M.HasHero(Id)) { RealmUI.Page=RP::Map; return; }
 	const auto& H=M.Leaders[Id];
+	if (M.Sites[M.EncounterSite].ExpeditionSite()) { RealmWonderVisit(); return; }
 	if (M.Sites[M.EncounterSite].OffersChoice()) { RealmDiscovery(); return; }
 	if (M.Sites[M.EncounterSite].Shrine() || M.Sites[M.EncounterSite].Belfry()) { RealmShrine(); return; }
 	Sheet(171,184,1258,531,Gold);
@@ -305,6 +313,11 @@ void AEWFrontierHUD::RealmMark(float X,float Y,float Radius,bool Target,FLinearC
 void AEWFrontierHUD::RealmBadge(int Index,float X,float Y,float Size)
 {
 	using namespace EW::Frontier::HUD;
+	if (Index>=FRealm::WonderIcon && Index<FRealm::WonderIcon+int(EWonder::None))
+	{
+		RealmTile(WonderArt,Index-FRealm::WonderIcon,X,Y,Size,3,2);
+		return;
+	}
 	if (Index>=Atlas::RelicBase) { AtlasSprite(Index,X,Y,Size,Size); return; }
 	if (Index==FRealm::BellIcon) { RealmTile(BelfryArt,2,X,Y,Size,2,2); return; }
 	if (Index>=FRealm::TreasureIcon)

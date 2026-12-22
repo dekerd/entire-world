@@ -104,6 +104,7 @@
         "EntireWorld/Private/Verification/EWRealmContentTests.cpp#FEWRealmDistrictsTest::RunTest",
         "EntireWorld/Private/Verification/EWRealmContentTests.cpp#FEWRealmRelicsTest::RunTest",
         "EntireWorld/Private/Verification/EWRealmContentTests.cpp#FEWRealmVanguardTest::RunTest",
+        "EntireWorld/Private/Verification/EWRealmWonderTests.cpp#FEWRealmWondersTest::RunTest",
         "EntireWorld/Private/Verification/EWRealmTerrainTests.cpp#FEWRealmPassagesTest::RunTest",
         "EntireWorld/Private/Verification/EWRealmTerrainTests.cpp#FEWRealmTerrainTest::RunTest",
         "EntireWorld/Private/Verification/EWRealmTerrainTests.cpp#FEWRealmProvinceTerrainTest::RunTest",

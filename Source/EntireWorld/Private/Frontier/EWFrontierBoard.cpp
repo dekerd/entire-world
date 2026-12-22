@@ -200,6 +200,7 @@ void AEWFrontierBoard::BeginPlay()
 
 void AEWFrontierBoard::StartRealm()
 {
+	PaintedRoads=0;
 	const auto& Match=Session.View();
 	const bool Fixture=FParse::Param(FCommandLine::Get(),TEXT("EWRealmChecks")) && (!Realm || !Realm->Title);
 	Realm.Emplace(Match.Towns(),Match.Camps(),Fixture ? EW::Frontier::ERealmStart::Developed : EW::Frontier::ERealmStart::NewGame,Match.SeedValue());

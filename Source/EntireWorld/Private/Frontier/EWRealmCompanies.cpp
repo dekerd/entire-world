@@ -81,7 +81,12 @@ double FRealm::SiteSpace(FVector2D At,double CastleGap) const
 {
 	double Space=FRealmGlobe::Pole-FMath::Abs(At.Y);
 	for (const auto& Town:Cities) Space=FMath::Min(Space,FRealmGlobe::Distance(At,Town.At)-CastleGap);
-	for (const auto& S:Sites) Space=FMath::Min(Space,FRealmGlobe::Distance(At,S.At));
+	for (const auto& S:Sites)
+	{
+		Space=FMath::Min(Space,FRealmGlobe::Distance(At,S.At));
+		if (S.Discovery==EDiscovery::Ferry || S.Wonder==EWonder::Ark)
+			Space=FMath::Min(Space,FRealmGlobe::Distance(At,S.Landing));
+	}
 	for (const auto& H:Leaders) Space=FMath::Min(Space,FRealmGlobe::Distance(At,H.At));
 	return Space;
 }

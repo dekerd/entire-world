@@ -85,7 +85,9 @@ void AEWFrontierHUD::DrawRealm()
 		FieldArt=FImageUtils::ImportFileAsTexture2D(Path/TEXT("field.png"));
 		BelfryArt=FImageUtils::ImportFileAsTexture2D(Path/TEXT("Belfry.png"));
 		TerrainArt=FImageUtils::ImportFileAsTexture2D(Path/TEXT("Passages.png"));
+		WonderArt=FImageUtils::ImportFileAsTexture2D(Path/TEXT("Wonders.png"));
 		BellChamberArt=FImageUtils::ImportFileAsTexture2D(Path/TEXT("BellChamber.png"));
+		NestArt=FImageUtils::ImportFileAsTexture2D(Path/TEXT("BlackEgg.png"));
 		LandmarksArt=FImageUtils::ImportFileAsTexture2D(Path/TEXT("Landmarks.png"));
 		GreenwayArt=FImageUtils::ImportFileAsTexture2D(Path/TEXT("Greenway.png"));
 		MooncourtArt=FImageUtils::ImportFileAsTexture2D(Path/TEXT("Mooncourt.png"));
@@ -212,7 +214,8 @@ void AEWFrontierHUD::DrawRealm()
 	PlayerOwner->CurrentMouseCursor=RealmUI.DeploySlot>=0 ? EMouseCursor::GrabHandClosed : RealmUI.Targets.ContainsByPredicate([this](const auto& T){return T.Bounds.IsInside(Mouse);}) ?
 		EMouseCursor::Hand : EMouseCursor::Default;
 #if !UE_BUILD_SHIPPING
-	if (FParse::Param(FCommandLine::Get(),TEXT("EWAtlasChecks"))) AtlasChecks();
+	if (FParse::Param(FCommandLine::Get(),TEXT("EWWonderChecks"))) WonderChecks();
+	else if (FParse::Param(FCommandLine::Get(),TEXT("EWAtlasChecks"))) AtlasChecks();
 	else if (FParse::Param(FCommandLine::Get(),TEXT("EWRealmChecks"))) RealmChecks();
 #endif
 }
@@ -314,6 +317,25 @@ void AEWFrontierHUD::RealmMap()
 		const auto P=Screen(S.At);
 		if (P.X<0 || P.X>1600 || P.Y<103 || P.Y>665) continue;
 		if (S.Estate()) { RealmEstateMarker(I,P); continue; }
+		if (S.ExpeditionSite())
+		{
+			const bool Hovered=FVector2D::Distance(Mouse,P)<65 || RealmUI.Site==I;
+			const auto Edge=S.Taken ? Ally : S.Reopens>M.Round ? Muted : Gold;
+			const float Side=S.Stone ? 83.f : Hovered ? 148.f : 135.f;
+			RealmTile(WonderArt,int(S.Wonder),P.X,P.Y-21,Side,3,2);
+			if (S.Stone) Gem(P.X,P.Y-27,9,S.Stone==1 ? Gold : Ally);
+			const FString State=S.Taken ? TEXT("완료") : S.Reopens>M.Round ? TEXT("봉쇄") :
+				S.Guards ? Num(S.Guards)+TEXT("명") : S.Stone ? TEXT("별빛") : TEXT("탐험");
+			Plate(P.X-30,P.Y+24,60,25,Base,Edge,6);
+			Label(P.X,P.Y+36,State,14,Edge,1);
+			if (Hovered)
+			{
+				Plate(P.X-83,P.Y-116,166,31,Base,Gold,6);
+				Label(P.X,P.Y-101,S.Name,17,Paper,1);
+			}
+			RealmObjectHit(P.X-60,P.Y-81,120,130,FRealmObject::Site(I),I);
+			continue;
+		}
 		if (S.Camp() || S.OffersChoice() || S.Belfry())
 		{
 			const bool Hovered=FVector2D::Distance(Mouse,P)<58 || RealmUI.Site==I;
@@ -385,6 +407,12 @@ void AEWFrontierHUD::RealmMap()
 	{
 		if (!M.Territory.Known(S.At)) continue;
 		const auto P=MiniCenter+FVector2D(FRealmGlobe::Longitude(S.At.X-Home),S.At.Y)*(MiniWidth/FRealmGlobe::Circumference);
+		if (S.ExpeditionSite())
+		{
+			Gem(P.X,P.Y,7,Dark);
+			Gem(P.X,P.Y,5,S.Taken ? Ally : Gold);
+			continue;
+		}
 		const auto Tint=S.City>=0 ? (M.Cities[S.City].Friendly ? Ally : Enemy) : S.Guards ? Enemy : Gold;
 		Disc(P.X,P.Y,3,S.Taken ? Ally : Tint);
 	}
@@ -426,6 +454,19 @@ void AEWFrontierHUD::RealmMap()
 				RealmBadge(FRealm::GiftIcon(S.Discovery,true),1140,787,78);
 				Label(1209,787,Info.Item,22,Paper);
 			}
+			return;
+		}
+		if (S.ExpeditionSite())
+		{
+			const auto& Info=M.WonderInfo(S.Wonder);
+			RealmTile(WonderArt,int(S.Wonder),586,787,140,3,2);
+			Label(682,747,S.Name,24,Gold);
+			Label(682,790,M.WonderGoal(S),18,S.Taken ? Ally : Paper);
+			if (!S.Taken && S.Wonder!=EWonder::Observatory)
+				Label(682,831,Info.Prize,18,Gold);
+			const auto Status=S.Taken ? FString(TEXT("탐험 완료")) : S.Reopens>M.Round ? FString(TEXT("봉쇄")) :
+				S.Guards ? TEXT("수호대 ")+Soldiers(S.Guards) : FString(TEXT("탐험 가능"));
+			Label(1410,786,Status,20,S.Taken ? Ally : S.Guards ? Enemy : Gold,1);
 			return;
 		}
 		if (S.Belfry())
@@ -723,6 +764,10 @@ UTexture2D* AEWFrontierHUD::RealmFieldArt(int Site) const
 	const auto& M=Board->Realm.GetValue();
 	if (!M.Sites.IsValidIndex(Site)) return FieldArt.Get();
 	if (M.Sites[Site].Belfry() && BellChamberArt) return BellChamberArt.Get();
+	const auto Wonder=M.Sites[Site].Wonder;
+	if (Wonder==EWonder::Nest && NestArt) return NestArt.Get();
+	if (Wonder==EWonder::Gate && StonehallArt) return StonehallArt.Get();
+	if (Wonder==EWonder::Crown && MooncourtArt) return MooncourtArt.Get();
 	const int City=M.Sites[Site].RelicCity;
 	const int Family=M.Cities.IsValidIndex(City) ? M.Cities[City].Family : INDEX_NONE;
 	if (Family==1 && MooncourtArt) return MooncourtArt.Get();
@@ -744,6 +789,7 @@ void AEWFrontierHUD::RealmBattle()
 	if (M.Phase==ERoundStage::Report)
 	{
 		Rect(0,0,1600,900,Ink(0x06121c,.73f));
+		if (L.Site>=0 && M.Sites[L.Site].ExpeditionSite()) { RealmWonderReport(); return; }
 		if (L.Site>=0 && M.Sites[L.Site].Belfry()) { RealmBelfryReport(); return; }
 		Sheet(385,166,830,564,Gold);
 		if (L.Recovered)

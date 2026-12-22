@@ -377,7 +377,7 @@ bool FEWRealmPassagesTest::RunTest(const FString& Parameters)
 			const auto Path=T.Trace(From,Entry);
 			if (!TestTrue(*FString::Printf(TEXT("Can reach %s, seed %d"),*S.Name,Seed),
 				T.Passable(S.At) && Path.Reachable && Geo::Distance(Entry,Path.End())<.01)) return false;
-			if (S.Discovery==EDiscovery::Ferry)
+			if (S.Discovery==EDiscovery::Ferry || S.Wonder==EWonder::Ark)
 				TestTrue(TEXT("Both ends of the crossing are safe"),T.Passable(S.Landing) && T.Trace(S.Landing,From).Reachable);
 		}
 		constexpr double Size=FRealmTerrain::TileSize;

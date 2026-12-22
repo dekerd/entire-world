@@ -273,6 +273,15 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 	case RA::Province:
 		if (RealmUI.Page==RP::Ledger && A>0 && A<=ProvinceCount) RealmUI.LedgerArea=EProvince(A);
 		break;
+	case RA::LocateWonder:
+		if (RealmUI.Page==RP::Ledger && M.Sites.IsValidIndex(A) && M.Sites[A].ExpeditionSite() && M.Territory.Known(M.Sites[A].At))
+		{
+			RealmUI.CloseWindow(true);
+			RealmUI.Site=A; RealmUI.Hero=INDEX_NONE;
+			RealmUI.FocusTown=RealmUI.MarchSelected=false;
+			if (auto* PC=Cast<AEWFrontierController>(PlayerOwner)) PC->LookAtMap(M.Sites[A].At);
+		}
+		break;
 	case RA::Locate:
 		if (RealmUI.Page==RP::Ledger && M.Cities.IsValidIndex(A) &&
 			(M.Cities[A].Friendly || M.Territory.Known(M.Cities[A].At)))
@@ -862,7 +871,7 @@ void AEWFrontierHUD::RealmChecks()
 		// The previous room stays on screen until the curtain covers the ascent.
 		const bool BetweenFloors=T.Offensive() && !T.Returning && T.Elapsed<EW::Frontier::FRealmTransition::Cover &&
 			M.DayBattle && M.DayBattle->Won && M.DayBattle->Site==T.Site && M.Sites.IsValidIndex(T.Site) &&
-			M.Sites[T.Site].Belfry() && M.Sites[T.Site].BellFloor<M.BellTop;
+			(M.Sites[T.Site].HasDepth() || (M.Sites[T.Site].Belfry() && M.Sites[T.Site].BellFloor<M.BellTop));
 		ensure(!M.Engagement().Battle.FightSeconds || ((T.Returning || BetweenFloors) && M.Phase==ERoundStage::Report));
 		ensure(RealmUI.Targets.IsEmpty());
 		return;

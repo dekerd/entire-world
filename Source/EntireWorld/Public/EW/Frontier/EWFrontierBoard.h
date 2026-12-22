@@ -184,6 +184,9 @@ public:
 	void RealmPlan();
 	void RealmBattle();
 	void RealmBelfryReport();
+	void RealmWonderVisit();
+	void RealmWonderReport();
+	void WonderGuards(const EW::Frontier::FRealmArmy& Army,float X,float Y);
 	void DrawRealmTransition();
 	void DrawSiegeTransition(const FTexture* Panorama,int Family=INDEX_NONE);
 	int RealmCueStage=0;
@@ -193,6 +196,7 @@ public:
 	void RealmDialog();
 	void RealmChecks();
 	void AtlasChecks();
+	void WonderChecks();
 	void RealmArt(UTexture2D* Art,float X=0,float Y=0,float W=1600,float H=900);
 	void RealmButton(float X,float Y,float W,float H,FString Text,EW::Frontier::HUD::ERealmAction Action,
 		int A=0,int B=0,int C=0,bool Active=true,bool Primary=false);
@@ -208,7 +212,9 @@ public:
 	UPROPERTY(Transient) TObjectPtr<UTexture2D> WildsArt;
 	UPROPERTY(Transient) TObjectPtr<UTexture2D> BelfryArt;
 	UPROPERTY(Transient) TObjectPtr<UTexture2D> TerrainArt;
+	UPROPERTY(Transient) TObjectPtr<UTexture2D> WonderArt;
 	UPROPERTY(Transient) TObjectPtr<UTexture2D> BellChamberArt;
+	UPROPERTY(Transient) TObjectPtr<UTexture2D> NestArt;
 	UPROPERTY(Transient) TObjectPtr<UTexture2D> SanctuariesArt;
 	UPROPERTY(Transient) TObjectPtr<UTexture2D> PlacesArt;
 	UPROPERTY(Transient) TObjectPtr<UTexture2D> TreasuresArt;

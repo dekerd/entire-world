@@ -58,11 +58,13 @@ FRealm::FRealm(Atlas::FPlan Plan,ERealmStart Start,int32 Seed)
 	if (Provinces.Size()==WorldCityCount)
 	{
 		BuildJourneys(Seed);
+		BuildWonders(Seed);
 		Terrain.SetPassages(Cities,Sites,Provinces);
 	}
 	Defense.Name=Cities[0].Name+TEXT(" 방어전");
 	PlanRaid(1+(Seed&1));
 	RevealField();
+	if (Provinces.Size()==WorldCityCount) HintWonder(EProvince::March);
 }
 
 int FRealm::Owned() const
@@ -240,7 +242,7 @@ FVector2D FRealm::Contact(FVector2D Site,FVector2D From)
 FVector2D FRealm::ExplorePoint(int Site,FVector2D From) const
 {
 	const auto& S=Sites[Site];
-	const auto Stop=S.Estate() || S.Camp() || S.OffersChoice() || ((S.Shrine() || S.Belfry()) && S.Guards) ? Contact(S.At,From) : S.At;
+	const auto Stop=S.Estate() || S.Camp() || S.OffersChoice() || S.ExpeditionSite() || ((S.Shrine() || S.Belfry()) && S.Guards) ? Contact(S.At,From) : S.At;
 	if (Terrain.Passable(Stop)) return Stop;
 	// An entrance by a rock face or a bank cannot be approached from inside the obstacle.
 	for (int I=1;I<6;++I)
@@ -295,7 +297,7 @@ void FRealm::UpdateHero(int Hero,float Seconds)
 		const int Visited=H.Site;
 		H.Site=-1;
 		auto& S=Sites[Visited];
-		if (Visited==Den || S.Guards || S.OffersChoice())
+		if (Visited==Den || S.Guards || S.OffersChoice() || S.ExpeditionSite())
 		{
 			EncounterSite=Visited;
 			EncounterHero=Hero;
@@ -417,6 +419,7 @@ void FRealm::ApplyCommander(FDefense& Encounter)
 	{
 		if (!U.Friendly()) continue;
 		U.Stats.Attack+=Leader.Level/3+(Leader.Fang ? 1 : 0);
+		if (Leader.Gift(EWonder::Nest) && U.Stats.Range<=150) U.Stats.Attack+=2;
 		U.Stats.Empowered=U.Stats.Skill!=ECitySkill::None && Cities.IsValidIndex(U.Origin) && (U.Slot==Bookmark || (Leader.Spells & (1<<U.Origin)));
 		if (KnownFamilies & (1<<1)) U.Stats.Attack+=2;
 		if (KnownFamilies & (1<<2)) U.Stats.ScaleInterval(90);

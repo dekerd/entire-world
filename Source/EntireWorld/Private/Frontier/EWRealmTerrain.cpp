@@ -77,6 +77,66 @@ void FRealmTerrain::OpenRoad(const FRealmRoad& Road)
 	}
 }
 
+
+// Each landmark has a recognisable approach. Sculpt only the land layer;
+// do not relocate a ford, conceal a road or move a reserved landing.
+void FRealmTerrain::FrameWonders(TConstArrayView<FCity> Towns,TConstArrayView<FRealmSite> Sites)
+{
+	for (const auto& S:Sites)
+	{
+		if (!S.ExpeditionSite()) continue;
+		auto Land=[&](FVector2D P,double Range,float HeightValue,float Tint)
+		{
+			Brush(P,Range,[=](FCell& C,float D)
+			{
+				if (C.Road || C.Water>-135) return;
+				const float Part=FMath::SmoothStep(0.f,.53f,1.f-float(D/Range));
+				C.Cover=FMath::Lerp(C.Cover,HeightValue,Part);
+				C.Tone=FMath::Lerp(C.Tone,Tint,Part);
+			});
+		};
+		switch (S.Wonder)
+		{
+		case EWonder::Hart:
+		{
+			// Only the back of the spring has cover. Following the road
+			// straight into it and circling into the trees are different.
+			const auto Back=FRealmGlobe::Heading(Towns[0].At,S.At);
+			Land(S.At-Back*415.,510.,0.f,.18f);
+			Land(S.At+Back*500.,760.,1.f,.32f);
+			break;
+		}
+		case EWonder::Gate:
+		{
+			const auto D=FRealmGlobe::Heading(S.At,Towns[S.Ends.Y].At);
+			const FVector2D Side(-D.Y,D.X);
+			for (int I=-5;I<=5;++I)
+			{
+				const auto Point=FRealmGlobe::Canonical(S.At+D*(920.+170.*FMath::Cos(I*1.4))+Side*(I*340.));
+				Land(Point,640.,-1.f,.93f);
+			}
+			break;
+		}
+		case EWonder::Nest:
+			// Two visible mouths through an outer ring of hot rock.
+			for (int I=0;I<18;++I)
+			{
+				if (I%9<2) continue;
+				const double A=I*UE_DOUBLE_PI/9;
+				Land(S.At+FVector2D(FMath::Cos(A),FMath::Sin(A))*1250.,490.,-1.f,-1.f);
+			}
+			break;
+		case EWonder::Observatory:
+			Land(S.At,790.,0.f,-.87f);
+			break;
+		case EWonder::Crown:
+			Land(S.At,960.,0.f,.36f);
+			break;
+		default: break;
+		}
+	}
+}
+
 // Two stretches per province: the road stays open through the pass,
 // while a straight march can cut through the landscape at its usual cost.
 void FRealmTerrain::ShapeRegion(int32 Seed,EProvince Region,const FRealmRoad& Road,

@@ -50,6 +50,7 @@ public:
 	ERealmGround Tile(FVector2D At) const;
 	int Revision() const { return RoadCount; }
 	TConstArrayView<FVector2D> Relief() const { return Accents; }
+	void FrameWonders(TConstArrayView<FCity> Towns,TConstArrayView<FRealmSite> Sites);
 	void SetPassages(TConstArrayView<FCity> Towns,TConstArrayView<FRealmSite> Sites,const Atlas::FPlan& Regions);
 	FRealmRoute Trace(FVector2D From,FVector2D To,double Budget=DBL_MAX) const;
 	TArray<FVector2D> Banks(TFunction<bool(FVector2D)> Clear={},

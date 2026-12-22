@@ -184,6 +184,17 @@ void FRealm::ResumeDayBattle()
 {
 	if (!DayBattle || Phase!=ERoundStage::Report || Transition.Active()) return;
 	if (DayBattle->Won && DayBattle->Site>=0 && Sites[DayBattle->Site].Belfry()) ClaimBelfry(DayBattle.GetValue());
+	if (DayBattle->Site>=0 && Sites[DayBattle->Site].ExpeditionSite())
+	{
+		auto& S=Sites[DayBattle->Site];
+		if (DayBattle->Won && S.HasDepth()) ClaimWonder(DayBattle->Leader,DayBattle->Site);
+		else if (!DayBattle->Won)
+		{
+			S.Chamber=1;
+			S.Guardians=WonderGuard(S.Wonder,1);
+			S.Guards=S.Guardians.Total();
+		}
+	}
 	Transition={DayBattle->Gate,true,!DayBattle->Won,DayBattle->Leader};
 	Transition.Site=DayBattle->Site;
 }

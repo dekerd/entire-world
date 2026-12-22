@@ -116,6 +116,7 @@ void AEWFrontierHUD::AtlasChecks()
 		H.Equipment=(1<<int(EDiscovery::None))-1;
 		H.Relics=H.Spells=(1<<M.Cities.Num())-1;
 		H.EchoBell=H.Fang=true;
+		for (auto Kind:{EWonder::Hart,EWonder::Crown,EWonder::Nest,EWonder::Observatory}) H.Gifts|=1u<<int(Kind);
 		H.Army.Put(0,{1,4,6}); H.Army.Put(1,{3,5,6}); H.Army.Put(2,{4,5,6});
 		H.Army.Put(3,{1,3,5});
 		break;
@@ -124,7 +125,7 @@ void AEWFrontierHUD::AtlasChecks()
 	{
 		TSet<int> Ids;
 		for (const auto& T:RealmUI.Targets) if (T.Action==RA::Item) Ids.Add(T.A);
-		ensure(Ids.Num()==3+int(EDiscovery::None)+2*WorldCityCount);
+		ensure(Ids.Num()==3+int(EDiscovery::None)+2*WorldCityCount+FMath::CountBits(M.Leaders[0].Gifts));
 		Hit(RA::Item,Panel::RelicId(WorldCityCount-1));
 		break;
 	}
@@ -139,7 +140,7 @@ void AEWFrontierHUD::AtlasChecks()
 		auto& H=M.Leaders[0];
 		H.At=FRealmGlobe::Canonical(M.Cities[Target].At+FVector2D(1050,0));
 		H.RefreshMovement();
-		H.Equipment=H.Spells=0; H.Relics=0; H.Fang=H.EchoBell=false;
+		H.Equipment=H.Spells=0; H.Relics=H.Gifts=0; H.Fang=H.EchoBell=false;
 		M.RewardTime=0;
 		Look(M.Cities[Target].At);
 		RealmUI={}; RealmUI.Hero=RealmUI.ActiveHero=0;

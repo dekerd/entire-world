@@ -121,7 +121,7 @@ void FRealmTerrain::SetPassages(TConstArrayView<FCity> Towns,TConstArrayView<FRe
 			if (Access.ContainsByPredicate([&](auto Q){return (P-Q).SizeSquared()<510.*510.;})) continue;
 			if (Sites.ContainsByPredicate([&](const auto& S)
 				{return (Geo::Near(S.At,P.X)-P).SizeSquared()<665.*665. ||
-					(S.Discovery==EDiscovery::Ferry && (Geo::Near(S.Landing,P.X)-P).SizeSquared()<650.*650.);})) continue;
+					((S.Discovery==EDiscovery::Ferry || S.Wonder==EWonder::Ark) && (Geo::Near(S.Landing,P.X)-P).SizeSquared()<650.*650.);})) continue;
 			bool AlongRoad=false;
 			for (int B=-1;B<=1;++B) for (int A=-1;A<=1;++A)
 			{
@@ -165,7 +165,7 @@ void FRealmTerrain::SetPassages(TConstArrayView<FCity> Towns,TConstArrayView<FRe
 	for (const auto& S:Sites)
 	{
 		Reserve(S.At,210.);
-		if (S.Discovery==EDiscovery::Ferry) Reserve(S.Landing,210.);
+		if (S.Discovery==EDiscovery::Ferry || S.Wonder==EWonder::Ark) Reserve(S.Landing,210.);
 	}
 
 	// Find the connected land component. If an enclosed clearing contains a
