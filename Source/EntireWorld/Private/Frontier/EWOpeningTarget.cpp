@@ -35,16 +35,16 @@ int FBattlefront::OpeningTarget(const FFrontUnit& U,int TargetSlot) const
 
 	// Walk towards the mark, but fight an enemy in contact instead of pushing through it.
 	// Archers can pass up an earlier shot at range, not an opponent already at their feet.
-	int Contact=INDEX_NONE;
+	int BlockingIndex=INDEX_NONE;
 	double Best=FMath::Square(FMath::Min(150,U.Stats.Range)+.01);
 	for (int I=0;I<Units.Num();++I)
 	{
 		const auto& V=Units[I];
 		if (V.Friendly() || V.HP<=0) continue;
 		const double Gap=(U.AimAt(V)-U.At()).SizeSquared();
-		if (Gap<=Best) { Contact=I; Best=Gap; }
+		if (Gap<=Best) { BlockingIndex=I; Best=Gap; }
 	}
-	return Contact==INDEX_NONE ? Aim : GuardedTarget(U,Contact);
+	return BlockingIndex==INDEX_NONE ? Aim : GuardedTarget(U,BlockingIndex);
 }
 
 void FBattlefront::ResolveOpening(const FFrontUnit& Victim,bool Forced,int Hits,int Damage)
