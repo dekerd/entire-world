@@ -415,9 +415,8 @@ void AEWFrontierHUD::RealmRouteGuide()
 		const auto Extra=M.FieldOrder(RealmUI.Hero,EFieldService::March,INDEX_NONE,Need);
 		if (Extra.Ready()) Arrival=FString::Printf(TEXT("보급 +%d로 도착 (%d골드)"),Need,Extra.Gold);
 	}
-	Label(1112,730,FString::Printf(TEXT("%s ×%.1f   ·   %s %.1f   ·   %s"),GroundName(Ground),
-		FRealmTerrain::Resistance(Ground,H.Gift(EWonder::Lantern)),Path.Detour ? TEXT("우회 이동력") : TEXT("이동력"),
-		Effort/FCommander::StepDistance,*Arrival),16,Today ? Ally : Gold,1);
+	Label(1112,730,FString(GroundName(Ground))+TEXT("  ×")+Tenths(FRealmTerrain::Resistance(Ground,H.Gift(EWonder::Lantern)))+
+		(Path.Detour ? TEXT("   우회 이동력 ") : TEXT("     이동력 "))+Tenths(Effort/FCommander::StepDistance)+TEXT("     ")+Arrival,16,Today ? Ally : Gold,1);
 }
 
 void AEWFrontierHUD::RealmMap()
