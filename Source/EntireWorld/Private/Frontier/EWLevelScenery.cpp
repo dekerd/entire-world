@@ -117,6 +117,35 @@ UTexture2D* PaintGround(const FMatch& Game, const FRealmTerrain& Terrain,TConstA
 	Texture->SRGB=true;
 	auto& Bulk=Texture->GetPlatformData()->Mips[0].BulkData;
 	auto* Pixels=static_cast<FColor*>(Bulk.Lock(LOCK_READ_WRITE));
+	// Blend the walkable soil around the tile centres. Cliffs and channels
+	// keep an exact, readable boundary at their physical collision edge.
+	const int Columns=Terrain.Period()/FRealmTerrain::TileSize, Rows=Columns/2;
+	TArray<FVector4f> Soil;
+	if (!Terrain.Relief().IsEmpty())
+	{
+		Soil.SetNumZeroed(Columns*Rows);
+		for (int Y=0;Y<Rows;++Y) for (int X=0;X<Columns;++X)
+		{
+			const auto Tile=Terrain.Tile(FVector2D(X+.5-Columns/2,Y+.5-Rows/2)*FRealmTerrain::TileSize);
+			auto& Tint=Soil[Y*Columns+X];
+			switch (Tile)
+			{
+			case ERealmGround::Snow: Tint=FVector4f(179,205,212,1); break;
+			case ERealmGround::Ash: Tint=FVector4f(126,93,80,1); break;
+			case ERealmGround::Sand: Tint=FVector4f(195,154,89,1); break;
+			case ERealmGround::Marsh: Tint=FVector4f(56,100,95,1); break;
+			default: break;
+			}
+		}
+	}
+	auto MixSoil=[&](double X,double Y)
+	{
+		const int I=FMath::FloorToInt(X),J=FMath::FloorToInt(Y);
+		const int X0=(I+Columns)%Columns, X1=(X0+1)%Columns;
+		const int A=FMath::Clamp(J,0,Rows-1)*Columns,B=FMath::Clamp(J+1,0,Rows-1)*Columns;
+		const float U=FMath::SmoothStep(.03f,.97f,float(X-I)),V=FMath::SmoothStep(.03f,.97f,float(Y-J));
+		return FMath::BiLerp(Soil[A+X0],Soil[A+X1],Soil[B+X0],Soil[B+X1],U,V);
+	};
 	FRandomStream Grain(Game.SeedValue() ^ 0x69356);
 	const double Phase=Grain.FRandRange(0.f,127.f);
 	TArray<FVector> Ring;
@@ -177,17 +206,23 @@ UTexture2D* PaintGround(const FMatch& Game, const FRealmTerrain& Terrain,TConstA
 			// with a lit north edge even when the overlay is hidden.
 			const float Land=(1.f-FMath::Max(Canopy,Shale))*(1.f-FMath::SmoothStep(-125.f,0.f,Depth));
 			const FVector3f GrainColor(GrainLight,GrainLight,GrainLight);
+			if (!Soil.IsEmpty() && Land>.02f && FRealmTerrain::Passable(Tile))
+			{
+				const float Detail=Fine*.29f+Noise*.15f;
+				const auto Pigment=MixSoil(East/FRealmTerrain::TileSize+Columns/2-.5+Detail,
+					South/FRealmTerrain::TileSize+Rows/2-.5+Broad*.26f-Detail);
+				const float Strength=Land*.93f;
+				Color=Color*(1.f-Pigment.W*Strength)+
+					(FVector3f(Pigment.X,Pigment.Y,Pigment.Z)+GrainColor*Pigment.W)*Strength;
+			}
+			const auto Under=Color;
 			switch (Tile)
 			{
-			case ERealmGround::Snow: Color=FMath::Lerp(Color,FVector3f(179,205,212)+GrainColor,Land*.90f); break;
-			case ERealmGround::Ash: Color=FMath::Lerp(Color,FVector3f(126,93,80)+GrainColor,Land*.91f); break;
-			case ERealmGround::Sand: Color=FMath::Lerp(Color,FVector3f(195,154,89)+GrainColor,Land*.94f); break;
-			case ERealmGround::Marsh: Color=FMath::Lerp(Color,FVector3f(56,100,95)+GrainColor,Land*.9f); break;
 			case ERealmGround::DeepWater: Color=FVector3f(13,52,89)+GrainColor*.45f; break;
 			case ERealmGround::Lava:
 			{
-				const float Glow=1.f-FMath::SmoothStep(.024f,.105f,FMath::Abs(Fine+Broad*.45f));
-				Color=FMath::Lerp(FVector3f(65,43,49)+GrainColor*.6f,FVector3f(243,91,24),Glow);
+				const float Glow=1.f-FMath::SmoothStep(.008f,.073f,FMath::Abs(Fine+Broad*.45f+Noise*.13f));
+				Color=FMath::Lerp(FVector3f(64,41,44)+GrainColor*.74f,FVector3f(239,82,20),Glow);
 				break;
 			}
 			case ERealmGround::Thorns: Color=FVector3f(37,45,57)+GrainColor*.52f; break;
@@ -202,7 +237,10 @@ UTexture2D* PaintGround(const FMatch& Game, const FRealmTerrain& Terrain,TConstA
 			}
 			if (!FRealmTerrain::Passable(Tile))
 			{
-				if (FRealmTerrain::Passable(Terrain.Tile({East,South-29}))) Color+=FVector3f(42,47,46);
+				const float Weather=52.f+Fine*21.f+Noise*12.f;
+				if (FRealmTerrain::Passable(Terrain.Tile({East-Weather,South})) ||
+					FRealmTerrain::Passable(Terrain.Tile({East+Weather,South}))) Color=FMath::Lerp(Color,Under,.26f);
+				if (FRealmTerrain::Passable(Terrain.Tile({East,South-Weather}))) Color+=FVector3f(33,36,37);
 				if (FRealmTerrain::Passable(Terrain.Tile({East,South+42}))) Color*=.58f;
 			}
 			auto Channel=[](float V){return uint8(FMath::Clamp(V,0.f,255.f));};

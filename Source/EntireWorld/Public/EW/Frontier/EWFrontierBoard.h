@@ -213,6 +213,8 @@ public:
 	UPROPERTY(Transient) TObjectPtr<UTexture2D> WildsArt;
 	UPROPERTY(Transient) TObjectPtr<UTexture2D> BelfryArt;
 	UPROPERTY(Transient) TObjectPtr<UTexture2D> TerrainArt;
+	UPROPERTY(Transient) TObjectPtr<UTexture2D> CragArt;
+	UPROPERTY(Transient) TObjectPtr<UTexture2D> BrushArt;
 	UPROPERTY(Transient) TObjectPtr<UTexture2D> WonderArt;
 	UPROPERTY(Transient) TObjectPtr<UTexture2D> LanternArt;
 	UPROPERTY(Transient) TObjectPtr<UTexture2D> BellChamberArt;

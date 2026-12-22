@@ -50,6 +50,8 @@ public:
 	ERealmGround Tile(FVector2D At) const;
 	int Revision() const { return RoadCount; }
 	TConstArrayView<FVector2D> Relief() const { return Accents; }
+	TConstArrayView<FVector2D> Undergrowth() const { return Clumps; }
+	void Decorate(int32 Seed,TConstArrayView<FCity> Towns,TConstArrayView<FRealmSite> Sites);
 	void FrameWonders(TConstArrayView<FCity> Towns,TConstArrayView<FRealmSite> Sites);
 	void SetPassages(TConstArrayView<FCity> Towns,TConstArrayView<FRealmSite> Sites,const Atlas::FPlan& Regions);
 	FRealmRoute Trace(FVector2D From,FVector2D To,double Budget=DBL_MAX,bool ForestPath=false) const;
@@ -69,7 +71,7 @@ private:
 	TArray<FCell> Cells;
 	static_assert(TileSize==Step*2);
 	TArray<ERealmGround> Tiles;
-	TArray<FVector2D> Accents;
+	TArray<FVector2D> Accents,Clumps;
 	int RoadCount=0;
 	int TileIndex(int X,int Y) const;
 	int TileIndex(FVector2D At) const;
