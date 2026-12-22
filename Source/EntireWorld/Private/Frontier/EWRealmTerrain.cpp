@@ -1,0 +1,264 @@
+#include "EW/Frontier/EWRealmTerrain.h"
+#include "EW/Frontier/EWRealm.h"
+#include "Algo/Reverse.h"
+
+namespace EW::Frontier
+{
+int FRealmTerrain::Index(int X,int Y)
+{
+	return FMath::Clamp(Y,0,Height-1)*Width+(X+Width)%Width;
+}
+
+template<class F> void FRealmTerrain::Brush(FVector2D Center,double Radius,F Apply)
+{
+	const double X=FGlobe::Longitude(Center.X)/Step+Width*.5-.5,Y=Center.Y/Step+Height*.5-.5;
+	for (int J=FMath::Max(0,FMath::CeilToInt(Y-Radius/Step));J<=FMath::Min(Height-1,FMath::FloorToInt(Y+Radius/Step));++J)
+		for (int I=FMath::CeilToInt(X-Radius/Step);I<=FMath::FloorToInt(X+Radius/Step);++I)
+		{
+			const double D2=(FMath::Square(I-X)+FMath::Square(J-Y))*Step*Step;
+			if (D2<=Radius*Radius) Apply(Cells[Index(I,J)],float(FMath::Sqrt(D2)));
+		}
+}
+
+FRealmTerrain::FSurface FRealmTerrain::Surface(FVector2D At) const
+{
+	const double X=FGlobe::Longitude(At.X)/Step+Width*.5-.5,Y=At.Y/Step+Height*.5-.5;
+	const int I=FMath::FloorToInt(X),J=FMath::FloorToInt(Y);
+	const auto& A=Cells[Index(I,J)];
+	const auto& B=Cells[Index(I+1,J)];
+	const auto& C=Cells[Index(I,J+1)];
+	const auto& D=Cells[Index(I+1,J+1)];
+	const float U=float(X-I),V=float(Y-J);
+	return {FMath::BiLerp(A.Cover,B.Cover,C.Cover,D.Cover,U,V),
+		FMath::BiLerp(A.Water,B.Water,C.Water,D.Water,U,V)};
+}
+
+ERealmGround FRealmTerrain::Ground(FVector2D At) const
+{
+	using G=ERealmGround;
+	const auto S=Surface(At);
+	const int I=FMath::FloorToInt(FGlobe::Longitude(At.X)/Step)+Width/2;
+	const int J=FMath::FloorToInt(At.Y/Step)+Height/2;
+	if (Cells[Index(I,J)].Road) return S.Water>=0 ? G::Bridge : G::Road;
+	if (S.Water>=0) return G::River;
+	if (S.Cover>.42f) return G::Forest;
+	if (S.Cover<-.42f) return G::Ridge;
+	return G::Plain;
+}
+
+bool FRealmTerrain::Dry(FVector2D At,float Clearance) const
+{
+	return Surface(At).Water<-Clearance;
+}
+
+void FRealmTerrain::OpenRoad(const FRealmRoad& Road)
+{
+	const double Radius=Road.B<0 ? 110. : 172.;
+	for (int I=1;I<Road.Points.Num();++I)
+	{
+		const auto A=Road.Points[I-1],B=FGlobe::Near(Road.Points[I],A.X);
+		const int N=FMath::Max(1,FMath::CeilToInt((B-A).Size()/Step));
+		for (int J=0;J<=N;++J)
+			Brush(A+(B-A)*(double(J)/N),Radius,[](FCell& Cell,float){Cell.Road=true;});
+	}
+}
+
+// EW: DP-RANDOMMAP
+FRealmTerrain FRealmTerrain::Build(int32 Seed,TConstArrayView<FCity> Towns,
+	TConstArrayView<FVector2D> Landmarks,TConstArrayView<FRealmRoad> Roads)
+{
+	FRealmTerrain Field;
+	Field.Cells.SetNum(Width*Height);
+	FRandomStream Wild(Seed^0x1e6b473);
+	auto Grove=[&](FVector2D Center,float Radius,bool Stone)
+	{
+		Field.Brush(Center,Radius,[=](FCell& Cell,float D)
+		{
+			const float Strength=FMath::Min(1.f,(1.f-D/Radius)*1.75f);
+			if (Strength>FMath::Abs(Cell.Cover)) Cell.Cover=Stone ? -Strength : Strength;
+		});
+	};
+	// Long, broken ridges alternate with broad canopies and open pasture.
+	for (int I=0;I<78;++I)
+	{
+		const bool Rock=Wild.RandRange(0,3)==0;
+		const float Heading=Wild.FRandRange(-3.14f,3.14f);
+		const FVector2D Axis(FMath::Cos(Heading),FMath::Sin(Heading));
+		const float X=Wild.FRandRange(-FGlobe::Circumference*.5f,FGlobe::Circumference*.5f);
+		FVector2D P(X,Wild.FRandRange(-8500.f,8500.f));
+		const int Length=Wild.RandRange(3,9);
+		for (int K=0;K<Length && FMath::Abs(P.Y)<9000;++K)
+		{
+			Grove(P,Wild.FRandRange(540.f,1320.f)*(Rock ? .7f : 1.f),Rock);
+			P+=Axis*Wild.FRandRange(380.f,790.f)+FVector2D(-Axis.Y,Axis.X)*Wild.FRandRange(-425.f,425.f);
+		}
+	}
+	for (int I=0;I<Landmarks.Num();++I)
+		Grove(Landmarks[I],Wild.FRandRange(780.f,1340.f),I==1);
+	for (int I=0;I<Towns.Num();++I)
+	{
+		const double Angle=Wild.FRandRange(-3.14f,3.14f);
+		for (int J=0;J<5;++J)
+		{
+			const double A=Angle+J*1.257;
+			const double D=Wild.FRandRange(1680.f,3450.f);
+			Grove(Towns[I].At+FVector2D(FMath::Cos(A),FMath::Sin(A))*D,Wild.FRandRange(780.f,1440.f),J%3==I%3);
+		}
+	}
+
+	// A road crossing anchors the watershed. Keep the channel continuous
+	// between a high spring and a broad mouth, with an optional island.
+	FRandomStream Flow(Seed^0x738c15);
+	const int Front=Flow.RandRange(0,1);
+	const auto Start=Towns[0].At,End=Towns[Front+1].At;
+	const double T=Flow.RandRange(0,1) ? Flow.FRandRange(.29f,.36f) : Flow.FRandRange(.64f,.71f);
+	const auto Pivot=Roads.IsEmpty() ? FGlobe::Along(Start,End,T) : Roads[Front].At(T);
+	const auto Across=FGlobe::Heading(Pivot,End);
+	const auto Down=FVector2D(-Across.Y,Across.X)*(Flow.RandRange(0,1) ? 1. : -1.);
+	const double Length=Flow.FRandRange(3900.f,7800.f);
+	const double Wave=Flow.FRandRange(510.f,1090.f),Amplitude=Flow.FRandRange(240.f,620.f);
+	const double Slope=Flow.FRandRange(-.36f,.36f);
+	const double W=Flow.FRandRange(150.f,250.f);
+	const double Island=Flow.RandRange(0,1) ? Flow.FRandRange(750.f,1370.f) : 0.;
+	const double Mouth=Flow.FRandRange(340.f,850.f);
+	auto Stream=[&](FVector2D P,double Radius)
+	{
+		Field.Brush(P,Radius+320.,[=](FCell& Cell,float D)
+		{
+			Cell.Water=FMath::Max(Cell.Water,float(Radius)-D);
+		});
+	};
+	auto Clear=[&](FVector2D P,double Radius)
+	{
+		if (FMath::Abs(P.Y)>FGlobe::Pole-Radius-250) return false;
+		for (const auto& Town:Towns)
+			if (FGlobe::Distance(P,Town.At)<Radius+960) return false;
+		for (const auto At:Landmarks)
+			if (FGlobe::Distance(P,At)<Radius+430) return false;
+		return true;
+	};
+	for (int Sign:{-1,1})
+	{
+		FVector2D Last=Pivot;
+		for (double D=0;D<Length;D+=Step*.5)
+		{
+			const double U=Sign*D,V=D/Length;
+			const double Bend=Amplitude*FMath::Sin(U/Wave)+120.*FMath::Sin(U/238.)+Slope*U;
+			const auto P=FGlobe::Canonical(Pivot+Down*U+Across*Bend);
+			const double Radius=W*(1.+.22*Sign*V+.14*FMath::Sin(U/440.));
+			if (!Clear(P,Radius)) break;
+			Stream(P,Radius);
+			Field.Channel.Add(P);
+			Last=P;
+		}
+		if (Sign<0)
+		{
+			Algo::Reverse(Field.Channel);
+			Grove(Last,1100.f,true);
+		}
+		else if (Clear(Last,Mouth)) Stream(Last,Mouth);
+	}
+	if (Island>0 && Field.Channel.Num()>80)
+	{
+		const int A=Field.Channel.Num()/4, N=Field.Channel.Num()/2;
+		TArray<FVector2D> Branch;
+		for (int I=0;I<=N;++I)
+		{
+			const double Offset=Island*FMath::Square(FMath::Sin(UE_DOUBLE_PI*I/N));
+			const auto P=FGlobe::Canonical(Field.Channel[A+I]+Across*Offset);
+			if (!Clear(P,W)) break;
+			Branch.Add(P);
+		}
+		if (Branch.Num()==N+1) for (const auto At:Branch) Stream(At,W*.72);
+	}
+	for (const auto& Town:Towns)
+		Field.Brush(Town.At,1200.,[](FCell& C,float D){ C.Cover*=FMath::SmoothStep(790.f,1200.f,D); });
+	for (const auto& Road:Roads) Field.OpenRoad(Road);
+	return Field;
+}
+
+TArray<FVector2D> FRealmTerrain::Banks() const
+{
+	for (int I=6;I+6<Channel.Num();I+=3)
+	{
+		const auto Tangent=(FGlobe::Near(Channel[I+6],Channel[I-6].X)-Channel[I-6]).GetSafeNormal();
+		const auto Normal=FVector2D(-Tangent.Y,Tangent.X);
+		const auto P=Channel[I];
+		if (Ground(P)!=ERealmGround::River || FMath::Abs(P.Y)>7600) continue;
+		for (double D:{690.,900.,1140.})
+		{
+			const auto A=FGlobe::Canonical(P+Normal*D), B=FGlobe::Canonical(P-Normal*D);
+			if (Dry(A,230) && Dry(B,230) && Ground(A)!=ERealmGround::Road &&
+				Ground(B)!=ERealmGround::Road && FGlobe::Distance(A,B)>1040) return {A,B};
+		}
+	}
+	return {};
+}
+
+double FRealmTerrain::Resistance(ERealmGround Kind)
+{
+	switch (Kind)
+	{
+	case ERealmGround::Forest: return 1.4;
+	case ERealmGround::Ridge: return 1.8;
+	case ERealmGround::River: return 3.;
+	default: return 1.;
+	}
+}
+
+// Integrate once per order. Cost boundaries are independent of frame rate;
+// a partial last section spends exactly the movement left for today.
+FRealmRoute FRealmTerrain::Trace(FVector2D From,FVector2D To,double Budget) const
+{
+	FRealmRoute Path;
+	const double Distance=FGlobe::Distance(From,To);
+	if (Distance<=.0001 || Budget<=0) return Path;
+	const double End=FMath::Min(Distance,Budget);
+	constexpr double Interval=Step/6.;
+	const int Steps=FMath::CeilToInt(End/Interval);
+	auto Rate=[&](double D){ return Resistance(Ground(FGlobe::Along(From,To,D/Distance))); };
+	double Start=0.,Factor=Rate(0.);
+	auto Append=[&](double D)
+	{
+		const double Used=Path.Cost(), Cost=Used+(D-Start)*Factor;
+		if (Cost>=Budget)
+		{
+			Path.Sections.Add({Start+(Budget-Used)/Factor,Budget});
+			return false;
+		}
+		if (D>Start) Path.Sections.Add({D,Cost});
+		Start=D;
+		return true;
+	};
+	for (int I=1;I<=Steps;++I)
+	{
+		double High=FMath::Min(End,I*Interval);
+		const double Next=Rate(High);
+		if (Next==Factor) continue;
+		double Low=(I-1)*Interval;
+		for (int J=0;J<16;++J)
+		{
+			const double Middle=(Low+High)*.5;
+			if (Rate(Middle)==Factor) Low=Middle;
+			else High=Middle;
+		}
+		if (!Append((Low+High)*.5)) return Path;
+		Factor=Next;
+	}
+	Append(End);
+	return Path;
+}
+
+double FRealmRoute::Fraction(double Spent) const
+{
+	if (Spent>=Cost()) return 1.;
+	FSection Last{0,0};
+	for (const auto& Part:Sections)
+	{
+		if (Spent<=Part.Cost)
+			return FMath::Lerp(Last.Distance,Part.Distance,(Spent-Last.Cost)/(Part.Cost-Last.Cost))/Sections.Last().Distance;
+		Last=Part;
+	}
+	return 1.;
+}
+}

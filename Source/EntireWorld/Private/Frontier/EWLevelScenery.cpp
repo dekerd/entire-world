@@ -1,59 +1,35 @@
 #include "EW/Frontier/EWFrontierBoard.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/Texture2D.h"
+#include "Engine/StaticMesh.h"
 #include "Materials/MaterialInstanceDynamic.h"
 
 using namespace EW::Frontier;
 
 namespace
 {
-struct FRiver
-{
-	double Longitude, Phase;
-
-	double East(double Y) const
-	{
-		return Longitude+490*FMath::Sin(Y/850.+Phase)+170*FMath::Sin(Y/313.);
-	}
-};
-
-FRiver FindRiver(const FMatch& Game,TConstArrayView<FRealmRoad> Roads,TConstArrayView<FRealmSite> Estates)
-{
-	TArray<double> X;
-	for (const auto& C : Game.Towns()) X.Add(C.At.X);
-	for (const auto& S : Game.Camps()) X.Add(S.At.X);
-	for (const auto& S:Estates) X.Add(S.At.X);
-	for (const auto& Road:Roads) if (Road.B>=0) for (const auto P:Road.Points) X.Add(P.X);
-	X.Sort();
-	X.Add(X[0]+FGlobe::Circumference);
-	double Width=0, East=0;
-	for (int I=1; I<X.Num(); ++I)
-		if (X[I]-X[I-1]>Width)
-		{
-			Width=X[I]-X[I-1];
-			East=(X[I]+X[I-1])*.5;
-		}
-	return {FGlobe::Longitude(East), (Game.SeedValue() & 255)*.02454};
-}
-
 // Draw into the shared terrain atlas when the layout or road network changes. Only visit the narrow
 // strip around each segment. The closest segment wins at bends and junctions.
-void PaintRoads(FColor* Pixels,int W,int H,TConstArrayView<FRealmRoad> Roads,int Seed)
+void PaintRoads(FColor* Pixels,int W,int H,TConstArrayView<FRealmRoad> Roads,int Seed,const FRealmTerrain& Terrain)
 {
 	if (Roads.IsEmpty()) return;
 	const double SX=W/double(FGlobe::Circumference), SY=H/FGlobe::TerrainHeight;
 	TArray<float> Distance;
 	Distance.Init(12.f,W*H);
+	TArray<uint8> Planks;
+	Planks.SetNumUninitialized(W*H);
 	TArray<int> Touched;
 	auto PixelAt=[&](FVector2D P){return FVector2D(P.X*SX+W*.5-.5,P.Y*SY+H*.5-.5);};
 	for (const auto& Road:Roads)
 	{
+		double Along=0;
 		for (int I=1;I<Road.Points.Num();++I)
 		{
 			const auto Start=Road.Points[I-1];
 			const auto A=PixelAt(Start), B=PixelAt(FGlobe::Near(Road.Points[I],Start.X));
 			const auto D=B-A;
 			const double LengthSquared=FMath::Max(D.SizeSquared(),.00001);
+			const double Length=FMath::Sqrt(LengthSquared);
 			const int X0=FMath::FloorToInt(FMath::Min(A.X,B.X))-11, X1=FMath::CeilToInt(FMath::Max(A.X,B.X))+11;
 			const int Y0=FMath::Max(0,FMath::FloorToInt(FMath::Min(A.Y,B.Y))-11);
 			const int Y1=FMath::Min(H-1,FMath::CeilToInt(FMath::Max(A.Y,B.Y))+11);
@@ -66,7 +42,9 @@ void PaintRoads(FColor* Pixels,int W,int H,TConstArrayView<FRealmRoad> Roads,int
 				if (R>=Distance[Id]) continue;
 				if (Distance[Id]==12.f) Touched.Add(Id);
 				Distance[Id]=R;
+				Planks[Id]=uint8(FMath::FloorToInt(Along+Length*T)%8);
 			}
+			Along+=Length;
 		}
 	}
 	FRandomStream Grain(Seed^0x7f324);
@@ -84,12 +62,22 @@ void PaintRoads(FColor* Pixels,int W,int H,TConstArrayView<FRealmRoad> Roads,int
 		const auto Soil=FVector3f(177+Fleck,125+Fleck,68+Fleck);
 		auto Color=FMath::Lerp(FVector3f(C.R,C.G,C.B),FVector3f(103,93,47),Verge*.58f);
 		Color=FMath::Lerp(Color,Soil,Edge);
+		const FVector2D At(((P.X+.5)/W-.5)*FGlobe::Circumference,((P.Y+.5)/H-.5)*FGlobe::TerrainHeight);
+		if (!Terrain.Dry(At,90) && Distance[Id]<8.6f)
+		{
+			const float Lateral=Distance[Id];
+			const bool Rail=Lateral>6.3f, Beam=Planks[Id]%4==0;
+			const float Stain=Fleck*.48f+(Rail ? -42.f : Beam ? -34.f : 11.f);
+			const auto Wood=FVector3f(146+Stain,95+Stain*.78f,53+Stain*.53f);
+			Color=FMath::Lerp(Color,Wood,FMath::Clamp(8.6f-Lateral,0.f,1.f));
+			if (Rail && Planks[Id]%8<2) Color=FVector3f(205,159,91);
+		}
 		C=FColor(uint8(Color.X),uint8(Color.Y),uint8(Color.Z));
 	}
 }
 
 // Furrows appear around an active wheat field, under the road and its marker.
-void PaintWheat(FColor* Pixels,int W,int H,FVector2D At)
+void PaintWheat(FColor* Pixels,int W,int H,FVector2D At,const FRealmTerrain& Terrain)
 {
 	const int CX=FMath::FloorToInt((At.X/FGlobe::Circumference+.5)*W);
 	const int CY=FMath::FloorToInt((At.Y/FGlobe::TerrainHeight+.5)*H);
@@ -102,6 +90,8 @@ void PaintWheat(FColor* Pixels,int W,int H,FVector2D At)
 		const int Width=V<0 ? 20 : 24;
 		const int Height=U<0 ? 16 : 13;
 		if (A>Width || B>Height || A<2 || B<2) continue;
+		const auto Ground=Terrain.Ground({((CX+X+.5)/W-.5)*FGlobe::Circumference,((CY+Y+.5)/H-.5)*FGlobe::TerrainHeight});
+		if (Ground!=ERealmGround::Plain && Ground!=ERealmGround::Forest && Ground!=ERealmGround::Ridge) continue;
 		const bool Edge=A==Width || B==Height || A==2 || B==2;
 		const int Bright=Grain.RandRange(0,20)+(((U*V>0 ? A : B)%3) ? 31 : 0);
 		Pixels[(CY+Y)*W+(CX+X+W)%W]=Edge ? FColor(126,97,54) :
@@ -117,7 +107,7 @@ bool OnRoad(FVector2D Point,TConstArrayView<FRealmRoad> Roads)
 	return false;
 }
 
-UTexture2D* PaintGround(const FMatch& Game, FRiver River,TConstArrayView<FRealmRoad> Roads)
+UTexture2D* PaintGround(const FMatch& Game, const FRealmTerrain& Terrain,TConstArrayView<FRealmRoad> Roads,int TownCount)
 {
 	constexpr int W=2048, H=1152;
 	auto* Texture=UTexture2D::CreateTransient(W,H,PF_B8G8R8A8);
@@ -137,7 +127,6 @@ UTexture2D* PaintGround(const FMatch& Game, FRiver River,TConstArrayView<FRealmR
 	for (int Y=0; Y<H; ++Y)
 	{
 		const double South=((Y+.5)/H-.5)*FGlobe::TerrainHeight;
-		const double Bank=River.East(South);
 		for (int X=0; X<W; ++X)
 		{
 			const double East=((X+.5)/W-.5)*FGlobe::Circumference;
@@ -150,17 +139,27 @@ UTexture2D* PaintGround(const FMatch& Game, FRiver River,TConstArrayView<FRealmR
 			const float Cold=FMath::Clamp(float((FMath::Abs(South)-5300)/4500+Broad*.4),0.f,1.f);
 			auto Color=FMath::Lerp(FVector3f(55,101,69),FVector3f(172,178,80),Grass);
 			Color=FMath::Lerp(Color,FVector3f(53,84,79),Cold);
-			const float Water=FMath::Abs(FGlobe::Longitude(East-Bank))+Fine*50+Noise*16;
-			if (Water<220)
+			const auto Surface=Terrain.Surface({East,South});
+			const float Patch=Surface.Cover+Fine*.15f+Noise*.065f;
+			const float Canopy=FMath::SmoothStep(.15f,.74f,Patch);
+			const float Shale=FMath::SmoothStep(.14f,.75f,-Patch);
+			const float Leaves=Fine*38+Noise*29+Broad*17;
+			Color=FMath::Lerp(Color,FVector3f(43.f+Leaves*.55f,87.f+Leaves,52.f+Leaves*.55f),Canopy);
+			const float Rock=Leaves*.68f+FMath::Abs(Fine)*32.f;
+			Color=FMath::Lerp(Color,FVector3f(125.f+Rock,108.f+Rock,90.f+Rock),Shale);
+			const float Depth=Surface.Water-Fine*36.f-Noise*14.f;
+			if (Depth>-164)
 			{
-				const auto Stream=FMath::Lerp(FVector3f(25,91,111),FVector3f(100,191,168),FMath::Min(Water/150,1.f));
-				const auto Shore=FMath::Lerp(Stream,FVector3f(185,158,104),FMath::Clamp((Water-133)/26,0.f,1.f));
-				Color=FMath::Lerp(Shore,Color,FMath::Clamp((Water-158)/62,0.f,1.f));
+				const auto WetGrass=FMath::Lerp(Color,FVector3f(59,113,76),FMath::SmoothStep(-164.f,-68.f,Depth)*.65f);
+				const auto Sand=FMath::Lerp(WetGrass,FVector3f(187+Leaves,158+Leaves,99+Leaves),FMath::SmoothStep(-80.f,-24.f,Depth));
+				const float Foam=FMath::Clamp(1.f-FMath::Abs(Depth-18)/26,0.f,1.f);
+				const auto Pool=FMath::Lerp(FVector3f(80,167,155),FVector3f(19,69,98),FMath::SmoothStep(0.f,240.f,Depth));
+				Color=FMath::Lerp(Sand,Pool+FVector3f(32,30,24)*Foam+FVector3f(5,12,16)*(Fine+Noise),FMath::SmoothStep(-18.f,12.f,Depth));
 			}
 			Pixels[Y*W+X]=FColor(uint8(Color.X),uint8(Color.Y),uint8(Color.Z));
 		}
 	}
-	PaintRoads(Pixels,W,H,Roads,Game.SeedValue());
+	PaintRoads(Pixels,W,H,Roads,Game.SeedValue(),Terrain);
 	auto Clear=[&](FVector2D P,int R)
 	{
 		const int CX=FMath::FloorToInt((P.X/FGlobe::Circumference+.5)*W);
@@ -175,8 +174,7 @@ UTexture2D* PaintGround(const FMatch& Game, FRiver River,TConstArrayView<FRealmR
 				uint8(FMath::Lerp(float(Pixel.G),146.f+GrainValue,A)),uint8(FMath::Lerp(float(Pixel.B),79.f+GrainValue,A)));
 		}
 	};
-	const int TownCount=Roads.IsEmpty() ? Game.Towns().Num() : 3;
-	const int SiteCount=Roads.IsEmpty() ? Game.Camps().Num() : 4;
+	const int SiteCount=Roads.IsEmpty() ? Game.Camps().Num() : FRealm::Landmarks;
 	for (int I=0;I<TownCount;++I) Clear(Game.Towns()[I].At,28);
 	for (int I=0;I<SiteCount;++I) Clear(Game.Camps()[I].At,12);
 	Bulk.Unlock();
@@ -192,7 +190,14 @@ void AEWFrontierBoard::ApplyLayout()
 	TConstArrayView<FRealmRoad> Roads;
 	TConstArrayView<FRealmSite> Estates;
 	if (Realm) { Roads=Realm->Roads; Estates=Realm->Sites; }
-	const FRiver River=FindRiver(Game,Roads,Estates);
+	TOptional<FRealmTerrain> Wilderness;
+	if (!Realm)
+	{
+		TArray<FVector2D> Land;
+		for (const auto& Camp:Game.Camps()) Land.Add(Camp.At);
+		Wilderness.Emplace(FRealmTerrain::Build(Game.SeedValue(),Game.Towns(),Land,Roads));
+	}
+	const auto& Terrain=Realm ? Realm->Terrain : Wilderness.GetValue();
 	// Settlement only appends roads. Keep the base landscape and update the
 	// shared map/minimap texture with the new strips. A restart rebuilds it.
 	if (Atlas && PaintedRoads>0 && Roads.Num()>PaintedRoads && Roads[PaintedRoads].B<0)
@@ -203,15 +208,15 @@ void AEWFrontierBoard::ApplyLayout()
 		for (const auto& Road:Added)
 		{
 			const auto& Site=Estates[-1-Road.B];
-			if (Site.Kind==EEstate::Wheat) PaintWheat(Pixels,Atlas->GetSizeX(),Atlas->GetSizeY(),Site.At);
+			if (Site.Kind==EEstate::Wheat) PaintWheat(Pixels,Atlas->GetSizeX(),Atlas->GetSizeY(),Site.At,Terrain);
 		}
-		PaintRoads(Pixels,Atlas->GetSizeX(),Atlas->GetSizeY(),Added,Game.SeedValue());
+		PaintRoads(Pixels,Atlas->GetSizeX(),Atlas->GetSizeY(),Added,Game.SeedValue(),Terrain);
 		Bulk.Unlock();
 		Atlas->UpdateResource();
 	}
 	else
 	{
-		Atlas=PaintGround(Game,River,Roads);
+		Atlas=PaintGround(Game,Terrain,Roads,Realm ? Realm->Cities.Num() : Game.Towns().Num());
 		auto* Material=UMaterialInstanceDynamic::Create(AtlasMaterial,this);
 		Material->SetTextureParameterValue(TEXT("Atlas"),Atlas);
 		for (UStaticMeshComponent* Tile : TerrainTiles) Tile->SetMaterial(0,Material);
@@ -240,13 +245,21 @@ void AEWFrontierBoard::ApplyLayout()
 		}
 		else
 		{
-			// Stable local clusters are independent of actor iteration order.
-			const double U=FMath::FloorToDouble(Rest.X/1300.);
-			const double V=FMath::FloorToDouble(Rest.Y/1300.);
-			FRandomStream Cluster(Game.SeedValue() ^ (int32(U)*7001) ^ (int32(V)*103723));
-			Point.X=FGlobe::Longitude(Rest.X+Cluster.FRandRange(-780.f,780.f));
-			Point.Y+=Cluster.FRandRange(-680.f,680.f);
-			Visible=FMath::Abs(Point.Y)<FGlobe::Pole && FMath::Abs(FGlobe::Longitude(Point.X-River.East(Point.Y)))>360 &&
+			const bool Rock=Original->GetStaticMesh()->GetName().Contains(TEXT("Rock"));
+			const auto Key=FIntPoint(FMath::RoundToInt(Rest.X*8.),FMath::RoundToInt(Rest.Y*8.));
+			FRandomStream R(Game.SeedValue()^GetTypeHash(Key));
+			const float Tiny=Original->GetStaticMesh()->GetName().Contains(TEXT("Bush")) ? .24f : .08f;
+			float Best=-1.f;
+			for (int I=0;I<12;++I)
+			{
+				const double X=R.FRandRange(-FGlobe::Circumference*.5f,FGlobe::Circumference*.5f);
+				const FVector2D P(X,R.FRandRange(-8700.f,8700.f));
+				const auto Cover=Terrain.Surface(P);
+				const float Score=(Rock ? -Cover.Cover : Cover.Cover)+R.FRand()*Tiny;
+				if (Score>Best && Cover.Water<-190.f) { Point=P; Best=Score; }
+				if (Best>.66f) break;
+			}
+			Visible=Best>0.f && Terrain.Dry(Point,190) &&
 				!Game.Towns().ContainsByPredicate([&](const FCity& C){return FGlobe::Distance(Point,C.At)<700;}) &&
 				!Game.Camps().ContainsByPredicate([&](const FSite& S){return FGlobe::Distance(Point,S.At)<460;}) &&
 				FGlobe::Distance(Point,Game.Leader().At)>380 && !OnRoad(Point,Roads) &&

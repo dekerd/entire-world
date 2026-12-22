@@ -1,0 +1,133 @@
+#if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
+
+#include "Misc/AutomationTest.h"
+#include "Engine/Level.h"
+#include "Engine/World.h"
+#include "EW/Frontier/EWFrontierBoard.h"
+#include "../Frontier/EWLevelLayout.h"
+
+using namespace EW::Frontier;
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FEWRealmTerrainTest,"EntireWorld.Map.FrontierTerrain",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FEWRealmTerrainTest::RunTest(const FString& Parameters)
+{
+	auto* Level=UWorld::FindWorldInPackage(LoadPackage(nullptr,TEXT("/Game/Levels/Frontier"),LOAD_None));
+	if (!TestNotNull(TEXT("Frontier level"),Level)) return false;
+	AEWFrontierBoard* Board=nullptr;
+	for (auto Actor:Level->PersistentLevel->Actors)
+		if (auto* Found=Cast<AEWFrontierBoard>(Actor)) Board=Found;
+	if (!TestNotNull(TEXT("Generated board"),Board)) return false;
+
+	TSet<int> Directions;
+	TSet<int> Sanctuary;
+	int West=0, Loops=0, NearMoon=0, BridgeWins=0, ShortDetours=0, LongDetours=0;
+	for (int Seed:{310,0,1948,9,1,2,3,4,5,6,7,8,11,12,21,77,96,311,MAX_int32,MIN_int32})
+	{
+		const auto Layout=FLevelLayout::Build(Board->Places,Board->Sites,Seed,true);
+		if (!TestTrue(TEXT("Valid connected layout"),Layout.IsSet())) return false;
+		const auto& C=Layout->Cities;
+		const double Moon=FGlobe::Distance(C[0],C[1]), Stone=FGlobe::Distance(C[0],C[2]);
+		const auto Left=FGlobe::Heading(C[0],C[1]), Right=FGlobe::Heading(C[0],C[2]);
+		West+=int(Left.X<0 || Right.X<0);
+		Directions.Add(int(Left.X<0)*2+int(Right.X<0));
+		Loops+=int(FGlobe::Distance(C[1],C[2])<=FMatch::Reach);
+		NearMoon+=int(Moon<Stone);
+		TArray<FCity> Towns;
+		for (const auto At:C) Towns.AddDefaulted_GetRef().At=At;
+		TArray<FSite> Camps;
+		for (const auto At:Layout->Camps) Camps.Add({At,0,0});
+		FRealm World(Towns,Camps,ERealmStart::NewGame,Seed);
+		const auto& Terrain=World.Terrain;
+		Sanctuary.Add(World.Sites[2].At==Layout->Camps[0] ? 1 : 2);
+		const auto Ferry=Terrain.Banks();
+		TestEqual(*FString::Printf(TEXT("Paired river banks on seed %d"),Seed),Ferry.Num(),2);
+		bool Bridge=false;
+		for (const auto& Road:World.Roads)
+			for (const auto P:Road.Points)
+				Bridge|=Terrain.Ground(P)==ERealmGround::Bridge;
+		TestTrue(*FString::Printf(TEXT("Bridge on seed %d"),Seed),Bridge);
+		for (const auto& Site:World.Sites)
+			TestTrue(*FString::Printf(TEXT("Dry site on %d: %s"),Seed,*Site.Name),Terrain.Dry(Site.At,200));
+		const auto& Leader=World.Leaders[0];
+		World.Visit(0,0);
+		World.Tick(4);
+		const auto* Camp=World.Sites.FindByPredicate([](const auto& S){return S.Camp() && S.Guards==6;});
+		if (!TestNotNull(TEXT("Starting camp"),Camp)) return false;
+		const double Out=FGlobe::Distance(Camp->At,Leader.At);
+		TestTrue(TEXT("Starting camp outside town"),Out>850.);
+		const auto Contact=FGlobe::Along(Camp->At,Leader.At,490./Out);
+		const double Trip=World.TravelCost(Leader.At,Contact)+World.TravelCost(Contact,World.Approach(0,Contact));
+		TestTrue(*FString::Printf(TEXT("Opening camp return on seed %d: %.0f"),Seed,Trip),Trip<=Leader.Reach());
+		const double MoonCost=World.TravelCost(Leader.At,World.Approach(1,Leader.At));
+		const double StoneCost=World.TravelCost(Leader.At,World.Approach(2,Leader.At));
+		UE_LOG(LogTemp,Display,TEXT("Frontier costs %d moon %.1f stone %.1f return %.1f"),Seed,MoonCost,StoneCost,Trip);
+		const auto At=World.Leaders[0].At;
+		const auto Goal=World.Approach(1,At);
+		auto Big=World,Small=World;
+		Big.Travel(0,Goal);
+		Small.Travel(0,Goal);
+		Big.Tick(4);
+		for (int I=0;I<100;++I) Small.Tick(.04f);
+		TestTrue(TEXT("Movement and cost survive frame splitting"),Small.Leaders[0].At.Equals(Big.Leaders[0].At,.01) &&
+			Small.Leaders[0].Movement==Big.Leaders[0].Movement && Small.Leaders[0].Reach()==0);
+		TestTrue(*FString::Printf(TEXT("Seed %d a day-long path is clipped to available effort (%.1f)"),Seed,World.TravelCost(At,Big.Leaders[0].At)),
+			FMath::Abs(World.TravelCost(At,Big.Leaders[0].At)-Leader.Reach())<30.);
+		for (const auto& Road:World.Roads)
+		{
+			if (Road.A!=0) continue;
+			const auto Target=World.Approach(Road.B,At);
+			double BridgeCost=DBL_MAX;
+			for (const auto P:Road.Points)
+				if (Terrain.Ground(P)==ERealmGround::Bridge)
+					BridgeCost=FMath::Min(BridgeCost,World.TravelCost(At,P)+World.TravelCost(P,World.Approach(Road.B,P)));
+			if (BridgeCost==DBL_MAX) continue;
+			const double Direct=World.TravelCost(At,Target);
+			BridgeWins+=int(BridgeCost+FCommander::StepDistance*.5<Direct);
+			UE_LOG(LogTemp,Display,TEXT("Frontier crossing %d city %d direct %.1f bridge %.1f"),Seed,Road.B,Direct,BridgeCost);
+		}
+		const int Tower=World.Sites.IndexOfByPredicate([](const auto& S){return S.Belfry();});
+		if (!TestTrue(TEXT("A unique tower"),Tower!=INDEX_NONE)) return false;
+		const auto Belfry=World.Sites[Tower].At;
+		TestTrue(TEXT("Tower is a journey beyond the starting keep"),FGlobe::Distance(C[0],Belfry)>3300.);
+		const auto Stop=World.ExplorePoint(Tower,At);
+		const double Via=World.TravelCost(At,Stop);
+		const double Extra=Via+FMath::Min(World.TravelCost(Stop,World.Approach(1,Stop))-MoonCost,
+			World.TravelCost(Stop,World.Approach(2,Stop))-StoneCost);
+		ShortDetours+=int(Extra<FCommander::StepDistance*2);
+		LongDetours+=int(Extra>FCommander::StepDistance*6);
+		UE_LOG(LogTemp,Display,TEXT("Frontier tower %d cost %.1f detour %.1f"),Seed,Via,Extra);
+		for (int City:{1,2})
+		{
+			auto Moving=World;
+			const int Day=Moving.ArrivalDay(0,City);
+			for (int N=0;N<4 && !Moving.AtCity(City,Moving.Leaders[0].At);++N)
+			{
+				if (N) { Moving.EndDay(); Moving.Tick(2); }
+				Moving.Travel(0,Moving.Approach(City,Moving.Leaders[0].At));
+				Moving.Tick(4);
+			}
+			TestTrue(*FString::Printf(TEXT("Seed %d city %d direct arrival on day %d"),Seed,City,Day),
+				Moving.Round==Day && Moving.AtCity(City,Moving.Leaders[0].At));
+			if (Seed==310 && City==1)
+			{
+				TestTrue(TEXT("Reach Moonwell before dispatch"),Moving.Round<=4);
+				const double Home=Moving.TravelCost(Moving.Leaders[0].At,Moving.Approach(0,Moving.Leaders[0].At));
+				TestTrue(TEXT("Return by the seventh night after day-five siege"),
+					Home<=2*FCommander::DailyMove*FCommander::StepDistance);
+			}
+		}
+		UE_LOG(LogTemp,Display,TEXT("Frontier layout %d moon %.0f stone %.0f outer %.0f"),Seed,Moon,Stone,FGlobe::Distance(C[1],C[2]));
+	}
+	UE_LOG(LogTemp,Display,TEXT("Frontier sample west %d directions %d loops %d nearer moon %d"),West,Directions.Num(),Loops,NearMoon);
+	UE_LOG(LogTemp,Display,TEXT("Frontier strategic choices bridges %d short %d long %d"),BridgeWins,ShortDetours,LongDetours);
+	TestTrue(TEXT("Bridges sometimes beat the straight line"),BridgeWins>0);
+	TestTrue(TEXT("Both small and costly tower detours"),ShortDetours>0 && LongDetours>0);
+	TestEqual(TEXT("Both roads can hold the star sanctuary"),Sanctuary.Num(),2);
+	TestEqual(TEXT("Both east, both west and both ways to split the front"),Directions.Num(),4);
+	TestTrue(TEXT("Both open and triangular road networks"),Loops>0 && Loops<20);
+	TestTrue(TEXT("Neither reward always costs less"),NearMoon>0 && NearMoon<20);
+	return true;
+}
+#endif
