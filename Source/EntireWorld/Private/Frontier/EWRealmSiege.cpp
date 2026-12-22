@@ -131,10 +131,13 @@ void FRealm::ReturnCompany(FDefense& Fight)
 	{
 		if (!B.SlotSize[I]) continue;
 		const int City=B.SlotOrigin[I];
-		if (!Cities[City].Friendly || !Works[City].Has(EDistrict::Infirmary)) continue;
+		if (!Cities[City].Friendly) continue;
+		const bool Infirmary=Works[City].Has(EDistrict::Infirmary),Recovery=UsesCraft(City,EGuild::Recovery);
+		if (!Infirmary && !Recovery) continue;
+		const int PerPatient=Infirmary ? (Recovery ? 3 : 4) : 6;
 		Lost[City]+=B.SlotSize[I]-Party[I].Count;
-		const int Returned=Lost[City]/4;
-		Lost[City]%=4;
+		const int Returned=Lost[City]/PerPatient;
+		Lost[City]%=PerPatient;
 		if (!Returned) continue;
 		Party.Put(I,{City,B.SlotTier[I],Returned,B.SlotCompany[I]});
 		Fight.Recovered+=Returned;

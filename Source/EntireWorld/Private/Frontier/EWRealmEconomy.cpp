@@ -68,40 +68,51 @@ const FDistrictDefinition& FRealm::DistrictInfo(int Node)
 
 FProject FRealm::Project(int City,int Node,int School) const
 {
-	static const TCHAR* const Common[]={TEXT("마을 회관"),TEXT("농장"),TEXT("훈련소"),TEXT("시장"),nullptr,
-		TEXT("상단 회관"),nullptr,TEXT("대수로"),nullptr};
-	static const TCHAR* const Paths[4][3]={
-		{TEXT("연구탑"),TEXT("마검 학당"),TEXT("별의 관측소")},
-		{TEXT("성당"),TEXT("기사단 본부"),TEXT("태양 대성당")},
-		{TEXT("제단"),TEXT("접신당"),TEXT("영혼의 숲")},
-		{TEXT("공방"),TEXT("기관 공장"),TEXT("천공 조선소")}};
+	const auto& Plan=Blueprint(City);
 	static constexpr int Gold[]={20,20,30,35,40,45,60,60,90};
 	static constexpr int Turns[]={1,1,1,1,2,2,2,2,3};
-	check(Node>=0 && Node<int(EDistrict::End) && School>=0 && School<4);
+	check(Node>=0 && Node<FCityBlueprint::End && School>=0 && School<4);
 	const auto Cost=[this](int Price,int Days)
 	{
 		const int Discount=Sites[1].Taken && Days==2 ? FCityWorks::RecruitGold : 0;
 		return Price*(Sites[0].Taken ? 4 : 5)/5-Discount;
 	};
 	const auto Duration=[this](int Days){return Days-int(Sites[1].Taken && Days>=3);};
-	if (Node>=int(EDistrict::Granary))
+	if (FCityBlueprint::IsGuild(Node))
+	{
+		const auto& Guild=Plan.Choices[Node-FCityBlueprint::Guild];
+		const bool Early=Guild.Prerequisite<3;
+		return {Guild.Name,Cost(Early ? 35 : 45,Early ? 1 : 2),Duration(Early ? 1 : 2),-1};
+	}
+	if (FCityBlueprint::IsDistrict(Node))
 	{
 		const auto& D=DistrictInfo(Node);
 		return {D.Name,Cost(D.Gold,D.Turns),Duration(D.Turns),-1};
 	}
-	return {Common[Node] ? Common[Node] : Paths[School][(Node-4)/2],
-		Cost(Gold[Node],Turns[Node]),Duration(Turns[Node]),Common[Node] ? -1 : School};
+	const bool Academy=Node>=4 && !(Node%2);
+	const int Tuition=Academy && UsesCraft(City,EGuild::Scholars) ? 12 : 0;
+	return {Plan.Buildings[Node],Cost(Gold[Node],Turns[Node])-Tuition,Duration(Turns[Node]),Academy ? School : -1};
 }
 
 FString FRealm::BuildBlock(int City,int Node,int School) const
 {
 	if (Title || Transition.Active() || !Cities.IsValidIndex(City) || !Cities[City].Friendly || Phase!=ERoundStage::Manage ||
-		Node<0 || Node>=int(EDistrict::End) || School<0 || School>=4) return TEXT("건설 불가");
+		Node<0 || Node>=FCityBlueprint::End || School<0 || School>=4) return TEXT("건설 불가");
 	const auto& W=Works[City];
 	const auto& C=Cities[City];
 	const auto P=Project(City,Node,School);
 	if (W.Has(Node) && P.Matches(C.School)) return FCityWorks::BuiltText;
-	if (Node>=int(EDistrict::Granary))
+	if (FCityBlueprint::IsGuild(Node))
+	{
+		const int Required=Blueprint(City).Choices[Node-FCityBlueprint::Guild].Prerequisite;
+		if (W.Building==Node) return TEXT("건설 중");
+		if (W.GuildNode()!=INDEX_NONE) return TEXT("다른 길드 선택");
+		if (!W.Has(Required)) return FString(Blueprint(City).Buildings[Required])+TEXT(" 필요");
+		if (W.Building>=0) return TEXT("건설 중");
+		if (Wealth<P.Gold) return TEXT("골드 부족");
+		return {};
+	}
+	if (FCityBlueprint::IsDistrict(Node))
 	{
 		if (C.Population<2) return TEXT("도시 2단계 필요");
 		if (W.Building==Node) return TEXT("건설 중");
@@ -124,6 +135,7 @@ static void AdvanceConstruction(FCityWorks& W,FCity& C)
 {
 	if (W.Building<0 || --W.BuildLeft>0) return;
 	W.Built|=1<<W.Building;
+	W.Unseen|=1<<W.Building;
 	W.Building=INDEX_NONE;
 	if (C.Population<FCity::Tiers && W.Has(C.Population*2-1) && W.Has(C.Population*2)) ++C.Population;
 }

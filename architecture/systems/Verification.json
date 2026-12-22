@@ -90,6 +90,8 @@
         "EntireWorld/Private/Verification/EWAtlasTests.cpp#FEWRealmAtlasTest::RunTest",
         "EntireWorld/Private/Verification/EWAtlasTests.cpp#FEWJourneyTest::RunTest",
         "EntireWorld/Private/Verification/EWAtlasTests.cpp#FEWLegendTest::RunTest",
+        "EntireWorld/Private/Verification/EWRealmGrowthTests.cpp#FEWCityBlueprintTest::RunTest",
+        "EntireWorld/Private/Verification/EWRealmGrowthTests.cpp#FEWCityPactTest::RunTest",
         "EntireWorld/Private/Verification/EWRealmContentTests.cpp#FEWCityAbilityTest::RunTest",
         "EntireWorld/Private/Verification/EWRealmContentTests.cpp#FEWCityConquestTest::RunTest",
         "EntireWorld/Private/Verification/EWRealmContentTests.cpp#FEWCityRaidTest::RunTest",

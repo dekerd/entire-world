@@ -178,6 +178,26 @@ struct FDistrictDefinition
 	int Gold, Turns;
 };
 
+// The nine rank buildings, four districts and two local guilds share the same queue.
+enum class EGuild : uint8 { None, Settlers, Militia, Exchange, Focus, Armor, Alloy, Relay, Caravan, Scholars, Recovery, Hunt, Wild, Scouts, Runes };
+struct FGuildSite
+{
+	const TCHAR* Name;
+	int Prerequisite;
+	EGuild Craft;
+};
+struct FCityBlueprint
+{
+	static constexpr int Core=int(EDistrict::Granary), Guild=int(EDistrict::End), End=Guild+2;
+	static bool IsGuild(int Node) { return Node>=Guild && Node<End; }
+	static bool IsDistrict(int Node) { return Node>=Core && Node<Guild; }
+	const TCHAR* Buildings[Core];
+	FGuildSite Choices[2];
+	static const FCityBlueprint& For(int Family);
+	static const TCHAR* Benefit(EGuild Craft);
+};
+static_assert(FCityBlueprint::End<32);
+
 struct FCityWorks
 {
 	static constexpr const TCHAR* BuiltText=TEXT("건설했음");
@@ -188,10 +208,25 @@ struct FCityWorks
 	float Flash=0;
 	int FlashSlot=INDEX_NONE;
 	int Built=1, Building=-1;
+	int Inherited=1, Unseen=0, TradeFromDay=1;
+	int RevealBuilding()
+	{
+		if (!Unseen) return INDEX_NONE;
+		const int Node=FMath::CountTrailingZeros(uint32(Unseen));
+		Unseen&=~(1<<Node);
+		return Node;
+	}
+	int GuildNode() const
+	{
+		for (int Node=FCityBlueprint::Guild;Node<FCityBlueprint::End;++Node)
+			if (Has(Node) || Building==Node) return Node;
+		return INDEX_NONE;
+	}
 	int BuildLeft=0;
 	bool Offered=false, EverHeld=false;
 	FRealmArmy Garrison;
-	bool Has(int Node) const { return (Built & (1<<Node))!=0; }
+	bool Has(int Node) const { return Node>=0 && Node<FCityBlueprint::End && (Built & (1<<Node))!=0; }
+	bool Original(int Node) const { return Has(Node) && (Inherited & (1<<Node))!=0; }
 	bool Has(EDistrict Kind) const { return Has(int(Kind)); }
 	int District() const
 	{
@@ -364,6 +399,14 @@ struct FRealm
 	int MaxOrder(int City,int Preferred=INDEX_NONE,ECompany Kind=ECompany::Regular) const;
 	bool Recruit(int City,int Count,int Preferred=INDEX_NONE,ECompany Kind=ECompany::Regular);
 	static const FDistrictDefinition& DistrictInfo(int Node);
+	const FCityBlueprint& Blueprint(int City) const { return FCityBlueprint::For(Cities[City].Family); }
+	EGuild GuildCraft(int City) const;
+	bool UsesCraft(int City,EGuild Craft) const;
+	int Partner(int City) const;
+	FString PactBlock(int City,int Other) const;
+	bool SignPact(int City,int Other);
+	bool EndPact(int City);
+	FString BuildingBenefit(int City,int Node) const;
 	FProject Project(int City,int Node,int School) const;
 	FString BuildBlock(int City,int Node,int School) const;
 	bool Construct(int City,int Node,int School);
@@ -413,6 +456,12 @@ struct FRealm
 	void Tick(float Seconds);
 	void Notify(FString Text);
 private:
+	struct FTradePact
+	{
+		int A,B;
+		int Other(int City) const { return City==A ? B : City==B ? A : INDEX_NONE; }
+	};
+	TArray<FTradePact> Pacts;
 	void PlanRaid(int First);
 	void SendRaid();
 	void ResupplyRaid();
