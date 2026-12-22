@@ -281,7 +281,7 @@ namespace HUD
 enum class ERealmPage : uint8 { Map, City, Plan, Offer, Siege, Assault, Stock, Exchange, Character, Encounter, InspectUnit, Recruit, Tavern, Tech, Magic };
 enum class ERealmAction : uint8
 {
-	Map, Object, OpenCity, Plan, Offer, Stock, Back, Recruit, Quantity, Slider, Order,
+	Map, Object, OpenCity, Plan, Offer, Stock, Back, Recruit, Slider, Order,
 	Tech, Node, School, Build, Exchange, GarrisonCard, ArmySlot, SplitBar, SplitAdjust, SplitCancel, Transfer, Magic, Learn, Next,
 	Assign, Deliver, Count, Attack, Assault, Fight, Position, BeginFight, Cast, Restart,
 	NewRun, Title, Settings, Controls, Volume, Resolution, Sensitivity, Quit, Confirm, Cancel, Finish,
@@ -337,7 +337,7 @@ struct FRealmPanel
 		return FocusTown ? FRealmObject::Town(City) : FRealmObject{};
 	}
 	FRealmPair VisitPair() const { return {FRealmObject::Actor(Visitor),FRealmObject::Town(City)}; }
-	static constexpr int RecruitBarLeft=711, RecruitBarWidth=455;
+	static constexpr int RecruitBarLeft=728, RecruitBarWidth=524, RecruitBarY=440;
 	static int SliderCount(double X,int Limit)
 	{
 		if (Limit<=1) return Limit;

@@ -41,7 +41,11 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 	if (Key==EKeys::MouseScrollUp || Key==EKeys::MouseScrollDown)
 	{
 		if (Split.Amount && !Split.Preview(M).Swap) Split.Amount=FMath::Clamp(Split.Amount+(Key==EKeys::MouseScrollUp ? 1 : -1),1,FMath::Max(1,Split.Preview(M).Limit));
-		else if (RealmUI.Page==RP::Recruit) RealmUI.Quantity+=Key==EKeys::MouseScrollUp ? 1 : -1;
+		else if (RealmUI.Page==RP::Recruit)
+		{
+			const int Limit=M.MaxOrder(RealmUI.City,RealmUI.RecruitAt);
+			if (Limit>1) RealmUI.Quantity=FMath::Clamp(RealmUI.Quantity+(Key==EKeys::MouseScrollUp ? 1 : -1),1,Limit);
+		}
 		return;
 	}
 	if (Key!=EKeys::LeftMouseButton && Key!=EKeys::RightMouseButton) return;
@@ -196,7 +200,7 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 		}
 		return;
 	}
-	if (Hit.Action!=RA::GarrisonCard && Hit.Action!=RA::ArmySlot) RealmUI.Targets.Reset();
+	if (Hit.Action!=RA::GarrisonCard && Hit.Action!=RA::ArmySlot && Hit.Action!=RA::Slider) RealmUI.Targets.Reset();
 	const int A=Hit.A;
 	M.Started=true;
 	if (M.Phase==ERoundStage::Fight)
@@ -281,10 +285,13 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 		}
 		break;
 	case RA::Recruit: RealmUI.RecruitAt=INDEX_NONE; RealmUI.Sliding=false; RealmUI.Page=RP::Recruit; RealmUI.Quantity=1; break;
-	case RA::Quantity: RealmUI.Quantity=A ? RealmUI.Quantity+A : M.MaxOrder(RealmUI.City,RealmUI.RecruitAt); break;
 	case RA::Slider: RealmUI.Sliding=true; RealmUI.Quantity=FRealmPanel::SliderCount(Mouse.X,M.MaxOrder(RealmUI.City,RealmUI.RecruitAt)); break;
 	case RA::Order:
-		if (M.Recruit(RealmUI.City,A,RealmUI.RecruitAt)) RealmUI.Page=RP::City;
+		if (RealmUI.Page==RP::Recruit && M.Recruit(RealmUI.City,RealmUI.Quantity,RealmUI.RecruitAt))
+		{
+			RealmUI.Sliding=false;
+			RealmUI.Page=RP::City;
+		}
 		break;
 	case RA::Tech:
 	{
@@ -447,7 +454,31 @@ void AEWFrontierHUD::RealmChecks()
 		break;
 	case 10: Hit(RA::OpenCity); break;
 	case 11: ensure(RealmUI.Page==RP::City && M.Started); Capture(TEXT("RealmCity.png")); Hit(RA::Recruit); break;
-	case 13: Click(831,509); break;
+	case 12:
+		ensure(HUD::FRealmPanel::SliderCount(728,0)==0 && HUD::FRealmPanel::SliderCount(1252,1)==1);
+		ensure(HUD::FRealmPanel::SliderCount(728,2)==1 && HUD::FRealmPanel::SliderCount(1252,2)==2);
+		RealmInput(EKeys::MouseScrollDown);
+		ensure(RealmUI.Quantity==1 && M.Wealth==162 && M.Works[0].Residents==120);
+		M.Wealth=15;
+		M.Works[0].Residents=108;
+		break;
+	case 13:
+		ensure(M.MaxOrder(0)==2);
+		Capture(TEXT("RealmRecruitTwo.png"));
+		Click(1252,440);
+		ensure(RealmUI.Quantity==2);
+		Click(728,440);
+		ensure(RealmUI.Quantity==1);
+		M.Wealth=162;
+		M.Works[0].Residents=120;
+		break;
+	case 14:
+		Click(866,440);
+		ensure(RealmUI.Quantity==6);
+		RealmInput(EKeys::MouseScrollUp);
+		ensure(RealmUI.Quantity==7);
+		RealmInput(EKeys::MouseScrollDown);
+		break;
 	case 15: ensure(RealmUI.Quantity==6); Capture(TEXT("RealmRecruit.png")); Hit(RA::Order); break;
 	case 17:
 		ensure(RealmUI.Page==RP::City && M.Guard(0)==52 && M.Works[0].Garrison[0].Count==52);
@@ -456,7 +487,8 @@ void AEWFrontierHUD::RealmChecks()
 		break;
 	case 18: ensure(RealmUI.UnitTier==4 && RealmUI.Page==RP::InspectUnit); Hit(RA::Back); break;
 	case 20: ensure(RealmUI.Page==RP::City); Hit(RA::Recruit); break;
-	case 21: Hit(RA::Quantity,0); break;
+	case 21: Click(1252,440); break;
+	case 22: RealmInput(EKeys::MouseScrollUp); ensure(RealmUI.Quantity==M.MaxOrder(0)); break;
 	case 23: ensure(RealmUI.Quantity==M.MaxOrder(0)); Capture(TEXT("RealmExtra.png")); Hit(RA::Back); break;
 	case 25: Hit(RA::Tech); break;
 	case 26: Hit(RA::Node,0); break;
@@ -468,6 +500,7 @@ void AEWFrontierHUD::RealmChecks()
 	case 35: ensure(RealmUI.Page==RP::City); Hit(RA::Recruit); break;
 	case 36:
 		ensure(RealmUI.Page==RP::Recruit && RealmUI.InCity());
+		ensure(!RealmUI.Quantity && !RealmUI.Targets.ContainsByPredicate([](const auto& T){ return T.Action==RA::Slider; }));
 		Click(1537,38);
 		ensure(RealmUI.Page==RP::Map && M.Guard(0)==52 && !RealmUI.Sliding);
 		break;

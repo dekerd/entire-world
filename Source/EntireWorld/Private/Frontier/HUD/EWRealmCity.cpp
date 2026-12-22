@@ -141,45 +141,43 @@ void AEWFrontierHUD::RealmRecruit()
 	if (RealmUI.Sliding) RealmUI.Quantity=FRealmPanel::SliderCount(Mouse.X,Limit);
 	RealmUI.Quantity=Limit ? FMath::Clamp(RealmUI.Quantity,1,Limit) : 0;
 	const int Q=RealmUI.Quantity, Cost=Q*FCityWorks::RecruitGold;
-	Sheet(256,144,1088,628,Gold);
-	Label(314,201,C.Name+TEXT("   /   병력 모집"),28,Gold);
-	RealmButton(1246,177,54,47,TEXT("×"),RA::Back);
-	Rect(308,248,984,1,Rule);
-	Label(476,287,TEXT("현재 모집 가능한 유닛"),20,Muted,1);
-	UnitCard(UnitArt(Id,C.Population),476,427,221,Gold);
-	Label(476,579,C.RecruitName(),32,Paper,1);
-	Label(476,621,Num(C.Population)+TEXT("단계"),18,Gold,1);
+	Sheet(256,189,1088,522,Gold);
+	Label(314,243,C.Name+TEXT("   /   병력 모집"),28,Gold);
+	RealmButton(1246,219,54,47,TEXT("×"),RA::Back);
+	if (Slot>=0) Label(1176,243,Num(Slot+1)+TEXT("번 칸"),19,Ally,2);
+	Rect(308,294,984,1,Rule);
+	Rect(651,325,1,339,Rule);
+	UnitCard(UnitArt(Id,C.Population),476,428,195,Gold);
+	Label(476,562,C.RecruitName(),32,Paper,1);
+	Label(476,601,Num(C.Population)+TEXT("단계"),18,Gold,1);
 	const auto Stats=C.Recruits();
-	Label(476,688,FString::Printf(TEXT("공격 %d     체력 %d     사거리 %d"),Stats.Attack,Stats.Health,Stats.Range),18,Paper,1);
-	if (Slot>=0) Label(1176,201,Num(Slot+1)+TEXT("번 칸"),19,Ally,2);
-	Rect(651,282,1,437,Rule);
+	Label(476,643,FString::Printf(TEXT("공격 %d     체력 %d     사거리 %d"),Stats.Attack,Stats.Health,Stats.Range),18,Paper,1);
 
-	Label(710,308,TEXT("총 모집 가능"),23,Muted);
-	Label(1139,308,Num(Limit)+TEXT("명"),43,Limit ? Ally : Enemy,1);
-	Rect(706,358,565,1,Rule);
-	Label(710,418,TEXT("모집 인원"),23,Paper);
-	RealmButton(927,389,61,58,TEXT("−"),RA::Quantity,-1,0,0,Q>1);
-	Label(1099,417,Num(Q)+TEXT("명"),42,Paper,1);
-	RealmButton(1210,389,61,58,TEXT("+"),RA::Quantity,1,0,0,Q<Limit);
-	const float Ratio=Limit>1 ? float(Q-1)/(Limit-1) : float(Limit);
-	Meter(BarX,505,BarWidth,8,Ratio,Ally);
-	Disc(BarX+BarWidth*Ratio,509,13,Limit ? Gold : Border);
-	RealmButton(BarX-13,485,BarWidth+26,48,{},RA::Slider,0,0,0,Limit>1);
-	RealmButton(1198,485,74,48,TEXT("최대"),RA::Quantity,0,0,0,Q<Limit);
+	Label(710,369,TEXT("모집 인원"),24,Paper);
+	Label(1150,367,Num(Q)+TEXT(" / ")+Num(Limit)+TEXT("명"),Limit<1000 ? 38 : 32,Limit ? Ally : Muted,1);
+	if (Limit>1)
+	{
+		constexpr int BarY=FRealmPanel::RecruitBarY;
+		const float Ratio=float(Q-1)/(Limit-1);
+		Meter(BarX,BarY-4,BarWidth,8,Ratio,Ally);
+		Disc(BarX+BarWidth*Ratio,BarY,13,Gold);
+		RealmButton(BarX-16,BarY-26,BarWidth+32,52,{},RA::Slider);
+	}
 	if (Limit)
 	{
-		Icon(10,730,589,34);
-		Label(760,589,Num(W.Residents)+TEXT("  →  ")+Num(W.Residents-Q),21,Muted);
-		Icon(8,1018,589,34);
-		Label(1049,589,Num(M.Wealth)+TEXT("  →  ")+Num(M.Wealth-Cost),21,Muted);
+		const int Y=Limit>1 ? 519 : 482;
+		Icon(10,730,Y,34);
+		Label(760,Y,Num(W.Residents)+TEXT("  →  ")+Num(W.Residents-Q),21,Muted);
+		Icon(8,1018,Y,34);
+		Label(1049,Y,Num(M.Wealth)+TEXT("  →  ")+Num(M.Wealth-Cost),21,Muted);
 	}
 	else
 	{
-		const FString Why=Slot<0 ? TEXT("빈칸 없음") : W.Building>=0 ? TEXT("건설 중   ·   ")+Num(W.BuildLeft)+TEXT("턴") :
+		const FString Why=Slot<0 ? TEXT("빈칸 없음") : W.Building>=0 ? TEXT("건설 중  ")+Num(W.BuildLeft)+TEXT("턴") :
 			W.Residents<=FCityWorks::CivilianFloor ? TEXT("주민 ")+Num(FCityWorks::CivilianFloor)+TEXT("명 유지") : TEXT("골드 부족");
-		Label(990,589,Why,21,Enemy,1);
+		Label(990,482,Why,21,Enemy,1);
 	}
-	RealmButton(705,648,567,70,Q ? Num(Q)+TEXT("명 모집 ")+GoldCost(Cost) : TEXT("모집 불가"),RA::Order,Q,0,0,Q>0,true);
+	RealmButton(705,587,567,73,Q ? Num(Q)+TEXT("명 모집 ")+GoldCost(Cost) : TEXT("모집 불가"),RA::Order,0,0,0,Q>0,true);
 }
 
 void AEWFrontierHUD::RealmTech()
