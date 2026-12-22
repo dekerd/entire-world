@@ -302,7 +302,7 @@ void AEWFrontierHUD::DrawField(const HUD::FFieldView& V)
 		const float H=(U.Company==ECompany::Warlord ? 141 : U.Kind==ERaidKind::Breakers ? 106 : 87)*(1+U.Y*.00024f);
 		const int Origin=U.Friendly() ? U.Origin : U.EnemyFamily;
 		const int Family=Board->Realm && Board->Realm->Cities.IsValidIndex(Origin) ? Board->Realm->Cities[Origin].Family : Origin;
-		const int Art=U.Company!=ECompany::Regular ? CompanyArt(U.Company) : Family>=0 ? UnitArt(Family,U.Tier) : RaidArt(U.Kind);
+		const int Art=U.Company!=ECompany::Regular ? CompanyArt(U.Company) : Family>=0 ? UnitArt(Family,U.Tier,U.Company,U.Stats.School) : RaidArt(U.Kind);
 		if (U.Moving)
 		{
 			for (int J=0;J<3;++J)
@@ -457,7 +457,7 @@ void AEWFrontierHUD::DrawField(const HUD::FFieldView& V)
 		else if (U.Company==ECompany::Warlord) { Name=TEXT("잿빛 군주"); Skill=TEXT("붉은 원 안의 부대를 함께 공격"); }
 		else if (M.Cities.IsValidIndex(City))
 		{
-			Name=M.Cities[City].Name+TEXT("   ·   ")+M.Cities[City].Unit(U.Tier).Name;
+			Name=M.Cities[City].Name+TEXT("   ·   ")+M.UnitName(City,U.Tier,U.Company,U.Stats.School);
 			Skill=U.Stats.Specialty();
 		}
 		else Name=FMatch::UnitName(U.Kind);

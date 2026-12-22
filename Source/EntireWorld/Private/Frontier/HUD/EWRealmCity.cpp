@@ -142,7 +142,7 @@ void AEWFrontierHUD::RealmMenu()
 		else if (Actions[I]==RA::Recruit)
 		{
 			const int Id=RealmUI.City;
-			UnitCard(UnitArt(M.Cities[Id].Family,M.Cities[Id].Population),X-4,Y,56,Border);
+			UnitCard(UnitArt(M.Cities[Id].Family,M.Cities[Id].Population,ECompany::Regular,M.Cities[Id].School),X-4,Y,56,Border);
 			Disc(X+20,Y+16,15,Dark);
 			Disc(X+20,Y+16,12,Ally);
 			Rect(X+13,Y+14,14,4,Dark);
@@ -192,7 +192,7 @@ void AEWFrontierHUD::RealmRecruit()
 	const auto Stats=M.UnitStats(Id,C.Population,C.Friendly,Kind);
 	const FString Name=M.UnitName(Id,C.Population,Kind);
 	const FString Skill=Kind==ECompany::Regular ? Stats.Specialty() : M.CompanyInfo(Kind).Skill;
-	UnitCard(UnitArt(C.Family,C.Population,Kind),428,385,186,Gold);
+	UnitCard(UnitArt(C.Family,C.Population,Kind,C.School),428,385,186,Gold);
 	Label(428,508,Name,27,Paper,1);
 	Label(428,548,FString::Printf(TEXT("공격 %d    체력 %d    사거리 %d"),Stats.Attack,Stats.Health,Stats.Range),18,Paper,1);
 	RealmButton(306,588,244,49,TEXT("유닛 상세"),RA::InspectUnit,Id,C.Population,int(Kind));
@@ -237,7 +237,7 @@ void AEWFrontierHUD::RealmRecruit()
 		const bool Chosen=U==Kind,Hover=FBox2D({L,Y},{L+WCard,Y+74}).IsInsideOrOn(Mouse);
 		const auto Tint=Hover ? Paper : Chosen ? Ally : Border;
 		Plate(L,Y,WCard,74,Chosen ? Teal : Well,Tint,5);
-		UnitCard(UnitArt(C.Family,C.Population,U),L+34,Y+37,53,Tint);
+		UnitCard(UnitArt(C.Family,C.Population,U,C.School),L+34,Y+37,53,Tint);
 		const bool Empty=M.WeeklyStock(Id,U)==0;
 		const auto UnitName=M.UnitName(Id,C.Population,U);
 		const float CX=L+WCard*.5f+30;
@@ -300,7 +300,7 @@ void AEWFrontierHUD::RealmTech()
 			Label(X,Y+19,Built ? FCityWorks::BuiltText : Building ? TEXT("건설 중  ")+Num(W.BuildLeft)+TEXT("턴") : Num(P.Turns)+TEXT("턴 ")+GoldCost(P.Gold),15,Built ? Ally : Gold,1);
 			RealmButton(X-104,Y-38,208,76,{},RA::Node,Node);
 		}
-		Label(X,575,C.Unit(T+1).Name,19,C.Population==T+1 ? Ally : Muted,1);
+		Label(X,575,Lineage::Name(C.Family,T+1,Path),19,C.Population==T+1 ? Ally : Muted,1);
 	}
 	const auto P=M.Project(Id,Selected,Path);
 	const FString Block=M.BuildBlock(Id,Selected,Path);
@@ -321,7 +321,7 @@ void AEWFrontierHUD::RealmTech()
 		const auto& Info=FRealm::CompanyInfo(Graduate);
 		const auto Tier=Selected/2+1;
 		const TCHAR* const Bonuses[]={TEXT("공격 +2"),TEXT("체력 +8"),TEXT("공격 간격 25% 감소"),TEXT("사거리 +40")};
-		Label(133,733,C.Unit(Tier).Name,21,Paper);
+		Label(133,733,Lineage::Name(C.Family,Tier,Path),21,Paper);
 		Label(133,768,Bonuses[Path],18,Ally);
 		Rect(358,708,1,82,Rule);
 		UnitCard(CompanyArt(Graduate),419,749,93,Gold);

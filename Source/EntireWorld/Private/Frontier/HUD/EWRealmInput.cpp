@@ -153,33 +153,22 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 			if (Hit.Action==RA::RecruitUnit && (RealmUI.Page==RP::Recruit || RealmUI.Page==RP::Estates) &&
 				M.OffersUnit(RealmUI.City,ECompany(Hit.A)))
 			{
-				RealmUI.ViewingColumn=false;
-				RealmUI.UnitCity=RealmUI.City;
-				RealmUI.UnitTier=M.Cities[RealmUI.City].Population;
-				RealmUI.UnitCompany=ECompany(Hit.A);
-				if (RealmUI.Page!=RP::InspectUnit) RealmUI.Previous=RealmUI.Page;
-				RealmUI.Page=RP::InspectUnit;
-				RealmUI.Targets.Reset();
+				RealmUI.Inspect(M.NativeStack(RealmUI.City,M.Cities[RealmUI.City].Population,1,ECompany(Hit.A)));
 				return;
 			}
-			if (Hit.Action==RA::ArmySlot || Hit.Action==RA::GarrisonCard || Hit.Action==RA::InspectUnit || Hit.Action==RA::InspectColumn)
+			if (Hit.Action==RA::InspectUnit || Hit.Action==RA::InspectColumn)
 			{
-				RealmUI.ViewingColumn=Hit.Action==RA::InspectColumn;
-				if (Hit.Action==RA::InspectUnit || RealmUI.ViewingColumn)
-				{
-					RealmUI.UnitCity=Hit.A;
-					RealmUI.UnitTier=Hit.B; RealmUI.UnitCompany=ECompany(Hit.C);
-				}
-				else
-				{
-					const auto& Stack=(*M.Roster(Hit.Object))[Hit.A];
-					if (!Stack.Count) return;
-					RealmUI.UnitCity=Stack.City;
-					RealmUI.UnitTier=Stack.Tier; RealmUI.UnitCompany=Stack.Company;
-				}
-				if (RealmUI.Page!=RP::InspectUnit) RealmUI.Previous=RealmUI.Page;
-				RealmUI.Page=RP::InspectUnit;
-				RealmUI.Targets.Reset();
+				RealmUI.Preview(M,Hit);
+				return;
+			}
+			if (Hit.Action==RA::ArmySlot || Hit.Action==RA::GarrisonCard)
+			{
+				const auto* Roster=M.Roster(Hit.Object);
+				if (!Roster || !FRealmArmy::Valid(Hit.A)) return;
+				const auto& Stack=(*Roster)[Hit.A];
+				if (!Stack.Count) return;
+				const bool Home=Hit.Action==RA::GarrisonCard && Hit.Object.TownId()==Stack.City;
+				RealmUI.Inspect(Stack,Home ? Hit.A : INDEX_NONE);
 				return;
 			}
 		}
@@ -320,11 +309,25 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 	case RA::Item: RealmUI.Item=A; break;
 	case RA::InspectColumn:
 	case RA::InspectUnit:
-		RealmUI.ViewingColumn=Hit.Action==RA::InspectColumn;
-		if (RealmUI.Page!=RP::InspectUnit) RealmUI.Previous=RealmUI.Page;
-		RealmUI.UnitCity=A;
-		RealmUI.UnitTier=Hit.B; RealmUI.UnitCompany=ECompany(Hit.C);
-		RealmUI.Page=RP::InspectUnit;
+		RealmUI.Preview(M,Hit);
+		break;
+	case RA::ShowForm:
+		if (RealmUI.Page!=RP::InspectUnit || A<1 || A>Lineage::LastTier || (A>=Lineage::FirstTier && !Lineage::Valid(Hit.B))) break;
+		RealmUI.FormTier=A;
+		RealmUI.FormSchool=Lineage::Bound(A,Hit.B);
+		RealmUI.ConfirmSchool=false;
+		break;
+	case RA::PromoteStack:
+		if (RealmUI.Page==RP::InspectUnit && !RealmUI.ConfirmSchool && RealmUI.UnitCity==A && RealmUI.UnitSlot==Hit.B &&
+			M.Promote(A,Hit.B,RealmUI.Inspected)) RealmUI.Inspect(M.Works[A].Garrison[Hit.B],Hit.B);
+		break;
+	case RA::SelectAcademy:
+		RealmUI.ConfirmSchool=RealmUI.Page==RP::InspectUnit && A==RealmUI.FormSchool && M.CanAdopt(RealmUI.UnitCity,A);
+		break;
+	case RA::ConfirmAcademy:
+		if (RealmUI.Page==RP::InspectUnit && RealmUI.ConfirmSchool && RealmUI.UnitCity==A &&
+			Hit.B==RealmUI.FormSchool && M.CanAdopt(A,Hit.B)) M.Adopt(A,Hit.B);
+		RealmUI.ConfirmSchool=false;
 		break;
 	case RA::Estates: RealmUI.Page=RP::Estates; break;
 	case RA::Settle:

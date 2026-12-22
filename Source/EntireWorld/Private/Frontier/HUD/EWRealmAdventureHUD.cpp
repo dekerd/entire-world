@@ -147,8 +147,8 @@ void AEWFrontierHUD::RealmShrine()
 	{
 		if (!U.Count) continue;
 		const float X=1087+(Order++-(N-1)*.5f)*182;
-		UnitCard(UnitArt(M.Cities[U.City].Family,U.Tier,U.Company),X,368,155,Enemy);
-		Label(X,483,M.UnitName(U.City,U.Tier,U.Company),18,Paper,1);
+		UnitCard(UnitArt(M.Cities[U.City].Family,U.Tier,U.Company,U.School),X,368,155,Enemy);
+		Label(X,483,M.UnitName(U.City,U.Tier,U.Company,U.School),18,Paper,1);
 		Label(X,519,Num(U.Count)+TEXT("명"),22,Enemy,1);
 	}
 	Rect(185,568,1230,1,Rule);
@@ -232,6 +232,7 @@ void AEWFrontierHUD::RealmUnitInfo()
 	const int Id=RealmUI.UnitCity,Tier=RealmUI.UnitTier;
 	const auto& C=M.Cities[Id];
 	const auto Kind=RealmUI.UnitCompany;
+	if (Kind==ECompany::Regular) { RealmLineage(); return; }
 	const auto Stats=RealmUI.ViewingColumn && M.Column.Count ? M.ColumnStats :
 		M.UnitStats(Id,Tier,!RealmUI.ViewingColumn && (C.Friendly || RealmUI.Previous==RP::Character),Kind);
 	Sheet(385,213,830,484,Gold);

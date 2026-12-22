@@ -69,10 +69,10 @@ void AEWFrontierHUD::RealmRoster(FRealmObject Holder,float X,float Y,float Width
 		if (Selected || Flash || (Valid && Hover)) Rect(L+6,Y+Height-5,W-12,3,Edge);
 		if (S.Count)
 		{
-			const FString Name=M.UnitName(S.City,S.Tier,S.Company);
+			const FString Name=M.UnitName(S.City,S.Tier,S.Company,S.School);
 			const bool ShowName=Detail && LabelWidth(Name,18)<=W-10;
 			const float ArtHeight=FMath::Min(Height-(ShowName ? 67 : 40),W*1.12f);
-			UnitCard(UnitArt(M.Cities[S.City].Family,S.Tier,S.Company),CX,Y+(Height-(ShowName ? 52 : 30))*.5f,ArtHeight,Edge);
+			UnitCard(UnitArt(M.Cities[S.City].Family,S.Tier,S.Company,S.School),CX,Y+(Height-(ShowName ? 52 : 30))*.5f,ArtHeight,Edge);
 			if (ShowName) Label(CX,Y+Height-48,Name,18,Paper,1);
 			if (Reserves[I])
 			{
@@ -83,11 +83,15 @@ void AEWFrontierHUD::RealmRoster(FRealmObject Holder,float X,float Y,float Width
 			Label(CX,Y+Height-20,LabelWidth(Count,20)<=W-6 ? Count : Num(S.Count),20,Hostile ? Enemy : Ally,1);
 			if (Hover && !Choosing)
 			{
-				const auto Stats=M.UnitStats(S.City,S.Tier,!Hostile,S.Company);
-				const auto Skill=S.Company==ECompany::Regular ? Stats.Specialty() : M.CompanyInfo(S.Company).Skill;
+				const auto Stats=M.UnitStats(S.City,S.Tier,!Hostile,S.Company,S.School);
+				FString Skill=S.Company==ECompany::Regular ? Stats.Specialty() : M.CompanyInfo(S.Company).Skill;
+				if (const auto* Branch=Lineage::Path(M.Cities[S.City].Family,S.School))
+				{
+					Skill+=TEXT("\n")+FMatch::SchoolName(S.School)+TEXT("  ·  ")+Branch->Ability+TEXT("  ·  ")+Lineage::Condition(Branch->When);
+				}
 				const FString Values=FString::Printf(TEXT("공격 %d    체력 %d    사거리 %d"),Stats.Attack,Stats.Health,Stats.Range);
 				RealmTooltip(L,Y,W,Height,Name+TEXT("   ·   ")+Count, M.Cities[S.City].Name+TEXT("   ")+Num(S.Tier)+TEXT("단계\n")+Values+TEXT("\n")+Skill,
-					Editable ? TEXT("끌기  부대 이동     우클릭  유닛 상세") : TEXT("클릭  유닛 상세"));
+					Editable ? (City && Holder.TownId()==S.City && S.Company==ECompany::Regular ? TEXT("끌기  부대 이동     우클릭  계보와 승급") : TEXT("끌기  부대 이동     우클릭  유닛 상세")) : TEXT("클릭  유닛 상세"));
 			}
 		}
 		else if (Valid || Hire)
@@ -104,7 +108,11 @@ void AEWFrontierHUD::RealmRoster(FRealmObject Holder,float X,float Y,float Width
 			RealmTooltip(L,Y,W,Height,Caption,DetailText,Valid ? TEXT("클릭  이동 확인     Esc  취소") : TEXT("Esc  취소"));
 		}
 		if (Editable) RealmUI.Targets.Add({FBox2D({L,Y},{L+W,Y+Height}),City ? RA::GarrisonCard : RA::ArmySlot,I,0,0,Holder});
-		else if (S.Count) RealmButton(L,Y,W,Height,{},RA::InspectUnit,S.City,S.Tier,int(S.Company));
+		else if (S.Count)
+		{
+			RealmButton(L,Y,W,Height,{},RA::InspectUnit,S.City,S.Tier,int(S.Company));
+			RealmUI.Targets.Last().School=S.School;
+		}
 	}
 }
 
@@ -238,21 +246,21 @@ void AEWFrontierHUD::RealmSplitDialog()
 		return M.Leaders[Holder.ActorId()].Name;
 	};
 	const auto* Counter=M.IsBeast(D.Source.Company) ? TEXT("마리") : TEXT("명");
-	const auto Source=M.UnitName(D.Source.City,D.Source.Tier,D.Source.Company);
+	const auto Source=M.UnitName(D.Source.City,D.Source.Tier,D.Source.Company,D.Source.School);
 	const auto From=OwnerName(D.Pair.From)+TEXT("  ")+Num(D.From+1)+TEXT("번 칸");
 	const auto To=OwnerName(D.Pair.To)+TEXT("  ")+Num(D.To+1)+TEXT("번 칸");
 	Label(449,246,Move.Swap ? TEXT("부대 교환") : D.Pair.From==D.Pair.To && !D.Target.Count ? TEXT("부대 나누기") : TEXT("병력 이동"),28,Gold);
 	Label(1151,246,From+TEXT("    →    ")+To,20,Paper,2);
 	Rect(448,285,704,1,Rule);
-	UnitCard(UnitArt(M.Cities[D.Source.City].Family,D.Source.Tier,D.Source.Company),503,356,95,Border);
+	UnitCard(UnitArt(M.Cities[D.Source.City].Family,D.Source.Tier,D.Source.Company,D.Source.School),503,356,95,Border);
 	Label(573,338,Source,24,Paper);
 	Label(573,376,Num(D.Source.Count)+Counter,21,Gold);
 	RealmButton(453,617,199,58,TEXT("취소"),RA::SplitCancel);
 	if (Move.Swap)
 	{
 		Label(1090,355,To,19,Ally,1);
-		UnitCard(UnitArt(M.Cities[D.Target.City].Family,D.Target.Tier,D.Target.Company),503,494,95,Border);
-		Label(573,478,M.UnitName(D.Target.City,D.Target.Tier,D.Target.Company),24,Paper);
+		UnitCard(UnitArt(M.Cities[D.Target.City].Family,D.Target.Tier,D.Target.Company,D.Target.School),503,494,95,Border);
+		Label(573,478,M.UnitName(D.Target.City,D.Target.Tier,D.Target.Company,D.Target.School),24,Paper);
 		Label(573,516,Num(D.Target.Count)+(M.IsBeast(D.Target.Company) ? TEXT("마리") : TEXT("명")),21,Gold);
 		Label(1090,494,From,19,Ally,1);
 		RealmButton(673,617,474,58,TEXT("두 부대 맞바꾸기"),RA::Transfer,0,0,0,true,true);

@@ -163,6 +163,7 @@ public:
 	void RealmSettlement(int Id);
 	void RealmEstates();
 	void RealmUnitInfo();
+	void RealmLineage();
 	void RealmSystem();
 	void AtlasLedger();
 	void AtlasTown(int City,float Rail,float Header,float Height);
@@ -209,6 +210,7 @@ public:
 	void RealmDialog();
 	void RealmChecks();
 	void AtlasChecks();
+	void LineageChecks();
 	void RealmArt(UTexture2D* Art,float X=0,float Y=0,float W=1600,float H=900);
 	void RealmButton(float X,float Y,float W,float H,FString Text,EW::Frontier::HUD::ERealmAction Action,
 		int A=0,int B=0,int C=0,bool Active=true,bool Primary=false);
