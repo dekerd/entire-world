@@ -322,7 +322,17 @@ void AEWFrontierHUD::AtlasLedger()
 	Label(658,707,Region.Benefit,18,Paper);
 	Label(658,738,Stories::Region(Area,Held),18,Gold);
 	Rect(139,761,1322,1,Rule);
-	Label(800,801,TEXT("성 이름을 누르면 네 학파와 14종의 계보를 볼 수 있습니다    ·    모든 성을 점령한 뒤 최후의 공세를 막으세요"),17,Muted,1);
+	const int Site=M.ProvinceWonder(Area);
+	if (Site!=INDEX_NONE)
+	{
+		const auto& S=M.Sites[Site];
+		const bool Known=M.Territory.Known(S.At);
+		WonderPortrait(S.Wonder,S.Stone,187,805,76);
+		Label(247,804,S.Name,21,S.Taken ? Ally : Gold);
+		Label(503,804,Known ? M.WonderGoal(S) : FString(TEXT("이 지역에서 성 한 곳을 점령하면 위치가 드러납니다")),17,Known ? Paper : Muted);
+		if (Known) RealmButton(1243,781,206,46,TEXT("원정지 보기"),ATAction::LocateWonder,Site);
+	}
+	else Label(800,801,TEXT("성 이름을 누르면 네 학파와 14종의 계보를 볼 수 있습니다    ·    모든 성을 점령한 뒤 최후의 공세를 막으세요"),17,Muted,1);
 }
 
 void AEWFrontierHUD::AtlasEffects(const FBattlefront& Battle)

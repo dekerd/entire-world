@@ -21,7 +21,15 @@ const TCHAR* GroundName(ERealmGround Ground)
 	{
 	case ERealmGround::Forest: return TEXT("풀숲");
 	case ERealmGround::Ridge: return TEXT("바위 능선");
-	case ERealmGround::River: return TEXT("강");
+	case ERealmGround::River: return TEXT("여울");
+	case ERealmGround::Snow: return TEXT("눈밭");
+	case ERealmGround::Sand: return TEXT("모래밭");
+	case ERealmGround::Marsh: return TEXT("늪지");
+	case ERealmGround::Ash: return TEXT("화산재");
+	case ERealmGround::DeepWater: return TEXT("깊은 물");
+	case ERealmGround::Cliff: return TEXT("절벽");
+	case ERealmGround::Lava: return TEXT("용암");
+	case ERealmGround::Thorns: return TEXT("가시덤불");
 	case ERealmGround::Road: return TEXT("도로");
 	case ERealmGround::Bridge: return TEXT("다리");
 	default: return TEXT("평지");
@@ -143,7 +151,11 @@ void AEWFrontierHUD::DrawRealm()
 		const auto Path=FPaths::ProjectDir()/TEXT("Resources/Realm");
 		FieldArt=FImageUtils::ImportFileAsTexture2D(Path/TEXT("field.png"));
 		BelfryArt=FImageUtils::ImportFileAsTexture2D(Path/TEXT("Belfry.png"));
+		TerrainArt=FImageUtils::ImportFileAsTexture2D(Path/TEXT("Passages.png"));
+		WonderArt=FImageUtils::ImportFileAsTexture2D(Path/TEXT("Wonders.png"));
+		LanternArt=FImageUtils::ImportFileAsTexture2D(Path/TEXT("Lanterns.png"));
 		BellChamberArt=FImageUtils::ImportFileAsTexture2D(Path/TEXT("BellChamber.png"));
+		NestArt=FImageUtils::ImportFileAsTexture2D(Path/TEXT("BlackEgg.png"));
 		LandmarksArt=FImageUtils::ImportFileAsTexture2D(Path/TEXT("Landmarks.png"));
 		GreenwayArt=FImageUtils::ImportFileAsTexture2D(Path/TEXT("Greenway.png"));
 		MooncourtArt=FImageUtils::ImportFileAsTexture2D(Path/TEXT("Mooncourt.png"));
@@ -335,6 +347,7 @@ void AEWFrontierHUD::DrawRealm()
 	else if (FParse::Param(FCommandLine::Get(),TEXT("EWLineageChecks"))) LineageChecks();
 	else if (FParse::Param(FCommandLine::Get(),TEXT("EWGrowthChecks"))) RealmGrowthChecks();
 	else if (FParse::Param(FCommandLine::Get(),TEXT("EWHeroChecks"))) RealmHeroChecks();
+	else if (FParse::Param(FCommandLine::Get(),TEXT("EWWonderChecks"))) WonderChecks();
 	else if (FParse::Param(FCommandLine::Get(),TEXT("EWAtlasChecks"))) AtlasChecks();
 	else if (FParse::Param(FCommandLine::Get(),TEXT("EWRealmChecks"))) RealmChecks();
 #endif
@@ -350,6 +363,14 @@ void AEWFrontierHUD::RealmRouteGuide()
 	FVector Origin,Ray;
 	if (!PlayerOwner->DeprojectScreenPositionToWorld(Left+Scale*Mouse.X,Top+Scale*Mouse.Y,Origin,Ray) || Ray.Z>=0) return;
 	const auto Point=Origin-Ray*(Origin.Z/Ray.Z);
+	if (!GuideMouse.Equals(Mouse,1.))
+	{
+		GuideMouse=Mouse;
+		GuideChanged=FPlatformTime::Seconds();
+		return;
+	}
+	if (FPlatformTime::Seconds()-GuideChanged<.14) return;
+	int City=INDEX_NONE;
 	auto Goal=FRealmGlobe::Canonical({Point.Y,-Point.X});
 	bool Meeting=false;
 	const int HitIndex=RealmUI.HitIndex(Mouse,true);
@@ -357,8 +378,8 @@ void AEWFrontierHUD::RealmRouteGuide()
 	{
 		const auto& Hit=RealmUI.Targets[HitIndex];
 		if (Hit.Action!=RA::Object) return;
-		if (Hit.Object==FRealmObject::Town(Hit.A)) Goal=M.Approach(Hit.A,H.At);
-		else if (Hit.Object==FRealmObject::Site(Hit.A)) Goal=M.ExplorePoint(Hit.A,H.At);
+		if (Hit.Object==FRealmObject::Town(Hit.A)) { City=Hit.A; Goal=M.Approach(City,H.At); }
+		else if (Hit.Object==FRealmObject::Site(Hit.A)) Goal=M.VisitPoint(RealmUI.Hero,Hit.A);
 		else if (Hit.Object==FRealmObject::Actor(Hit.A) && M.HasHero(Hit.A))
 		{
 			if (!M.CanMeet(RealmUI.Hero,Hit.A))
@@ -378,18 +399,35 @@ void AEWFrontierHUD::RealmRouteGuide()
 		return;
 	}
 	const auto Ground=M.Terrain.Ground(Goal);
-	const double Effort=M.TravelCost(H.At,Goal);
+	const auto Path=M.RouteTo(RealmUI.Hero,Goal,City);
+	if (!Path.Reachable)
+	{
+		Label(1112,730,FString(GroundName(Ground))+TEXT("   ·   통행 불가"),16,Enemy,1);
+		return;
+	}
+	const double Effort=Path.Cost();
 	const bool Today=Effort<=H.Reach()+.0001;
 	// Keep pointer previews inside the fixed information strip. Only an issued order gets a map marker.
 	const FString Arrival=Today ? (Meeting ? TEXT("합류 가능") : TEXT("오늘 도착")) : H.Movement ? TEXT("일부 이동") : TEXT("이동력 소진");
-	Label(1112,730,FString(GroundName(Ground))+TEXT("  ×")+Tenths(FRealmTerrain::Resistance(Ground))+
-		TEXT("     이동력 ")+Tenths(Effort/FCommander::StepDistance)+TEXT("     ")+Arrival,18,Today ? Ally : Gold,1);
+	Label(1112,730,FString::Printf(TEXT("%s ×%.1f   ·   %s %.1f   ·   %s"),GroundName(Ground),
+		FRealmTerrain::Resistance(Ground,H.Gift(EWonder::Lantern)),Path.Detour ? TEXT("우회 이동력") : TEXT("이동력"),
+		Effort/FCommander::StepDistance,*Arrival),16,Today ? Ally : Gold,1);
 }
 
 void AEWFrontierHUD::RealmMap()
 {
 	using namespace EW::Frontier::HUD;
 	const auto& M=Board->Realm.GetValue();
+	for (const auto At:M.Terrain.Relief())
+	{
+		if (FMath::Abs(FRealmGlobe::Longitude(At.X-Board->Meridian))>7500. || !M.Territory.Known(At)) continue;
+		const auto P=Screen(At);
+		if (P.X<-85 || P.X>1685 || P.Y<25 || P.Y>770) continue;
+		const auto Kind=M.Terrain.Tile(At);
+		if (FRealmTerrain::Passable(Kind)) continue;
+		const int Cell=Kind==ERealmGround::Cliff ? 0 : Kind==ERealmGround::Lava ? 1 : Kind==ERealmGround::Thorns ? 2 : 3;
+		RealmTile(TerrainArt,Cell,P.X,P.Y-(Cell==3 ? 0 : 11),Cell==3 ? 67 : 101,2,2);
+	}
 	DrawFog(M.Territory);
 	Fade(0,648,1600,252,Mist,Dark);
 	if (M.HasHero(RealmUI.Hero))
@@ -442,6 +480,24 @@ void AEWFrontierHUD::RealmMap()
 		const auto P=Screen(S.At);
 		if (P.X<0 || P.X>1600 || P.Y<103 || P.Y>665) continue;
 		if (S.Estate()) { RealmEstateMarker(I,P); continue; }
+		if (S.ExpeditionSite())
+		{
+			const bool Hovered=FVector2D::Distance(Mouse,P)<65 || RealmUI.Site==I;
+			const auto Edge=S.Taken ? Ally : S.Reopens>M.Round ? Muted : Gold;
+			const float Side=S.Wonder==EWonder::Observatory && S.Stone ? 93.f : Hovered ? 148.f : 135.f;
+			WonderPortrait(S.Wonder,S.Stone,P.X,P.Y-21,Side);
+			const FString State=S.Taken ? TEXT("완료") : S.Reopens>M.Round ? TEXT("봉쇄") :
+				I==M.LanternGoal ? TEXT("목적지") : S.Guards ? Num(S.Guards)+TEXT("명") : S.Wonder==EWonder::Observatory && S.Stone ? TEXT("별빛") : TEXT("탐험");
+			Plate(P.X-30,P.Y+24,60,25,Base,Edge,6);
+			Label(P.X,P.Y+36,State,14,Edge,1);
+			if (Hovered)
+			{
+				Plate(P.X-83,P.Y-116,166,31,Base,Gold,6);
+				Label(P.X,P.Y-101,S.Name,17,Paper,1);
+			}
+			RealmObjectHit(P.X-60,P.Y-81,120,130,FRealmObject::Site(I),I);
+			continue;
+		}
 		if (S.Camp() || S.OffersChoice() || S.Belfry())
 		{
 			const bool Hovered=FVector2D::Distance(Mouse,P)<58 || RealmUI.Site==I;
@@ -545,6 +601,12 @@ void AEWFrontierHUD::RealmMap()
 	{
 		if (!M.Territory.Known(S.At)) continue;
 		const auto P=MiniCenter+FVector2D(FRealmGlobe::Longitude(S.At.X-Home),S.At.Y)*(MiniWidth/FRealmGlobe::Circumference);
+		if (S.ExpeditionSite())
+		{
+			Gem(P.X,P.Y,7,Dark);
+			Gem(P.X,P.Y,5,S.Taken ? Ally : Gold);
+			continue;
+		}
 		const auto Tint=S.City>=0 ? (M.Cities[S.City].Friendly ? Ally : Enemy) : S.Guards ? Enemy : Gold;
 		Disc(P.X,P.Y,3,S.Taken ? Ally : Tint);
 	}
@@ -565,7 +627,12 @@ void AEWFrontierHUD::RealmMap()
 		Label(535,818,TEXT("이동력   ")+Tenths(H.Reach()/FCommander::StepDistance)+TEXT(" / ")+Num(H.MaxMovement()),18,H.Movement>0 ? Gold : Enemy);
 		Meter(535,842,167,6,H.Reach()/(H.MaxMovement()*FCommander::StepDistance),Gold);
 		Rect(729,719,1,150,Rule);
-		Label(755,730,TEXT("직속 부대"),18,Paper);
+		if (!H.Remaining && M.Available(H.OnwardSite) && M.Territory.Known(M.Sites[H.OnwardSite].At))
+		{
+			const bool Ready=H.Movement>0 && M.Phase==ERoundStage::Manage && !M.Transition.Active();
+			RealmButton(744,708,164,40,Ready ? TEXT("계속 이동") : TEXT("내일 계속"),RA::MarchToSite,H.OnwardSite,Id,0,Ready,Ready);
+		}
+		else Label(755,730,TEXT("직속 부대"),18,Paper);
 		RealmRouteGuide();
 		Label(1551,730,TEXT("지도력   ")+Num(H.Total())+TEXT(" / ")+Num(H.Capacity()),18,Ally,2);
 		if (H.Total()) RealmRoster(FRealmObject::Actor(Id),745,751,807,112,false);
@@ -624,6 +691,29 @@ void AEWFrontierHUD::RealmMap()
 				RealmBadge(FRealm::GiftIcon(S.Discovery,true),1140,787,78);
 				Label(1209,787,Info.Item,22,Paper);
 			}
+			return;
+		}
+		if (S.ExpeditionSite())
+		{
+			const auto& Info=M.WonderInfo(S.Wonder);
+			WonderPortrait(S.Wonder,S.Stone,586,787,140);
+			Label(682,747,S.Name,24,Gold);
+			Label(682,790,M.WonderGoal(S),18,S.Taken ? Ally : Paper);
+			if (!S.Taken && S.Wonder!=EWonder::Observatory)
+				Label(682,831,Info.Prize,18,Gold);
+			const int Hero=M.HasHero(RealmUI.ActiveHero) ? RealmUI.ActiveHero : 0;
+			const int Day=M.VisitDay(Hero,RealmUI.Site);
+			if (Day>=0)
+			{
+				const auto& Leader=M.Leaders[Hero];
+				const bool Ready=Leader.Movement>0 || M.VisitPoint(Hero,RealmUI.Site).Equals(Leader.At,.001);
+				Label(1410,743,Leader.Name+TEXT("  ·  ")+Num(Day)+TEXT("일차 도착"),16,Paper,1);
+				RealmButton(1294,770,232,58,Ready ? TEXT("원정지로 이동") : TEXT("이동력 소진"),RA::MarchToSite,RealmUI.Site,Hero,0,Ready,Ready);
+				return;
+			}
+			const auto Status=S.Taken ? FString(TEXT("탐험 완료")) : S.Reopens>M.Round ? FString(TEXT("봉쇄")) :
+				S.Guards ? TEXT("수호대 ")+Soldiers(S.Guards) : FString(TEXT("탐험 가능"));
+			Label(1410,786,Status,20,S.Taken ? Ally : S.Guards ? Enemy : Gold,1);
 			return;
 		}
 		if (S.Belfry())
@@ -948,7 +1038,7 @@ void AEWFrontierHUD::RealmAssault()
 		Label(800,605,Detail,18,Saved ? Ally : Gold,1);
 	}
 	Rect(172,622,1256,1,Rule);
-	const double Distance=M.TravelCost(H.At,M.Approach(J,H.At));
+	const double Distance=M.RouteTo(I,M.Approach(J,H.At),J).Cost();
 	const FString Cost=Tenths(Distance/FCommander::StepDistance);
 	const bool Exhausted=Distance>.0001 && !H.Movement;
 	const FString Action=M.Works[J].EverHeld ? TEXT("탈환") : TEXT("공성");
@@ -970,6 +1060,10 @@ UTexture2D* AEWFrontierHUD::RealmFieldArt(int Site) const
 	const auto& M=Board->Realm.GetValue();
 	if (!M.Sites.IsValidIndex(Site)) return FieldArt.Get();
 	if (M.Sites[Site].Belfry() && BellChamberArt) return BellChamberArt.Get();
+	const auto Wonder=M.Sites[Site].Wonder;
+	if (Wonder==EWonder::Nest && NestArt) return NestArt.Get();
+	if (Wonder==EWonder::Gate && StonehallArt) return StonehallArt.Get();
+	if (Wonder==EWonder::Crown && MooncourtArt) return MooncourtArt.Get();
 	const int City=M.Sites[Site].RelicCity;
 	const int Family=M.Cities.IsValidIndex(City) ? M.Cities[City].Family : INDEX_NONE;
 	if (Family==1 && MooncourtArt) return MooncourtArt.Get();
@@ -993,6 +1087,7 @@ void AEWFrontierHUD::RealmBattle()
 	{
 		Rect(0,0,1600,900,Ink(0x06121c,.73f));
 		if (M.CanReview()) RealmButton(645,817,310,54,TEXT("전투 복기   ·   첫 표적 바꾸기"),RA::ReviewBattle);
+		if (L.Site>=0 && M.Sites[L.Site].ExpeditionSite()) { RealmWonderReport(); return; }
 		if (L.Site>=0 && M.Sites[L.Site].Belfry()) { RealmBelfryReport(); return; }
 		Sheet(385,166,830,600,Gold);
 		if (L.Recovered)
