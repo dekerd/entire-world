@@ -339,7 +339,7 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 		{
 			RealmUI.City=A;
 			RealmUI.FieldSite=Hit.B;
-			RealmUI.FieldParent=RealmUI.Page;
+			RealmUI.FieldParent=Hit.Action==RA::RaidWatch ? RP::Map : RealmUI.Page==RP::Estates ? RP::Estates : RP::City;
 			RealmUI.Page=RP::FieldOffice;
 		}
 		break;
@@ -453,7 +453,8 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 		const int City=RealmUI.City;
 		if (!M.Cities.IsValidIndex(City) || !M.Cities[City].Friendly || A<0 || A>=FCityBlueprint::End) break;
 		RealmUI.School=FMath::Max(0,M.Cities[City].School);
-		RealmUI.Node=FMath::Min(A,FCityBlueprint::Core-1);
+		RealmUI.BranchParent=RealmUI.Page==RP::City ? RP::City : RP::Tech;
+		if (Hit.Action==RA::Landmark) RealmUI.Node=FMath::Min(A,FCityBlueprint::Core-1);
 		if (Hit.Action==RA::Guilds || FCityBlueprint::IsGuild(A))
 		{
 			RealmUI.TradePage=0;
@@ -477,6 +478,7 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 		break;
 	case RA::Districts:
 	{
+		RealmUI.BranchParent=RealmUI.Page==RP::City ? RP::City : RP::Tech;
 		const int Current=M.Works[RealmUI.City].District();
 		RealmUI.District=Current>=0 ? Current : int(EDistrict::Granary);
 		if (RealmUI.Page==RP::City)

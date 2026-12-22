@@ -185,6 +185,7 @@ public:
 	void RealmTech();
 	void RealmGuilds();
 	void RealmCityscape();
+	void RealmSpoils();
 	void RealmGrowthChecks();
 	UTexture2D* CitySheet(int Id);
 	void CitySprite(int Set,int Tile,float X,float Bottom,float Width,float Alpha=1,float Stage=1,bool Highlight=false);

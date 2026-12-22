@@ -663,7 +663,7 @@ struct FRealmPanel
 	int Note=INDEX_NONE;
 	bool ShowLots=false;
 	int TradePage=0, FieldSite=INDEX_NONE;
-	int RevealCity=INDEX_NONE, RevealNode=INDEX_NONE;
+	int RevealCity=INDEX_NONE, RevealNode=INDEX_NONE, RevealDay=INDEX_NONE;
 	double RevealStart=0;
 	EProvince LedgerArea=EProvince::March;
 	int SourcePage=0;
@@ -675,7 +675,7 @@ struct FRealmPanel
 	bool EditingArmy() const { return Page==ERealmPage::Exchange || Page==ERealmPage::City || Page==ERealmPage::Character || Page==ERealmPage::Assault; }
 	ERealmPage Previous=ERealmPage::Map;
 	ERealmPage RecruitParent=ERealmPage::City;
-	ERealmPage FieldParent=ERealmPage::City;
+	ERealmPage FieldParent=ERealmPage::City, BranchParent=ERealmPage::Tech;
 	int ExpeditionTarget=INDEX_NONE;
 	int VisitCity=INDEX_NONE, VisitHero=INDEX_NONE;
 	FSlotTransfer Split;
@@ -707,7 +707,7 @@ struct FRealmPanel
 		case P::Stock:
 		case P::Offer: return ReturnTo;
 		case P::Guilds:
-		case P::Districts: return P::Tech;
+		case P::Districts: return BranchParent;
 		case P::Skyline: return P::City;
 		case P::FieldOffice: return FieldParent;
 		case P::Recruit: return RecruitParent;
@@ -721,7 +721,7 @@ struct FRealmPanel
 	bool InCity() const
 	{
 		for (auto Window=Page;Window!=ERealmPage::Map;Window=ParentOf(Window))
-			if (Window==ERealmPage::City) return true;
+			if (Window==ERealmPage::City || Window==ERealmPage::FieldOffice) return true;
 		return false;
 	}
 	void CloseWindow(bool ToMap=false)

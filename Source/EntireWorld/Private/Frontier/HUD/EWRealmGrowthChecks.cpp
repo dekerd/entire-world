@@ -156,8 +156,9 @@ void AEWFrontierHUD::RealmGrowthChecks()
 		ensure(M.RaidPreview().Result==EOutskirtsResult::Grain);
 		Capture(TEXT("Growth17Alert.png")); Hit(Action::RaidWatch); break;
 	case 84:
-		ensure(RealmUI.Page==Page::FieldOffice);
-		Capture(TEXT("Growth18Readiness.png")); Hit(Action::Map); break;
+		ensure(RealmUI.Page==Page::FieldOffice && RealmUI.InCity());
+		Capture(TEXT("Growth18Readiness.png")); Hit(Action::Back);
+		ensure(RealmUI.Page==Page::Map); break;
 	case 86:
 		M.EndDay(); M.Tick(1);
 		ensure(M.RaidPreview().Result==EOutskirtsResult::Grain);
@@ -190,6 +191,17 @@ void AEWFrontierHUD::RealmGrowthChecks()
 		ensure(RealmUI.Node==4 && RealmUI.School==2 && M.Cities[0].School<0);
 		Capture(TEXT("Growth23School.png")); break;
 	case 108:
+		M.Territory.Reveal(M.Cities[1].At,3000);
+		RealmUI={}; RealmUI.Page=Page::City; RealmUI.City=1;
+		break;
+	case 110:
+		ensure(!M.Cities[1].Friendly && !RealmUI.Targets.ContainsByPredicate([](const auto& Item)
+		{
+			return Item.Action==Action::Build || Item.Action==Action::Tech || Item.Action==Action::Guilds ||
+				Item.Action==Action::Pact || Item.Action==Action::Develop || Item.Action==Action::Landmark;
+		}));
+		Capture(TEXT("Growth24BeforeConquest.png")); break;
+	case 112:
 		UE_LOG(LogTemp,Display,TEXT("CITY-GROWTH cityscape, guilds, cooperation, outskirts, raid and inherited landmarks passed"));
 		FPlatformMisc::RequestExit(false);
 		break;

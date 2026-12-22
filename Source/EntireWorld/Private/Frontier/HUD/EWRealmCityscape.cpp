@@ -3,6 +3,8 @@
 #include "EWRealmCityLore.h"
 #include "Engine/Texture2D.h"
 #include "Engine/Canvas.h"
+#include "CanvasItem.h"
+#include "GlobalRenderResources.h"
 #include "Engine/World.h"
 #include "ImageUtils.h"
 #include "ImageCore.h"
@@ -20,7 +22,7 @@ struct FLot { int Node; float X, Foot, Width; };
 
 // Draw from the riverbank towards the viewer. The guild and the district each occupy one site.
 constexpr FLot Lots[]={
-	{5,584,362,213}, {8,1100,362,244}, {4,335,393,235}, {7,1379,401,278},
+	{5,584,362,213}, {8,1100,377,233}, {4,335,393,235}, {7,1379,401,278},
 	{0,834,484,349}, {1,435,545,285}, {2,1262,549,292},
 	{int(EDistrict::Granary),252,653,197}, {FCityBlueprint::Guild,1450,659,224},
 	{3,625,678,273}, {6,1055,681,276}
@@ -143,9 +145,10 @@ void AEWFrontierHUD::RealmCityscape()
 	const bool Active=RealmUI.Page==ERealmPage::City && !M.Transition.Active() && !bRealmSettings && RealmConfirm==Action::Cancel;
 	const int Style=Architecture(Town.Family);
 	const double Now=FPlatformTime::Seconds();
-	if (Active && (RealmUI.RevealCity!=Id || Now-RealmUI.RevealStart>2.45))
+	if (Active && (RealmUI.RevealCity!=Id || RealmUI.RevealDay!=M.Round || Now-RealmUI.RevealStart>2.45))
 	{
 		RealmUI.RevealCity=Id;
+		RealmUI.RevealDay=M.Round;
 		RealmUI.RevealNode=W.RevealBuilding();
 		if (RealmUI.RevealNode>=0)
 		{
@@ -189,9 +192,29 @@ void AEWFrontierHUD::RealmCityscape()
 		}
 	const auto Shadow=[this](float X,float Y,float R,float Opacity)
 	{
-		for (int I=0;I<4;++I)
-			Canvas->K2_DrawPolygon(nullptr,FVector2D(Left+X*Scale,Top+Y*Scale),
-				FVector2D((.48f-.05f*I)*R*Scale,(.115f-.013f*I)*R*Scale),32,Ink(0x241b11,.13f*Opacity));
+		// Canvas polygon helpers ignore alpha. Fade a translucent ellipse all the
+		// way out to the grass instead of stamping an opaque base under each roof.
+		constexpr int Sides=32;
+		TArray<FCanvasUVTri> Faces;
+		Faces.SetNumZeroed(Sides);
+		const FVector2D Center(Left+X*Scale,Top+Y*Scale);
+		const auto Rim=[&](int Edge)
+		{
+			const float Angle=Edge*(2.f*PI/Sides);
+			return Center+FVector2D(.55f*FMath::Cos(Angle),.145f*FMath::Sin(Angle))*(R*Scale);
+		};
+		for (int I=0;I<Sides;++I)
+		{
+			auto& Face=Faces[I];
+			Face.V0_Pos=Center;
+			Face.V1_Pos=Rim(I);
+			Face.V2_Pos=Rim(I+1);
+			Face.V0_Color=Ink(0x201708,.79f*Opacity);
+			Face.V1_Color=Face.V2_Color=Ink(0x201708,0.f);
+		}
+		FCanvasTriangleItem Shade(Faces,GWhiteTexture);
+		Shade.BlendMode=SE_BLEND_Translucent;
+		Canvas->DrawItem(Shade);
 	};
 	for (const auto& Lot:Lots)
 	{
@@ -311,6 +334,45 @@ void AEWFrontierHUD::RealmCityscape()
 		Label(169,188,Tale,Tale.Len()>47 ? 14 : 15,Paper);
 	}
 	RealmButton(144,94,PanelWidth,PanelHeight,{},Action::Landmark,Detail);
+}
+
+// Seen only after opening a scouted enemy city. This view never issues orders.
+void AEWFrontierHUD::RealmSpoils()
+{
+	using namespace EW::Frontier::HUD;
+	const auto& M=Board->Realm.GetValue();
+	const int Id=RealmUI.City;
+	const auto& Town=M.Cities[Id];
+	const auto& W=M.Works[Id];
+	const auto& Plan=M.Blueprint(Id);
+	constexpr float Y=570;
+	Fade(0,Y-62,1600,62,Ink(0x081320,0.f),Ink(0x081320,.88f),false);
+	Rect(0,Y,1600,156,Ink(0x081320,.88f));
+	UnitCard(UnitArt(Town.Family,Town.Population),81,Y+73,100,Enemy);
+	Label(149,Y+30,W.EverHeld ? TEXT("탈환하면 다시 모집") : TEXT("첫 점령 시 합류"),17,Gold);
+	const FString Count=W.EverHeld ? FString() : TEXT("   ")+Num(FRealm::Volunteers)+TEXT("명");
+	Label(149,Y+69,M.UnitName(Id,Town.Population,ECompany::Regular)+Count,22,Paper);
+	const FString Skill=Town.RealmProfile(Town.Population).Specialty();
+	Label(43,Y+122,Skill,Skill.Len()>33 ? 14 : 16,Ally);
+	Rect(549,Y+17,1,120,Border);
+	const int Chosen=W.GuildNode();
+	for (int J=0;J<2;++J)
+	{
+		const int Node=FCityBlueprint::Guild+J;
+		const auto& Site=Plan.Choices[J];
+		const auto Building=TownArt::Model(Town.Family,Node,0);
+		const float X=575+505*J;
+		const bool Closed=Chosen>=0 && Chosen!=Node;
+		const auto Project=M.Project(Id,Node,0);
+		const FString How=Closed ? TEXT("다른 길드 선택됨") : W.Has(Node) ? TEXT("탈환하면 다시 사용") :
+			W.Has(Site.Prerequisite) ? TEXT("점령 후 건설   ·   ")+GoldAmount(Project.Gold) :
+			FString(Plan.Buildings[Site.Prerequisite])+TEXT(" 건설 후 해금");
+		CitySprite(Building.Sheet,Building.Tile,X+49,Y+103,104,Closed ? .52f : 1.f);
+		Label(X+118,Y+30,How,16,Closed ? Muted : Gold);
+		Label(X+118,Y+69,Site.Name,22,Closed ? Muted : Paper);
+		const FString Text=FCityBlueprint::Benefit(Site.Craft);
+		Label(X,Y+122,Text,Text.Len()>28 ? 14 : 16,Closed ? Muted : Ally);
+	}
 }
 
 void AEWFrontierHUD::RealmGuilds()
