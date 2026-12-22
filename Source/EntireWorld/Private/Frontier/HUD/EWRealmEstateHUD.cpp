@@ -85,9 +85,9 @@ void AEWFrontierHUD::RealmSettlement(int Id)
 		return;
 	}
 	const int Available=FMath::Max(0,M.Works[Region].Residents-FCityWorks::CivilianFloor);
-	Label(1134,818,OK ? TEXT("이주 가능  ")+Num(Available)+TEXT("명") : TEXT("필요  ")+Num(S.Settlers)+TEXT("명"),17,Muted);
+	Label(1134,818,TEXT("이주 가능  ")+Num(Available)+TEXT("명"),17,Muted);
 	const bool OK=M.CanSettle(Id,Region);
-	RealmButton(1358,764,176,56,OK ? Num(S.Settlers)+TEXT("명 이주") : TEXT("인구 부족"),RA::Settle,Region,Id,0,OK,true);
+	RealmButton(1358,764,176,56,OK ? Num(S.Settlers)+TEXT("명 이주") : Num(S.Settlers)+TEXT("명 필요"),RA::Settle,Region,Id,0,OK,true);
 }
 
 void AEWFrontierHUD::RealmEstates()
