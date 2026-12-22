@@ -490,6 +490,11 @@ bool FEWCityRaidTest::RunTest(const FString& Parameters)
 	const auto Due=Late.PreviewInvasion();
 	TestTrue(TEXT("Late capture cannot recall or upgrade the departed column"),Due.Units.Last().Tier==2 &&
 		Due.Units.Last().Stats.Attack==First.Units.Last().Stats.Attack && Late.RaidCount()==3 && Due.EnemyTotal==6);
+	Late.Liberate(2);
+	const auto Final=Late.PreviewInvasion();
+	TestTrue(TEXT("The last town does not cancel the departed troops or inflate headcount"),
+		Final.EnemyTotal==6 && Final.Units.Num()==3 && Final.Units[0].Initial==2 &&
+		Final.Units[1].Company==ECompany::Warlord && Final.Units[2].EnemyFamily==1 && Final.Units[2].Initial==3);
 	Dawn(W); Dawn(W);
 	H.Army.Put(7,{1,2,3});
 	const auto Near=W.NightFormation(0);
@@ -569,8 +574,8 @@ bool FEWCityBalanceTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Waiting for the column creates a window, recruiting still matters"),Early<0 && Late>0 && Settled<0);
 
 	// Same 23 soldiers, T2, no commanders. Both sides use the actual placement and tick rules.
-	const auto W=RealmFixture();
-	auto Duel=[&](int First,int Second,int Groups,int Rival,int Other,int RivalGroups)
+	auto W=RealmFixture();
+	auto Duel=[&](int First,int Second,int Groups,int Rival,int Other,int RivalGroups,int Tier=2)
 	{
 		FBattlefront B;
 		auto Add=[&](bool Ally,int Front,int Back,int Rows)
@@ -580,9 +585,9 @@ bool FEWCityBalanceTest::RunTest(const FString& Parameters)
 				const int City=I<Rows ? Front : Back;
 				const int Size=I<Rows ? 12 : 11;
 				const int N=Size/Rows+int(I%Rows<Size%Rows);
-				const auto Stats=W.UnitStats(City,2,Ally);
+				const auto Stats=W.UnitStats(City,Tier,Ally);
 				const auto P=FBattlefront::Formation(I,Rows*2,Ally,Stats.Range>150);
-				B.Units.Add({Ally ? City : INDEX_NONE,2,I,ERaidKind::Unknown,Stats,float(P.X),N*Stats.Health,float(P.Y),N});
+				B.Units.Add({Ally ? City : INDEX_NONE,Tier,I,ERaidKind::Unknown,Stats,float(P.X),N*Stats.Health,float(P.Y),N});
 				if (!Ally) B.Units.Last().EnemyFamily=City;
 			}
 		};
@@ -593,6 +598,81 @@ bool FEWCityBalanceTest::RunTest(const FString& Parameters)
 	};
 	TestTrue(TEXT("A wider guard and caster formation beats the former unbeaten team"),
 		Duel(1,2,2,0,1,4)==EPhase::Lost && Duel(2,1,2,0,1,3)==EPhase::Lost);
+	for (auto& C:W.Cities) C.School=0;
+	TestTrue(TEXT("With the same T3 school, guard and caster lines still counter stone and caster pairs"),
+		Duel(1,2,2,0,1,3,3)==EPhase::Lost && Duel(2,1,2,0,1,3,3)==EPhase::Lost);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FEWRealmVanguardTest,"EntireWorld.Map.FrontierVanguard",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+// EW: DP-FRONTIERTEST
+bool FEWRealmVanguardTest::RunTest(const FString& Parameters)
+{
+	using C=ECompany;
+	constexpr C Rotation[]={C::Ranger,C::Warden,C::Alchemist,C::Shade};
+	for (const bool Last:{false,true})
+	{
+		auto M=RealmFixture();
+		M.Leaders[0].Army.Put(0,{0,1,23});
+		M.Leaders[0].At=M.Cities[1].At;
+		if (Last) { M.Liberate(1); M.Liberate(2); }
+		for (int Week=1;Week<=64;++Week)
+		{
+			M.Round=7*Week;
+			const auto Wave=M.PreviewInvasion();
+			if (!TestTrue(TEXT("Weekly stack limit including the commander"),Wave.Units.Num()<=FBattlefront::Slots)) return false;
+			int Total=0,Bosses=0,Specialists=0;
+			bool MainSeen=false;
+			for (int I=0;I<Wave.Units.Num();++I)
+			{
+				const auto& U=Wave.Units[I];
+				for (int J=0;J<I;++J)
+				{
+					if (FVector2D::Distance(U.At(),Wave.Units[J].At())<FBattlefront::FriendlySpacing)
+						return TestTrue(*FString::Printf(TEXT("Starting formations overlap in week %d, slots %d and %d"),Week,I,J),false);
+				}
+				Total+=U.Count();
+				TestTrue(TEXT("One slot per group and no empty groups"),U.Slot==I && U.Count()>0 &&
+					U.Count()==U.Initial && !U.Friendly() && U.EnemyFamily==INDEX_NONE);
+				if (U.Company==C::Warlord) Bosses+=U.Count();
+				else if (U.Company!=C::Regular)
+				{
+					if (Week>=2 && U.Company==Rotation[(Week-2)%4]) MainSeen=true;
+					++Specialists;
+				}
+			}
+			TestTrue(TEXT("Weekly specialists with a single final commander and fixed total"),Total==6+2*(Week-1) &&
+				Total==Wave.EnemyTotal && Bosses==int(Last) && MainSeen==(Week>1) && Specialists==int(Week>1)+int(Week>=6));
+		}
+		M.Round=42;
+		const auto Preview=M.PreviewInvasion();
+		M.EndDay(); M.Tick(3);
+		const auto& Deployed=M.Defense.Battle;
+		if (!TestTrue(TEXT("Preview and deployment use one roster"),M.Phase==ERoundStage::Draft &&
+			Deployed.Units.Num()==Preview.Units.Num()+1 && M.FinalWave==Last)) return false;
+		for (int I=0;I<Preview.Units.Num();++I)
+		{
+			const auto& U=Preview.Units[I];
+			const auto& V=Deployed.Units[I+1];
+			TestTrue(TEXT("Identity, position, count, rank and health are exact"),V.Company==U.Company &&
+				U.Kind==V.Kind && U.At()==V.At() && U.Initial==V.Initial && U.Tier==V.Tier && U.HP==V.HP);
+		}
+	}
+	FBattlefront Field;
+	for (int Slot=0;Slot<3;++Slot)
+	{
+		Field.Units.Add({0,1,Slot,ERaidKind::Unknown,{120,1,310,1000},Slot==0 ? 605.f : 695.f,120,Slot==0 ? 0.f : Slot==1 ? 135.f : -237.f});
+		Field.Units.Last().Cooldown=60;
+	}
+	Field.Units.Add({INDEX_NONE,1,0,ERaidKind::Raiders,{650,45,110,2900},695,650});
+	Field.Units.Last().Company=C::Warlord;
+	Field.Step(.5f);
+	TestTrue(TEXT("Visible windup before damage"),Field.Units.Last().ChargingSlam() && Field.Strikes.IsEmpty());
+	Field.Step(1.1f);
+	TestTrue(TEXT("Slam hits two nearby squads and spares the distant squad"),Field.Strikes.Num()==2 &&
+		Field.Units[0].HP==75 && Field.Units[1].HP==75 && Field.Units[2].HP==120);
 	return true;
 }
 #endif

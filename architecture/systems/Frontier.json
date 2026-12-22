@@ -23,14 +23,14 @@
       "parent": "FR-RUN",
       "requirement": "낮에는 영지를 개척하고 이동력과 도시 자원으로 영웅의 병력을 준비하고 매주 마지막 밤에 영웅 한 명의 부대로 목표 성을 방어한다",
       "dp": "DP-REALM",
-      "choice": "성 병력과 영웅 부대는 출신 도시, 등급, 유닛 종류, 수량이 담긴 8칸을 공유 규칙으로 관리한다. 독립 거점을 지키는 부대를 쓰러뜨리면 아군 도시에 해당 유닛의 주간 모집 한도가 열린다. 주간 한도는 도시 간에 공유한다. 중립 장소의 방문자만 즉시 보상과 영구 장비 중 하나를 선택하며 장소당 한 번만 받는다. 모집은 즉시 이뤄지고 영웅이 방문한 성에서만 두 부대가 교환한다. 하루 이동력은 12이고 누적 거리 480마다 1씩 차감한다. 초당 이동 거리는 1920이다. 주점에서 60골드로 영웅을 먼저 고용하거나 첫 점령으로 합류시킨다. 두 경로는 같은 후보를 한 번만 영입한다. 아군 성 방문은 영웅별로 각 성에서 하루 한 번 이동력을 회복시킨다. 낮의 공성과 탐험 교전은 같은 전투 진행 규칙을 쓰고 같은 날로 돌아온다. 탐험 교전은 영지 수비대나 늑대 무리의 생존 수를 반영하고 승리하면 영지 해방이나 토벌 보상을 한 번 처리한다. 밤에는 선택한 영웅만 출전한다. 7일마다 주차로 침공군을 편성한다. 첫 주 6명에 매주 2명을 더하고 10명당 1명을 공성대로 배치한다. 적 성 병력과 무관하다. 양쪽 전투는 배치 확정 전까지 시간이 흐르지 않는다. 영지 수비대를 이긴 후 관할 성을 보유하고 그 성에 주민 100명을 남길 수 있을 때 이주한다. 도시 단위로 효과를 합산하고 소유권이 넘어가면 새 주인이 물려받는다. 영웅이 해당 성의 성물을 직접 가져와야 전설 건물의 봉헌 조건이 충족된다. 달샘과 돌마루의 성물은 고유한 혼성 수호대가 지킨다. 건물은 착공 즉시 첫 턴을 진행한다. 다음 날에 이동력을 회복하고 도시별 주민 10명당 1골드 징수, 인구 증가, 남은 건설을 한 번 처리한다.",
+      "choice": "성 병력과 영웅 부대는 출신 도시, 등급, 유닛 종류, 수량이 담긴 8칸을 공유 규칙으로 관리한다. 독립 거점을 지키는 부대를 쓰러뜨리면 아군 도시에 해당 유닛의 주간 모집 한도가 열린다. 주간 한도는 도시 간에 공유한다. 중립 장소의 방문자만 즉시 보상과 영구 장비 중 하나를 선택하며 장소당 한 번만 받는다. 모집은 즉시 이뤄지고 영웅이 방문한 성에서만 두 부대가 교환한다. 하루 이동력은 12이고 누적 거리 480마다 1씩 차감한다. 초당 이동 거리는 1920이다. 주점에서 60골드로 영웅을 먼저 고용하거나 첫 점령으로 합류시킨다. 두 경로는 같은 후보를 한 번만 영입한다. 아군 성 방문은 영웅별로 각 성에서 하루 한 번 이동력을 회복시킨다. 낮의 공성과 탐험 교전은 같은 전투 진행 규칙을 쓰고 같은 날로 돌아온다. 탐험 교전은 영지 수비대나 늑대 무리의 생존 수를 반영하고 승리하면 영지 해방이나 토벌 보상을 한 번 처리한다. 밤에는 선택한 영웅만 출전한다. 7일마다 주차로 침공군을 편성한다. 첫 주 6명에 매주 2명을 더하고 10명당 1명을 공성대로 배치한다. 적 성 병력과 무관하다. 양쪽 전투는 배치 확정 전까지 시간이 흐르지 않는다. 영지 수비대를 이긴 후 관할 성을 보유하고 그 성에 주민 100명을 남길 수 있을 때 이주한다. 도시 단위로 효과를 합산하고 소유권이 넘어가면 새 주인이 물려받는다. 영웅이 해당 성의 성물을 직접 가져와야 전설 건물의 봉헌 조건이 충족된다. 달샘과 돌마루의 성물은 고유한 혼성 수호대가 지킨다. 건물은 착공 즉시 첫 턴을 진행한다. 주간 공세는 첫 6명부터 매주 2명씩 늘어난다. 2주 차부터 특수 부대가 섞이고 6주 차부터 두 종류가 온다. 전 도시를 점령하면 적 한 자리를 잿빛 군주가 차지한다. 다음 날에 이동력을 회복하고 도시별 주민 10명당 1골드 징수, 인구 증가, 남은 건설을 한 번 처리한다.",
       "related": ["DP-BATTLEFRONT", "DP-REALM-HUD"],
       "contract": {
         "when": "이동과 원정이 끝나고 플레이어가 턴 종료를 확정한다",
         "failure": "관할 밖이나 미발견 영지 편입, 중복 이주, 두 번째 특화 건물 착공, 다른 도시의 성물 봉헌, 원격 보상 수령, 중복 보상, 원격 교환, 지도력 초과, 이미 사용한 주문을 거부한다. 동시 전멸과 시간 초과를 포함한 방어 실패 시 목표 성의 소유권이 넘어간다. 마지막 성을 잃으면 패배한다.",
         "automated": true
       },
-      "tests": ["EntireWorld.Map.FrontierRealm", "EntireWorld.Map.FrontierCityAbility", "EntireWorld.Map.FrontierCityConquest", "EntireWorld.Map.FrontierCityRaid", "EntireWorld.Map.FrontierCityBalance", "EntireWorld.Map.FrontierCompanies", "EntireWorld.Map.FrontierDiscoveries", "EntireWorld.Map.FrontierDistricts", "EntireWorld.Map.FrontierRelics"],
+      "tests": ["EntireWorld.Map.FrontierRealm", "EntireWorld.Map.FrontierCityAbility", "EntireWorld.Map.FrontierCityConquest", "EntireWorld.Map.FrontierCityRaid", "EntireWorld.Map.FrontierCityBalance", "EntireWorld.Map.FrontierCompanies", "EntireWorld.Map.FrontierDiscoveries", "EntireWorld.Map.FrontierDistricts", "EntireWorld.Map.FrontierRelics", "EntireWorld.Map.FrontierVanguard"],
       "implementation": [
         "EntireWorld/Public/EW/Frontier/EWRealm.h",
         "EntireWorld/Private/Frontier/EWRealm.cpp",

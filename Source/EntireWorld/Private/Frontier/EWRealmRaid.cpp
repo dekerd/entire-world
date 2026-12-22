@@ -80,7 +80,7 @@ FBattlefront FRealm::PreviewInvasion() const
 	const int Count=RaidCount();
 	Wave.EnemyTotal=Total-Count;
 	Wave.Breakers=Total/10;
-	Wave.SpawnEnemies(Count ? 1 : 0);
+	SpawnVanguard(Wave,Count ? 1 : 0);
 	if (Count)
 	{
 		const int Tier=Column.Count ? Column.Tier : Cities[RaidCity].Population;

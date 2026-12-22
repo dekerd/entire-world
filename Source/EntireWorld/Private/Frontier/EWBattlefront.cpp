@@ -17,7 +17,9 @@ FVector2D FBattlefront::Formation(int Slot,int Total,bool Friendly,bool Ranged)
 	const bool Rear=Slot>=Front;
 	const int Size=Rear ? Total-Front : Front;
 	const double Y=((Rear ? Slot-Front : Slot)-.5*(Size-1))*184.+(Rear ? 21 : -12);
-	const double X=335-(Rear ? 142 : 0)-(Ranged ? 100 : 0);
+	// A ranged group in the first line still needs room for melee troops behind it.
+	const double Offset=Ranged ? (Lines>1 && !Rear ? 28. : 100.) : 0.;
+	const double X=335-(Rear ? 142 : 0)-Offset;
 	return {Friendly ? X : FBattlefront::Length-X,Y};
 }
 
@@ -224,6 +226,13 @@ EPhase FBattlefront::Tick()
 		if (NearestSquared<=FMath::Square(U.Stats.Range+.01))
 		{
 			if (U.Cooldown>1.e-5f) continue;
+			if (U.Company==ECompany::Warlord && !U.HasStruck)
+			{
+				// The first blow also gives the player a chance to see the impact area.
+				U.HasStruck=true;
+				U.Cooldown=FFrontUnit::Windup;
+				continue;
+			}
 			U.Cooldown=U.Stats.AttackSeconds();
 			U.Swing=.25f;
 			const int Fighters=RealmBattle ? FMath::Min(FUnitProfile::FrontRank,U.Count()) : U.Count();
@@ -244,15 +253,16 @@ EPhase FBattlefront::Tick()
 				if (Hit.Friendly()==U.Friendly()) continue;
 				if (J!=Target)
 				{
-					const double Radius=Moon ? FUnitProfile::MoonRadius : U.Company==ECompany::Alchemist ? 145. : 0.;
-					if (!Radius || (Hit.At()-Victim.At()).SizeSquared()>FMath::Square(Radius)) continue;
+					const bool Slam=U.Company==ECompany::Warlord;
+					const double Radius=Slam ? FFrontUnit::SlamRadius : Moon ? FUnitProfile::MoonRadius : U.Company==ECompany::Alchemist ? 145. : 0.;
+					if (!Radius || (Hit.At()-(Slam ? U : Victim).At()).SizeSquared()>FMath::Square(Radius)) continue;
 				}
 				bool Shielded=false;
 				if (Ranged)
 					for (const auto& Guard:Units)
 						if (Guard.Company==ECompany::Warden && Guard.Friendly()==Hit.Friendly() &&
 							(Guard.At()-Hit.At()).SizeSquared()<=175.*175.) { Shielded=true; break; }
-				const int Raw=(J==Target || Moon) ? Power : (Power+1)/2;
+				const int Raw=J!=Target && U.Company==ECompany::Alchemist ? (Power+1)/2 : Power;
 				const int Damage=Shielded ? (Raw*3+2)/5 : Raw;
 				Orders[J].Damage+=Damage;
 				Strikes.Add({U.At(),Hit.At(),Damage,U.Friendly(),Ranged,0,U.Company,Shielded,U.Stats.Skill});

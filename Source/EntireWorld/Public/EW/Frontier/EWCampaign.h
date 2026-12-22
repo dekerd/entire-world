@@ -317,6 +317,8 @@ struct FFrontUnit
 	int EnemyFamily=INDEX_NONE;
 	ECompany Company=ECompany::Regular;
 	bool HasStruck=false;
+	static constexpr float SlamRadius=189.f, Windup=1.5f;
+	bool ChargingSlam() const { return Company==ECompany::Warlord && HasStruck && !Moving && Cooldown>0 && Cooldown<=Windup; }
 	int Count() const { return HP>0 ? 1+(HP-1)/Stats.Health : 0; }
 	FVector2D At() const { return {X,Y}; }
 	bool Friendly() const { return Origin!=INDEX_NONE; }

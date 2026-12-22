@@ -174,6 +174,15 @@ void AEWFrontierHUD::DrawField(const HUD::FFieldView& V)
 		const auto P=Positions[I];
 		const float Perspective=1+U.Y*.00024f;
 		const auto Team=U.Friendly() ? Ally : Enemy;
+		if (U.ChargingSlam() || (U.Company==ECompany::Warlord && U.Swing>0))
+		{
+			const auto Radius=ScreenAt(U.At()+FVector2D(FFrontUnit::SlamRadius,FFrontUnit::SlamRadius))-P;
+			const bool Slam=U.Swing>0;
+			const float Progress=Slam ? U.Swing/.25f : 1-U.Cooldown/FFrontUnit::Windup;
+			Oval(P.X,P.Y,Radius.X,Radius.Y,Ink(0xf32a23,.77f),3+Progress*2);
+			const float Arc=Slam ? 1-Progress*.35f : Progress;
+			Oval(P.X,P.Y,Radius.X*Arc,Radius.Y*Arc,Ink(Slam ? 0xffda91 : 0xff8452,.95f),2+4*Progress);
+		}
 		if (Placing && U.Friendly())
 		{
 			RealmButton(P.X-37,P.Y-90,74,116,{},ERealmAction::Position,U.Slot,1);
@@ -193,7 +202,7 @@ void AEWFrontierHUD::DrawField(const HUD::FFieldView& V)
 		const float Hit=FMath::Sin(U.Swing*UE_PI/.25f);
 		const float Side=U.Friendly() ? 1.f : -1.f;
 		const float X=P.X+Side*(Hit*12-U.Flash*29);
-		const float H=(U.Kind==ERaidKind::Breakers ? 106 : 87)*(1+U.Y*.00024f);
+		const float H=(U.Company==ECompany::Warlord ? 141 : U.Kind==ERaidKind::Breakers ? 106 : 87)*(1+U.Y*.00024f);
 		const int Family=U.Friendly() ? U.Origin : U.EnemyFamily;
 		const int Art=U.Company!=ECompany::Regular ? CompanyArt(U.Company) : Family>=0 ? UnitArt(Family,U.Tier) : RaidArt(U.Kind);
 		if (U.Moving)
@@ -212,6 +221,13 @@ void AEWFrontierHUD::DrawField(const HUD::FFieldView& V)
 		const auto P=Positions[I];
 		const auto Team=U.Friendly() ? Ally : Enemy;
 		const float X=P.X,Y=P.Y+9;
+		if (U.Company==ECompany::Warlord)
+		{
+			Plate(X-56,Y-11,112,25,Red,Gold,6);
+			Label(X,Y+1,TEXT("잿빛 군주"),15,Gold,1);
+			Meter(X-54,Y+15,108,7,float(U.HP)/U.Stats.Health,Enemy);
+			continue;
+		}
 		Plate(X-18,Y-10,36,21,U.Friendly() ? Ink(0x103d43) : Ink(0x541b21),Team,6);
 		Label(X,Y+1,Num(U.Count()),16,Paper,1);
 		Rect(X-20,Y+11,40,6,Dark);

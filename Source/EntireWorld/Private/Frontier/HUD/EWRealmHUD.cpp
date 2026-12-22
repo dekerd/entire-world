@@ -393,13 +393,23 @@ void AEWFrontierHUD::RealmPlan()
 		const float X=800+(I-(Enemies.Num()-1)*.5f)*Pitch;
 		Plate(X-Pitch*.5f+4,267,Pitch-8,146,Ink(0x21151e),Ink(0x89433b),5);
 		const bool Native=U.EnemyFamily>=0;
-		UnitCard(Native ? UnitArt(U.EnemyFamily,U.Tier) : RaidArt(U.Kind),X,319,84,Enemy);
-		Label(X,372,Native ? M.Cities[U.EnemyFamily].Unit(U.Tier).Name : FMatch::UnitName(U.Kind),16,Paper,1);
+		const bool Boss=U.Company==ECompany::Warlord;
+		const bool Normal=U.Company==ECompany::Regular;
+		const FString Name=Native ? M.Cities[U.EnemyFamily].Unit(U.Tier).Name :
+			Boss ? TEXT("잿빛 군주") : Normal ? FMatch::UnitName(U.Kind) : FString(M.CompanyInfo(U.Company).Name);
+		UnitCard(Native ? UnitArt(U.EnemyFamily,U.Tier) : Normal ? RaidArt(U.Kind) : CompanyArt(U.Company),X,319,84,Enemy);
+		Label(X,372,Name,16,Boss ? Gold : Paper,1);
 		Label(X,396,Early ? TEXT("?") : Soldiers(U.Initial),20,Enemy,1);
 		if (Native)
 		{
 			RealmButton(X-Pitch*.5f+4,267,Pitch-8,146,{},RA::InspectColumn,U.EnemyFamily,U.Tier);
 			Label(X,283,M.Cities[U.EnemyFamily].Name,14,Gold,1);
+		}
+		if (!Normal && FBox2D({X-Pitch*.5f+4,267},{X+Pitch*.5f-4,413}).IsInside(Mouse))
+		{
+			const auto Tip=Boss ? TEXT("내려찍기   붉은 원 안의 모든 부대에 피해") : M.CompanyInfo(U.Company).Skill;
+			Plate(253,213,954,44,Well,Border,4);
+			Label(730,235,Tip,17,Gold,1);
 		}
 	}
 	Rect(258,436,1084,1,Rule);
