@@ -147,6 +147,7 @@ void FRealm::AdvanceField(int City)
 	auto& Area=Crew.Site==INDEX_NONE ? W.Outskirts : Sites[Crew.Site].Development;
 	Area.Use=Crew.Use;
 	++Area.Level;
+	if (Crew.Site==INDEX_NONE) W.NewOutskirts=true;
 	const auto Done=Improvement(City,Crew.Site,Area.Use,Area.Level);
 	Notify(Cities[City].Name+TEXT("   ·   ")+Done.Name+TEXT(" 완공   ·   ")+Done.Effect());
 	Crew={};

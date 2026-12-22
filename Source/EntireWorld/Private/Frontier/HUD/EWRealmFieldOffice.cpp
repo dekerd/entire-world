@@ -118,8 +118,7 @@ void AEWFrontierHUD::RealmFieldOffice()
 		const float X=600+I*443;
 		const auto Tint=Own || Working ? Ally : Block.IsEmpty() ? Gold : Rule;
 		Plate(X,319,422,392,Own ? Ink(0x12323a) : Well,Tint,8);
-		const int Tile=Watch ? (Level==1 ? 6 : 1) : Plan.Income ? (Level==1 ? 2 : 7) : (Level==1 ? 4 : 5);
-		CitySprite(3,Tile,X+211,483,162);
+		CitySprite(3,FieldArtTile(Plan),X+211,483,162);
 		Label(X+211,517,Plan.Name+TEXT("   ·   ")+Num(Level)+TEXT("단계"),23,Paper,1);
 		const auto Was=M.Improvement(City,Site,Selected.Use,Selected.Level);
 		FString Gains=Plan.Effect();

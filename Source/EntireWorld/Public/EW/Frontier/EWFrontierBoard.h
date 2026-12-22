@@ -158,6 +158,7 @@ public:
 	void RealmSettlement(int Id);
 	void RealmEstates();
 	void RealmFieldOffice();
+	static int FieldArtTile(const EW::Frontier::FImprovement& Improvement);
 	void RealmOutskirtsAlert();
 	void RealmUnitInfo();
 	void RealmSystem();

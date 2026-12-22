@@ -285,6 +285,7 @@ struct FCityWorks
 	int Residents=120;
 	FDevelopment Outskirts;
 	FFieldCrew Crew;
+	bool NewOutskirts=false;
 	int Available() const { return FMath::Max(0,Residents-CivilianFloor-Crew.People); }
 	float Flash=0;
 	int FlashSlot=INDEX_NONE;
@@ -707,7 +708,7 @@ struct FRealmPanel
 	ECompany UnitCompany=ECompany::Regular, Recruiting=ECompany::Regular;
 	int District=int(EDistrict::Granary);
 	int Note=INDEX_NONE;
-	bool ShowLots=false;
+	bool ShowLots=false, RevealLand=false;
 	int TradePage=0, FieldSite=INDEX_NONE;
 	int RevealCity=INDEX_NONE, RevealNode=INDEX_NONE, RevealDay=INDEX_NONE;
 	double RevealStart=0;
