@@ -1,0 +1,379 @@
+#include "EW/Frontier/EWFrontierBoard.h"
+#include "EWHUDStyle.h"
+#include "Engine/Texture2D.h"
+#include "ImageUtils.h"
+
+using namespace EW::Frontier;
+using ATAction=EW::Frontier::HUD::ERealmAction;
+
+namespace
+{
+constexpr const TCHAR* Maps[]={
+	TEXT("BeastsA.png"),
+	TEXT("BeastsB.png"),
+	TEXT("BeastsC.png"),
+	TEXT("BeastsD.png"),
+	TEXT("BeastsE.png"),
+	TEXT("BeastsF.png"),
+	TEXT("Citadels.png"),
+	TEXT("Relics.png"),
+	TEXT("Journeys.png"),
+	TEXT("HavensA.png"),
+	TEXT("HavensB.png"),
+	TEXT("HavensC.png")
+};
+// Pixel coordinates on the original sheets. The monsters have unequal silhouettes.
+// Keep the actual spacing between wings, claws and neighbouring sprites.
+constexpr HUD::FBodyTile BoundsById[]={
+	// BeastsA
+	{18,108,305,376},{326,58,688,387},{696,45,1041,412},{1053,72,1396,385},
+	{1425,8,1767,417},{10,578,280,807},{294,559,608,841},{612,535,954,825},
+	{964,505,1329,848},{1329,446,1767,870},
+	// BeastsB
+	{62,162,293,427},{368,84,662,439},{709,2,1014,442},{1044,0,1406,440},
+	{1406,0,1768,440},{14,595,299,831},{344,551,645,837},{672,522,1001,849},
+	{1018,483,1384,856},{1384,448,1773,864},
+	// BeastsC
+	{28,166,249,347},{303,146,574,348},{614,112,925,360},{973,111,1315,363},
+	{1373,53,1751,375},{49,584,275,759},{312,550,606,754},{656,509,958,797},
+	{1033,503,1336,796},{1387,455,1738,821},
+	// BeastsD
+	{54,251,246,364},{340,177,566,378},{636,175,904,381},{988,115,1295,380},
+	{1388,81,1737,380},{54,587,261,771},{341,558,565,776},{645,521,893,779},
+	{974,503,1293,776},{1389,457,1737,780},
+	// BeastsE
+	{47,235,249,368},{322,148,566,376},{620,118,925,378},{976,102,1307,377},
+	{1361,63,1730,393},{57,641,240,767},{290,583,551,766},{602,571,884,768},
+	{957,523,1280,774},{1367,500,1717,777},
+	// BeastsF
+	{5,214,284,364},{302,168,635,370},{655,121,977,370},{992,77,1363,377},
+	{1368,7,1767,386},{28,632,267,780},{326,581,588,821},{646,523,934,827},
+	{962,480,1332,848},{1344,452,1765,866},
+	// Citadels
+	{16,43,356,354},{379,14,712,356},{742,16,1065,355},{1090,17,1434,355},
+	{8,370,367,712},{377,366,716,700},{726,371,1076,706},{1088,379,1445,701},
+	{8,736,353,1071},{364,738,718,1072},{733,738,1072,1071},{1087,727,1446,1072},
+	// Relics
+	{19,10,266,305},{341,11,590,301},{651,18,907,289},{955,11,1238,301},
+	{12,338,302,607},{339,314,588,614},{635,321,928,615},{960,324,1229,605},
+	{36,635,265,923},{320,656,614,912},{687,621,887,929},{971,627,1231,928},
+	{19,939,291,1239},{301,961,632,1241},{651,937,876,1242},{954,953,1240,1237},
+	// Journeys
+	{9,26,310,300},{326,15,612,312},{635,25,937,299},{959,6,1245,307},
+	{2,313,309,617},{310,333,623,613},{623,319,946,617},{946,317,1253,619},
+	{13,627,304,929},{330,645,597,902},{630,646,932,903},{974,628,1244,939},
+	{0,939,317,1233},{355,940,609,1239},{632,952,927,1233},{962,939,1232,1240},
+};
+constexpr int SpeciesCells=Atlas::Count*FCity::Tiers;
+constexpr int KeepCells=Atlas::Count;
+constexpr int RelicCells=Atlas::End-3;
+static_assert(UE_ARRAY_COUNT(BoundsById)==SpeciesCells+KeepCells+RelicCells+2*FRealm::JourneyCount);
+constexpr int KeepPage=6,RelicPage=7,VisitPage=8,FirstView=9;
+int SheetOf(int Family) { return FirstView+(Family-Atlas::First)/4; }
+
+struct FChronicle { const TCHAR* Upper; const TCHAR* Lower; const TCHAR* Counter; };
+constexpr FChronicle Chronicle[]={
+	{TEXT("산길의 끝을 접으면 어제 떠난 적군이"),TEXT("오늘 아침 성문 앞으로 쏟아진다."),TEXT("앞뒤 부대를 대각선으로 벌린다.")},
+	{TEXT("여기서 가장 비싼 이야기는 결말이 두 개다."),TEXT("하나를 끊으면 다른 하나가 피를 흘린다."),TEXT("미끼와 본대를 멀리 떼어 놓는다.")},
+	{TEXT("아침에 집을 나선 주인이 길을 잃으면"),TEXT("해 질 무렵 집이 직접 찾아온다."),TEXT("교대할 집을 먼저 쓰러뜨린다.")},
+	{TEXT("물에 빠진 손을 보고 밧줄을 던지지 마라."),TEXT("그 손의 주인은 강바닥에 발을 딛고 있다."),TEXT("가장 큰 부대를 맨 뒤에 놓는다.")},
+	{TEXT("두 번째 배가 들어오면 항구가 문을 닫는다."),TEXT("부둣가의 말뚝은 전부 한 짐승의 이빨이다."),TEXT("속도가 다른 부대를 엇갈려 보낸다.")},
+	{TEXT("섬 아래로 떨어진 닻이 하늘에서 내려왔다."),TEXT("어부들은 그날부터 별에 그물을 친다."),TEXT("전장 위아래 끝을 함께 지킨다.")},
+	{TEXT("처음에는 밥풀 한 톨과 바늘 한 개였다."),TEXT("성문이 사라지자 왕은 나무 빗장을 걸었다."),TEXT("근접 연타를 피하고 멀리서 쏜다.")},
+	{TEXT("해마다 왕관에서 떨어진 가시를 세어"),TEXT("어느 방향에서 군대가 올지 점친다."),TEXT("방패 뒤의 사수를 옆으로 옮긴다.")},
+	{TEXT("언젠가 용의 목을 전부 베어 버린 날,"),TEXT("이 골짜기에 처음으로 산맥이 생겼다."),TEXT("여러 부대를 한꺼번에 붙이지 않는다.")},
+	{TEXT("가장 무서운 악몽일수록 비싸게 팔린다."),TEXT("잠에서 깬 맥의 입가에 별가루가 묻었다."),TEXT("약한 선제타로 꿈을 소진시킨다.")},
+	{TEXT("해가 질 때마다 저울 한쪽에 심장이 뜬다."),TEXT("추가 기울면 강에서 발소리가 들린다."),TEXT("부상자 곁에 치유와 호위를 붙인다.")},
+	{TEXT("나무 구멍 속 불빛이 한꺼번에 눈을 감았다."),TEXT("길 하나가 조용히 사라졌다."),TEXT("첫 불길을 피해 다른 길로 진입한다.")}
+};
+static_assert(UE_ARRAY_COUNT(Chronicle)==Atlas::Count);
+
+FString FeatureName(int Family)
+{
+	FCity C;
+	C.Family=Family;
+	FString First,Rest;
+	const FString Feature=C.RealmProfile(1).Specialty();
+	return Feature.Split(TEXT("  ·  "),&First,&Rest) ? First : Feature;
+}
+}
+
+UTexture2D* AEWFrontierHUD::AtlasPage(int Id)
+{
+	if (AtlasPages.IsEmpty()) AtlasPages.SetNum(UE_ARRAY_COUNT(Maps));
+	if (!ensure(AtlasPages.IsValidIndex(Id))) return nullptr;
+	if (!AtlasPages[Id])
+		AtlasPages[Id]=FImageUtils::ImportFileAsTexture2D(FPaths::ProjectDir()/TEXT("Resources/Realm/Atlas")/Maps[Id]);
+	return AtlasPages[Id].Get();
+}
+
+void AEWFrontierHUD::AtlasSprite(int Id,float X,float Y,float W,float H,bool Flip,float Flash,bool Grounded)
+{
+	using namespace EW::Frontier::HUD;
+	int Page=INDEX_NONE,Index=INDEX_NONE;
+	if (LegendaryArt(Id)) { Index=Id-AtlasUnits; Page=Index/(2*FCity::Tiers); }
+	else if (Id>=AtlasCastles && Id<AtlasCastles+KeepCells) { Index=SpeciesCells+Id-AtlasCastles; Page=KeepPage; }
+	else if (Id>=Atlas::RelicBase && Id<Atlas::RelicBase+RelicCells)
+	{
+		Index=SpeciesCells+KeepCells+Id-Atlas::RelicBase;
+		Page=RelicPage;
+	}
+	else if (Id>=FRealm::JourneyBase && Id<FRealm::JourneyBase+2*FRealm::JourneyCount)
+	{
+		Index=SpeciesCells+KeepCells+RelicCells+Id-FRealm::JourneyBase;
+		Page=VisitPage;
+	}
+	if (!ensure(Index>=0 && Index<int(UE_ARRAY_COUNT(BoundsById)))) return;
+	auto* Texture=AtlasPage(Page);
+	if (!ensure(Texture)) return;
+	const auto& B=BoundsById[Index];
+	const float BW=B.Right-B.Left,BH=B.Bottom-B.Top;
+	const float Fit=FMath::Min(W/BW,H/BH);
+	const float Wide=BW*Fit,Tall=BH*Fit;
+	const float L=Left+(X-Wide*.5f)*Scale,T=Top+(Y-Tall*(Grounded ? 1.f : .5f))*Scale;
+	const float U=float(Flip ? B.Right : B.Left)/Texture->GetSizeX(),V=float(B.Top)/Texture->GetSizeY();
+	const float DU=(Flip ? -BW : BW)/Texture->GetSizeX(),DV=BH/Texture->GetSizeY();
+	DrawTexture(Texture,L,T,Wide*Scale,Tall*Scale,U,V,DU,DV);
+	if (Flash>0) DrawTexture(Texture,L,T,Wide*Scale,Tall*Scale,U,V,DU,DV,FLinearColor(1,.55f,.2f,Flash*4.f),BLEND_Additive);
+}
+
+void AEWFrontierHUD::AtlasDiscovery(EDiscovery Kind,float X,float Y,float Size)
+{
+	if (Kind<EDiscovery::Ferry) PlaceArt(4+int(Kind),X,Y,Size);
+	else AtlasSprite(FRealm::GiftIcon(Kind,false),X,Y,Size,Size);
+}
+
+UTexture2D* AEWFrontierHUD::TownPicture(const FCity& City)
+{
+	if (Atlas::HasArt(City.Family)) return AtlasPage(SheetOf(City.Family));
+	if (!City.Family) return BranfordArt[City.Population-1].Get();
+	return TownViews.IsValidIndex(City.Family-1) ? TownViews[City.Family-1].Get() : nullptr;
+}
+
+void AEWFrontierHUD::AtlasView(int Family,float X,float Y,float W,float H)
+{
+	using namespace EW::Frontier::HUD;
+	if (!Atlas::HasArt(Family)) { CastleView(Family,X,Y,W,H); return; }
+	auto* Painting=AtlasPage(SheetOf(Family));
+	if (!Painting) return;
+	const float Ratio=float(Painting->GetSizeX())/Painting->GetSizeY();
+	const float U=FMath::Min(1.f,W/(H*Ratio)),V=FMath::Min(1.f,H*Ratio/W);
+	const auto Start=HavenUV(Family,{.5-.5*U,.5-.5*V});
+	DrawTexture(Painting,Left+X*Scale,Top+Y*Scale,W*Scale,H*Scale,Start.X,Start.Y,U*.496f,V*.496f);
+}
+
+void AEWFrontierHUD::AtlasTitle()
+{
+	using namespace EW::Frontier::HUD;
+	const auto Chosen=Board->RegionChoice;
+	constexpr int Count=int(ERealmRegion::Count);
+	constexpr const TCHAR* Lines[]={
+		TEXT("세 성에서 시작하는 첫 원정"),
+		TEXT("두 왕국의 귀환과 재현 전술"),
+		TEXT("네 괴수 지역 중 두 곳을 탐험"),
+		TEXT("왕국 하나와 괴수 지역 하나")
+	};
+	constexpr int Covers[]={0,4,11,9};
+	static_assert(UE_ARRAY_COUNT(Covers)==Count && UE_ARRAY_COUNT(Lines)==Count);
+	for (int I=0;I<Count;++I)
+	{
+		const float X=206+I*300;
+		const bool Selected=ERealmRegion(I)==Chosen;
+		const bool Hover=FBox2D({X,279},{X+288,527}).IsInside(Mouse);
+		const auto Tint=Selected ? Gold : Hover ? Paper : Border;
+		Box(X,279,288,248,Ink(0x081321,.96f),Tint);
+		AtlasView(Covers[I],X+4,283,280,143);
+		Fade(X+4,364,280,62,Mist,Dark);
+		Label(X+144,453,Atlas::RegionTitle(ERealmRegion(I)),25,Selected ? Gold : Paper,1);
+		Label(X+144,496,Lines[I],16,Selected ? Paper : Muted,1);
+		if (Selected) { Rect(X,524,288,3,Gold); Gem(X+144,525,7,Gold); }
+		RealmButton(X,279,288,248,{},ATAction::Region,I);
+	}
+	Label(800,551,Chosen==ERealmRegion::West ? TEXT("본성과 두 성을 지키고 최후 공세를 막으세요") :
+		TEXT("본성 1곳과 두 지역의 6개 성    ·    한 지역의 세 성을 통일하면 전투 혜택이 열립니다"),17,Paper,1);
+}
+
+void AEWFrontierHUD::AtlasTown(int City,float Rail,float Header,float Height)
+{
+	using namespace EW::Frontier::HUD;
+	const auto& M=Board->Realm.GetValue();
+	const auto& C=M.Cities[City];
+	const auto Province=M.Provinces.RegionOf(City);
+	const auto& Domain=Atlas::Domain(Province);
+	const int Count=M.Held(Province);
+	const auto& Type=Atlas::Origin(C.Family);
+	const float Width=Height*1.5f;
+	if (Atlas::HasArt(C.Family)) AtlasView(C.Family,Rail,Header,Width,Height);
+	else RealmArt(TownPicture(C),Rail,Header,Width,Height);
+	const float X=Rail+Width,Mid=(X+1600)*.5f,L=X+30;
+	Rect(X,Header,1600-X,Height,Ink(0x0b1825));
+	Rect(X,Header,2,Height,Border);
+	Label(L,120,Domain.Name,27,Gold);
+	Label(1564,120,Num(Count)+TEXT(" / 3  점령"),18,Count==3 ? Ally : Paper,2);
+	Rect(L,151,1570-L,1,Rule);
+	if (Atlas::HasArt(C.Family))
+	{
+		const auto& Tale=Chronicle[C.Family-Atlas::First];
+		Label(L,184,Tale.Upper,18,Paper);
+		Label(L,215,Tale.Lower,18,Paper);
+	}
+	else
+	{
+		Label(L,184,Type.Role,20,Paper);
+		Label(L,215,FString(Type.Relic)+TEXT(" 봉헌 시 전설 병종 해금"),17,Muted);
+	}
+	const float Pitch=(1576-L)/FCity::Tiers;
+	for (int I=0;I<FCity::Tiers;++I)
+	{
+		const float U=L+(I+.5f)*Pitch;
+		const bool Current=C.Population==I+1;
+		UnitCard(UnitArt(C.Family,I+1),U,302,103,Current ? Gold : Rule);
+		Label(U,375,Num(I+1)+TEXT("단계"),14,Current ? Gold : Muted,1);
+		RealmButton(U-Pitch*.5f+3,247,Pitch-6,143,{},ATAction::InspectUnit,City,I+1);
+	}
+	const FString Ability=C.RealmProfile(C.Population).Specialty();
+	FString Name,What;
+	Ability.Split(TEXT("  ·  "),&Name,&What);
+	Label(L,418,C.RecruitName()+TEXT("   ·   ")+Name,21,Ally);
+	Label(L,454,What,17,Paper);
+	if (Atlas::HasArt(C.Family)) Label(L,490,Chronicle[C.Family-Atlas::First].Counter,16,Muted);
+	Rect(L,523,1570-L,1,Rule);
+	RealmBadge(M.RelicIcon(City),L+36,579,65);
+	Label(L+87,563,Type.Relic,20,Gold);
+	Label(L+87,596,M.Works[City].Offered ? TEXT("봉헌 완료") : FString(Type.Sanctuary)+TEXT("에서 발견"),16,Paper);
+	RealmButton(L,635,1568-L,55,FString(Domain.Gift)+(Count==3 ? TEXT("  ·  발동 중") : TEXT("  ·  지역 보기")),ATAction::Ledger);
+}
+
+void AEWFrontierHUD::AtlasLedger()
+{
+	using namespace EW::Frontier::HUD;
+	const auto& M=Board->Realm.GetValue();
+	Sheet(90,105,1420,748,Gold);
+	Label(145,161,TEXT("지역과 통일"),33,Gold);
+	Label(443,162,TEXT("세 성을 모두 지키는 동안 전투 혜택이 유지됩니다"),18,Paper);
+	RealmButton(1404,134,59,46,TEXT("×"),ATAction::Back);
+	Rect(139,206,1322,1,Rule);
+	Rect(799,234,2,529,Rule);
+	for (int Side=0;Side<2;++Side)
+	{
+		const auto Area=Side ? M.Provinces.Right : M.Provinces.Left;
+		if (Area==EProvince::None) continue;
+		const auto& Domain=Atlas::Domain(Area);
+		const int Held=M.Held(Area);
+		const float X=148+Side*683;
+		Label(X,249,Domain.Name,30,Paper);
+		Label(X+618,249,FString::Printf(TEXT("%d / 3   %s"),Held,Held==3 ? TEXT("통일") : TEXT("점령")),20,Held==3 ? Ally : Gold,2);
+		for (int I=0;I<3;++I)
+		{
+			const auto Family=Domain.Families[I];
+			const auto Slot=M.Cities.IndexOfByPredicate([Family](const auto& City){ return City.Family==Family; });
+			if (!ensure(Slot!=INDEX_NONE)) continue;
+			const auto& C=M.Cities[Slot];
+			const float Y=338+I*123;
+			const bool Known=C.Friendly || M.Territory.Known(C.At);
+			const auto Tint=C.Friendly ? Ally : Known ? Enemy : Muted;
+			const bool Hover=FBox2D({X,Y-54},{X+618,Y+54}).IsInside(Mouse);
+			Plate(X,Y-54,618,108,Hover ? Ink(0x1a3445) : Well,Hover ? Gold : Rule,6);
+			if (Atlas::HasArt(Family)) AtlasSprite(AtlasCastles+Family-Atlas::First,X+61,Y,102,100);
+			else CastleView(Family,X+10,Y-40,105,80);
+			Label(X+132,Y-18,C.Name,23,Paper);
+			Label(X+132,Y+20,FeatureName(Family),18,Gold);
+			UnitCard(UnitArt(Family,5),X+353,Y,88,Tint);
+			Label(X+408,Y-17,C.Unit(5).Name,17,Paper);
+			Label(X+408,Y+20,C.Friendly ? TEXT("점령 중") : Known ? TEXT("적 수비대") : TEXT("미발견"),16,Tint);
+			RealmButton(X,Y-54,618,108,{},ATAction::InspectUnit,Slot,5);
+		}
+		Label(X+8,683,Domain.Gift,23,Held==3 ? Ally : Gold);
+		Label(X+8,724,Domain.Benefit,17,Paper);
+	}
+	Rect(139,763,1322,1,Rule);
+	Label(800,802,TEXT("도시를 선택하면 5단계 병종을 살펴봅니다    ·    모든 성을 점령한 뒤 최후의 공세를 막으세요"),17,Muted,1);
+}
+
+void AEWFrontierHUD::AtlasEffects(const FBattlefront& Battle)
+{
+	using namespace EW::Frontier::HUD;
+	const auto& Fx=Battle.Monsters;
+	auto ScreenAt=[](FVector2D Point){return FRealmField::Project(Point);};
+	auto Circle=[&](FVector2D Center,float Radius,FLinearColor Tint)
+	{
+		auto Previous=ScreenAt(Center+FVector2D(Radius,0));
+		for (int J=1;J<=36;++J)
+		{
+			const double A=UE_DOUBLE_PI*J/18;
+			const auto P=ScreenAt(Center+FVector2D(FMath::Cos(A),FMath::Sin(A))*Radius);
+			if (FMath::Abs(Center.Y+FMath::Sin(A)*Radius)<FBattlefront::HalfDepth)
+				Line(Previous.X,Previous.Y,P.X,P.Y,Tint,2);
+			Previous=P;
+		}
+	};
+	for (const auto& Ring:Fx.Flames)
+	{
+		Circle(Ring.Center,Ring.Radius,Ring.Allied ? Gold : Enemy);
+		for (int J=0;J<20;++J)
+		{
+			const double A=J*3.8832;
+			const double R=Ring.Radius*.9*FMath::Sqrt((J+1.)/20.);
+			const auto Center=Ring.Center+FVector2D(FMath::Cos(A)*R,FMath::Sin(A)*R);
+			if (FMath::Abs(Center.Y)>FBattlefront::HalfDepth) continue;
+			const auto P=ScreenAt(Center);
+			const float T=FMath::Fmod(Battle.FightSeconds*1.7f+J*.61f,1.f);
+			Disc(P.X,P.Y,14,Ink(0xff5819,.22f));
+			Gem(P.X,P.Y-28*T,9-6*T,Ink(0xffb533,1-T));
+		}
+	}
+	for (const auto& Thread:Fx.Threads)
+	{
+		const int A=Battle.UnitAtSlot(Thread.Allied,Thread.A),B=Battle.UnitAtSlot(Thread.Allied,Thread.B);
+		if (A<0 || B<0) continue;
+		const auto Start=ScreenAt(Battle.Units[A].At())-FVector2D(0,55);
+		const auto End=ScreenAt(Battle.Units[B].At())-FVector2D(0,55);
+		Line(Start.X,Start.Y,End.X,End.Y,Ink(0x3e1429),5);
+		Line(Start.X,Start.Y,End.X,End.Y,Gold,2);
+		const auto P=Start+(End-Start)*FMath::Fmod(double(Battle.FightSeconds)*1.4,1.);
+		Gem(P.X,P.Y,6,Paper);
+	}
+	const bool Placing=Board->Realm->Phase==ERoundStage::Draft;
+	for (const auto& U:Battle.Units)
+	{
+		const auto P=ScreenAt(U.At());
+		if (U.PaperGuard) Circle(U.At(),53,Paper);
+		if (U.Stats.Skill==ECitySkill::Maw && !U.UsedTrait)
+			Circle(U.At(),U.Stats.Empowered ? 235 : 185,Ink(U.Friendly() ? 0x60ecd0 : 0xff9062,Placing ? .65f : .3f));
+		if (U.Stats.Skill==ECitySkill::Hook && (Placing || Battle.FightSeconds<1.45f))
+		{
+			const FFrontUnit* Other=nullptr;
+			double Best=-1.;
+			for (const auto& EnemyUnit:Battle.Units)
+			{
+				if (U.Friendly()==EnemyUnit.Friendly()) continue;
+				const auto D=(EnemyUnit.At()-U.At()).SizeSquared();
+				if (D>Best) { Best=D; Other=&EnemyUnit; }
+			}
+			if (!Other) continue;
+			const auto Q=ScreenAt(Other->At());
+			const int Weight=Other->Company==ECompany::Warlord ? FUnitProfile::FrontRank*2 : Other->Count();
+			const bool Win=U.Count()>Weight;
+			const auto To=Win ? P : Q;
+			const auto From=Win ? Q : P;
+			if (U.Count()!=Weight)
+				for (int J=0;J<14;++J)
+				{
+					const auto Marker=From+(To-From)*FMath::Fmod(J/14.+Battle.FightSeconds*.43,1.);
+					Gem(Marker.X,Marker.Y-18,4,Win==U.Friendly() ? Ally : Enemy);
+				}
+		}
+	}
+	int N=0;
+	for (int I=Fx.Signals.Num()-1;I>=0 && N<3;--I)
+	{
+		const auto& S=Fx.Signals[I];
+		const auto A=ScreenAt(S.From),B=ScreenAt(S.To);
+		const auto Tint=S.Allied ? Ally : Enemy;
+		if ((A-B).SizeSquared()>1 && S.Time>.54f) Line(A.X,A.Y-33,B.X,B.Y-33,Tint,3);
+		const float X=FMath::Clamp(float(B.X),150.f,1450.f),Y=FMath::Clamp(float(B.Y)-135.f-N*30,138.f,653.f);
+		Plate(X-83,Y-14,166,28,Base,Tint,4);
+		Label(X,Y,S.Text,16,Tint,1);
+		++N;
+	}
+}

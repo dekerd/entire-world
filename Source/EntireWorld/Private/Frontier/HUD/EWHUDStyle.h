@@ -1,6 +1,6 @@
 #pragma once
 
-#include "EW/Frontier/EWCampaign.h"
+#include "EW/Frontier/EWRealmAtlas.h"
 
 namespace EW::Frontier::HUD
 {
@@ -26,9 +26,21 @@ inline constexpr int FieldArtStart=UnitArtStart+FCity::Families*FCity::Tiers;
 inline constexpr int CastleArtStart=FieldArtStart+4;
 inline constexpr int CompanyArtStart=CastleArtStart+FCity::Families;
 inline constexpr int CompanyArt(ECompany Kind) { return CompanyArtStart+int(Kind)-1; }
+inline constexpr int AtlasUnits=400;
+inline constexpr int AtlasCastles=460;
+inline constexpr bool LegendaryArt(int Id) { return Id>=AtlasUnits && Id<AtlasUnits+Atlas::Count*FCity::Tiers; }
+inline FVector2D HavenUV(int Family,FVector2D UV)
+{
+	if (!Atlas::HasArt(Family)) return UV;
+	const int Tile=(Family-Atlas::First)%4;
+	return {double(Tile%2)*.5+.002+FMath::Clamp(UV.X,0.,1.)*.496,
+		double(Tile/2)*.5+.002+FMath::Clamp(UV.Y,0.,1.)*.496};
+}
 inline constexpr int UnitArt(int Origin,int Tier,ECompany Kind=ECompany::Regular)
 {
-	return Kind==ECompany::Regular ? UnitArtStart+Origin*FCity::Tiers+Tier-1 : CompanyArt(Kind);
+	if (Kind!=ECompany::Regular) return CompanyArt(Kind);
+	if (Atlas::HasArt(Origin)) return AtlasUnits+(Origin-Atlas::First)*FCity::Tiers+Tier-1;
+	return UnitArtStart+Origin*FCity::Tiers+Tier-1;
 }
 inline constexpr int RaidArt(ERaidKind Kind)
 {

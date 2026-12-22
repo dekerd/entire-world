@@ -200,7 +200,7 @@ void AEWFrontierBoard::StartRealm()
 {
 	const auto& Match=Session.View();
 	const bool Fixture=FParse::Param(FCommandLine::Get(),TEXT("EWRealmChecks")) && (!Realm || !Realm->Title);
-	Realm.Emplace(Match.Towns(),Match.Camps(),Fixture ? EW::Frontier::ERealmStart::Developed : EW::Frontier::ERealmStart::NewGame,Match.SeedValue());
+	Realm.Emplace(Match.Towns(),Match.Camps(),Fixture ? EW::Frontier::ERealmStart::Developed : EW::Frontier::ERealmStart::NewGame,Match.SeedValue(),RegionChoice);
 	Realm->Title=!Fixture;
 	Meridian=Realm->Cities[0].At.X;
 	CenterY=Realm->Cities[0].At.Y;

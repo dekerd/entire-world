@@ -252,6 +252,7 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 	if (M.Phase!=ERoundStage::Manage) return;
 	switch (Hit.Action)
 	{
+	case RA::Ledger: RealmUI.ReturnTo=RealmUI.Page; RealmUI.Page=RP::Ledger; break;
 	case RA::Map: RealmUI.CloseWindow(true); break;
 	case RA::Object:
 	{
@@ -293,7 +294,12 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 		break;
 	case RA::Choose:
 		if (RealmUI.Page==RP::Encounter &&
-			M.Interact({RealmUI.Selected(),Obj::Site(Hit.B)},Intent::Choose,A)==Effect::Done) RealmUI.Page=RP::Map;
+			M.Interact({RealmUI.Selected(),Obj::Site(Hit.B)},Intent::Choose,A)==Effect::Done)
+		{
+			RealmUI.Page=RP::Map;
+			if (M.HasHero(M.RewardHero))
+				if (auto* PC=Cast<AEWFrontierController>(PlayerOwner)) PC->LookAtMap(M.Leaders[M.RewardHero].At);
+		}
 		break;
 	case RA::Engage:
 	case RA::Withdraw:

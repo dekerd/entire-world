@@ -22,58 +22,63 @@ void AEWFrontierHUD::RealmCharacter()
 	Rect(528,194,1,537,Rule);
 	Label(589,192,TEXT("직속 부대"),22,Gold);
 	RealmRoster(FRealmObject::Actor(RealmUI.Hero),582,228,764,118,true);
-	Label(589,404,TEXT("소지품"),20,Muted);
-	Label(589,498,TEXT("마법"),20,Muted);
-	const int Item=RealmUI.Item;
-	int Items=0,Spells=0;
-	auto Slot=[&](int Id,int IconId,bool Magic)
+	struct FEntry
 	{
-		const float X=Magic ? 706+79*Spells++ : 692+74*Items++;
-		const float Y=Magic ? 463 : 369;
-		Plate(X,Y,70,70,Well,Item==Id ? Gold : Border,6);
-		RealmBadge(IconId,X+35,Y+35,60);
-		RealmButton(X,Y,70,70,{},RA::Item,Id);
+		int Id,Art;
+		FString Name,Effect;
 	};
-	if (H.Fang) Slot(0,FRealm::TreasureIcon+11,false);
-	if (H.EchoBell) Slot(1,FRealm::BellIcon,false);
+	TArray<FEntry,TInlineAllocator<21>> Pack,Magic;
+	if (H.Fang) Pack.Add({0,FRealm::TreasureIcon+11,TEXT("늑대 송곳니"),TEXT("장착 중   ·   지휘하는 부대 공격력 +1")});
+	if (H.EchoBell) Pack.Add({1,FRealm::BellIcon,TEXT("메아리 종"),TEXT("첫 시전 5초 후 지휘 기술을 한 번 더 사용")});
+	const auto Power=FString(H.EchoBell ? TEXT("전투당 두 번    ") : TEXT("전투당 한 번    "))+
+		(H.Power==FCommander::EPower::Delay ? TEXT("적 공격 3초 지연") : TEXT("공격 간격 35% 감소"));
+	Magic.Add({2,SpellArt,H.PowerName(),Power});
+	// Keep the original three-city input ids stable. Each added range has its own ids.
 	for (int City=0;City<M.Cities.Num();++City)
-		if (H.Carries(City)) Slot(10+City,M.RelicIcon(City),false);
-	for (int I=0;I<int(EDiscovery::None);++I)
-		if (H.Equipped(EDiscovery(I))) Slot(6+I,FRealm::TreasureIcon+I,false);
-	if (!Items) Label(741,404,TEXT("—"),18,Muted,1);
-	Slot(2,SpellArt,true);
-	for (int I=0;I<3;++I) if (H.Spells & (1<<I)) Slot(3+I,I+4,true);
-	Rect(589,568,751,1,Rule);
-	if (Item<0) return;
-	if (Item==1)
 	{
-		if (!H.EchoBell) return;
-		Label(589,629,TEXT("메아리 종"),25,Gold);
-		Label(589,694,TEXT("첫 시전 5초 후 지휘 기술을 한 번 더 사용"),20,Paper);
-		return;
-	}
-	if (Item>=10)
-	{
-		const int City=Item-10;
-		if (!H.Carries(City) || !M.Cities.IsValidIndex(City)) return;
 		const auto& Town=M.Cities[City];
-		Label(589,629,M.RelicName(City),25,Gold);
-		Label(589,694,Town.Friendly || M.Territory.Known(Town.At) ? Town.Name+TEXT("에 봉헌해 5단계 건물을 해금") : TEXT("봉헌 도시 미발견"),20,Paper);
-		return;
+		if (H.Carries(City))
+			Pack.Add({10+City,M.RelicIcon(City),M.RelicName(City),Town.Friendly || M.Territory.Known(Town.At) ?
+				Town.Name+TEXT("에 봉헌해 5단계 건물을 해금") : TEXT("봉헌 도시 미발견")});
+		if (H.Spells & (1<<City))
+			Magic.Add({City<3 ? 3+City : 20+City,M.SpellIcon(City),M.SpellName(City),M.SpellEffect(City)});
 	}
-	if (Item>=6)
+	for (int I=0;I<int(EDiscovery::None);++I)
 	{
-		const auto& Info=M.DiscoveryInfo(EDiscovery(Item-6));
-		Label(589,629,Info.Item,25,Gold);
-		Label(589,694,Info.Passive,20,Paper);
+		const auto Kind=EDiscovery(I);
+		if (!H.Equipped(Kind)) continue;
+		const auto& Info=M.DiscoveryInfo(Kind);
+		Pack.Add({Kind<EDiscovery::Ferry ? 6+I : 30+I,FRealm::GiftIcon(Kind,true),Info.Item,Info.Passive});
+	}
+	const bool Dense=Pack.Num()>9;
+	Label(589,404,TEXT("소지품"),20,Muted);
+	Label(589,Dense ? 515 : 498,TEXT("마법"),20,Muted);
+	if (!Pack.Num()) Label(741,404,TEXT("—"),18,Muted,1);
+	const FEntry* Selected=nullptr;
+	auto DrawSlots=[&](const auto& List,float TopY,int Cols,float Side,float Gap)
+	{
+		for (int I=0;I<List.Num();++I)
+		{
+			const auto& Entry=List[I];
+			const float X=692+(Side+Gap)*(I%Cols),Y=TopY+(Side+Gap)*(I/Cols);
+			const bool Chosen=RealmUI.Item==Entry.Id;
+			if (Chosen) Selected=&Entry;
+			Plate(X,Y,Side,Side,Well,Chosen ? Gold : Border,5);
+			RealmBadge(Entry.Art,X+.5f*Side,Y+.5f*Side,Side-7);
+			RealmButton(X,Y,Side,Side,{},RA::Item,Entry.Id);
+		}
+	};
+	if (Dense) DrawSlots(Pack,357,11,52,5);
+	else DrawSlots(Pack,369,9,68,5);
+	DrawSlots(Magic,Dense ? 481 : 464,8,68,10);
+	Rect(589,568,751,1,Rule);
+	if (!Selected)
+	{
+		Label(589,647,TEXT("장비나 주문을 선택하면 효과를 볼 수 있습니다"),18,Muted);
 		return;
 	}
-	const FString Name=Item==0 ? TEXT("늑대 송곳니") : Item==2 ? H.PowerName() : M.SpellName(Item-3);
-	const FString Effect=Item==0 ? TEXT("장착 중   ·   지휘하는 부대 공격력 +1") :
-		Item==2 ? FString(H.EchoBell ? TEXT("전투당 두 번    ") : TEXT("전투당 한 번    "))+
-			(H.Power==FCommander::EPower::Delay ? TEXT("적 공격 3초 지연") : TEXT("공격 간격 35% 감소")) : M.SpellEffect(Item-3);
-	Label(589,629,Name,25,Gold);
-	Label(589,694,Effect,20,Paper);
+	Label(589,623,Selected->Name,25,Gold);
+	Label(589,683,Selected->Effect,Selected->Effect.Len()>35 ? 17 : 20,Paper);
 }
 
 void AEWFrontierHUD::RealmDiscovery()
@@ -84,7 +89,7 @@ void AEWFrontierHUD::RealmDiscovery()
 	const auto& Info=M.DiscoveryInfo(Site.Discovery);
 	const auto& H=M.Leaders[M.EncounterHero];
 	Sheet(240,166,1120,584,Gold);
-	PlaceArt(4+int(Site.Discovery),376,251,133);
+	AtlasDiscovery(Site.Discovery,376,251,133);
 	Label(479,249,Site.Name,31,Gold);
 	Portrait(M.EncounterHero,1090,250,38,Ally);
 	Label(1147,250,H.Name,22,Paper);
@@ -96,9 +101,10 @@ void AEWFrontierHUD::RealmDiscovery()
 		const bool Over=FBox2D({X-248,345},{X+248,695}).IsInside(Mouse);
 		const auto Tint=Equip ? Gold : Ally;
 		Plate(X-248,345,496,350,Over ? Ink(0x1a3b48) : Well,Over ? Paper : Tint,10);
-		RealmBadge(FRealm::TreasureIcon+int(Site.Discovery)+(Equip ? 0 : 4),X,439,132);
+		RealmBadge(FRealm::GiftIcon(Site.Discovery,Equip),X,439,132);
 		Label(X,538,Equip ? Info.Item : Info.Immediate,26,Paper,1);
-		Label(X,590,Equip ? Info.Passive : Info.Benefit,19,Tint,1);
+		const FString Benefit=Equip ? FString(Info.Passive) : M.JourneyChoice(M.EncounterHero,M.EncounterSite).Description;
+		Label(X,590,Benefit,Benefit.Len()>24 ? 16 : 19,Tint,1);
 		Plate(X-166,627,332,47,Over ? Tint : Base,Tint,4);
 		Label(X,651,Equip ? TEXT("장착") : TEXT("사용"),20,Over ? Dark : Paper,1);
 		RealmButton(X-248,345,496,350,{},RA::Choose,Choice,M.EncounterSite);
@@ -123,7 +129,7 @@ void AEWFrontierHUD::RealmShrine()
 	{
 		if (!U.Count) continue;
 		const float X=1087+(Order++-(N-1)*.5f)*182;
-		UnitCard(UnitArt(U.City,U.Tier,U.Company),X,368,155,Enemy);
+		UnitCard(UnitArt(M.Cities[U.City].Family,U.Tier,U.Company),X,368,155,Enemy);
 		Label(X,483,M.UnitName(U.City,U.Tier,U.Company),18,Paper,1);
 		Label(X,519,Num(U.Count)+TEXT("명"),22,Enemy,1);
 	}
@@ -215,7 +221,7 @@ void AEWFrontierHUD::RealmUnitInfo()
 	if (!RealmUI.InCity() || Id!=RealmUI.City) Label(860,269,C.Name,19,Muted,1);
 	Label(1036,269,Num(Tier)+TEXT("단계"),19,Paper,1);
 	Rect(444,312,706,1,Rule);
-	UnitCard(UnitArt(Id,Tier,Kind),598,461,205,Border);
+	UnitCard(UnitArt(C.Family,Tier,Kind),598,461,205,Border);
 	Label(598,613,M.UnitName(Id,Tier,Kind),27,Paper,1);
 	Label(800,659,Kind==ECompany::Regular ? Stats.Specialty() : M.CompanyInfo(Kind).Skill,19,Ally,1);
 	if (Kind==ECompany::Regular)
@@ -257,8 +263,8 @@ void AEWFrontierHUD::RealmMarch()
 	Gem(Pin.X,Pin.Y,5,Gold);
 	if (!RealmUI.MarchSelected) return;
 	Sheet(500,705,1077,175,Ally);
-	CastleView(M.Source,534,731,155,102);
-	CastleView(M.Destination,1388,731,155,102);
+	CastleView(A.Family,534,731,155,102);
+	CastleView(B.Family,1388,731,155,102);
 	Label(735,765,A.Name,24,Paper);
 	Label(1344,765,B.Name,24,Paper,2);
 	Label(1030,758,TEXT("증원군   ")+Num(M.Expedition)+TEXT("명     ·     ")+Num(FMath::CeilToInt(M.March))+TEXT("초"),21,Gold,1);
@@ -290,6 +296,7 @@ void AEWFrontierHUD::RealmMark(float X,float Y,float Radius,bool Target,FLinearC
 void AEWFrontierHUD::RealmBadge(int Index,float X,float Y,float Size)
 {
 	using namespace EW::Frontier::HUD;
+	if (Index>=Atlas::RelicBase) { AtlasSprite(Index,X,Y,Size,Size); return; }
 	if (Index==FRealm::BellIcon) { RealmTile(BelfryArt,2,X,Y,Size,2,2); return; }
 	if (Index>=FRealm::TreasureIcon)
 	{

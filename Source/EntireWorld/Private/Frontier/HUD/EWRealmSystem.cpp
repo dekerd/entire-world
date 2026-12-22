@@ -36,6 +36,7 @@ void AEWFrontierHUD::RealmSystem()
 		Label(800,154,TEXT("ENTIRE WORLD"),80,Paper,1);
 		Rect(490,228,620,2,Gold);
 		for (int X:{490,800,1110}) Gem(X,228,8,Gold);
+		AtlasTitle();
 		RealmButton(604,578,392,74,TEXT("새 게임"),RA::NewRun,0,0,0,true,true);
 		RealmButton(604,664,190,54,TEXT("설정"),RA::Settings);
 		RealmButton(806,664,190,54,TEXT("종료"),RA::Quit);
@@ -133,6 +134,9 @@ bool AEWFrontierHUD::RealmSystemInput(FKey Key,TOptional<FVector2D> Pointer)
 	}
 	switch (Action)
 	{
+	case RA::Region:
+		if (M.Title && Hit.A>=0 && Hit.A<int(ERealmRegion::Count)) Board->RegionChoice=ERealmRegion(Hit.A);
+		break;
 	case RA::NewRun: RealmNewGame(false); break;
 	case RA::Restart: if (!bRealmSettings) return false; RealmNewGame(false); break;
 	case RA::Title: RealmNewGame(true); break;

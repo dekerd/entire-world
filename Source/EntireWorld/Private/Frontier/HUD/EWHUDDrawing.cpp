@@ -113,6 +113,7 @@ void AEWFrontierHUD::Disc(float X,float Y,float R,FLinearColor Fill)
 
 void AEWFrontierHUD::CastleView(int Family,float X,float Y,float W,float H)
 {
+	if (EW::Frontier::Atlas::HasArt(Family)) { AtlasView(Family,X,Y,W,H); return; }
 	if (!CitiesAtlas || Family<0 || Family>=FCity::Families) return;
 	// Keep the skyline when fitting to wide city banners. Avoid neighboring tiles.
 	const float Ratio=W/H;
@@ -125,6 +126,13 @@ void AEWFrontierHUD::CastleView(int Family,float X,float Y,float W,float H)
 void AEWFrontierHUD::UnitCard(int Id,float X,float Y,float Height,FLinearColor Edge)
 {
 	using namespace EW::Frontier::HUD;
+	if (LegendaryArt(Id))
+	{
+		const float Width=Height*.76f;
+		Box(X-Width*.5f,Y-Height*.5f,Width,Height,Ink(0x06182a),Edge);
+		AtlasSprite(Id,X,Y,Width-3,Height-3);
+		return;
+	}
 	if (Id>=CompanyArtStart)
 	{
 		if (!ensure(Id<=CompanyArt(ECompany::Warlord))) return;

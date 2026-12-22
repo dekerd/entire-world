@@ -382,6 +382,7 @@ struct FRealm
 	bool Available(int Site) const;
 	FString RelicName(int City) const;
 	int RelicIcon(int City) const;
+	int SpellIcon(int City) const { return Cities[City].Family<3 ? 4+Cities[City].Family : RelicIcon(City); }
 	const FRealmSite* ShrineFor(int City) const;
 	bool CanOffer(int Hero,int City=0) const;
 
@@ -462,13 +463,13 @@ private:
 
 namespace HUD
 {
-enum class ERealmPage : uint8 { Map, City, Plan, Offer, Reinforce, Assault, Stock, Exchange, Character, Encounter, InspectUnit, Recruit, Tavern, Tech, Magic, Estates, Districts };
+enum class ERealmPage : uint8 { Map, Ledger, City, Plan, Offer, Reinforce, Assault, Stock, Exchange, Character, Encounter, InspectUnit, Recruit, Tavern, Tech, Magic, Estates, Districts };
 enum class ERealmAction : uint8
 {
 	Map, Object, OpenCity, Plan, Offer, Stock, Back, Recruit, RecruitUnit, Slider, Order,
 	Tech, Node, School, Build, Districts, District, Exchange, GarrisonCard, ArmySlot, SplitBar, SplitAdjust, SplitCancel, Transfer, Magic, Learn, Next,
 	Assign, Deliver, Count, Reinforce, Assault, ViaBridge, Fight, Position, BeginFight, Cast, Retreat, Organize, Restart,
-	NewRun, Title, Settings, Controls, Volume, Resolution, Sensitivity, Quit, Confirm, Cancel, Finish,
+	NewRun, Region, Ledger, Title, Settings, Controls, Volume, Resolution, Sensitivity, Quit, Confirm, Cancel, Finish,
 	Character, Item, InspectUnit, InspectColumn, Forecast, RaidGoal, Engage, Withdraw, Choose, March, Spell, Front, Origin, Reward, PickVisitor, Tavern, Hire, Settle, Estates, EndDay, Ascend
 };
 struct FRealmHit
@@ -539,6 +540,7 @@ struct FRealmPanel
 		switch (Window)
 		{
 		case P::InspectUnit: return Previous;
+		case P::Ledger: return ReturnTo;
 		case P::Exchange:
 		case P::Stock:
 		case P::Offer: return ReturnTo;

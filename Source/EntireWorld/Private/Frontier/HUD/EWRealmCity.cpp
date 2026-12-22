@@ -13,13 +13,15 @@ void AEWFrontierHUD::RealmCity()
 	const int Id=RealmUI.City;
 	const auto& C=M.Cities[Id];
 	const auto& Work=M.Works[Id];
-	auto* Picture=Id ? TownViews[Id-1].Get() : BranfordArt[C.Population-1].Get();
+	auto* Picture=TownPicture(C);
 	const auto View=RealmUI.Page;
 	if (View!=RP::City)
 	{
-		RealmArt(Picture);
+		if (Atlas::HasArt(C.Family)) AtlasView(C.Family,0,0,1600,900);
+		else RealmArt(Picture);
 		Rect(0,77,1600,823,Ink(0x060f19,.58f));
-		if (View==RP::InspectUnit) RealmUnitInfo();
+		if (View==RP::Ledger) AtlasLedger();
+		else if (View==RP::InspectUnit) RealmUnitInfo();
 		else if (View==RP::Exchange) RealmExchange();
 		else if (View==RP::Offer || View==RP::Stock) RealmDialog();
 		else if (View==RP::Recruit) RealmRecruit();
@@ -34,7 +36,8 @@ void AEWFrontierHUD::RealmCity()
 	const float Rail=C.Friendly ? 120.f : 0.f;
 	constexpr float Header=77, Dock=726;
 	const float W=1600-Rail,H=Dock-Header;
-	if (Picture)
+	if (M.Provinces.RegionOf(Id)!=EProvince::None) AtlasTown(Id,Rail,Header,H);
+	else if (Picture)
 	{
 		const float Ratio=float(Picture->GetSizeX())/Picture->GetSizeY();
 		const float U=FMath::Min(1.f,W/(H*Ratio)),V=FMath::Min(1.f,H*Ratio/W);
@@ -129,7 +132,7 @@ void AEWFrontierHUD::RealmMenu()
 		else if (Actions[I]==RA::Recruit)
 		{
 			const int Id=RealmUI.City;
-			UnitCard(UnitArt(Id,M.Cities[Id].Population),X-4,Y,56,Border);
+			UnitCard(UnitArt(M.Cities[Id].Family,M.Cities[Id].Population),X-4,Y,56,Border);
 			Disc(X+20,Y+16,15,Dark);
 			Disc(X+20,Y+16,12,Ally);
 			Rect(X+13,Y+14,14,4,Dark);
@@ -185,7 +188,7 @@ void AEWFrontierHUD::RealmRecruit()
 			const bool Chosen=U==Kind;
 			const auto Tint=Chosen ? Ally : Border;
 			Plate(LeftX,TopY,Pitch-8,Height,Chosen ? Teal : Well,Tint,5);
-			UnitCard(UnitArt(Id,C.Population,U),LeftX+33,MidY,Height-10,Tint);
+			UnitCard(UnitArt(C.Family,C.Population,U),LeftX+33,MidY,Height-10,Tint);
 			Label(X+28,MidY-12,M.UnitName(Id,C.Population,U),15,Paper,1);
 			const bool Empty=M.WeeklyStock(Id,U)==0;
 			Label(X+28,MidY+13,Empty ? FString(TEXT("다음 주")) : GoldAmount(M.UnitCost(U)),15,Empty ? Muted : Gold,1);
@@ -199,7 +202,7 @@ void AEWFrontierHUD::RealmRecruit()
 	if (Slot>=0) Label(1176,243,Num(Slot+1)+TEXT("번 칸"),19,Ally,2);
 	Rect(308,294,984,1,Rule);
 	Rect(651,325,1,339,Rule);
-	UnitCard(UnitArt(Id,C.Population,Kind),476,428,195,Gold);
+	UnitCard(UnitArt(C.Family,C.Population,Kind),476,428,195,Gold);
 	Label(476,562,M.UnitName(Id,C.Population,Kind),28,Paper,1);
 	Label(476,601,Num(C.Population)+TEXT("단계"),18,Gold,1);
 	const auto Stats=M.UnitStats(Id,C.Population,C.Friendly,Kind);
@@ -422,7 +425,7 @@ void AEWFrontierHUD::RealmTownPage()
 		RealmButton(390,468+J*70,314,56,Caption,RA::Spell,Spell,0,0,true,Picked==Spell);
 	}
 	Rect(750,359,1,248,Rule);
-	Icon(4+Picked,836,407,67);
+	RealmBadge(M.SpellIcon(Picked),836,407,67);
 	Label(900,407,M.SpellName(Picked),25,Paper);
 	Label(979,482,M.SpellEffect(Picked),18,Muted,1);
 	const bool Known=H.Spells & (1<<Picked);

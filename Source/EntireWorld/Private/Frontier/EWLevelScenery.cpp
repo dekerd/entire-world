@@ -249,7 +249,7 @@ void AEWFrontierBoard::ApplyLayout()
 		if (Prop.City!=INDEX_NONE)
 		{
 			Point=Game.Towns()[Prop.City].At;
-			if (Realm && !Realm->Cities.IsValidIndex(Prop.City)) Visible=false;
+			if (Realm && (!Realm->Cities.IsValidIndex(Prop.City) || EW::Frontier::Atlas::HasArt(Realm->Cities[Prop.City].Family))) Visible=false;
 			++Cities;
 		}
 		else if (Prop.Camp!=INDEX_NONE)

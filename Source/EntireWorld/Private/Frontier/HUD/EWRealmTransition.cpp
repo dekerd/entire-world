@@ -106,7 +106,7 @@ struct FVeil
 		Tris.Reset();
 	}
 
-	void Wing(int Side,float Gap,float Zoom,const FTexture* Art,FLinearColor Tint,float Pan)
+	void Wing(int Side,float Gap,float Zoom,const FTexture* Art,FLinearColor Tint,float Pan,int Family)
 	{
 		auto Distance=[&](FVector2D P){return Side*(P.X-800+(P.Y-450)*.32)-Gap;};
 		FVector2D Points[6];
@@ -121,7 +121,7 @@ struct FVeil
 		}
 		auto UV=[&](FVector2D P)
 		{
-			return FVector2D(.5+((P.X-800)-Pan)/(1600*Zoom),.5+(P.Y-450)/(900*Zoom));
+			return EW::Frontier::HUD::HavenUV(Family,{.5+((P.X-800)-Pan)/(1600*Zoom),.5+(P.Y-450)/(900*Zoom)});
 		};
 		for (int I=2;I<N;++I)
 		{
@@ -247,15 +247,15 @@ void AEWFrontierHUD::DrawRealmTransition()
 		return DrawSiegeTransition(Terrain ? Terrain->GetResource() : nullptr);
 	}
 	const auto& City=M.Cities[Cue.City];
-	auto* Picture=Cue.City ? TownViews[Cue.City-1].Get() : BranfordArt[City.Population-1].Get();
+	auto* Picture=TownPicture(City);
 	auto* Texture=Picture ? Picture->GetResource() : nullptr;
-	if (Cue.Offensive()) return DrawSiegeTransition(Texture);
+	if (Cue.Offensive()) return DrawSiegeTransition(Texture,City.Family);
 	const float Zoom=1.02f+.055f*T+.05f*Leave;
 	const float Opacity=Ramp(T,.28f,.54f)*(1-Ramp(T,Open-.19f,Open));
 	FVeil Veil{Canvas,Left,Top,Scale,{}};
 	const auto Tint=Danger ? FLinearColor(.49f,.23f,.19f) : FLinearColor(.21f,.40f,.42f);
 	for (int Side:{-1,1})
-		Veil.Wing(Side,Gap,Zoom,Texture ? static_cast<const FTexture*>(Texture) : GWhiteTexture,Texture ? Tint : Dark,Side*Gap*.38f);
+		Veil.Wing(Side,Gap,Zoom,Texture ? static_cast<const FTexture*>(Texture) : GWhiteTexture,Texture ? Tint : Dark,Side*Gap*.38f,City.Family);
 
 	if (Gap>.01f)
 	{
@@ -331,7 +331,7 @@ void AEWFrontierHUD::DrawRealmTransition()
 
 // A single advancing edge carries the attacking standard across the field.
 // Swap the clipped half only while the entire viewport is covered.
-void AEWFrontierHUD::DrawSiegeTransition(const FTexture* Panorama)
+void AEWFrontierHUD::DrawSiegeTransition(const FTexture* Panorama,int Family)
 {
 	using namespace EW::Frontier::HUD;
 	const auto& M=Board->Realm.GetValue();
@@ -348,7 +348,7 @@ void AEWFrontierHUD::DrawSiegeTransition(const FTexture* Panorama)
 	const auto Thread=Ink(Cue.Lost ? 0x718698 : 0x54e5d7);
 	const auto Tint=Cue.Lost ? FLinearColor(.28f,.30f,.36f) : FLinearColor(.92f,.80f,.64f);
 	FVeil Veil{Canvas,Left,Top,Scale,{}};
-	Veil.Wing(Side,Gap,1.12f+.065f*T,Panorama ? Panorama : GWhiteTexture,Panorama ? Tint : Silk,Side*(1-Coverage)*88);
+	Veil.Wing(Side,Gap,1.12f+.065f*T,Panorama ? Panorama : GWhiteTexture,Panorama ? Tint : Silk,Side*(1-Coverage)*88,Family);
 	auto Stripe=[&](float Offset,float Width,FLinearColor Color)
 	{
 		const float Mid=Edge+Side*Offset;

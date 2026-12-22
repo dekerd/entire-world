@@ -47,7 +47,7 @@ void AEWFrontierHUD::RealmSettlement(int Id)
 	if (S.City>=0)
 	{
 		const auto& C=M.Cities[S.City];
-		CastleView(S.City,955,742,146,98);
+		CastleView(M.Cities[S.City].Family,955,742,146,98);
 		Label(1134,769,C.Name+TEXT(" 영지"),25,C.Friendly ? Ally : Enemy);
 		Label(1134,818,TEXT("이주민  ")+Num(S.Settlers)+TEXT("명"),18,Paper);
 		return;
@@ -77,7 +77,7 @@ void AEWFrontierHUD::RealmSettlement(int Id)
 		Label(1234,792,TEXT("관할 도시 미발견"),21,Muted,1);
 		return;
 	}
-	CastleView(Region,955,742,146,98);
+	CastleView(M.Cities[Region].Family,955,742,146,98);
 	Label(1134,764,C.Name+TEXT(" 관할"),22,C.Friendly ? Ally : Enemy);
 	if (!C.Friendly)
 	{

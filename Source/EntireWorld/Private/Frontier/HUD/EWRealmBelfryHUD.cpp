@@ -41,7 +41,7 @@ void AEWFrontierHUD::RealmBelfryReport()
 		{
 			if (!Stack.Count) continue;
 			const float X=1010+(Index++-(Enemies.Groups()-1)*.5f)*146;
-			UnitCard(UnitArt(Stack.City,Stack.Tier,Stack.Company),X,413,135,Enemy);
+			UnitCard(UnitArt(World.Cities[Stack.City].Family,Stack.Tier,Stack.Company),X,413,135,Enemy);
 			Label(X,506,World.UnitName(Stack.City,Stack.Tier,Stack.Company),17,Paper,1);
 			Label(X,539,Num(Stack.Count)+TEXT("명"),19,Enemy,1);
 		}
