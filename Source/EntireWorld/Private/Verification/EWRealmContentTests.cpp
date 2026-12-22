@@ -1105,4 +1105,73 @@ bool FEWRealmVanguardTest::RunTest(const FString& Parameters)
 		Field.Units[0].HP==55 && Field.Units[1].HP==55 && Field.Units[2].HP==120);
 	return true;
 }
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FEWCityAcquisitionTest,"EntireWorld.Map.FrontierCityAcquisition",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+// EW: DP-FRONTIERTEST
+bool FEWCityAcquisitionTest::RunTest(const FString& Parameters)
+{
+	// A new family deliberately occupies slot 1, not its family number, to catch ordering mistakes.
+	using O=FRealmObject;
+	for (int Family=3;Family<=6;++Family)
+	{
+		const int Tier=Family==6 ? 3 : 2;
+		const int Guards=Family==3 ? 15 : 12;
+		const int Groups=Family==4 ? 4 : 3;
+		const auto Skill=static_cast<ECitySkill>(Family+1);
+		auto Base=RealmFixture();
+		auto& City=Base.Cities[1];
+		City.Family=Family;
+		City.Population=Tier;
+		City.School=Tier==3 ? 2 : INDEX_NONE;
+		auto& Work=Base.Works[1];
+		Work.Garrison={};
+		Work.Built=(1<<(Tier*2-1))-1;
+		for (int I=0;I<Groups;++I) Work.Garrison.Put(I,{1,Tier,Guards/Groups});
+		Base.Round=4;
+		Base.Leaders[0].At=City.At;
+		Base.RevealField();
+		auto Start=[&](FRealm& W,bool After,int Grade,int Troops,int Ranks)
+		{
+			auto& Leader=W.Leaders[0];
+			for (int I=0;I<Ranks;++I) Leader.Army.Put(I,{0,Grade,Troops/Ranks+int(I<Troops%Ranks)});
+			if (After) { W.EndDay(); W.Tick(1); }
+			if (W.Guard(1)!=Guards-(After ? 3 : 0)) return false;
+			W.Interact({O::Actor(0),O::Town(1)},ERealmIntent::Siege);
+			W.Tick(3);
+			return W.DayBattle && W.ConfirmDeployment() && W.Engagement().Battle.Units.Last().Stats.Skill==Skill;
+		};
+		for (bool After:{false,true})
+			for (int Ranks:{1,2,4})
+			{
+				auto W=Base;
+				if (!TestTrue(TEXT("Both sides deploy the exact garrison on each side of departure"),Start(W,After,2,23,Ranks))) return false;
+				W.Tick(2.55f); W.Cast(0); W.Tick(60);
+				const auto& L=W.Engagement();
+				TestTrue(TEXT("All ash returns are reconciled before counting the two armies"),
+					L.Survivors(true)+L.Battle.AlliedLosses==23 && L.Survivors(false)+L.Battle.EnemyLosses==Guards-(After ? 3 : 0));
+				UE_LOG(LogTemp,Display,TEXT("CITY-CAPITAL family %d after %d ranks %d survived %d enemy %d"),
+					Family,After,Ranks,L.Survivors(true),L.Survivors(false));
+			}
+		auto W=Base;
+		if (!TestTrue(TEXT("A real siege after the column leaves"),Start(W,true,4,18,3))) return false;
+		W.Tick(2.55f); W.Cast(0); W.Tick(60);
+		if (!TestTrue(TEXT("The conquered garrison's skill follows its three volunteers"),
+			W.Engagement().Won && W.Engagement().Joined==3 && W.Leaders[0].Army[3].City==1 &&
+			W.Leaders[0].Army[3].Tier==Tier && W.Leaders[0].Army[3].Count==3)) return false;
+		W.ResumeDayBattle(); W.Tick(2);
+		TestTrue(TEXT("The local city allows further recruitment"),W.MaxOrder(1)>0 && W.Recruit(1,1));
+		for (int Day=5;Day<7;++Day) { W.EndDay(); W.Tick(1); }
+		W.EndDay(); W.Tick(3);
+		if (!TestTrue(TEXT("The new allies and the departed enemy column can meet"),W.Round==7 && W.ConfirmDeployment())) return false;
+		const auto& Field=W.Defense.Battle;
+		const auto* Allied=Field.Units.FindByPredicate([](const auto& U){return U.Origin==1;});
+		const auto* Enemy=Field.Units.FindByPredicate([](const auto& U){return U.EnemyFamily==1;});
+		TestTrue(TEXT("The same skill on both sides, both still using city slot 1"),
+			Allied && Enemy && Allied->Stats.Skill==Skill && Enemy->Stats.Skill==Skill &&
+			Allied->Count()==3 && Enemy->Count()==3 && Allied->Tier==Tier && Enemy->Tier==Tier);
+	}
+	return true;
+}
+
 #endif

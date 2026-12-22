@@ -684,6 +684,8 @@ void AEWFrontierHUD::RealmBattle()
 			return;
 		}
 		const bool First=L.Joined+L.Stationed>0;
+		const FString Highlight=L.Battle.BattleHighlight(First || !L.Won);
+		const bool Notable=!Highlight.IsEmpty();
 		if (!First) CastleView(L.Gate,642,217,316,190);
 		if (M.DayBattle)
 		{
@@ -694,11 +696,11 @@ void AEWFrontierHUD::RealmBattle()
 				CastleView(L.Gate,559,231,284,171);
 				Gem(876,316,6,Gold);
 				UnitCard(UnitArt(L.Gate,Town.Population),976,315,170,Ally);
-				Label(800,444,Town.Name+TEXT(" 점령"),34,Ally,1);
-				Label(800,492,Town.RecruitName()+TEXT(" ")+Soldiers(L.Joined+L.Stationed)+TEXT(" 귀순"),25,Gold,1);
+				Label(800,Notable ? 427 : 444,Town.Name+TEXT(" 점령"),34,Ally,1);
+				Label(800,Notable ? 468 : 492,Town.RecruitName()+TEXT(" ")+Soldiers(L.Joined+L.Stationed)+TEXT(" 귀순"),25,Gold,1);
 				const auto Who=L.Joined ? Hero.Name+TEXT(" 합류 ")+Soldiers(L.Joined) : FString();
 				const auto Where=L.Stationed ? Town.Name+TEXT(" 주둔 ")+Soldiers(L.Stationed) : FString();
-				Label(800,529,Who+(L.Joined && L.Stationed ? TEXT("   ·   ") : TEXT(""))+Where+TEXT("   ·   ")+Town.Name+TEXT("에서 추가 모집 가능"),19,Paper,1);
+				Label(800,Notable ? 503 : 529,Who+(L.Joined && L.Stationed ? TEXT("   ·   ") : TEXT(""))+Where+TEXT("   ·   ")+Town.Name+TEXT("에서 추가 모집 가능"),19,Paper,1);
 				RealmButton(482,609,270,61,TEXT("세계 지도로"),RA::Next);
 				RealmButton(773,609,345,61,TEXT("귀순 병력 편성"),RA::Organize,0,0,0,true,true);
 			}
@@ -707,17 +709,19 @@ void AEWFrontierHUD::RealmBattle()
 				Label(800,460,Town.Name+(L.Won ? TEXT(" 점령") : L.Retreated ? TEXT(" 퇴각") : TEXT(" 공성 실패")),35,L.Won ? Ally : Enemy,1);
 				RealmButton(598,610,404,60,TEXT("세계 지도로"),RA::Next,0,0,0,true,true);
 			}
+			if (Notable) Label(800,First ? 538 : 576,Highlight,18,Gold,1);
 			Label(800,First ? 571 : 531,Hero.Name+TEXT("   ·   생존 ")+Soldiers(L.Survivors(true)+L.Recovered)+TEXT("    전사 ")+Soldiers(L.Battle.AlliedLosses-L.Recovered)+TEXT("    적 처치 ")+Soldiers(L.Battle.EnemyLosses),First ? 17 : 21,First ? Muted : Paper,1);
 			return;
 		}
 		const auto& Target=M.Cities[L.Gate];
 		const auto ResultColor=L.Won ? Ally : Enemy;
 		RealmMark(800,211,20,false,ResultColor);
-		Label(800,448,L.Won ? TEXT("방어전 승리") : TEXT("방어전 패배"),35,ResultColor,1);
+		Label(800,Notable ? 436 : 448,L.Won ? TEXT("방어전 승리") : TEXT("방어전 패배"),35,ResultColor,1);
 		const FString CityResult=L.CityLost ? Target.Name+TEXT(" 함락") :
 			Target.Name+TEXT(" 방어 성공");
-		Label(800,504,CityResult,23,L.CityLost ? Enemy : Paper,1);
-		Label(800,557,M.Leaders[L.Leader].Name+TEXT("    참전  ")+Soldiers(L.Sent())+TEXT("      전사  ")+Soldiers(L.Battle.AlliedLosses-L.Recovered)+TEXT("      귀환  ")+Soldiers(L.Survivors(true)+L.Recovered),20,Muted,1);
+		Label(800,Notable ? 481 : 504,CityResult,23,L.CityLost ? Enemy : Paper,1);
+		if (Notable) Label(800,524,Highlight,19,Gold,1);
+		Label(800,Notable ? 565 : 557,M.Leaders[L.Leader].Name+TEXT("    참전  ")+Soldiers(L.Sent())+TEXT("      전사  ")+Soldiers(L.Battle.AlliedLosses-L.Recovered)+TEXT("      귀환  ")+Soldiers(L.Survivors(true)+L.Recovered),20,Muted,1);
 		const bool Over=M.Ending!=ERealmEnding::None;
 		RealmButton(598,610,404,60,Over ? TEXT("최종 결과") : TEXT("다음 날"),Over ? RA::Finish : RA::Next,0,0,0,true,true);
 		return;

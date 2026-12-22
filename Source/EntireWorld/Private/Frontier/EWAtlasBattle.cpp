@@ -27,11 +27,11 @@ int Projected(const FFrontUnit& U,const FFrontIntent& O)
 }
 }
 
-void FMonsterBattle::Record(const TCHAR* Caption,int Value,int Score)
+void FBattlefront::RecordMonster(const TCHAR* Caption,int Value,int Score)
 {
-	if (Score<=Peak) return;
-	Peak=Score;
-	Highlight=FString(Caption)+FString::FromInt(Value);
+	if (Score<=Monsters.Peak) return;
+	Monsters.Peak=Score;
+	MonsterHighlight=FString(Caption)+FString::FromInt(Value);
 }
 
 void FMonsterBattle::Signal(FVector2D From,FVector2D To,const TCHAR* Text,bool Allied)
@@ -122,7 +122,7 @@ void FBattlefront::MonsterGuard(TArrayView<FFrontIntent> Orders,int Target,const
 		const double D=(Units[J].At()-V.At()).SizeSquared();
 		if (D<Best) { Best=D; Friend=J; }
 	}
-	if (V.Friendly()) Monsters.Record(TEXT("바쿠가 삼킨 피해   "),Eat,Eat);
+	if (V.Friendly()) RecordMonster(TEXT("바쿠가 삼킨 피해   "),Eat,Eat);
 	Damage-=Eat;
 	Orders[Friend].Dream+=Eat;
 	Monsters.Signal(V.At(),Units[Friend].At(),TEXT("꿈 먹기"),V.Friendly());
@@ -255,7 +255,7 @@ void FBattlefront::MonsterOrders(TArrayView<FFrontIntent> Orders,float Delta)
 				if (Units[J].Friendly()!=Ally && (Orders[J].At-Act.At).SizeSquared()<=Radius*Radius) Inside.Add(J);
 			if (Inside.Num()>=2)
 			{
-				if (Ally) M.Record(TEXT("한입에 덮친 부대   "),Inside.Num(),Inside.Num()*InFront(U)*U.Stats.Attack);
+				if (Ally) RecordMonster(TEXT("한입에 덮친 부대   "),Inside.Num(),Inside.Num()*InFront(U)*U.Stats.Attack);
 				U.UsedTrait=true;
 				M.Signal(Act.At,Act.At,TEXT("갈비 덫"),Ally);
 				for (int J:Inside) QueueDamage(Orders,U,J,InFront(U)*U.Stats.Attack,Type);
@@ -309,7 +309,7 @@ void FBattlefront::MonsterOrders(TArrayView<FFrontIntent> Orders,float Delta)
 				if (Ally)
 				{
 					++M.ExtraHits;
-					M.Record(TEXT("히드라의 추가 타격   "),M.ExtraHits,M.ExtraHits*U.Stats.Attack);
+					RecordMonster(TEXT("히드라의 추가 타격   "),M.ExtraHits,M.ExtraHits*U.Stats.Attack);
 				}
 				QueueDamage(Orders,U,Extra,(Act.Strength*(U.Stats.Empowered ? 3 : 2)+2)/4,Type);
 				if (!U.UsedTrait) M.Signal(U.At(),Units[Extra].At(),TEXT("갈라지는 목"),Ally);
@@ -346,7 +346,7 @@ void FBattlefront::MonsterOrders(TArrayView<FFrontIntent> Orders,float Delta)
 			if (!Link.Allied)
 			{
 				M.SharedWounds+=Pain;
-				M.Record(TEXT("이야기실로 옮긴 피해   "),M.SharedWounds,M.SharedWounds);
+				RecordMonster(TEXT("이야기실로 옮긴 피해   "),M.SharedWounds,M.SharedWounds);
 			}
 			Strikes.Add({Units[From].At(),Units[To].At(),Pain,!Link.Allied,false,0,ECompany::Regular,false,0,false,true,MonsterSkill::Story});
 		};

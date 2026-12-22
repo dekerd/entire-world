@@ -380,9 +380,7 @@ struct FMonsterBattle
 	TArray<FThread> Threads;
 	TArray<FFlame> Flames;
 	TArray<FSignal> Signals;
-	FString Highlight;
 	int Peak=0, SharedWounds=0, ExtraHits=0;
-	void Record(const TCHAR* Caption,int Value,int Score);
 	int Boons=0, Triggered=0;
 	int Spent[2]={};
 	bool Enabled=false, Whistle=false, Magnet=false, SecondLife=false;
@@ -407,6 +405,12 @@ struct FFrontIntent
 
 enum class ERoundStage : uint8 { Manage, Draft, Fight, Report };
 
+struct FCityFeat
+{
+	ECitySkill Skill=ECitySkill::None;
+	int Targets=0, Value=0;
+};
+
 struct FBattlefront
 {
 	static constexpr float Length=1384.f;
@@ -421,6 +425,9 @@ struct FBattlefront
 	TArray<FFrontStrike> Strikes;
 	TArray<FCityTactic> Tactics;
 	FMonsterBattle Monsters;
+	FCityFeat FriendlyFeat, EnemyFeat;
+	FString MonsterHighlight;
+	FString BattleHighlight(bool PreferEnemy) const;
 	TArray<FCityTactic> PlanTactics() const;
 	int UnitAtSlot(bool Allied,int Slot) const;
 	int AlliedLosses=0, EnemyLosses=0;
@@ -444,11 +451,13 @@ struct FBattlefront
 	EPhase Step(float Seconds);
 private:
 	double Pending=0;
+	void RecordMonster(const TCHAR* Caption,int Value,int Score);
 	void BeginMonsters();
 	int MonsterPower(FFrontUnit& U,const FFrontUnit& Target,int Power);
 	void MonsterGuard(TArrayView<FFrontIntent> Orders,int Target,const FFrontUnit& Source,int& Damage,bool Contact);
 	void MonsterOrders(TArrayView<FFrontIntent> Orders,float Delta);
 	void MonsterBoon(TArrayView<FFrontIntent> Orders);
+	void RecordFeat(bool Allied,ECitySkill Skill,int Targets,int Value);
 	void ReturnAshes(float Delta);
 	void TacticOrders(TArrayView<FFrontIntent> Orders,float Delta);
 	void TacticStrike(const FFrontUnit& Attacker,const FFrontUnit& Victim,int Power,FFrontIntent& Order);

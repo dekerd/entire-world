@@ -561,6 +561,7 @@ void AEWFrontierHUD::RealmChecks()
 			Capture(TEXT("ConquestEnemy.png")); M.Tick(61); break;
 		case 24:
 			if (!ensure(M.Phase==ERoundStage::Report && M.Cities[1].Friendly && M.Engagement().Joined==3)) return;
+			ensure(M.Engagement().Battle.EnemyFeat.Skill==ECitySkill::Moonfall);
 			Capture(TEXT("ConquestReward.png")); Hit(RA::Organize); break;
 		case 26:
 			ensure(RealmUI.Page==RP::Exchange && RealmUI.City==1 && RealmUI.Visitor==0);
@@ -586,9 +587,112 @@ void AEWFrontierHUD::RealmChecks()
 			Capture(TEXT("ConquestImpact.png")); M.Tick(61); break;
 		case 37:
 			ensure(M.Defense.Won && M.Phase==ERoundStage::Report);
+			ensure(M.Defense.Battle.FriendlyFeat.Skill==ECitySkill::Moonfall);
+			Capture(TEXT("ConquestDefended.png"));
 			UE_LOG(LogTemp,Display,TEXT("CITY-TEST Captured Moonfall and cast it against the departed column"));
 			break;
 		case 40: FPlatformMisc::RequestExit(false); break;
+		}
+		return;
+	}
+	if (FParse::Param(FCommandLine::Get(),TEXT("EWCitySkillChecks")))
+	{
+		// Four deployment examples, independent of which families a random map selected.
+		auto Setup=[&](int First,int Second)
+		{
+			const auto& Map=Board->Session.View();
+			M=FRealm(Map.Towns(),Map.Camps(),ERealmStart::NewGame,310);
+			RealmUI={};
+			static const TCHAR* Towns[]={TEXT("브랜포드"),TEXT("달샘"),TEXT("돌마루"),TEXT("왕의 관문"),
+				TEXT("별의 첨탑"),TEXT("잿빛 성소"),TEXT("심연의 눈")};
+			M.Cities[1].Family=First;
+			M.Cities[1].Name=Towns[First];
+			M.Cities[2].Family=Second;
+			M.Cities[2].Name=Towns[Second];
+			M.Defense.Leader=0;
+			M.Started=true;
+			M.Round=7;
+			M.Defense.Battle.Stage=M.Phase=ERoundStage::Draft;
+		};
+		auto Deploy=[&](bool Friendly,int City,int Slot,int Count,float X,float Y,int Tier=2)
+		{
+			auto& Field=M.Defense.Battle;
+			const auto Profile=M.Cities[City].RealmProfile(Tier);
+			Field.Units.Add({Friendly ? City : INDEX_NONE,Tier,Slot,ERaidKind::Infantry,Profile,X,Count*Profile.Health,Y,Count});
+			if (!Friendly) Field.Units.Last().EnemyFamily=City;
+			else
+			{
+				Field.SlotOrigin[Slot]=City;
+				Field.SlotSize[Slot]=Count;
+				Field.SlotTier[Slot]=Tier;
+				Field.Levy[City]+=Count;
+			}
+		};
+		auto& B=M.Defense.Battle;
+		auto Trigger=[&](ECitySkill Skill)
+		{
+			for (int Step=0;Step<320 && M.Phase==ERoundStage::Fight;++Step)
+			{
+				if (B.Tactics.ContainsByPredicate([=](const auto& T){ return T.Skill==Skill && T.Triggered && !T.Done; })) return true;
+				M.Tick(.05f);
+			}
+			return false;
+		};
+		switch (++Frame)
+		{
+		case 2:
+			Setup(3,4);
+			Deploy(true,1,0,5,325,-159);
+			Deploy(true,0,1,12,345,54);
+			Deploy(false,0,0,9,945,62);
+			Deploy(false,2,1,6,1155,-116);
+			break;
+		case 4:
+			Capture(TEXT("TacticFlank.png"));
+			Hit(RA::BeginFight); M.Tick(1.8f);
+			ensure(B.Tactics.ContainsByPredicate([](const auto& T){return T.Skill==ECitySkill::Flank && T.Triggered;}));
+			break;
+		case 6:
+			Capture(TEXT("TacticRide.png"));
+			Setup(1,4);
+			Deploy(true,1,0,4,305,-60);
+			Deploy(true,2,1,4,247,83);
+			Deploy(true,0,2,15,522,-41);
+			Deploy(false,0,0,10,1020,-65);
+			Deploy(false,0,1,12,1035,57);
+			break;
+		case 8:
+			Capture(TEXT("TacticPair.png")); Hit(RA::BeginFight);
+			ensure(Trigger(ECitySkill::Echo)); M.Tick(.95f); break;
+		case 10:
+			Capture(TEXT("TacticEcho.png"));
+			Setup(5,3);
+			Deploy(true,1,0,12,164,0,4);
+			Deploy(true,2,1,6,389,0,1);
+			Deploy(false,1,0,6,855,0,3);
+			Deploy(false,0,1,6,918,115,3);
+			break;
+		case 12:
+			Capture(TEXT("TacticBond.png")); Hit(RA::BeginFight);
+			ensure(Trigger(ECitySkill::Rekindle)); M.Tick(1.4f); break;
+		case 14: Capture(TEXT("TacticAsh.png")); M.Tick(1.75f); break;
+		case 16:
+			ensure(B.Strikes.ContainsByPredicate([](const auto& S){ return S.Skill==ECitySkill::Rekindle && S.Restored==1; }));
+			Capture(TEXT("TacticReturn.png"));
+			Setup(6,4);
+			Deploy(true,1,0,5,455,0);
+			Deploy(true,0,1,9,420,-180);
+			Deploy(false,2,0,6,970,-35);
+			Deploy(false,0,1,4,1020,115);
+			break;
+		case 18: Hit(RA::BeginFight); M.Tick(1.25f); break;
+		case 20: Capture(TEXT("TacticGaze.png")); M.Tick(.95f); break;
+		case 22:
+			ensure(B.Strikes.ContainsByPredicate([](const auto& S){ return S.Skill==ECitySkill::Sway; }));
+			Capture(TEXT("TacticTurn.png"));
+			UE_LOG(LogTemp,Display,TEXT("CITY-TEST Four city tactics and telegraphs verified"));
+			break;
+		case 26: FPlatformMisc::RequestExit(false); break;
 		}
 		return;
 	}
