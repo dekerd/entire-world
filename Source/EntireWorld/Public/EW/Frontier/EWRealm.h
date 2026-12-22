@@ -200,6 +200,7 @@ struct FCityWorks
 	int Built=1, Building=-1;
 	int BuildLeft=0;
 	bool Offered=false, EverHeld=false;
+	bool InheritedSchool=false;
 	FRealmArmy Garrison;
 	bool Has(int Node) const { return (Built & (1<<Node))!=0; }
 	bool Has(EDistrict Kind) const { return Has(int(Kind)); }
@@ -378,6 +379,8 @@ struct FRealm
 	FRealmStack NextTier(const FRealmStack& Unit,bool AtAnvil=false) const;
 	int PromotionCost(int City,int Slot) const;
 	bool Promote(int City,int Slot,const FRealmStack& Expected);
+	bool CanAdopt(int City,int School) const;
+	bool Adopt(int City,int School);
 	static const FDistrictDefinition& DistrictInfo(int Node);
 	FProject Project(int City,int Node,int School) const;
 	FString BuildBlock(int City,int Node,int School) const;

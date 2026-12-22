@@ -83,6 +83,28 @@ bool FEWInheritanceTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Only the native second form is free of school requirements at an anvil"),
 		W.NextTier(Army[0],true).Tier==2 && W.NextTier(Army[0],true).School<0 &&
 		!W.NextTier({0,2,4},true).Count && !W.NextTier({0,1,4,ECompany::Ranger},true).Count);
+	const auto Veteran=W.Works[2].Garrison[0];
+	TestTrue(TEXT("Foreign guards use the doctrine of the keep, not of the viewer"),Veteran.Tier==3 && Veteran.School==0 &&
+		!W.CanAdopt(2,1) && !W.CanAdopt(0,1));
+	W.Liberate(2);
+	auto& Occupied=W.Works[2];
+	Occupied.Offered=true;
+	for (int Site : {4,6,8})
+	{
+		Occupied.Building=Site;
+		TestFalse(TEXT("No change during school construction"),W.Adopt(2,1));
+	}
+	Occupied.Building=-1;
+	Occupied.Built|=1<<8;
+	TestFalse(TEXT("The ark permanently locks its school"),W.Adopt(2,1));
+	Occupied.Built&=~(1<<8);
+	const int Before=Occupied.Built;
+	TestTrue(TEXT("One choice for inherited academies without rewriting prior ranks"),W.Adopt(2,1) && !W.Adopt(2,2) &&
+		Occupied.Built==Before && Occupied.Offered && Occupied.Garrison[0]==Veteran && W.NativeStack(2,3,1).School==1 &&
+		W.Recruit(2,1) && Occupied.Garrison[3].School==1);
+	W.Cities[2].Friendly=false;
+	W.Liberate(2);
+	TestTrue(TEXT("Losing and taking a town cannot reroll the academy"),!W.Adopt(2,2) && Occupied.Garrison[0]==Veteran);
 	const auto* Shrine=W.ShrineFor(1);
 	if (!TestTrue(TEXT("A shrine previews a specific path before its town adopts one"),Shrine &&
 		Shrine->Guardians[1].School==0 && Shrine->Guardians[0].School<0 && W.Cities[1].School<0)) return false;

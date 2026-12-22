@@ -12,6 +12,26 @@ FRealmStack FRealm::NativeStack(int City,int Tier,int Count,ECompany Kind) const
 	return {City,Tier,Count,Kind,Kind==ECompany::Regular ? Lineage::Bound(Tier,Chosen) : INDEX_NONE};
 }
 
+// An inherited academy already chose its school before the player arrived.
+// The first liberation gives one opportunity to redirect future training.
+// Existing regiments, shrine guardians, guilds and relic offerings are untouched.
+bool FRealm::CanAdopt(int City,int School) const
+{
+	if (Title || Transition.Active() || Phase!=ERoundStage::Manage || !Cities.IsValidIndex(City) ||
+		!Cities[City].Friendly || Contested(City) || !Lineage::Valid(School) || Cities[City].School==School) return false;
+	const auto& W=Works[City];
+	return W.InheritedSchool && W.Has(4) && !W.Has(8) && W.Building!=4 && W.Building!=6 && W.Building!=8;
+}
+
+bool FRealm::Adopt(int City,int School)
+{
+	if (!CanAdopt(City,School)) return false;
+	Cities[City].School=School;
+	Works[City].InheritedSchool=false;
+	Started=true;
+	return true;
+}
+
 bool FRealm::TierOpen(int City,int Tier) const
 {
 	if (!Cities.IsValidIndex(City) || Tier<1 || Tier>FCity::Tiers || Cities[City].Population<Tier) return false;

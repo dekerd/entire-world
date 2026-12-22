@@ -5,8 +5,10 @@ namespace EW::Frontier
 void FRealm::Liberate(int City)
 {
 	auto& Town=Cities[City];
+	auto& W=Works[City];
+	if (!W.EverHeld) W.InheritedSchool=Town.Population>=Lineage::FirstTier && Lineage::Valid(Town.School);
 	Town.Friendly=true;
-	Works[City].EverHeld=true;
+	W.EverHeld=true;
 	for (int I=0;I<HeroCount;++I) DeliverMail(Leaders[I]);
 	Territory.Reveal(Town.At,3300);
 	if (const auto* Sanctum=ShrineFor(City); Sanctum && !Sanctum->Taken)
