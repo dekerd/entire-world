@@ -438,7 +438,8 @@ void AEWFrontierHUD::RealmPlan()
 		}
 		if (!Normal && FBox2D({X-Pitch*.5f+4,267},{X+Pitch*.5f-4,413}).IsInside(Mouse))
 		{
-			const auto Tip=Boss ? TEXT("내려찍기   붉은 원 안의 모든 부대에 피해") : M.CompanyInfo(U.Company).Skill;
+			const FString Tip=Boss ? FString::Printf(TEXT("내려찍기   원 안의 각 부대에 %d 피해   ·   중갑   분쇄에 %d명으로 계산"),
+				U.Stats.Attack,2*FUnitProfile::FrontRank) : FString(M.CompanyInfo(U.Company).Skill);
 			Plate(253,213,954,44,Well,Border,4);
 			Label(730,235,Tip,17,Gold,1);
 		}

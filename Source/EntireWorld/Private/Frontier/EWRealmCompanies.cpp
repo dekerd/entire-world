@@ -142,7 +142,7 @@ void FRealm::SpawnVanguard(FBattlefront& Wave,int Reserved) const
 	Wave.EnemyTotal+=int(Last);
 	if (Last)
 	{
-		const FUnitProfile Lord{650,45,110,2900};
+		const FUnitProfile Lord{1200,65,110,2900};
 		Wave.Units.Add({INDEX_NONE,1,Wave.Units.Num(),ERaidKind::Raiders,Lord,0,Lord.Health,0,1});
 		Wave.Units.Last().Company=ECompany::Warlord;
 	}

@@ -22,25 +22,35 @@ struct FCampaignRoute
 	FRealm& M;
 	const O Hero=O::Actor(0), Home=O::Town(0);
 	int Battles=0;
-	int Acquired=0, Without=INDEX_NONE;
-	// Separate, non-playable control. Replay the deployed boss fight with the
-	// captured cities' troops left out, retaining all other positions and spells.
-	void CompareLastBattle()
+	int Acquired=0, Without=INDEX_NONE, WithoutSkill=INDEX_NONE;
+	// Two controls before charging begins. Preserve commander, position and weapon cadence.
+	int Replay(bool LeaveTroops) const
 	{
 		auto Copy=M;
 		auto& B=Copy.Defense.Battle;
-		for (const auto& U:B.Units) if (U.Friendly() && U.Origin>0) Acquired+=U.Count();
-		B.Units.RemoveAll([](const auto& U){return U.Friendly() && U.Origin>0;});
-		B.Step(2.55f);
-		Copy.Cast(0);
-		Without=B.Step(57.45f)==EPhase::Won ? Copy.Defense.Survivors(true) : 0;
+		if (LeaveTroops)
+		{
+			for (auto& U:B.Units)
+				if (U.Friendly() && U.Origin>0) U.Stats.Skill=ECitySkill::None;
+		}
+		else B.Units.RemoveAll([](const auto& U){return U.Friendly() && U.Origin>0;});
+		if (!Copy.ConfirmDeployment()) return INDEX_NONE;
+		Copy.Tick(2.55f);
+		Copy.Interact({Hero,O::Front()},A::Invoke);
+		Copy.Tick(60);
+		return Copy.Defense.Won ? Copy.Defense.Survivors(true) : 0;
 	}
 	bool Fight()
 	{
 		M.Tick(3);
+		if (M.FinalWave && !M.DayBattle)
+		{
+			for (const auto& U:M.Defense.Battle.Units) if (U.Friendly() && U.Origin>0) Acquired+=U.Count();
+			Without=Replay(false);
+			WithoutSkill=Replay(true);
+		}
 		if (!M.ConfirmDeployment()) return false;
 		++Battles;
-		if (M.FinalWave && !M.DayBattle) CompareLastBattle();
 		M.Tick(2.55f);
 		M.Interact({Hero,O::Front()},A::Invoke);
 		M.Tick(60); M.Tick(1);
@@ -145,6 +155,7 @@ bool FEWRealmCampaignTest::RunTest(const FString& Parameters)
 	auto* Run=NewObject<UEWRunStateSubsystem>(NewObject<UGameInstance>());
 	FSession Session;
 	if (!Session.Start(Run,Board->Places,Board->Sites,310,{},ERules::Legions,ELevelSource::Generated)) return false;
+	int ChangedBattle=0, ChangedLosses=0;
 	for (int Seed:{310,0,1948,9})
 	{
 		if (!Session.Restart(Seed)) return false;
@@ -163,9 +174,12 @@ bool FEWRealmCampaignTest::RunTest(const FString& Parameters)
 				UE_LOG(LogTemp,Display,TEXT("Realm campaign seed %d camp %s first %d split %d day %d battles %d gold %d troops %d cities %d victory %d"),
 					Seed,Camp ? *Camp->Name : TEXT("-"),First,Divide,Branch.Round,Route.Battles+Plan.Battles,Branch.Wealth,
 					Branch.Leaders[0].Total(),Branch.Owned(),Won);
-				UE_LOG(LogTemp,Display,TEXT("Realm comparison seed %d first %d split %d acquired %d survivors %d without %d"),
-					Seed,First,Divide,Plan.Acquired,Branch.Defense.Survivors(true),Plan.Without);
-				if (Won) TestTrue(TEXT("Every completed campaign reached the final encounter"),Plan.Without>=0);
+				UE_LOG(LogTemp,Display,TEXT("Realm comparison seed %d first %d split %d acquired %d survivors %d without %d plain %d"),
+					Seed,First,Divide,Plan.Acquired,Branch.Defense.Survivors(true),Plan.Without,Plan.WithoutSkill);
+				if (Won) TestTrue(TEXT("Both controls reached the final encounter with captured troops available"),
+					Plan.Acquired>0 && Plan.Without>=0 && Plan.WithoutSkill>=0);
+				if (Won && Plan.Without==0) ++ChangedBattle;
+				if (Won && Plan.WithoutSkill<Branch.Defense.Survivors(true)) ++ChangedLosses;
 				if (First==1 && !Divide)
 					TestTrue(*FString::Printf(TEXT("Seed %d moon first with a deep line"),Seed),Won);
 				if (First==2 && Divide)
@@ -174,6 +188,8 @@ bool FEWRealmCampaignTest::RunTest(const FString& Parameters)
 					(!Won || (Branch.Owned()==3 && Branch.FinalWave)));
 			}
 	}
+	TestTrue(TEXT("At least one final defense turns on the captured troops"),ChangedBattle>0);
+	TestTrue(TEXT("Their special attacks also save lives with equal headcounts"),ChangedLosses>0);
 	return true;
 }
 #endif
