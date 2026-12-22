@@ -12,6 +12,18 @@ using namespace EW::Frontier;
 
 namespace
 {
+bool StartCampaign(FSession& Session)
+{
+	auto* Level=UWorld::FindWorldInPackage(LoadPackage(nullptr,TEXT("/Game/Levels/Frontier"),LOAD_None));
+	if (!Level) return false;
+	AEWFrontierBoard* Board=nullptr;
+	for (auto Actor:Level->PersistentLevel->Actors)
+		if (auto* Found=Cast<AEWFrontierBoard>(Actor)) Board=Found;
+	if (!Board) return false;
+	auto* Run=NewObject<UEWRunStateSubsystem>(NewObject<UGameInstance>());
+	return Session.Start(Run,Board->Places,Board->Sites,310,{},ERules::Legions,ELevelSource::Generated);
+}
+
 // A reproducible route for the generated campaign. The driver knows the three
 // destinations but never edits the map, rosters, funds, hero or clock.
 struct FCampaignRoute
@@ -157,15 +169,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FEWRealmCampaignTest,"EntireWorld.Map.FrontierC
 // EW: DP-FRONTIERTEST
 bool FEWRealmCampaignTest::RunTest(const FString& Parameters)
 {
-	auto* Level=UWorld::FindWorldInPackage(LoadPackage(nullptr,TEXT("/Game/Levels/Frontier"),LOAD_None));
-	if (!TestNotNull(TEXT("Campaign world"),Level)) return false;
-	AEWFrontierBoard* Board=nullptr;
-	for (auto Actor:Level->PersistentLevel->Actors)
-		if (auto* Found=Cast<AEWFrontierBoard>(Actor)) Board=Found;
-	if (!TestNotNull(TEXT("Campaign board"),Board)) return false;
-	auto* Run=NewObject<UEWRunStateSubsystem>(NewObject<UGameInstance>());
 	FSession Session;
-	if (!Session.Start(Run,Board->Places,Board->Sites,310,{},ERules::Legions,ELevelSource::Generated)) return false;
+	if (!TestTrue(TEXT("Generated campaign board"),StartCampaign(Session))) return false;
 	// Compare two orders to the same gate after scouting. Each leg consumes actual movement.
 	if (!Session.Restart(11)) return false;
 	{
@@ -263,6 +268,63 @@ bool FEWRealmCampaignTest::RunTest(const FString& Parameters)
 	}
 	TestTrue(TEXT("At least one final defense turns on the captured troops"),ChangedBattle>0);
 	TestTrue(TEXT("Their special attacks also save lives with equal headcounts"),ChangedLosses>0);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FEWRealmHabitatRouteTest,"EntireWorld.Map.FrontierHabitat",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+// EW: DP-FRONTIERTEST
+bool FEWRealmHabitatRouteTest::RunTest(const FString& Parameters)
+{
+	using A=ERealmIntent;
+	using E=ERealmEffect;
+	using O=FRealmObject;
+	FSession Session;
+	if (!TestTrue(TEXT("Generated campaign board"),StartCampaign(Session))) return false;
+	constexpr auto Beast=ECompany::BriarBoar;
+	for (const int Seed:{310,0,1948,9})
+	{
+		if (!Session.Restart(Seed)) return false;
+		FRealm W(Session.View().Towns(),Session.View().Camps(),ERealmStart::NewGame,Seed);
+		FCampaignRoute Route{W};
+		const int Id=W.Sites.IndexOfByPredicate([&](const auto& S)
+		{
+			return S.Habitat()==Beast && W.Territory.Known(S.At) && W.EstateRegion(S.At)==0;
+		});
+		if (!TestTrue(*FString::Printf(TEXT("Seed %d one town, one commander and a visible field"),Seed),
+			Id>=0 && W.Owned()==1 && W.HeroCount==1 && !W.OffersUnit(0,Beast))) return false;
+		const auto Field=O::Site(Id);
+		const FRealmPair Target{Route.Hero,Field};
+		const int Guard=W.Guard(0);
+		if (!TestTrue(TEXT("Take a partial militia stack from the home garrison"),
+			Route.Visit(0) && W.Interact({Route.Home,Route.Hero},A::MoveStack,18,0,0)==E::Done &&
+			W.Guard(0)==Guard-18 && W.Interact(Target,A::Command)==E::Moving)) return false;
+		W.Tick(4);
+		if (!TestTrue(TEXT("Reach the field, defeat its guards and return to the map"),
+			W.Interact(Target,A::Engage)==E::Done && Route.Fight() && !W.Sites[Id].Guards)) return false;
+		const int Residents=W.Works[0].Residents;
+		if (!TestTrue(TEXT("Migration unlocks local recruitment, victory alone cannot"),
+			!W.OffersUnit(0,Beast) && W.Interact({Field,Route.Home},A::Settle)==E::Done &&
+			W.Works[0].Residents==Residents-W.Sites[Id].Settlers && W.WeeklyStock(0,Beast)==3)) return false;
+		if (!TestTrue(TEXT("Return within normal first-day movement"),Route.Visit(0) && W.Round==1)) return false;
+		const int Gold=W.Wealth;
+		if (!TestTrue(TEXT("Recruit the weekly allotment into the second slot"),
+			Route.Enlist(0,3,1,Beast) && W.Wealth==Gold-3*W.UnitCost(Beast) &&
+			!W.MaxOrder(0,-1,Beast) && W.Leaders[0].Army[1].Company==Beast && W.Guard(0)==Guard-18)) return false;
+		const int Before=W.Leaders[0].Total();
+		for (int Day=1;Day<7;++Day)
+			if (!TestTrue(TEXT("Do not replenish the local supply before the next week"),
+				Route.Rest() && W.Round==Day+1 && !W.WeeklyStock(0,Beast))) return false;
+		W.EndDay(); W.Tick(3);
+		if (!TestTrue(TEXT("Three tamed creatures and the surviving militia defend without the garrison"),
+			W.Phase==ERoundStage::Draft && W.Defense.Battle.SlotCompany[1]==Beast &&
+			W.Defense.Battle.SlotSize[1]==3 && W.Defense.Sent()==Before)) return false;
+		if (!TestTrue(TEXT("Win the first defense and refresh the habitat on day eight"),
+			Route.Fight() && Route.Battles==2 && W.Round==8 && W.WeeklyStock(0,Beast)==3)) return false;
+		UE_LOG(LogTemp,Display,TEXT("Realm habitat route seed %d recruited day 1 spent %d field losses %d defenders %d returned %d next stock %d"),
+			Seed,3*W.UnitCost(Beast),21-Before,Before,W.Leaders[0].Total(),W.WeeklyStock(0,Beast));
+	}
 	return true;
 }
 #endif
