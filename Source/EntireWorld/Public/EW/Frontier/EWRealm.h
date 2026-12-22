@@ -362,6 +362,8 @@ struct FRealm
 	static constexpr int ReformGold=30, Teachers=2, LinkRange=240, ExchangeRange=320;
 	struct FTeaching { const TCHAR* Name; const TCHAR* Effect; const TCHAR* Hint; };
 	static const FTeaching& Teaching(ETactic T);
+	struct FLessonTip { bool Alternate; const TCHAR* Example; };
+	static const FLessonTip& LessonTip(int Family,int School);
 	static ETactic Tactic(int School,bool Alternate);
 	int AcademiesHeld(ECompany Kind) const;
 	FString ReformBlock(int City,int School) const;

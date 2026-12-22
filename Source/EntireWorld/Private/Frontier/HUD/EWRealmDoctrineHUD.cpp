@@ -48,8 +48,11 @@ void AEWFrontierHUD::RealmDoctrine()
 		else RealmButton(1230,Y+49,188,55,Both ? TEXT("이 전술만 사용") : TEXT("전술 선택"),A::Teach,I,Path);
 	}
 	Rect(144,596,1312,1,Rule);
-	Label(161,629,FString(TEXT("3단계    이 도시의 "))+Unit.Name+TEXT(" 부대 중 가장 큰 부대가 거리 240 안의 가장 가까운 다른 병종과 짝을 맺습니다. 최소 2명이 필요합니다."),18,Paper);
-	Label(161,664,TEXT("교관 수는 두 부대 중 적은 쪽으로 최대 6명입니다. 4단계부터 다른 도시 출신과 짝을 맺으면 거리 320, 교관 1명 추가. 5단계에는 두 전술을 함께 쓸 수 있습니다."),16,Muted);
+	Label(161,620,FString(TEXT("3단계   이 도시의 "))+Unit.Name+TEXT(" 부대 중 2명 이상인 최대 부대가 240 안의 가장 가까운 다른 병종을 가르칩니다."),18,Paper);
+	Label(161,650,TEXT("교관은 두 부대 중 적은 쪽으로 최대 6명입니다. 4단계부터 다른 도시 출신과 짝을 맺으면 거리 320, 교관 1명 추가. 5단계에는 두 전술을 함께 쓸 수 있습니다."),16,Muted);
+	const auto& Idea=M.LessonTip(C.Family,Path);
+	const auto& Example=M.Teaching(M.Tactic(Path,Idea.Alternate));
+	Label(161,681,FString(TEXT("배치 예시   "))+C.RecruitName()+TEXT(" × ")+Example.Name+TEXT("    ·    ")+Idea.Example,17,Color);
 	if (CanReform)
 	{
 		const FString Block=M.ReformBlock(City,Path);

@@ -305,8 +305,10 @@ bool FEWSchoolTrialsTest::RunTest(const FString& Parameters)
 		M.Cities[0].School=Path;
 		for (int Partner:{1,2})
 		{
-			for (int Formation=0;Formation<2;++Formation)
-			for (int Foe=0;Foe<3;++Foe)
+			// Before changing an entire school, try the same five troops at a higher tier,
+			// a warden replacement, a tighter warden formation and the hero's one active order.
+			for (int Formation=0;Formation<6;++Formation)
+			for (int Foe=0;Foe<(Formation<2 ? 3 : 1);++Foe)
 			{
 				FBattlefront Setup;
 				auto Add=[&](bool Allied,int City,int Slot,int Tier,int Count,float X,float Y,C Kind)
@@ -317,8 +319,9 @@ bool FEWSchoolTrialsTest::RunTest(const FString& Parameters)
 				};
 				Add(true,0,0,3,4,215,-108,M.Graduate(0));
 				Add(true,Partner,1,Partner==1 ? 2 : 3,5,356,44,C::Regular);
-				// Move only the five guards. The linked pair, roster and opposing line stay fixed.
-				Add(true,0,2,2,5,Formation ? 507 : 260,Formation ? 0 : 280,C::Regular);
+				const bool Iron=Formation>=3, Cover=Formation>=4;
+				Add(true,0,2,Formation<2 ? 2 : 3,5,Cover ? 341 : Formation ? 507 : 260,
+					Cover ? -111 : Formation ? 0 : 280,Iron ? C::Warden : C::Regular);
 				switch (Foe)
 				{
 				case 0:
@@ -341,18 +344,27 @@ bool FEWSchoolTrialsTest::RunTest(const FString& Parameters)
 					{
 						M.Works[0].Alternate=Lesson!=0;
 						const auto Links=M.SchoolLinks(B);
-						if (!TestTrue(TEXT("The intended visiting unit is in reach of four instructors"),
-							Links.Num()==1 && Links[0].Partner==1 && Links[0].Strength==5)) return false;
+						if (!TestTrue(TEXT("The instructor reaches the expected unit at its actual origin"),
+							Links.Num()==1 && Links[0].Partner==(Cover ? 2 : 1) && Links[0].Strength==(Cover ? 4 : 5))) return false;
 						B.BindSchools(Links);
 					}
-					const auto Result=B.Step(90);
+					if (Formation==5)
+					{
+						auto Command=M;
+						Command.Phase=B.Stage=ERoundStage::Fight;
+						Command.Defense.Leader=0;
+						Command.Defense.Battle=MoveTemp(B);
+						if (!TestTrue(TEXT("The hero changes only the opening delay"),Command.Cast(0))) return false;
+						B=MoveTemp(Command.Defense.Battle);
+					}
+					const auto Result=B.Step(60);
 					if (!TestTrue(TEXT("Battle concluded"),Result!=EPhase::Playing)) return false;
 					int Alive=0,Remaining=0;
 					for (const auto& U:B.Units)
 						if (U.Friendly()) Alive+=U.Count();
 						else Remaining+=U.HP;
 					if (!TestTrue(TEXT("Losses equal the original headcount less survivors"),Alive+B.AlliedLosses==14)) return false;
-					if (Lesson!=-1 && B.Arts[0].Uses>0) ++Fired[int(B.Arts[0].Art)];
+					if (Formation<2 && Lesson!=-1 && B.Arts[0].Uses>0) ++Fired[int(B.Arts[0].Art)];
 					Results+=FString::Printf(TEXT(" | %d/%d/%d/%d/%.2f"),Alive,Remaining,
 						Lesson==-1 ? 0 : B.Arts[0].Amount,B.Absorbed,B.FightSeconds);
 				}
@@ -620,6 +632,95 @@ bool FEWSchoolAtlasTest::RunTest(const FString& Parameters)
 	auto Broken=Impact(30);
 	TestTrue(TEXT("Second life saves exactly one HP, not the barrier amount"),!Broken.Monsters.SecondLife &&
 		Broken.Units[0].HP==1 && Broken.Units[0].Barrier==0 && Broken.Units[1].HP==95);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FEWSchoolFirstWeekTest,"EntireWorld.Map.FrontierSchoolFirstWeek",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+// EW: DP-FRONTIERTEST
+bool FEWSchoolFirstWeekTest::RunTest(const FString& Parameters)
+{
+	// Four opening routes through the actual campaign, without assigning gold, units, tokens, turns or construction.
+	for (int Path=0;Path<4;++Path)
+	{
+		auto M=SchoolWorld(310);
+		if (!TestTrue(TEXT("The first hero can return to the starting city"),M.Visit(0,0))) return false;
+		M.Tick(3);
+		TestEqual(TEXT("Leon is home to lead the garrison"),M.Visitor(0,0),0);
+		for (int Node:{1,2,3}) if (!M.Construct(0,Node,Path)) return false;
+		if (Path==2)
+		{
+			TestTrue(TEXT("Shamanism starts short of a charm"),M.Tokens[2]==0 && !M.Construct(0,4,2));
+			if (!M.GuideEnvoy(0,1)) return false;
+			SchoolDawn(M); SchoolDawn(M); SchoolDawn(M);
+			if (!TestTrue(TEXT("The guided visit on seed 310 delivers two charms"),M.TakeSupplies(1) && M.Tokens[2]==2)) return false;
+		}
+		if (!TestTrue(TEXT("Construction started with ordinary resources"),M.Construct(0,4,Path))) return false;
+		SchoolDawn(M);
+		const int PriceBefore=M.Wealth;
+		const auto Kind=M.Graduate(0);
+		if (!TestTrue(TEXT("Four paid instructors within the first week"),Kind==M.Academies[Path] &&
+			M.Recruit(0,4,1,Kind) && M.Wealth==PriceBefore-48)) return false;
+		if (Path!=2)
+		{
+			TestTrue(TEXT("Four instructors leave one gold on day two"),M.Round==2 && M.Wealth==1);
+			SchoolDawn(M); SchoolDawn(M); SchoolDawn(M);
+			if (!TestTrue(TEXT("A visitor can be hired in the new academy town on day five"),M.HireEnvoy(0,1))) return false;
+		}
+		if (Path==0 || Path==2) TestTrue(TEXT("The alternate lesson can be selected in time"),M.ChooseDoctrine(0,Path,1));
+		SchoolDawn(M); SchoolDawn(M);
+		if (!TestTrue(TEXT("Ready on day seven"),M.Round==7 && M.CanEndTurn())) return false;
+		M.EndDay(); M.Tick(3);
+		const auto Preview=M.SchoolLinks(M.Engagement().Battle);
+		if (!TestTrue(TEXT("Both kinds of links are available on this opening"),Preview.Num()==(Path==2 ? 1 : 2) && M.ConfirmDeployment())) return false;
+		M.Tick(61);
+		const auto& B=M.Defense.Battle;
+		TestTrue(TEXT("The home army wins, and all original and surviving recruits reconcile"),
+			M.Defense.Won && M.Defense.Sent()==(Path==2 ? 27 : 30) && B.AlliedLosses+M.Defense.Survivors(true)==M.Defense.Sent());
+		UE_LOG(LogTemp,Display,TEXT("School week %d: day %d gold %d sent %d returned %d instructors %d guest %d"),
+			Path,M.Round,M.Wealth,M.Defense.Sent(),M.Defense.Survivors(true),B.Arts[0].Uses,B.Arts.Num()>1 ? B.Arts[1].Uses : -1);
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FEWSchoolLinesTest,"EntireWorld.Map.FrontierSchoolLines",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+// EW: DP-FRONTIERTEST
+bool FEWSchoolLinesTest::RunTest(const FString& Parameters)
+{
+	auto M=SchoolWorld();
+	auto& Home=M.Cities[0];
+	Home.Population=3;
+	M.Works[0].Built=(1<<5)-1;
+	TSet<FString> Examples;
+	for (int Family=0;Family<Atlas::End;++Family)
+	{
+		Home.Family=Family;
+		for (int Path=0;Path<4;++Path)
+		{
+			const auto& Idea=FRealm::LessonTip(Family,Path);
+			TestTrue(TEXT("Each deployment example has a unique action"),Idea.Example && *Idea.Example && !Examples.Contains(FString(Idea.Example)));
+			Examples.Add(Idea.Example);
+			Home.School=Path;
+			M.Works[0].Alternate=Idea.Alternate;
+			const auto Kind=M.Graduate(0);
+			if (!TestTrue(TEXT("Each path produces its own teacher"),Kind==M.Academies[Path])) return false;
+			FBattlefront Front;
+			const auto Teacher=M.UnitStats(0,3,true,Kind);
+			const auto Student=M.UnitStats(0,3,true);
+			Front.Units.Add({0,3,0,ERaidKind::Unknown,Teacher,180,4*Teacher.Health,0,4});
+			Front.Units[0].Company=Kind;
+			Front.Units.Add({0,3,1,ERaidKind::Unknown,Student,320,5*Student.Health,0,5});
+			const auto Links=M.SchoolLinks(Front);
+			if (!TestTrue(TEXT("Example can be deployed with the local line in slot 2"),
+				Links.Num()==1 && Links[0].Mentor==0 && Links[0].Partner==1 && Links[0].Strength==4 &&
+				Links[0].Primary==M.Tactic(Path,Idea.Alternate) && Student.Skill==Home.RealmProfile(3).Skill &&
+				Student.Skill!=ECitySkill::None && !Home.RecruitName().IsEmpty())) return false;
+		}
+	}
+	TestEqual(TEXT("One example per family and path"),Examples.Num(),Atlas::End*4);
 	return true;
 }
 #endif
