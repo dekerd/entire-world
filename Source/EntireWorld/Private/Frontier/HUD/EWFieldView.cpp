@@ -145,6 +145,85 @@ void AEWFrontierHUD::DrawField(const HUD::FFieldView& V)
 	if (Board->Realm)
 	{
 		const auto& Battle=Board->Realm->Engagement().Battle;
+		// A deployment drag recalculates links from the proposed formation. The fight locks those slots.
+		const auto Preview=Placing ? Battle.PlanTactics() : TArray<FCityTactic>{};
+		const auto& Links=Placing ? Preview : Battle.Tactics;
+		for (const auto& Link:Links)
+		{
+			using Skill=ECitySkill;
+			if (Link.Done && !Placing) continue;
+			const int I=Battle.UnitAtSlot(Link.Allied,Link.Source);
+			if (!Positions.IsValidIndex(I)) continue;
+			const auto A=Positions[I];
+			const auto& U=V.Units[I];
+			const bool Gaze=Link.Skill==Skill::Sway;
+			const int J=Battle.UnitAtSlot(Gaze ? !Link.Allied : Link.Allied,Link.Target);
+			const auto Tint=Link.Skill==Skill::Flank ? (Link.Done ? Enemy : Gold) :
+				Gaze ? Ink(0xe9a8ff) : Link.Skill==Skill::Echo ? Ink(0x9deaff) : Ink(0xffad57);
+			auto Trail=[&](FVector2D Start,FVector2D End)
+			{
+				const int Steps=FMath::Clamp(FMath::RoundToInt((End-Start).Size()/18.),1,60);
+				for (int K=0;K<Steps;++K)
+				{
+					const auto L=Start+(End-Start)*(double(K)/Steps);
+					const auto R=Start+(End-Start)*((K+.64)/Steps);
+					Line(L.X,L.Y,R.X,R.Y,Dark,4);
+					Line(L.X,L.Y,R.X,R.Y,Tint,2);
+				}
+			};
+			if (Link.Skill==Skill::Flank)
+			{
+				const auto Gate=ScreenAt(Link.Point);
+				if (!Placing && (U.Friendly() ? U.X>FBattlefront::Length*.5f : U.X<FBattlefront::Length*.5f)) continue;
+				Trail(A,Gate);
+				const auto Limit=ScreenAt(Link.Point-FVector2D(0,Link.Wing*FCityTactic::LaneWidth));
+				Line(Gate.X,Gate.Y,Limit.X,Limit.Y,Tint,3);
+				const float Center=(Gate.Y+Limit.Y)*.5f;
+				Plate(Gate.X-47,Center-14,94,28,Base,Tint,5);
+				Label(Gate.X,Center,Link.Done ? TEXT("길목 차단") : Link.Triggered ? TEXT("돌파") : TEXT("측면 진입"),16,Tint,1);
+				continue;
+			}
+			if (Gaze && J==INDEX_NONE)
+			{
+				if (Placing)
+				{
+					const auto Edge=ScreenAt(U.At()+FVector2D((Link.Allied ? 1 : -1)*FCityTactic::GazeReach,0));
+					Trail(A,Edge);
+					Gem(Edge.X,Edge.Y,7,Tint);
+				}
+				continue;
+			}
+			if (!Link.Triggered && !Positions.IsValidIndex(J)) continue;
+			const auto B=Gaze || !Link.Triggered ? Positions[J] : ScreenAt(Link.Point);
+			if (Gaze)
+			{
+				const auto Sight=B-FVector2D(0,53);
+				const auto Start=A-FVector2D(0,58);
+				Line(Start.X,Start.Y,Sight.X,Sight.Y,Ink(0xb358ff,.65f),6);
+				Line(Start.X,Start.Y,Sight.X,Sight.Y,Tint,2);
+				Oval(Sight.X,Sight.Y,27,16,Tint,3);
+				Disc(Sight.X,Sight.Y,7,Tint);
+				if (!Placing) Meter(A.X-32,A.Y+30,64,6,Link.Triggered ?
+					Link.Remaining/FCityTactic::TurnTime : 1.f-Link.Remaining/U.Stats.GazeDuration(),Tint);
+				continue;
+			}
+			Trail(A,B);
+			if (Link.Triggered)
+			{
+				const bool Echo=Link.Skill==Skill::Echo;
+				const double Radius=Echo ? (Link.Radius>0 ? Link.Radius : FCityTactic::EchoReach) : 53.;
+				const auto R=ScreenAt(Link.Point+FVector2D(Radius,Radius))-B;
+				Oval(B.X,B.Y,R.X,R.Y,Tint,2.5f);
+				const float T=1.f-Link.Remaining/(Echo ? FCityTactic::EchoWait : U.Stats.AshDelay());
+				Oval(B.X,B.Y,R.X*T,R.Y*T,Tint,2);
+				Gem(B.X,B.Y,5+T*6,Tint);
+			}
+			else
+			{
+				Oval(B.X,B.Y,43,23,Tint,2);
+				Gem(B.X+34,B.Y-14,8,Tint);
+			}
+		}
 		for (int I:Order)
 		{
 			const auto& U=V.Units[I];
@@ -153,6 +232,7 @@ void AEWFrontierHUD::DrawField(const HUD::FFieldView& V)
 			const bool Selected=Placing && ((U.Friendly() && RealmUI.DeploySlot==U.Slot) || Hover);
 			if ((U.Stats.Skill!=ECitySkill::None || (U.Company>=ECompany::Ranger && U.Company<=ECompany::MistStag)) &&
 				(Hover || (Selected && !Hovered))) Hovered=&U;
+			if (U.Stats.Skill>=ECitySkill::Flank && U.Stats.Skill<=ECitySkill::Sway) continue;
 			if (!Selected && (!Moon || Placing || U.Cooldown>1.8f)) continue;
 			const int J=Battle.TargetFor(U);
 			if (J<0) continue;
@@ -210,7 +290,8 @@ void AEWFrontierHUD::DrawField(const HUD::FFieldView& V)
 		const float Side=LeftFacing ? -1.f : 1.f;
 		const float X=P.X+Side*(Hit*12-U.Flash*29);
 		const float H=(U.Company==ECompany::Warlord ? 141 : U.Kind==ERaidKind::Breakers ? 106 : 87)*(1+U.Y*.00024f);
-		const int Family=U.Friendly() ? U.Origin : U.EnemyFamily;
+		const int Origin=U.Friendly() ? U.Origin : U.EnemyFamily;
+		const int Family=Board->Realm && Board->Realm->Cities.IsValidIndex(Origin) ? Board->Realm->Cities[Origin].Family : Origin;
 		const int Art=U.Company!=ECompany::Regular ? CompanyArt(U.Company) : Family>=0 ? UnitArt(Family,U.Tier) : RaidArt(U.Kind);
 		if (U.Moving)
 		{
@@ -278,7 +359,12 @@ void AEWFrontierHUD::DrawField(const HUD::FFieldView& V)
 			Line(A.X,A.Y,B.X,B.Y,Ink(0xffd075,.9f-Hit.Age*2.7f),4);
 			Oval(B.X,B.Y,35,43,Ink(0xffda85,.96f-3*Hit.Age),3);
 		}
-		const auto Color=Hit.Shared ? Gold : Hit.Restored ? Ink(0x85ff9c) : Hit.Allied ? Ally : Enemy;
+		const auto Color=Hit.Shared ? Gold : Hit.Skill==ECitySkill::Sway ? Ink(0xf79eff) :
+			Hit.Skill==ECitySkill::Echo ? Ink(0x9deaff) : Hit.Skill==ECitySkill::Rekindle ? Ink(0xffad57) :
+			Hit.Restored ? Ink(0x85ff9c) : Hit.Allied ? Ally : Enemy;
+		if (Hit.Skill==ECitySkill::Sway || Hit.Skill==ECitySkill::Echo)
+			Oval(B.X,B.Y,18+Hit.Age*87,25+Hit.Age*49,Color,2);
+		if (Hit.Skill==ECitySkill::Flank) Oval(B.X,B.Y-42,17+Hit.Age*33,13,Gold,3);
 		if (Hit.Thorns && Hit.Age<.24f)
 		{
 			for (int J=-2;J<=2;++J)
@@ -341,7 +427,8 @@ void AEWFrontierHUD::DrawField(const HUD::FFieldView& V)
 			})) break;
 		}
 		Labels.Add(Anchor);
-		Label(Anchor.X,Anchor.Y-Hit.Age*46,Hit.Restored ? TEXT("+")+Num(Hit.Restored) : TEXT("-")+Num(Hit.Damage),19,Color,1);
+		const FString Amount=Hit.Restored ? TEXT("+")+Num(Hit.Restored) : TEXT("-")+Num(Hit.Damage);
+		Label(Anchor.X,Anchor.Y-Hit.Age*46,Hit.Skill==ECitySkill::Rekindle ? Amount+TEXT("명") : Amount,19,Color,1);
 	}
 
 	if (Hovered && Board->Realm && Board->Realm->NoticeTime<=0)
@@ -366,10 +453,10 @@ void AEWFrontierHUD::DrawField(const HUD::FFieldView& V)
 	// Fixed slot order survives deaths, just like the draft.
 	Plate(284,780,1032,104,Ink(0x111928,.95f),Border,13);
 	Label(378,817,V.DayBattle ? TEXT("직속 부대") : Board->Realm ? TEXT("방어군") : TEXT("연합군"),20,Ally,1);
-	Label(378,851,Num(V.Allies)+TEXT("명"),24,Paper,1);
+	Label(378,851,Num(V.Allies),24,Paper,1);
 	const bool Beast=V.Wildlife!=ECompany::Regular;
 	Label(1222,817,V.Wildlife==ECompany::Wolf ? TEXT("잿빛 늑대") : Beast ? FRealm::CompanyInfo(V.Wildlife).Name : V.DayBattle ? TEXT("수비대") : TEXT("외부신 군단"),19,Enemy,1);
-	Label(1222,851,Num(V.Enemies)+(Beast ? TEXT("마리") : TEXT("명")),24,Paper,1);
+	Label(1222,851,Num(V.Enemies),24,Paper,1);
 	for (int I=0;I<FBattlefront::Slots;++I)
 	{
 		const auto& Slot=V.Roster[I];
