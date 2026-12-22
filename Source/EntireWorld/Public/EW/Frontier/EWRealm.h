@@ -428,6 +428,7 @@ private:
 	void BuildShrines(int32 Seed);
 	void BuildBelfry(int32 Seed);
 	void PlaceDen(int32 Seed);
+	TArray<FVector2D> FerryBanks() const;
 	bool Ascend(int Hero,int Site);
 	void SettleBelfry(const FDefense& Encounter);
 	void ClaimBelfry(const FDefense& Encounter);

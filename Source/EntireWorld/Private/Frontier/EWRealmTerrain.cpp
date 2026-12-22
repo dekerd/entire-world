@@ -273,23 +273,56 @@ FRealmTerrain FRealmTerrain::Build(int32 Seed,TConstArrayView<FCity> Towns,
 	return Field;
 }
 
-TArray<FVector2D> FRealmTerrain::Banks(TFunction<bool(FVector2D)> Clear) const
+TArray<FVector2D> FRealmTerrain::Banks(TFunction<bool(FVector2D)> Clear,
+	TFunction<double(FVector2D,FVector2D)> Opportunity) const
 {
-	for (int I=6;I+6<Channel.Num();I+=3)
+	TArray<FVector2D> Pair;
+	double Best=-DBL_MAX;
+	// Sample both halves of the river. Each shore can move inland
+	// independently around a building without moving its opposite bank.
+	auto Survey=[&](int I,int Half,double Slant)
 	{
-		const auto Tangent=(FGlobe::Near(Channel[I+6],Channel[I-6].X)-Channel[I-6]).GetSafeNormal();
-		const auto Normal=FVector2D(-Tangent.Y,Tangent.X);
 		const auto P=Channel[I];
-		if (Ground(P)!=ERealmGround::River || FMath::Abs(P.Y)>7600) continue;
-		for (double D:{690.,900.,1140.})
+		if (Ground(P)!=ERealmGround::River || FMath::Abs(P.Y)>7600.) return;
+		const auto Tangent=(FGlobe::Near(Channel[I+Half],Channel[I-Half].X)-Channel[I-Half]).GetSafeNormal();
+		const auto Normal=(FVector2D(-Tangent.Y,Tangent.X)+Slant*Tangent).GetSafeNormal();
+		auto Shore=[&](double Sign,FVector2D& Point)
 		{
-			const auto A=FGlobe::Canonical(P+Normal*D), B=FGlobe::Canonical(P-Normal*D);
-			if (Dry(A,230) && Dry(B,230) && Ground(A)!=ERealmGround::Road &&
-				Ground(B)!=ERealmGround::Road && FGlobe::Distance(A,B)>1040 &&
-				(!Clear || (Clear(A) && Clear(B)))) return {A,B};
-		}
+			for (double D:{690.,925.,1180.,1440.,1750.,2090.})
+			{
+				const auto Q=FGlobe::Canonical(P+Normal*(Sign*D));
+				if (FMath::Abs(Q.Y)>7850. || !Dry(Q,230) || Ground(Q)==ERealmGround::Road) continue;
+				if (FGlobe::Distance(P,Q)<545. || (Clear && !Clear(Q))) continue;
+				Point=Q;
+				return D;
+			}
+			return 0.;
+		};
+		FVector2D A,B;
+		const double Left=Shore(1.,A);
+		if (!Left) return;
+		const double Right=Shore(-1.,B);
+		if (!Right || FGlobe::Distance(A,B)<=1040.) return;
+		// At high latitudes the short arc between the banks bows away from
+		// the map's straight line. Check that it actually crosses open water.
+		if (Ground(FGlobe::Along(A,B,Left/(Left+Right)))!=ERealmGround::River) return;
+		const double FromEnd=FMath::Min3(1800.,FGlobe::Distance(Channel[0],P),FGlobe::Distance(Channel.Last(),P));
+		const double Value=Opportunity ? Opportunity(A,B) : 0.;
+		const double Score=Value+FromEnd/1200.+Surface(P).Water/500.-(Left+Right)/4600.;
+		if (Score>Best) { Best=Score; Pair={A,B}; }
+	};
+	const int Stride=FMath::Max(1,Channel.Num()/24);
+	for (int I=6;I+6<Channel.Num();I+=Stride)
+	{
+		Survey(I,6,0.);
+		if (Opportunity) Survey(I,6,(I/Stride)%2 ? .52 : -.52);
 	}
-	return {};
+	// Tightly packed banks can require a diagonal crossing. Keep the same
+	// clearance and water checks, including the unmarked destination.
+	if (Pair.IsEmpty())
+		for (int I=2;I+2<Channel.Num();I+=FMath::Max(1,Stride/2))
+			for (double Slant:{-.65,0.,.65}) Survey(I,2,Slant);
+	return Pair;
 }
 
 double FRealmTerrain::Resistance(ERealmGround Kind)

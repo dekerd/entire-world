@@ -208,7 +208,7 @@ bool FEWRealmProvinceTerrainTest::RunTest(const FString& Parameters)
 	FSession Session;
 	if (!Session.Start(Run,Board->Places,Board->Sites,310,{},ERules::Legions,ELevelSource::Generated)) return false;
 	TSet<EProvince> Seen;
-	int Stretches=0, Crossings=0;
+	int DeepTowers=0, Stretches=0, Crossings=0, Ferries=0, Posts=0, Hunts=0, WithGoal=0, WithChoice=0;
 	for (int Seed:{310,0,1948,9,1,2,3,4,5,6,7,8,11,12,21,77,96,311,MAX_int32,MIN_int32})
 	{
 		const auto Mode=Seed==MAX_int32 ? ERealmRegion::Crown : Seed==MIN_int32 ? ERealmRegion::World : ERealmRegion::Atlas;
@@ -217,12 +217,69 @@ bool FEWRealmProvinceTerrainTest::RunTest(const FString& Parameters)
 		if (!TestEqual(TEXT("One capital and two regions"),World.Cities.Num(),7)) return false;
 		const auto& Terrain=World.Terrain;
 		TestEqual(*FString::Printf(TEXT("Ferry available on seed %d"),Seed),Terrain.Banks().Num(),2);
+		const auto* Tower=World.Sites.FindByPredicate([](const auto& S){return S.Belfry();});
+		if (!TestNotNull(TEXT("A regional tower"),Tower)) return false;
+		DeepTowers+=int(World.EstateRegion(Tower->At)>=3);
 		int Total[7]{};
 		TSet<EEstate> Near[7];
 		for (int I=0;I<World.Sites.Num();++I)
 		{
 			const auto& S=World.Sites[I];
 			TestTrue(*FString::Printf(TEXT("Seed %d dry %s"),Seed,*S.Name),Terrain.Dry(S.At,200));
+			if (S.Discovery==EDiscovery::Ferry)
+			{
+				bool Crosses=false;
+				for (int K=1;K<10;++K)
+					Crosses|=Terrain.Surface(FGlobe::Along(S.At,S.Landing,K*.1)).Water>=0.f;
+				TestTrue(*FString::Printf(TEXT("Seed %d ferry's exit is across the river"),Seed),Crosses && Terrain.Dry(S.Landing,200));
+				for (const auto& Other:World.Sites)
+					if (FGlobe::Distance(S.Landing,Other.At)<999.9)
+						AddError(FString::Printf(TEXT("Seed %d ferry exit blocked by %s"),Seed,*Other.Name));
+				// How many pre-existing destinations can be visited using just the
+				// four steps returned on landing? Exclude later journey rewards.
+				int Choices=0;
+				double Cheapest=DBL_MAX;
+				auto Nearby=S.Landing;
+				int NextSite=INDEX_NONE;
+				auto Probe=World;
+				auto& Hero=Probe.Leaders[0];
+				Hero.At=S.At;
+				Hero.Movement=0;
+				Hero.StepProgress=0.;
+				Probe.Territory.Reveal(S.At,900);
+				const FRealmPair Pair{FRealmObject::Actor(0),FRealmObject::Site(I)};
+				if (!TestTrue(TEXT("Board the ferry with no movement left"),
+					Probe.Interact(Pair,ERealmIntent::Command)==ERealmEffect::Moving)) return false;
+				Probe.Tick(1);
+				if (!TestTrue(TEXT("Cross and reveal the far shore"),
+					Probe.Interact(Pair,ERealmIntent::Choose,0)==ERealmEffect::Done &&
+					Hero.At.Equals(S.Landing,.01) && Hero.Movement==4 && Probe.Territory.Known(S.Landing))) return false;
+				for (int J=0;J<World.Sites.Num();++J)
+				{
+					const auto& Next=World.Sites[J];
+					if (Next.OffersChoice() && Next.Discovery>=EDiscovery::Ferry) continue;
+					if (!Probe.Available(J) || !Probe.Territory.Known(Next.At) || FGlobe::Distance(S.Landing,Next.At)>Hero.Sight()) continue;
+					const auto Stop=World.ExplorePoint(J,S.Landing);
+					const double Price=World.TravelCost(S.Landing,Stop)/FCommander::StepDistance;
+					if (Price>4.) continue;
+					if (Price<Cheapest) { Cheapest=Price; Nearby=Stop; NextSite=J; }
+					++Choices;
+				}
+				if (Choices)
+				{
+					const FRealmPair Go{FRealmObject::Actor(0),FRealmObject::Site(NextSite)};
+					TestTrue(TEXT("The next visit is selectable"),Probe.Interact(Go,ERealmIntent::Command)==ERealmEffect::Moving);
+					Probe.Tick(4.f);
+					TestTrue(TEXT("Four steps actually reach the next destination"),FGlobe::Distance(Hero.At,Nearby)<.01);
+				}
+				WithGoal+=int(Choices>0);
+				WithChoice+=int(Choices>=2);
+				UE_LOG(LogTemp,Display,TEXT("Frontier landing %d options %d nearest %.2f crossing %.2f"),
+					Seed,Choices,Choices ? Cheapest : -1.,World.TravelCost(S.At,S.Landing)/FCommander::StepDistance);
+				++Ferries;
+			}
+			if (S.Discovery==EDiscovery::Post && Terrain.Ground(S.At)==ERealmGround::Road) ++Posts;
+			if (S.Discovery==EDiscovery::Hunt && Terrain.Ground(S.At)==ERealmGround::Forest) ++Hunts;
 			if (S.Estate())
 			{
 				const int Id=World.EstateRegion(S.At);
@@ -233,6 +290,8 @@ bool FEWRealmProvinceTerrainTest::RunTest(const FString& Parameters)
 				if (FGlobe::Distance(S.At,World.Sites[J].At)<=850.)
 					AddError(FString::Printf(TEXT("Seed %d overlap %s (%d) and %s (%d)"),Seed,*S.Name,I,*World.Sites[J].Name,J));
 		}
+		TestTrue(*FString::Printf(TEXT("Seed %d has a ferry"),Seed),World.Sites.ContainsByPredicate(
+			[](const auto& S){return S.Discovery==EDiscovery::Ferry;}));
 		for (int I=0;I<World.Cities.Num();++I)
 			TestTrue(*FString::Printf(TEXT("Seed %d city %d estates %d near %d"),Seed,I,Total[I],Near[I].Num()),Total[I]==8 && Near[I].Num()==6);
 
@@ -271,6 +330,13 @@ bool FEWRealmProvinceTerrainTest::RunTest(const FString& Parameters)
 		}
 	}
 	UE_LOG(LogTemp,Display,TEXT("Frontier provinces %d regional roads %d ocean crossings %d"),Seen.Num(),Stretches,Crossings);
+	UE_LOG(LogTemp,Display,TEXT("Frontier crossings %d ferries %d posts %d hunts"),Ferries,Posts,Hunts);
+	UE_LOG(LogTemp,Display,TEXT("Frontier onward %d with a destination %d with a choice"),WithGoal,WithChoice);
+	TestEqual(TEXT("A ferry across open water on every sampled map"),Ferries,20);
+	TestEqual(TEXT("A roadside post on every sampled map"),Posts,20);
+	TestEqual(TEXT("A hunt in forest cover on every sampled map"),Hunts,20);
+	UE_LOG(LogTemp,Display,TEXT("Frontier deep towers %d"),DeepTowers);
+	TestTrue(TEXT("Bell towers can appear both near the first front and inland"),DeepTowers>0 && DeepTowers<20);
 	TestEqual(TEXT("All province landscapes sampled"),Seen.Num(),int(EProvince::Count)-1);
 	return true;
 }

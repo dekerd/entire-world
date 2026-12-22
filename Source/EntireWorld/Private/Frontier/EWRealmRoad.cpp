@@ -167,4 +167,34 @@ void FRealm::PlaceDen(int32 Seed)
 	}
 	Sites[Den].At=Choice;
 }
+
+// The ferry returns four steps. Even a tired party can spend them on a
+// follow-up encounter, preferably with a choice of fighting or resupplying.
+TArray<FVector2D> FRealm::FerryBanks() const
+{
+	auto Clear=[this](FVector2D P){ return SiteSpace(P,620.)>=1000.; };
+	auto Options=[this](FVector2D A,FVector2D B)
+	{
+		if (FGlobe::Distance(Cities[0].At,A)>=FGlobe::Distance(Cities[0].At,B)) Swap(A,B);
+		const double Budget=4.*FCommander::StepDistance;
+		const double Sight=Leaders[0].Sight()-FExploration::Cell*1.5;
+		int Count=0;
+		bool Battle=false,Peace=false;
+		double Savings=0.;
+		for (int I=0;I<Sites.Num();++I)
+		{
+			const auto& S=Sites[I];
+			if (!Available(I) || FGlobe::Distance(B,S.At)>Sight) continue;
+			const double Cost=TravelCost(B,ExplorePoint(I,B));
+			if (Cost>Budget) continue;
+			++Count;
+			if (S.Guards || I==Den) Battle=true;
+			else Peace=true;
+			const double Walk=TravelCost(A,ExplorePoint(I,A));
+			Savings=FMath::Max(Savings,(Walk-Cost)/FCommander::StepDistance);
+		}
+		return 7.*FMath::Min(2,Count)+3.*int(Battle && Peace)+.3*FMath::Min(Savings,7.);
+	};
+	return Terrain.Banks(Clear,Options);
+}
 }

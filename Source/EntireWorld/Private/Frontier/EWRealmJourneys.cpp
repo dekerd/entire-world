@@ -21,7 +21,7 @@ void FRealm::BuildJourneys(int32 Seed)
 		S.At=Point;
 		S.Landing=Landing;
 	};
-	const auto Banks=Terrain.Banks([this](FVector2D At){ return SiteSpace(At,620.)>=1000.; });
+	const auto Banks=FerryBanks();
 	if (Banks.Num()==2)
 	{
 		const int Entrance=FGlobe::Distance(Cities[0].At,Banks[0])<FGlobe::Distance(Cities[0].At,Banks[1]) ? 0 : 1;
