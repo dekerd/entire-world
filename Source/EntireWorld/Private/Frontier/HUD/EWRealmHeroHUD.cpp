@@ -69,9 +69,12 @@ void AEWFrontierHUD::RealmHeroList()
 	const auto& M=Board->Realm.GetValue();
 	const bool Assign=RealmUI.ReturnTo==ERealmPage::Plan;
 	const int Current=Assign ? M.Defender : RealmUI.ActiveHero;
+	const bool Meet=!Assign && RealmUI.ReturnTo==ERealmPage::Map && M.HasHero(RealmUI.Hero);
 	Sheet(94,110,1412,708,Gold);
 	Label(138,164,Assign ? TEXT("방어 지휘관 선택") : TEXT("영웅 명단"),28,Gold);
-	Label(935,165,Assign ? TEXT("병력과 주둔군을 확인하려면 지휘관을 선택하세요") : TEXT("영웅을 선택하면 지도로 돌아가 위치를 표시합니다"),18,Muted,1);
+	Label(900,165,Assign ? FString(TEXT("병력과 주둔군을 확인하려면 지휘관을 선택하세요")) :
+		Meet ? M.Leaders[RealmUI.Hero].Name+TEXT(" 선택 중   ·   좌클릭으로 위치 확인   ·   우클릭으로 만나서 병력 교환") :
+		FString(TEXT("영웅을 선택하면 지도로 돌아가 위치를 표시합니다")),18,Muted,1);
 	RealmButton(1405,139,55,48,TEXT("×"),A::Back);
 	Rect(134,211,1332,1,Rule);
 	for (int I=0;I<M.HeroCount;++I)
@@ -86,8 +89,21 @@ void AEWFrontierHUD::RealmHeroList()
 		Label(X+101,Y+57,H.PowerName(),16,Gold);
 		Label(X+269,Y+25,TEXT("병력  ")+Num(H.Total())+TEXT(" / ")+Num(H.Capacity()),16,Paper);
 		const bool Local=!H.Remaining && M.AtCity(M.Defense.Gate,H.At);
-		const FString Status=Assign ? Local ? TEXT("방어 목표 주둔") : TEXT("원정 중") : TEXT("이동력  ")+Num(H.Movement);
-		Label(X+269,Y+57,Status,16,Assign && Local ? Ally : Muted);
+		FString Status=Assign ? Local ? TEXT("방어 목표 주둔") : TEXT("원정 중") : TEXT("이동력  ")+Num(H.Movement);
+		bool Ready=Assign && Local;
+		if (Meet && I!=RealmUI.Hero && Hover)
+		{
+			const auto& From=M.Leaders[RealmUI.Hero];
+			if (!M.CanMeet(RealmUI.Hero,I)) Status=TEXT("이동 중");
+			else if (M.Together(RealmUI.Hero,I)) { Status=TEXT("바로 교환"); Ready=true; }
+			else if (!From.Movement) Status=TEXT("이동력 소진");
+			else
+			{
+				Ready=M.TravelCost(From.At,H.At)<=From.Reach()+.0001;
+				Status=Ready ? TEXT("오늘 합류") : TEXT("도중까지 이동");
+			}
+		}
+		Label(X+269,Y+57,Status,16,Ready ? Ally : Muted);
 		RealmButton(X,Y,432,84,{},A::FocusHero,I);
 	}
 }
