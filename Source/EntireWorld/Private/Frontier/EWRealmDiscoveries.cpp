@@ -8,7 +8,16 @@ const FDiscoveryProfile& FRealm::DiscoveryInfo(EDiscovery Kind)
 		{TEXT("새벽의 샘"),TEXT("샘물 마시기"),TEXT("이동력 전부 회복"),TEXT("깃털 장화"),TEXT("매일 최대 이동력 +2")},
 		{TEXT("옛 봉화대"),TEXT("망원경 사용"),TEXT("먼 성과 주변 영지 발견"),TEXT("진군의 뿔나팔"),TEXT("지도력 +3")},
 		{TEXT("유랑 상단"),TEXT("선금 받기"),TEXT("즉시 60골드 획득"),TEXT("전리품 주머니"),TEXT("전투에서 승리할 때마다 12골드")},
-		{TEXT("네 별의 비석"),TEXT("고문서 해독"),TEXT("모든 사상 자원 +3"),TEXT("뇌광석"),TEXT("특기 시전 시 아군의 다음 공격을 앞당김")}};
+		{TEXT("네 별의 비석"),TEXT("고문서 해독"),TEXT("모든 사상 자원 +3"),TEXT("뇌광석"),TEXT("특기 시전 시 아군의 다음 공격을 앞당김")},
+		{TEXT("거꾸로 선 나루"),TEXT("물살 뒤집기"),TEXT("건너편으로 이동하고 이동력 4 회복"),TEXT("연어 노"),TEXT("하루 첫 승리 후 이동력 3 회복")},
+		{TEXT("해넘이 우체국"),TEXT("귀향 편지"),TEXT("가장 먼 아군 성으로 즉시 이동"),TEXT("집을 찾는 우표"),TEXT("소지한 성물은 해당 성이 아군이면 즉시 봉헌")},
+		{TEXT("풀잠 사냥터"),TEXT("울음 따라 하기"),TEXT("가까운 적 성의 병사 3명 합류 · 숲에서 접근하면 4명"),TEXT("풀잎 호루라기"),TEXT("적의 사거리가 가장 긴 한 부대가 2초 늦게 첫 공격")},
+		{TEXT("달아나는 서가"),TEXT("한 쪽 붙잡기"),TEXT("가까운 성의 미습득 주문을 하나 배움"),TEXT("열셋째 책갈피"),TEXT("첫 직속 부대에 출신 도시 주문의 특기 강화 적용")},
+		{TEXT("뱃속의 등대"),TEXT("불빛 깨우기"),TEXT("남은 모든 성물의 위치 공개"),TEXT("아귀 초롱"),TEXT("영웅의 정찰 반경이 1.5배")},
+		{TEXT("이 빠진 모루"),TEXT("허물 두드리기"),TEXT("가장 큰 직속 정규 부대 한 단계 승급"),TEXT("자석 이빨"),TEXT("첫 아군 전사 이후 전투가 끝날 때까지 아군 공격 +1")},
+		{TEXT("잠을 파는 역"),TEXT("내일의 잠 사기"),TEXT("다음 전투에서 아군의 첫 전멸을 체력 1로 막음"),TEXT("돌아눕는 베개"),TEXT("낮 전투의 퇴각 시간 3초에서 1초로 단축")},
+		{TEXT("어제의 과수원"),TEXT("하루 수확하기"),TEXT("아군 성마다 진행 중인 공사를 2턴 앞당김"),TEXT("서리 사과"),TEXT("하루에 성마다 첫 휴식 때 공사 1턴 진행")}
+	};
 	static_assert(UE_ARRAY_COUNT(Entries)==int(EDiscovery::None));
 	check(Kind<EDiscovery::None);
 	return Entries[int(Kind)];
@@ -43,6 +52,8 @@ bool FRealm::ChooseGift(int Hero,int Site,int Option)
 	{
 		H.Equipment|=1<<int(S.Discovery);
 		RewardText=FString(Info.Item)+TEXT(" 장착");
+		if (S.Discovery==EDiscovery::Post) DeliverMail(H);
+		if (S.Discovery==EDiscovery::Light) Territory.Reveal(H.At,H.Sight());
 	}
 	else
 	{
@@ -66,19 +77,26 @@ bool FRealm::ChooseGift(int Hero,int Site,int Option)
 		}
 		case EDiscovery::Caravan: Wealth+=60; break;
 		case EDiscovery::Tablet: for (auto& N:Tokens) N+=3; break;
-		default: return false;
+		default: if (!JourneyGift(Hero,Site,RewardText)) return false; break;
 		}
 	}
 	S.Taken=true;
 	S.Benefit=RewardText;
 	EncounterSite=EncounterHero=INDEX_NONE;
-	Award(Hero,TreasureIcon+int(S.Discovery)+(Equip ? 0 : 4),1,MoveTemp(RewardText));
+	Award(Hero,GiftIcon(S.Discovery,Equip),1,MoveTemp(RewardText));
 	return true;
 }
 
 void FRealm::PayBounty(FDefense& Fight)
 {
-	if (!Fight.Won || Fight.Bounty || !HasHero(Fight.Leader) || !Leaders[Fight.Leader].Equipped(EDiscovery::Caravan)) return;
+	if (!Fight.Won || !HasHero(Fight.Leader)) return;
+	auto& H=Leaders[Fight.Leader];
+	if (H.Equipped(EDiscovery::Ferry) && H.RowedDay!=Round)
+	{
+		H.RecoverSteps(3);
+		H.RowedDay=Round;
+	}
+	if (Fight.Bounty || !H.Equipped(EDiscovery::Caravan)) return;
 	Fight.Bounty=12;
 	Wealth+=Fight.Bounty;
 }
