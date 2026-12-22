@@ -238,6 +238,9 @@ public:
 	void PlayMoonChime();
 	void RealmAssault();
 	void RealmDialog();
+	void RealmTreasury();
+	void RealmTreasuryInput(const EW::Frontier::HUD::FRealmHit& Hit);
+	void RealmResourceChecks();
 	void RealmChecks();
 	void RealmHeroChecks();
 	void OpeningChecks();

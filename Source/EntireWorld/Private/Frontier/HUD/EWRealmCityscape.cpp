@@ -7,6 +7,7 @@
 #include "GlobalRenderResources.h"
 #include "Engine/World.h"
 #include "ImageUtils.h"
+#include "Misc/FileHelper.h"
 #include "ImageCore.h"
 #include "Components/AudioComponent.h"
 #include "Kismet/GameplayStatics.h"
@@ -16,7 +17,7 @@ using namespace EW::Frontier;
 
 namespace TownArt
 {
-enum ESheet { Branford, Moonwell, Stonecrest, Settlements, Wonders, Crowns, Meadow, MoonVale, StonePass, NumSheets };
+enum ESheet { Branford, Moonwell, Stonecrest, Settlements, Wonders, Crowns, Meadow, MoonVale, StonePass, Harbor, Grove, Caldera, NumSheets };
 struct FSprite { int Sheet, Tile; };
 struct FLot { int Node; float X, Foot, Width; };
 
@@ -35,6 +36,19 @@ int Architecture(int Family)
 		Moonwell,Stonecrest,Moonwell,Branford,Moonwell,Stonecrest};
 	static_assert(UE_ARRAY_COUNT(Style)>=Atlas::End);
 	return Style[Family];
+}
+
+int Panorama(int Family,EProvince Region)
+{
+	switch (Region)
+	{
+	case EProvince::Ocean: return Harbor;
+	case EProvince::Grove: return Grove;
+	case EProvince::Foundry: return Caldera;
+	case EProvince::Night: return MoonVale;
+	case EProvince::Peaks: return StonePass;
+	default: return Meadow+Architecture(Family);
+	}
 }
 
 FSprite Model(int Family,int Node,int School)
@@ -64,7 +78,13 @@ FSprite Model(int Family,int Node,int School)
 
 void Celebrate(AEWFrontierHUD* Owner,int Volume)
 {
-	if (Volume<=0 || !Owner->GetWorld()->AllowAudioPlayback()) return;
+	const bool Listen=Volume>0 && Owner->GetWorld()->AllowAudioPlayback();
+#if !UE_BUILD_SHIPPING
+	const bool Record=FParse::Param(FCommandLine::Get(),TEXT("EWCityReel"));
+	if (!Listen && !Record) return;
+#else
+	if (!Listen) return;
+#endif
 	constexpr int Rate=24000, Count=Rate*6/5;
 	auto* Wave=NewObject<USoundWaveProcedural>(Owner);
 	Wave->SetSampleRate(Rate);
@@ -85,6 +105,14 @@ void Celebrate(AEWFrontierHUD* Owner,int Volume)
 		const float Chord=Tone(T,329.63f)+Tone(T-.12f,415.3f)+Tone(T-.24f,493.88f)+Tone(T-.38f,659.26f);
 		Frames[I]=int16(8500*Chord*FMath::Min(1.f,(Wave->Duration-T)*20));
 	}
+#if !UE_BUILD_SHIPPING
+	if (Record)
+	{
+		const auto PCM=MakeArrayView(reinterpret_cast<const uint8*>(Frames.GetData()),int32(Frames.Num()*sizeof(int16)));
+		FFileHelper::SaveArrayToFile(PCM,*(FPaths::ProjectSavedDir()/TEXT("CityChime.pcm")));
+		if (!Listen) return;
+	}
+#endif
 	Wave->QueueAudio(reinterpret_cast<const uint8*>(Frames.GetData()),Count*sizeof(int16));
 	if (auto* Audio=UGameplayStatics::SpawnSound2D(Owner,Wave,Volume*.035f)) Audio->StopDelayed(Wave->Duration);
 }
@@ -94,7 +122,8 @@ UTexture2D* AEWFrontierHUD::CitySheet(int Id)
 {
 	using namespace TownArt;
 	static const TCHAR* Files[]={TEXT("Branford.png"),TEXT("Moonwell.png"),TEXT("Stonecrest.png"),TEXT("Settlements.png"),
-		TEXT("Wonders.png"),TEXT("Crowns.png"),TEXT("Meadow.png"),TEXT("MoonVale.png"),TEXT("StonePass.png")};
+		TEXT("Wonders.png"),TEXT("Crowns.png"),TEXT("Meadow.png"),TEXT("MoonVale.png"),TEXT("StonePass.png"),
+		TEXT("Harbor.png"),TEXT("Grove.png"),TEXT("Caldera.png")};
 	static_assert(UE_ARRAY_COUNT(Files)==NumSheets);
 	if (CitySheets.IsEmpty()) CitySheets.SetNum(NumSheets);
 	if (!CitySheets[Id])
@@ -156,8 +185,8 @@ void AEWFrontierHUD::RealmCityscape()
 	auto& W=M.Works[Id];
 	const int School=FMath::Max(0,Town.School);
 	const bool Active=RealmUI.Page==ERealmPage::City && !M.Transition.Active() && !bRealmSettings && RealmConfirm==Action::Cancel;
-	const int Style=Architecture(Town.Family);
-	const double Now=FPlatformTime::Seconds();
+	const int Scene=Panorama(Town.Family,M.Provinces.RegionOf(Id));
+	const double Now=GetWorld()->GetTimeSeconds();
 	if (Active && (RealmUI.RevealCity!=Id || RealmUI.RevealDay!=M.Round || Now-RealmUI.RevealStart>2.45))
 	{
 		RealmUI.RevealCity=Id;
@@ -194,7 +223,7 @@ void AEWFrontierHUD::RealmCityscape()
 		if (FCityBlueprint::IsDistrict(Node)) return Town.Population>=2 && W.District()<0;
 		return Node>0 && (Node+1)/2==Town.Population;
 	};
-	RealmArt(CitySheet(Meadow+Style),120,77,1480,649);
+	RealmArt(CitySheet(Scene),120,77,1480,649);
 	int Hovered=INDEX_NONE;
 	if (Active)
 		for (const auto& Lot:Lots)
@@ -257,7 +286,7 @@ void AEWFrontierHUD::RealmCityscape()
 			}
 		}
 	};
-	int Draft=INDEX_NONE;
+	int DesignNode=INDEX_NONE;
 	for (const auto& Lot:Lots)
 	{
 		const int Node=NodeAt(Lot.Node);
@@ -266,7 +295,7 @@ void AEWFrontierHUD::RealmCityscape()
 		{
 			if (Active && Preview(Node) && Node<FCityBlueprint::Core && FVector2D::Distance(Mouse,{Lot.X,Lot.Foot-1})<=23)
 			{
-				Draft=Node;
+				DesignNode=Node;
 				const auto Plan=Model(Town.Family,Node,School);
 				CitySprite(Plan.Sheet,Plan.Tile,Lot.X,Lot.Foot,Lot.Width,.52f);
 			}
@@ -354,13 +383,13 @@ void AEWFrontierHUD::RealmCityscape()
 		RealmButton(144,94,562,88,{},Action::FieldOffice,Id,INDEX_NONE);
 		return;
 	}
-	const int Detail=New>=0 ? New : Draft>=0 ? Draft : Hovered;
+	const int Detail=New>=0 ? New : DesignNode>=0 ? DesignNode : Hovered;
 	if (Detail<0) return;
 	const auto Project=M.Project(Id,Detail,School);
 	const FString Name=Project.Name;
 	const bool Complete=Detail==New;
 	const bool Pending=Detail==W.Building;
-	const FString TopLine=Complete ? TEXT("완공") : Detail==Draft ? GoldAmount(Project.Gold) : Pending ? TEXT("건설 중") :
+	const FString TopLine=Complete ? TEXT("완공") : Detail==DesignNode ? GoldAmount(Project.Gold) : Pending ? TEXT("건설 중") :
 		W.Original(Detail) ? (Id==0 ? TEXT("기존 건물") : TEXT("점령 전 건물")) : TEXT("건설 완료");
 	const auto Edge=Complete ? Ally : Gold;
 	const auto ModelId=Model(Town.Family,Detail,School);
@@ -397,7 +426,7 @@ void AEWFrontierHUD::RealmSpoils()
 	Fade(0,Y-52,Width,52,Ink(0x081320,0.f),Ink(0x081320,.88f),false);
 	Rect(0,Y,Width,726-Y,Ink(0x081320,.88f));
 	const int Chosen=W.GuildNode();
-	const auto Unit=M.UnitName(Id,Town.Population,ECompany::Regular);
+	const auto Unit=M.UnitName(Id,Town.Population,ECompany::Regular,Town.School);
 	const FString Prize=W.EverHeld ? TEXT("탈환 시   ·   ")+Unit+TEXT(" 모집 재개") :
 		TEXT("첫 점령 시   ·   ")+Unit+TEXT(" ")+Num(FRealm::Volunteers)+TEXT("명 귀순");
 	Label(35,Y+24,Prize,19,Gold);
