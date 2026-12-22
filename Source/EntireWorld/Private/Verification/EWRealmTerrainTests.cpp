@@ -216,6 +216,20 @@ bool FEWRealmProvinceTerrainTest::RunTest(const FString& Parameters)
 		if (!TestTrue(TEXT("Generate the next complete world"),Session.Restart(Seed))) return false;
 		FRealm World(Session.View().Towns(),Session.View().Camps(),ERealmStart::NewGame,Seed);
 		if (!TestEqual(TEXT("One capital and every region"),World.Cities.Num(),WorldCityCount)) return false;
+		for (int A=0;A<World.Cities.Num();++A)
+			for (int B=0;B<A;++B)
+				if (FRealmGlobe::Distance(World.Cities[A].At,World.Cities[B].At)<7399.99)
+				{
+					AddError(FString::Printf(TEXT("Seed %d cities %d and %d too close"),Seed,A,B));
+					return false;
+				}
+		if (Seed==311)
+		{
+			const auto Again=Atlas::Generate(Session.View().Towns(),Session.View().Camps(),Seed);
+			TestTrue(TEXT("Seed 311 finishes every district and repeats the same layout"),
+				Again.Places==World.Provinces.Places && Again.Routes==World.Provinces.Routes &&
+				Again.Origins==World.Provinces.Origins && Again.Landmarks==World.Provinces.Landmarks);
+		}
 		const auto& Terrain=World.Terrain;
 		TestEqual(*FString::Printf(TEXT("Ferry available on seed %d"),Seed),Terrain.Banks().Num(),2);
 		const auto* Tower=World.Sites.FindByPredicate([](const auto& S){return S.Belfry();});
