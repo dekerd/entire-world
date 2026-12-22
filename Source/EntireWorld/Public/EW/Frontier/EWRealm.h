@@ -274,6 +274,7 @@ struct FRealm
 	Atlas::FPlan Provinces;
 	int Held(EProvince Province) const;
 	int UnionMask() const;
+	const Atlas::FDomain* ProvincePrize(int City) const;
 	FExploration Territory;
 	static constexpr double CityReach=610.;
 	bool AtCity(int City,FVector2D Point) const;
@@ -399,6 +400,7 @@ struct FRealm
 	FRealmStack Column;
 	FUnitProfile ColumnStats{};
 	int RaidCount() const;
+	const TCHAR* SiegeSpecialty(int City) const;
 	int ArrivalDay(int Hero,int City) const;
 	TOptional<FRealmCrossing> EarlierCrossing(int Hero,int City) const;
 	FBattlefront PreviewInvasion() const;
@@ -516,6 +518,7 @@ struct FRealmPanel
 	int Item=-1, Spell=0, UnitCity=0, UnitTier=1;
 	bool EditingArmy() const { return Page==ERealmPage::Exchange || Page==ERealmPage::City || Page==ERealmPage::Character || Page==ERealmPage::Assault; }
 	ERealmPage Previous=ERealmPage::Map;
+	ERealmPage RecruitParent=ERealmPage::City;
 	int ExpeditionTarget=INDEX_NONE;
 	int VisitCity=INDEX_NONE, VisitHero=INDEX_NONE;
 	FSlotTransfer Split;
@@ -545,9 +548,9 @@ struct FRealmPanel
 		case P::Stock:
 		case P::Offer: return ReturnTo;
 		case P::Districts: return P::Tech;
+		case P::Recruit: return RecruitParent;
 		case P::Estates:
 		case P::Tavern:
-		case P::Recruit:
 		case P::Tech:
 		case P::Magic: return P::City;
 		default: return P::Map;
@@ -570,6 +573,19 @@ struct FRealmPanel
 			Visitor=VisitHero=VisitCity=RecruitAt=INDEX_NONE;
 			Previous=ReturnTo=ERealmPage::Map;
 		}
+	}
+	void OpenRecruitment(ECompany Kind=ECompany::Regular,int Preferred=INDEX_NONE)
+	{
+		if (Page!=ERealmPage::Recruit)
+		{
+			RecruitParent=Page==ERealmPage::Estates ? Page : ERealmPage::City;
+			RecruitAt=Preferred;
+		}
+		Recruiting=Kind;
+		Sliding=false;
+		Quantity=1;
+		Page=ERealmPage::Recruit;
+		Targets.Reset();
 	}
 	void OpenExchange(int SelectedHero,int SelectedCity)
 	{

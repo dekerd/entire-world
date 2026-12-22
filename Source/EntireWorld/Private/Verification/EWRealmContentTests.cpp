@@ -1134,9 +1134,14 @@ bool FEWCityAcquisitionTest::RunTest(const FString& Parameters)
 		auto Start=[&](FRealm& W,bool After,int Grade,int Troops,int Ranks)
 		{
 			auto& Leader=W.Leaders[0];
+			if (Family==5)
+				TestTrue(TEXT("Preview predicts that the ember will lapse without depleting the garrison"),
+					FString(W.SiegeSpecialty(1)).Contains(TEXT("출병 후")) && W.Guard(1)==Guards);
 			for (int I=0;I<Ranks;++I) Leader.Army.Put(I,{0,Grade,Troops/Ranks+int(I<Troops%Ranks)});
 			if (After) { W.EndDay(); W.Tick(1); }
 			if (W.Guard(1)!=Guards-(After ? 3 : 0)) return false;
+			if (Family==5 && After)
+				TestTrue(TEXT("The preview notices a dormant ember"),FString(W.SiegeSpecialty(1)).StartsWith(TEXT("불씨 꺼짐")));
 			W.Interact({O::Actor(0),O::Town(1)},ERealmIntent::Siege);
 			W.Tick(3);
 			return W.DayBattle && W.ConfirmDeployment() && W.Engagement().Battle.Units.Last().Stats.Skill==Skill;

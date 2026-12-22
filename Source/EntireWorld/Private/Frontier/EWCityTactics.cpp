@@ -119,7 +119,7 @@ TArray<FCityTactic> FBattlefront::PlanTactics() const
 			for (const auto& Friend:Units)
 			{
 				if (&Friend==&U || Friend.Friendly()!=U.Friendly() || Friend.Company==ECompany::Warlord) continue;
-				if (Ash ? Friend.Initial<4 : (Friend.Company!=ECompany::Regular || Reserved(Friend.Slot) ||
+				if (Ash ? Friend.Initial<FCityTactic::EmberMinimum : (Friend.Company!=ECompany::Regular || Reserved(Friend.Slot) ||
 					(!OnlyScribes && Friend.Stats.Skill==ECitySkill::Echo))) continue;
 				const double D=(Friend.At()-U.At()).SizeSquared();
 				if (D>Best) continue;

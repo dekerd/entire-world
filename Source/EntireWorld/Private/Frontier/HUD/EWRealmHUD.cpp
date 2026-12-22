@@ -208,6 +208,63 @@ void AEWFrontierHUD::DrawRealm()
 #endif
 }
 
+void AEWFrontierHUD::RealmRouteGuide()
+{
+	using namespace EW::Frontier::HUD;
+	const auto& M=Board->Realm.GetValue();
+	const auto& H=M.Leaders[RealmUI.Hero];
+	if (H.Remaining || M.Transition.Active() || bRealmSettings || RealmConfirm!=RA::Cancel ||
+		Mouse.Y<78 || Mouse.Y>=692 || Mouse.X<0 || Mouse.X>=1600) return;
+	FVector Origin,Ray;
+	if (!PlayerOwner->DeprojectScreenPositionToWorld(Left+Scale*Mouse.X,Top+Scale*Mouse.Y,Origin,Ray) || Ray.Z>=0) return;
+	const auto Point=Origin-Ray*(Origin.Z/Ray.Z);
+	auto Goal=FGlobe::Canonical({Point.Y,-Point.X});
+	const int HitIndex=RealmUI.Targets.FindLastByPredicate([&](const auto& T)
+	{
+		return T.Bounds.IsInside(Mouse) && (T.Action!=RA::Object || T.Object!=RealmUI.Selected());
+	});
+	if (HitIndex>=0)
+	{
+		const auto& Hit=RealmUI.Targets[HitIndex];
+		if (Hit.Action!=RA::Object) return;
+		if (Hit.Object==FRealmObject::Town(Hit.A)) Goal=M.Approach(Hit.A,H.At);
+		else if (Hit.Object==FRealmObject::Site(Hit.A)) Goal=M.ExplorePoint(Hit.A,H.At);
+		else return;
+	}
+	if (!M.Territory.Known(Goal))
+	{
+		Label(1112,730,TEXT("안개 속  ·  지형 미확인"),16,Muted,1);
+		return;
+	}
+	const auto Ground=M.Terrain.Ground(Goal);
+	const auto Path=M.Terrain.Trace(H.At,Goal);
+	const double Effort=Path.Cost();
+	const bool Today=Effort<=H.Reach()+.0001;
+	// Shorter gaps show more expensive terrain. Skip fog, buildings and HUD targets.
+	auto Mark=[&](double Used,bool Limit)
+	{
+		const auto At=FGlobe::Along(H.At,Goal,Path.Fraction(Used));
+		if (!M.Territory.Known(At)) return;
+		const auto P=Screen(At);
+		if (P.X<8 || P.X>=1592 || P.Y<91 || P.Y>=677 ||
+			RealmUI.Targets.ContainsByPredicate([&](const auto& T){return T.Bounds.IsInside(P);})) return;
+		if (Limit)
+		{
+			Gem(P.X,P.Y,10,Dark);
+			Gem(P.X,P.Y,8,Gold);
+			return;
+		}
+		Rect(P.X-3,P.Y-3,6,6,Dark);
+		Rect(P.X-2,P.Y-2,4,4,Used<=H.Reach() ? Ally : Muted);
+	};
+	constexpr double Step=.5*FCommander::StepDistance;
+	for (double S=Step;S<Effort;S+=Step) Mark(S,false);
+	if (!Today && H.Movement) Mark(H.Reach(),true);
+	Label(1112,730,FString::Printf(TEXT("%s ×%.1f   ·   이동력 %.1f   ·   %s"),GroundName(Ground),
+		FRealmTerrain::Resistance(Ground),Effort/FCommander::StepDistance,Today ? TEXT("오늘 도착") : TEXT("오늘은 도중까지")),
+		16,Today ? Ally : Gold,1);
+}
+
 void AEWFrontierHUD::RealmMap()
 {
 	using namespace EW::Frontier::HUD;
@@ -336,32 +393,7 @@ void AEWFrontierHUD::RealmMap()
 		Meter(535,842,167,6,H.Reach()/(H.MaxMovement()*FCommander::StepDistance),Gold);
 		Rect(729,719,1,150,Rule);
 		Label(755,730,TEXT("직속 부대"),18,Paper);
-		if (!H.Remaining && Mouse.Y>=78 && Mouse.Y<692 && Mouse.X>=0 && Mouse.X<1600)
-		{
-			FVector Origin,Ray;
-			if (PlayerOwner->DeprojectScreenPositionToWorld(Left+Scale*Mouse.X,Top+Scale*Mouse.Y,Origin,Ray) && Ray.Z<0)
-			{
-				const auto Point=Origin-Ray*(Origin.Z/Ray.Z);
-				auto Goal=FGlobe::Canonical({Point.Y,-Point.X});
-				const int HitIndex=RealmUI.Targets.FindLastByPredicate([&](const auto& T)
-				{
-					return T.Action==RA::Object && T.Bounds.IsInside(Mouse) && T.Object!=RealmUI.Selected();
-				});
-				const auto* Hit=HitIndex>=0 ? &RealmUI.Targets[HitIndex] : nullptr;
-				if (Hit && Hit->Object==FRealmObject::Town(Hit->A)) Goal=M.Approach(Hit->A,H.At);
-				if (Hit && Hit->Object==FRealmObject::Site(Hit->A)) Goal=M.ExplorePoint(Hit->A,H.At);
-				if (M.Territory.Known(Goal))
-				{
-					const auto Ground=M.Terrain.Ground(Goal);
-					const double Effort=M.TravelCost(H.At,Goal);
-					const bool Today=Effort<=H.Reach()+.0001;
-					Label(1112,730,FString::Printf(TEXT("%s ×%.1f   ·   이동력 %.1f   ·   %s"),GroundName(Ground),
-						FRealmTerrain::Resistance(Ground),Effort/FCommander::StepDistance,Today ? TEXT("오늘 도착") : TEXT("오늘은 도중까지")),
-						16,Today ? Ally : Gold,1);
-				}
-				else Label(1112,730,TEXT("안개 속  ·  지형 미확인"),16,Muted,1);
-			}
-		}
+		RealmRouteGuide();
 		Label(1459,725,TEXT("지도력   ")+Num(H.Total())+TEXT(" / ")+Num(H.Capacity()),18,Ally,2);
 		RealmRoster(FRealmObject::Actor(Id),745,751,807,112,false);
 		return;
@@ -628,7 +660,10 @@ void AEWFrontierHUD::RealmAssault()
 	const auto& H=M.Leaders[I];
 	Sheet(122,169,1356,577,Gold);
 	Label(179,226,TEXT("공성 준비"),28,Gold);
-	Label(834,226,M.UnitStats(J,C.Population,false).Specialty(),21,Gold,1);
+	const auto* Prize=M.ProvincePrize(J);
+	Label(827,Prize ? 204 : 226,M.SiegeSpecialty(J),21,Gold,1);
+	if (Prize)
+		Label(827,248,FString(Prize->Name)+TEXT(" 통일 시  ")+Prize->Gift+TEXT("  ·  ")+Prize->Benefit,17,Ally,1);
 	RealmButton(1381,201,50,46,TEXT("×"),RA::Map);
 	Rect(172,277,1256,1,Rule);
 	Portrait(I,255,382,64,Ally);
@@ -723,22 +758,25 @@ void AEWFrontierHUD::RealmBattle()
 		{
 			const auto& Town=M.Cities[L.Gate];
 			const auto& Hero=M.Leaders[L.Leader];
+			const auto* Prize=L.Won ? M.ProvincePrize(L.Gate) : nullptr;
+			const FString Conquest=Town.Name+TEXT(" 점령")+(Prize ? FString(TEXT("   ·   "))+Prize->Name+TEXT(" 통일") : FString());
 			if (First)
 			{
 				CastleView(M.Cities[L.Gate].Family,559,231,284,171);
 				Gem(876,316,6,Gold);
 				UnitCard(UnitArt(Town.Family,Town.Population),976,315,170,Ally);
-				Label(800,Notable ? 427 : 444,Town.Name+TEXT(" 점령"),34,Ally,1);
+				Label(800,Notable ? 427 : 444,Conquest,34,Ally,1);
 				Label(800,Notable ? 468 : 492,Town.RecruitName()+TEXT(" ")+Soldiers(L.Joined+L.Stationed)+TEXT(" 귀순"),25,Gold,1);
 				const auto Who=L.Joined ? Hero.Name+TEXT(" 합류 ")+Soldiers(L.Joined) : FString();
 				const auto Where=L.Stationed ? Town.Name+TEXT(" 주둔 ")+Soldiers(L.Stationed) : FString();
-				Label(800,Notable ? 503 : 529,Who+(L.Joined && L.Stationed ? TEXT("   ·   ") : TEXT(""))+Where+TEXT("   ·   ")+Town.Name+TEXT("에서 추가 모집 가능"),19,Paper,1);
+				const FString Reward=Prize ? FString(TEXT("다음 전투부터 "))+Prize->Gift : Town.Name+TEXT("에서 추가 모집 가능");
+				Label(800,Notable ? 503 : 529,Who+(L.Joined && L.Stationed ? TEXT("   ·   ") : TEXT(""))+Where+TEXT("   ·   ")+Reward,19,Paper,1);
 				RealmButton(482,609,270,61,TEXT("세계 지도로"),RA::Next);
 				RealmButton(773,609,345,61,TEXT("귀순 병력 편성"),RA::Organize,0,0,0,true,true);
 			}
 			else
 			{
-				Label(800,460,Town.Name+(L.Won ? TEXT(" 점령") : L.Retreated ? TEXT(" 퇴각") : TEXT(" 공성 실패")),35,L.Won ? Ally : Enemy,1);
+				Label(800,460,L.Won ? Conquest : Town.Name+(L.Retreated ? TEXT(" 퇴각") : TEXT(" 공성 실패")),35,L.Won ? Ally : Enemy,1);
 				RealmButton(598,610,404,60,TEXT("세계 지도로"),RA::Next,0,0,0,true,true);
 			}
 			if (Notable) Label(800,First ? 538 : 576,Highlight,18,Gold,1);
