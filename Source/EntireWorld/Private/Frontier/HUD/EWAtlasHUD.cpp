@@ -378,8 +378,10 @@ void AEWFrontierHUD::AtlasEffects(const FBattlefront& Battle)
 		const auto Tint=S.Allied ? Ally : Enemy;
 		if ((A-B).SizeSquared()>1 && S.Time>.54f) Line(A.X,A.Y-33,B.X,B.Y-33,Tint,3);
 		const float X=FMath::Clamp(float(B.X),150.f,1450.f),Y=FMath::Clamp(float(B.Y)-135.f-N*30,138.f,653.f);
-		Plate(X-83,Y-14,166,28,Base,Tint,4);
-		Label(X,Y,S.Text,16,Tint,1);
+		const float Width=FMath::Max(166.f,LabelWidth(S.Text,18)+24);
+		const float SignalX=FMath::Clamp(X,Width/2+8,1592-Width/2);
+		Plate(SignalX-Width/2,Y-14,Width,28,Base,Tint,4);
+		Label(SignalX,Y,S.Text,18,Tint,1);
 		++N;
 	}
 }

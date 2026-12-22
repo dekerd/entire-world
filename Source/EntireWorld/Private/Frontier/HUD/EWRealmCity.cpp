@@ -267,7 +267,7 @@ void AEWFrontierHUD::RealmTech()
 	RealmButton(1139,119,240,48,Feature,RA::Districts,0,0,0,true,BuiltDistrict<0 && C.Population>=2);
 	if (BuiltDistrict>=0) PlaceArt(8+BuiltDistrict-int(EDistrict::Granary),1180,143,47);
 	Icon(10,134,205,33);
-	Label(163,205,TEXT("인구"),17,Muted);
+	Label(163,205,TEXT("인구"),18,Muted);
 	Label(216,205,Num(W.Residents)+TEXT("명"),21,Paper);
 	Label(313,205,TEXT("+")+Num(M.Yield(Id).Growth)+TEXT("명 / 턴"),18,Ally);
 	Rect(466,188,1,34,Rule);
@@ -297,7 +297,7 @@ void AEWFrontierHUD::RealmTech()
 			const bool Highlight=Node==Selected;
 			Plate(X-104,Y-38,208,76,Highlight ? Ink(0x533c26) : Built ? Teal : Well,Highlight ? Gold : Built ? Ally : Border,9);
 			Label(X,Y-9,P.Name,21,Paper,1);
-			Label(X,Y+19,Built ? FCityWorks::BuiltText : Building ? TEXT("건설 중  ")+Num(W.BuildLeft)+TEXT("턴") : Num(P.Turns)+TEXT("턴 ")+GoldCost(P.Gold),15,Built ? Ally : Gold,1);
+			Label(X,Y+19,Built ? FCityWorks::BuiltText : Building ? TEXT("건설 중  ")+Num(W.BuildLeft)+TEXT("턴") : Num(P.Turns)+TEXT("턴 ")+GoldCost(P.Gold),18,Built ? Ally : Gold,1);
 			RealmButton(X-104,Y-38,208,76,{},RA::Node,Node);
 		}
 		Label(X,575,C.Unit(T+1).Name,19,C.Population==T+1 ? Ally : Muted,1);
@@ -326,7 +326,7 @@ void AEWFrontierHUD::RealmTech()
 		Rect(358,708,1,82,Rule);
 		UnitCard(CompanyArt(Graduate),419,749,93,Gold);
 		Label(478,728,Info.Name,22,Gold);
-		Label(477,765,Info.Skill,17,Paper);
+		RealmCopy(477,765,586,Info.Skill,18,Paper);
 	}
 	else Label(133,737,Effects[Selected],19,Ally);
 	if (!Built && W.Building>=0) Label(P.School>=0 ? 871 : 609,P.School>=0 ? 728 : 736,TEXT("완공까지   ")+Num(W.BuildLeft)+TEXT("턴"),18,Gold);
@@ -364,10 +364,10 @@ void AEWFrontierHUD::RealmDistricts()
 		PlaceArt(8+I,X,356,148);
 		Label(X,457,P.Name,24,Other ? Muted : Paper,1);
 		Label(X,502,Info.Benefit,18,Other ? Muted : Ally,1);
-		Label(X,537,Info.Condition,16,Other ? Muted : Paper,1);
+		RealmCopy(X,540,294,Info.Condition,18,Other ? Muted : Paper,1);
 		const FString State=Chosen ? W.Has(Node) ? FString(FCityWorks::BuiltText) :
 			TEXT("건설 중  ")+Num(W.BuildLeft)+TEXT("턴") : Num(P.Turns)+TEXT("턴 ")+GoldCost(P.Gold);
-		Label(X,584,State,17,Other ? Muted : Gold,1);
+		Label(X,584,State,18,Other ? Muted : Gold,1);
 		if (!Other) RealmButton(X-154,268,308,347,{},RA::District,Node);
 	}
 	Rect(151,646,1297,1,Rule);

@@ -155,6 +155,10 @@ void AEWFrontierHUD::RealmInterfaceChecks()
 		break;
 	case 31:
 		ensureAlways(RealmUI.Page==RP::City && RealmUI.Split.Amount==1);
+		ensureAlways(!RealmUI.Targets.ContainsByPredicate([](const auto& Hit)
+		{
+			return Hit.Action==RA::SplitBar || Hit.Action==RA::SplitAdjust || Hit.Action==RA::GarrisonCard;
+		}));
 		Capture(TEXT("InterfaceDirect.png")); Click(RA::Transfer); break;
 	case 32:
 		ensureAlways(!M.Guard(0) && M.Leaders[0].Total()==OpeningGuard && RealmUI.Page==RP::City);
@@ -167,6 +171,15 @@ void AEWFrontierHUD::RealmInterfaceChecks()
 		Click(RA::SplitAdjust,(M.MaxOrder(0)+1)/2); break;
 	case 35:
 		ensureAlways(RealmUI.Quantity==(M.MaxOrder(0)+1)/2);
+		{
+			const int Before=RealmUI.Quantity;
+			const auto Add=Center(RA::SplitAdjust,1);
+			RealmInput(EKeys::LeftMouseButton,Add);
+			RealmInput(EKeys::LeftMouseButton,Add);
+			ensureAlways(RealmUI.Quantity==Before+2);
+			RealmInput(EKeys::MouseScrollDown);
+			RealmInput(EKeys::MouseScrollDown);
+		}
 		Click(RA::InspectUnit); break;
 	case 36:
 		ensureAlways(RealmUI.Page==RP::InspectUnit && RealmUI.InCity());
@@ -216,9 +229,50 @@ void AEWFrontierHUD::RealmInterfaceChecks()
 		break;
 	case 48:
 		ensureAlways(M.Round==2);
-		UE_LOG(LogTemp,Display,TEXT("INTERFACE-CHECKS map, modal, first visit, selection, drag, cancellation, transfer and return verified"));
+		RealmInput(EKeys::Escape);
 		break;
-	case 49: FPlatformMisc::RequestExit(false); break;
+	case 49:
+		ensureAlways(bRealmSettings);
+		Click(RA::Controls);
+		break;
+	case 50:
+		ensureAlways(bRealmSettings && bRealmKeys);
+		Capture(TEXT("InterfaceControls.png"));
+		RealmInput(EKeys::Escape);
+		break;
+	case 51:
+	{
+		ensureAlways(RealmUI.Page==RP::Map && !bRealmSettings);
+		const auto PortraitHit=RealmUI.Targets.FindByPredicate([](const auto& Hit)
+		{
+			return Hit.Action==RA::Object && Hit.Bounds.Min.Y>=692 && Hit.Object==FRealmObject::Actor(0);
+		});
+		if (!ensureAlways(PortraitHit)) break;
+		const auto At=PortraitHit->Bounds.GetCenter();
+		RealmInput(EKeys::LeftMouseButton,At);
+		ensureAlways(RealmUI.Hero==0 && RealmUI.Page==RP::Map);
+		RealmInput(EKeys::LeftMouseButton,At);
+		ensureAlways(RealmUI.Page==RP::Character && !RealmUI.Hover.Ready && RealmUI.Targets.IsEmpty());
+		break;
+	}
+	case 52:
+		ensureAlways(RealmUI.Page==RP::Character);
+		RealmInput(EKeys::LeftMouseButton,Center(RA::ArmySlot,0));
+		RealmRelease(Pixel(Center(RA::ArmySlot,0)));
+		ensureAlways(RealmUI.Split.Picked);
+		break;
+	case 53:
+		Click(RA::ArmySlot,0);
+		ensureAlways(!RealmUI.Split.Active() && RealmUI.Page==RP::Character);
+		RealmInput(EKeys::RightMouseButton,Center(RA::ArmySlot,0));
+		ensureAlways(RealmUI.Page==RP::InspectUnit);
+		break;
+	case 54: Click(RA::Map); break;
+	case 55:
+		ensureAlways(RealmUI.Page==RP::Map && RealmUI.Hero==0 && !RealmUI.Split.Active());
+		UE_LOG(LogTemp,Display,TEXT("INTERFACE-CHECKS map, modal, first visit, selection, drag, cancellation, transfer, turn, controls and return verified"));
+		break;
+	case 56: FPlatformMisc::RequestExit(false); break;
 	}
 }
 #endif
