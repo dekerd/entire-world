@@ -268,6 +268,17 @@ bool FEWRealmWildsTest::RunTest(const FString& Parameters)
 	auto Contact=Duel(C::Regular,C::BriarBoar);
 	Contact.Step(.05f);
 	TestTrue(TEXT("Thorns reflect melee only"),Contact.Units[0].HP==96 && Contact.Units[1].HP==80);
+	auto Finish=Duel(C::BriarBoar,C::BriarBoar);
+	Finish.Units[1].HP=5;
+	Finish.Step(.05f);
+	TestTrue(TEXT("Thorns cap overkill and cannot trigger each other"),Finish.Units.Num()==1 && Finish.Units[0].HP==99 &&
+		Finish.Strikes.FilterByPredicate([](const auto& S){return S.Thorns;}).Num()==1);
+	auto Linked=Duel(C::Regular,C::BriarBoar);
+	Linked.Units.Add({-1,1,1,ERaidKind::Infantry,{100,1,95,1000},526,100,115,1,10});
+	Linked.Units[2].Company=C::Vowguard;
+	Linked.Step(.05f);
+	TestTrue(TEXT("A protecting knight takes its share before thorn damage"),Linked.Units[0].HP==97 &&
+		Linked.Units[1].HP==86 && Linked.Units[2].HP==94);
 	auto Arrow=Duel(C::Regular,C::BriarBoar,330,250);
 	Arrow.Step(.05f);
 	TestTrue(TEXT("No thorns on arrows"),Arrow.Units[0].HP==100 && Arrow.Units[1].HP==80);

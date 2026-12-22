@@ -71,14 +71,14 @@ void AEWFrontierHUD::RealmExchange()
 	const auto& H=M.Leaders[V];
 	Sheet(207,110,1186,708,Gold);
 	Label(254,160,TEXT("병력 교환"),27,Gold);
-	Label(826,160,TEXT("한 칸에서 최대 ")+Num(FUnitProfile::FrontRank)+TEXT("명 동시 공격   ·   나머지는 전사자의 자리를 메웁니다"),17,Muted,1);
+	Label(826,160,TEXT("한 부대의 동시 공격 한도   ")+Num(FUnitProfile::FrontRank),17,Muted,1);
 	RealmButton(1292,136,53,47,TEXT("×"),RA::Back);
 	Rect(251,200,1098,1,Rule);
 	CastleView(Id,254,217,110,66);
 	Label(386,250,M.Cities[Id].Name,25,Paper);
-	Label(658,250,TEXT("성 병력   ")+Num(M.Guard(Id))+TEXT("명"),20,Gold);
+	Label(658,250,TEXT("성 병력   ")+Num(M.Guard(Id)),20,Gold);
 	const int Available=M.MaxPickup(Id,V);
-	Label(1240,250,TEXT("받을 수 있는 병력   ")+Num(Available)+TEXT("명"),20,Available ? Ally : Muted,2);
+	Label(1240,250,TEXT("받을 수 있는 병력   ")+Num(Available),20,Available ? Ally : Muted,2);
 	RealmRoster(FRealmObject::Town(Id),248,302,1104,152,true);
 	for (int D:{-1,1})
 	{
@@ -95,7 +95,7 @@ void AEWFrontierHUD::RealmExchange()
 	RealmRoster(FRealmObject::Actor(V),248,605,1104,152,true);
 	const int Fighters=H.Army.Fighters();
 	const auto Tip=Fighters<H.Total() && H.Army.Groups()<FRealmArmy::Size ? TEXT("   ·   부대를 빈칸에 끌어 놓으면 나눌 수 있습니다") : TEXT("");
-	if (Fighters) Label(800,786,TEXT("현재 동시에 공격할 수 있는 병력   ")+Num(Fighters)+TEXT("명")+Tip,17,Ally,1);
+	if (Fighters) Label(800,786,TEXT("현재 동시에 공격할 수 있는 병력   ")+Num(Fighters)+Tip,17,Ally,1);
 }
 
 void AEWFrontierHUD::RealmRelease(FVector2D Pixel)
@@ -175,7 +175,7 @@ void AEWFrontierHUD::RealmSplitDialog()
 		const int Rank=FUnitProfile::FrontRank;
 		const int Before=FMath::Min(Rank,D.Source.Count)+FMath::Min(Rank,D.Target.Count);
 		const int After=FMath::Min(Rank,Remaining)+FMath::Min(Rank,Combined);
-		Label(800,530,TEXT("두 칸의 동시 공격 인원    ")+Num(Before)+TEXT("명   →   ")+Num(After)+TEXT("명"),17,After>=Before ? Ally : Gold,1);
+		Label(800,530,TEXT("두 부대의 동시 공격 수    ")+Num(Before)+TEXT("   →   ")+Num(After),17,After>=Before ? Ally : Gold,1);
 	}
 	RealmButton(680,559,461,57,Num(D.Amount)+Counter+TEXT(" 이동"),RA::Transfer,0,0,0,true,true);
 }

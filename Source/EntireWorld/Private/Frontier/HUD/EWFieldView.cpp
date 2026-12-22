@@ -366,10 +366,10 @@ void AEWFrontierHUD::DrawField(const HUD::FFieldView& V)
 	// Fixed slot order survives deaths, just like the draft.
 	Plate(284,780,1032,104,Ink(0x111928,.95f),Border,13);
 	Label(378,817,V.DayBattle ? TEXT("직속 부대") : Board->Realm ? TEXT("방어군") : TEXT("연합군"),20,Ally,1);
-	Label(378,851,Num(V.Allies)+TEXT("명"),24,Paper,1);
+	Label(378,851,Num(V.Allies),24,Paper,1);
 	const bool Beast=V.Wildlife!=ECompany::Regular;
 	Label(1222,817,V.Wildlife==ECompany::Wolf ? TEXT("잿빛 늑대") : Beast ? FRealm::CompanyInfo(V.Wildlife).Name : V.DayBattle ? TEXT("수비대") : TEXT("외부신 군단"),19,Enemy,1);
-	Label(1222,851,Num(V.Enemies)+(Beast ? TEXT("마리") : TEXT("명")),24,Paper,1);
+	Label(1222,851,Num(V.Enemies),24,Paper,1);
 	for (int I=0;I<FBattlefront::Slots;++I)
 	{
 		const auto& Slot=V.Roster[I];

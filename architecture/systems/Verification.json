@@ -91,6 +91,7 @@
         "EntireWorld/Private/Verification/EWRealmContentTests.cpp#FEWCityConquestTest::RunTest",
         "EntireWorld/Private/Verification/EWRealmContentTests.cpp#FEWCityRaidTest::RunTest",
         "EntireWorld/Private/Verification/EWRealmContentTests.cpp#FEWCityBalanceTest::RunTest",
+        "EntireWorld/Private/Verification/EWCityTacticsTests.cpp#FEWCityTacticsTest::RunTest",
         "EntireWorld/Private/Verification/EWRealmContentTests.cpp#FEWRealmCompaniesTest::RunTest",
         "EntireWorld/Private/Verification/EWRealmContentTests.cpp#FEWRealmSchoolsTest::RunTest",
         "EntireWorld/Private/Verification/EWRealmSchoolTests.cpp#FEWEnvoysTest::RunTest",
@@ -100,6 +101,7 @@
         "EntireWorld/Private/Verification/EWRealmContentTests.cpp#FEWRealmDistrictsTest::RunTest",
         "EntireWorld/Private/Verification/EWRealmContentTests.cpp#FEWRealmRelicsTest::RunTest",
         "EntireWorld/Private/Verification/EWRealmContentTests.cpp#FEWRealmVanguardTest::RunTest",
+        "EntireWorld/Private/Verification/EWRealmTerrainTests.cpp#FEWRealmTerrainTest::RunTest",
         "EntireWorld/Private/Verification/EWRealmPlaythroughTests.cpp#FEWRealmCampaignTest::RunTest"
       ]
     }

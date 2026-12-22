@@ -47,7 +47,7 @@ void AEWFrontierHUD::RealmCity()
 	Rect(0,Dock,1600,2,Border);
 	Rect(211,Dock+18,1,138,Rule);
 	Label(106,Dock+(C.Friendly ? 36 : 59),C.Friendly ? TEXT("성 병력") : TEXT("적 수비대"),19,Accent,1);
-	Label(106,Dock+(C.Friendly ? 78 : 106),Num(M.Guard(Id))+TEXT("명"),31,Paper,1);
+	Label(106,Dock+(C.Friendly ? 78 : 106),Num(M.Guard(Id)),31,Paper,1);
 	if (C.Friendly) RealmButton(26,Dock+111,160,40,TEXT("영지   ")+Num(M.Yield(Id).Total),RA::Estates);
 	RealmRoster(FRealmObject::Town(Id),226,Dock+15,1360,144,C.Friendly,!C.Friendly);
 	if (C.Friendly && Work.Building>=0)
