@@ -1,6 +1,6 @@
 #include "EW/Frontier/EWFrontierBoard.h"
 #include "EWHUDStyle.h"
-#include "EWRealmStories.h"
+#include "EW/Frontier/EWRealmStories.h"
 #include "EWHUDViews.h"
 #include "Engine/Texture2D.h"
 #include "ImageUtils.h"

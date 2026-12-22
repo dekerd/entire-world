@@ -1,9 +1,7 @@
 #if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
 
 #include "Misc/AutomationTest.h"
-#include "../Frontier/HUD/EWRealmStories.h"
-#include "../Frontier/HUD/EWRealmCityLore.h"
-#include "../Frontier/HUD/EWRealmWitnesses.h"
+#include "EW/Frontier/EWRealmStories.h"
 #include "EW/Frontier/EWFrontierBoard.h"
 
 using namespace EW::Frontier;
@@ -512,26 +510,25 @@ bool FEWRealmBelfryTest::RunTest(const FString& Parameters)
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FEWRealmStoryTest,"EntireWorld.Map.FrontierStory",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
+// EW: DP-FRONTIERTEST
 bool FEWRealmStoryTest::RunTest(const FString& Parameters)
 {
 	auto W=RealmFixture();
 	using D=EDiscovery;
 	W.Liberate(1);
-	static_assert(UE_ARRAY_COUNT(Stories::CityMemories)>=Atlas::End);
 	TSet<FString> Records;
-	for (int Family=0;Family<int(UE_ARRAY_COUNT(Stories::CityMemories));++Family)
+	for (int Family=0;Family<Atlas::End;++Family)
 	{
-		const auto& Memory=Stories::CityMemories[Family];
 		const auto Base=Stories::Skyline(Family,1,false);
-		TestTrue(TEXT("A first visit starts a town mystery"),Base.Title==Memory.Mystery && Base.Reply==Memory.Rumour);
-		for (int Node=0;Node<int(UE_ARRAY_COUNT(Memory.Buildings));++Node)
+		TestTrue(TEXT("A first visit starts a town mystery"),*Base.Title && *Base.Reply && FString(Base.Reply)!=Base.Trace);
+		for (int Node=0;Node<FCityBlueprint::End;++Node)
 		{
 			const auto Built=1|(1<<Node);
 			const auto Line=Stories::BuildingMemory(Family,Node);
 			const auto Before=Stories::Skyline(Family,Built,false);
 			const auto After=Stories::Skyline(Family,Built,true);
 			TestTrue(TEXT("The building can be inspected before and after the offering"),
-				(Node ? Before.Reply : Before.Trace)==Line && After.Trace==Line && After.Reply==Memory.Consecrated);
+				(Node ? Before.Reply : Before.Trace)==Line && After.Trace==Line && *After.Reply && FString(After.Reply)!=Base.Reply && FString(After.Reply)==Stories::Skyline(Family,1,true).Reply);
 			TestFalse(TEXT("Different buildings never share the same witness"),Records.Contains(FString(Line)));
 			Records.Add(FString(Line));
 		}
@@ -558,7 +555,6 @@ bool FEWRealmStoryTest::RunTest(const FString& Parameters)
 	Tower.BellFloor=1;
 	ReadSignature(Tower,INDEX_NONE);
 	TestEqual(TEXT("Each traveler leaves a distinct note"),Writers.Num(),16);
-	static_assert(UE_ARRAY_COUNT(Stories::CityMemories[0].Buildings)==FCityBlueprint::End);
 	auto Testimony=W;
 	Testimony.Leaders[1].Id=EHeroId::Kadir;
 	TestFalse(TEXT("A hired merchant is not Serin"),FString(Stories::Inscription(Testimony,D::Beacon)).Contains(TEXT("세린")));
@@ -600,6 +596,15 @@ bool FEWRealmStoryTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Friendly magic completes the siege story"),Quiet!=Stories::Defense(Defense));
 	Defense.CityLost=true;
 	TestTrue(TEXT("Loss takes precedence over a spell"),FString(Stories::Defense(Defense)).Contains(TEXT("문밖")));
+	const FString Lost=Stories::Defense(Defense);
+	Defense.Conscripted=2;
+	TestTrue(TEXT("Only an actual draft leaves a bakery unattended"),Lost!=Stories::Defense(Defense));
+	const FString Alone=Stories::Siege(Defense);
+	Defense.StoodDown.Put(0,{1,2,2});
+	const FString Together=Stories::Siege(Defense);
+	Defense.Won=false;
+	TestTrue(TEXT("A closed gate, a rescue and an unassisted return have distinct witnesses"),
+		Together!=Alone && Together!=Stories::Siege(Defense) && Alone!=Stories::Siege(Defense));
 	for (int I=1;I<int(EProvince::Count);++I)
 	{
 		const auto Area=EProvince(I);

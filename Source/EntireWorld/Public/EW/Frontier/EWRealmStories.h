@@ -12,6 +12,21 @@ struct FCityTale
 {
 	const TCHAR *Warning, *Ally, *Finding, *Offering;
 };
+struct FSkyline
+{
+	const TCHAR* Title;
+	const TCHAR* Trace;
+	const TCHAR* Reply;
+};
+struct FWitness
+{
+	EHeroId Id, Companion;
+	const TCHAR *First, *Testimony, *Together;
+};
+const FWitness& Witness(EHeroId Id);
+EHeroId Signature(const FRealmSite& S,int Index);
+const TCHAR* BuildingMemory(int Family,int Node);
+FSkyline Skyline(int Family,int Built,bool Offered);
 const FVisit& Visit(EDiscovery Kind);
 const FCityTale& City(int Family);
 const TCHAR* Company(ECompany Kind);

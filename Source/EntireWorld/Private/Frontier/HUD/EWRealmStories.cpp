@@ -1,4 +1,5 @@
-#include "EWRealmStories.h"
+#include "EW/Frontier/EWRealmStories.h"
+#include "EWRealmCityLore.h"
 #include "EWRealmWitnesses.h"
 
 namespace EW::Frontier::Stories
@@ -259,6 +260,58 @@ static_assert(UE_ARRAY_COUNT(Visits)==int(EDiscovery::None));
 static_assert(UE_ARRAY_COUNT(Cities)==Atlas::End);
 static_assert(UE_ARRAY_COUNT(Companies)==int(ECompany::MistStag));
 }
+static_assert(UE_ARRAY_COUNT(CityMemories)==Atlas::End);
+static_assert(UE_ARRAY_COUNT(CityMemories[0].Buildings)==FCityBlueprint::End);
+
+const TCHAR* BuildingMemory(int Family,int Node)
+{
+	check(Family>=0 && Family<int(UE_ARRAY_COUNT(CityMemories)));
+	const auto& Local=CityMemories[Family];
+	check(Node>=0 && Node<int(UE_ARRAY_COUNT(Local.Buildings)));
+	return Local.Buildings[Node];
+}
+
+// The town view pairs a recurring opening image with evidence from completed
+// construction. Building inspection retains access to every earlier clue.
+FSkyline Skyline(int Family,int Built,bool Offered)
+{
+	check(Family>=0 && Family<int(UE_ARRAY_COUNT(CityMemories)));
+	const auto& Local=CityMemories[Family];
+	int LastBuilt=0;
+	for (int I=int(UE_ARRAY_COUNT(Local.Buildings))-1;I>0;--I)
+		if ((Built & (1<<I))!=0) { LastBuilt=I; break; }
+	if (Offered)
+		return {Local.Mystery,Local.Buildings[LastBuilt],Local.Consecrated};
+	return {Local.Mystery,Local.Buildings[0],LastBuilt ? Local.Buildings[LastBuilt] : Local.Rumour};
+}
+
+const FWitness& Witness(EHeroId Id)
+{
+	check(Id<EHeroId::Count);
+	return Witnesses[int(Id)];
+}
+
+EHeroId Signature(const FRealmSite& S,int Index)
+{
+	using I=EHeroId;
+	constexpr I VisitWriters[]={I::Reve,I::Noa,I::Kadir,I::Yeonhwa,I::Mire,I::Toran,
+		I::Arin,I::Vian,I::Nisha,I::Bor,I::Rakan,I::Yura};
+	static_assert(UE_ARRAY_COUNT(VisitWriters)==int(EDiscovery::None));
+	if (S.OffersChoice()) return VisitWriters[int(S.Discovery)];
+	if (S.Belfry()) return I::Ciel;
+	if (Index==FRealm::Den) return I::Orba;
+	if (Index==0) return I::Somok;
+	if (Index==1) return I::Heda;
+	return I::Count;
+}
+
+bool Recognizes(EHeroId Id,const FRealmSite& S,int Index)
+{
+	if (Id==EHeroId::Serin) return S.Discovery==EDiscovery::Beacon;
+	if (Id==EHeroId::Leon) return S.Shrine() && S.RelicCity==0;
+	return Id!=EHeroId::Count && Signature(S,Index)==Id;
+}
+
 const FVisit& Visit(EDiscovery Kind)
 {
 	check(Kind<EDiscovery::None);

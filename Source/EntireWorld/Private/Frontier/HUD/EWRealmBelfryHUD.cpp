@@ -1,6 +1,6 @@
 #include "EW/Frontier/EWFrontierBoard.h"
 #include "EWHUDStyle.h"
-#include "EWRealmStories.h"
+#include "EW/Frontier/EWRealmStories.h"
 #include "Engine/Texture2D.h"
 
 using namespace EW::Frontier;
