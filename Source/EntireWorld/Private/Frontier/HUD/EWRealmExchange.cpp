@@ -48,7 +48,7 @@ void AEWFrontierHUD::RealmRoster(FRealmObject Holder,float X,float Y,float Width
 		{
 			const auto Reason=H.Total()>=H.Capacity() ? TEXT("지도력이 가득 찼습니다.") : TEXT("병력 교환 창에서 두 부대를 맞바꿀 수 있습니다.");
 			RealmTooltip(L,Y,240,Height,H.Name+TEXT("   ·   방문 중"),Choosing && Target<0 ? Reason :
-				TEXT("주둔군을 이곳에 끌어 놓으면 영웅에게 보낼 수량을 정합니다."),TEXT("클릭  병력 교환"));
+				TEXT("주둔군을 이곳에 끌어 놓으면 영웅에게 보낼 수량을 정합니다."),Choosing ? (Target>=0 ? TEXT("클릭  수량 확인") : TEXT("Esc  선택 취소")) : TEXT("클릭  병력 교환"));
 		}
 	}
 	const bool Detail=Height>=130;
@@ -91,7 +91,7 @@ void AEWFrontierHUD::RealmRoster(FRealmObject Holder,float X,float Y,float Width
 				}
 				const FString Values=FString::Printf(TEXT("공격 %d    체력 %d    사거리 %d"),Stats.Attack,Stats.Health,Stats.Range);
 				RealmTooltip(L,Y,W,Height,Name+TEXT("   ·   ")+Count, M.Cities[S.City].Name+TEXT("   ")+Num(S.Tier)+TEXT("단계\n")+Values+TEXT("\n")+Skill,
-					Editable ? (City && Holder.TownId()==S.City && S.Company==ECompany::Regular ? TEXT("끌기  부대 이동     우클릭  계보와 승급") : TEXT("끌기  부대 이동     우클릭  유닛 상세")) : TEXT("클릭  유닛 상세"));
+					Editable ? (City && Holder.TownId()==S.City && S.Company==ECompany::Regular ? TEXT("클릭 또는 끌기  부대 이동     우클릭  계보와 승급") : TEXT("클릭 또는 끌기  부대 이동     우클릭  유닛 상세")) : TEXT("클릭  유닛 상세"));
 			}
 		}
 		else if (Valid || Hire)
@@ -126,7 +126,7 @@ void AEWFrontierHUD::RealmExchange()
 	Sheet(207,110,1186,708,Gold);
 	Label(254,160,TEXT("병력 교환"),27,Gold);
 	const bool Selecting=RealmUI.Split.Active() && !RealmUI.Split.Amount;
-	Label(826,160,Selecting ? TEXT("옮길 칸 선택") : TEXT("부대를 끌어 상대편이나 빈칸에 놓으세요"),20,Selecting ? Ally : Paper,1);
+	Label(826,160,Selecting ? TEXT("옮길 칸 선택") : TEXT("부대를 클릭하거나 끌어서 옮기세요"),20,Selecting ? Ally : Paper,1);
 	if (Selecting) RealmButton(1116,136,162,47,TEXT("선택 취소"),RA::SplitCancel);
 	RealmButton(1292,136,53,47,TEXT("×"),RA::Back);
 	Rect(251,200,1098,1,Rule);
@@ -204,13 +204,18 @@ void AEWFrontierHUD::RealmQuantityButtons(float BarX,float BarY,float Width,int 
 {
 	using namespace EW::Frontier::HUD;
 	const bool Recruiting=RealmUI.Page==RP::Recruit;
+	if (Limit<=1)
+	{
+		Rect(BarX,BarY,Width,1,Rule);
+		return;
+	}
 	RealmButton(BarX-70,BarY-24,48,48,TEXT("−"),RA::SplitAdjust,-1,0,0,Value>1);
 	RealmButton(BarX+Width+22,BarY-24,48,48,TEXT("+"),RA::SplitAdjust,1,0,0,Value<Limit);
-	const float Ratio=Limit<=1 ? 1.f : float(Value-1)/(Limit-1);
+	const float Ratio=float(Value-1)/(Limit-1);
 	Meter(BarX,BarY-4,Width,8,Ratio,Ally);
 	Disc(BarX+Width*Ratio,BarY,14,Gold);
 	Disc(BarX+Width*Ratio,BarY,7,Dark);
-	RealmButton(BarX-16,BarY-26,Width+32,52,{},Recruiting ? RA::Slider : RA::SplitBar,0,0,0,Limit>1);
+	RealmButton(BarX-16,BarY-26,Width+32,52,{},Recruiting ? RA::Slider : RA::SplitBar);
 	RealmTooltip(BarX-16,BarY-26,Width+32,52,TEXT("수량 조절"),TEXT("클릭하거나 끌어서 지정합니다. 휠로 한 번에 하나씩 조절합니다."));
 }
 
@@ -266,7 +271,7 @@ void AEWFrontierHUD::RealmSplitDialog()
 		RealmButton(673,617,474,58,TEXT("두 부대 맞바꾸기"),RA::Transfer,0,0,0,true,true);
 		return;
 	}
-	Label(939,355,Num(D.Amount)+TEXT(" / ")+Num(Max)+Counter,27,Ally,2);
+	Label(Max>1 ? 939 : 1147,355,(Max>1 ? Num(D.Amount)+TEXT(" / ")+Num(Max) : Num(D.Amount))+Counter,27,Ally,2);
 	if (Max>1) RealmQuantityPresets(961,333,D.Amount,Max);
 	RealmQuantityButtons(BarLeft,446,BarWidth,D.Amount,Max);
 	const int Remaining=D.Source.Count-D.Amount, Combined=D.Target.Count+D.Amount;

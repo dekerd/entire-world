@@ -13,6 +13,9 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 	if (!Board.IsValid() || !Board->Realm) return;
 	auto& M=Board->Realm.GetValue();
 	using namespace EW::Frontier::HUD;
+	// Newly exposed controls only show hints after the mouse rests on that control.
+	if (Key==EKeys::LeftMouseButton || Key==EKeys::RightMouseButton || Key==EKeys::Escape || Key==EKeys::Tab)
+		RealmUI.Hover={};
 	const double PreviousPick=RealmUI.LastPickTime;
 	RealmUI.LastPickTime=-1;
 	if (M.Transition.Active() || RealmSystemInput(Key,Pointer)) return;
@@ -216,7 +219,13 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 		}
 		return;
 	}
-	if (Hit.Action!=RA::GarrisonCard && Hit.Action!=RA::ArmySlot && Hit.Action!=RA::Slider) RealmUI.Targets.Reset();
+	// A second click can arrive before the next draw. Preserve stable map objects,
+	// but discard the old selection's actions and any control that commits an order.
+	if (Field && Hit.Action==RA::Object)
+		RealmUI.Targets.RemoveAll([](const FRealmHit& T){ return T.Action!=RA::Object; });
+	else if (Hit.Action!=RA::GarrisonCard && Hit.Action!=RA::ArmySlot && Hit.Action!=RA::Slider &&
+		Hit.Action!=RA::SplitAdjust && Hit.Action!=RA::SplitBar)
+		RealmUI.Targets.Reset();
 	const int A=Hit.A;
 	M.Started=true;
 	if (M.Phase==ERoundStage::Fight)
@@ -287,6 +296,7 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 		const bool Open=Field && PreviousPick>=0 && Now-PreviousPick<=.45 &&
 			Hit.Object==RealmUI.Selected() && FVector2D::DistSquared(Mouse,RealmUI.LastPickPoint)<=FMath::Square(12.);
 		Interact(Hit.Object,A,Intent::Select,Open);
+		if (RealmUI.Page!=RP::Map) RealmUI.Targets.Reset();
 		if (Field && !Open && Hit.Object==RealmUI.Selected())
 		{
 			RealmUI.LastPickTime=Now;

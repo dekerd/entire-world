@@ -247,10 +247,10 @@ void AEWFrontierHUD::RealmUnitInfo()
 	if (Kind==ECompany::Regular)
 	{
 		const auto How=C.Friendly ? C.Name+TEXT("에서 모집 가능") : C.Name+TEXT(" 점령 후 모집");
-		Label(1000,Stats.Skill==ECitySkill::Moonfall ? 633 : 606,How,17,Gold,1);
+		Label(1000,Stats.Skill==ECitySkill::Moonfall ? 631 : 606,How,18,Gold,1);
 	}
 	if (Stats.Skill==ECitySkill::Moonfall)
-		Label(1000,603,FString::Printf(TEXT("주문 주기 %.1f초"),Stats.AttackSeconds()),16,Gold,1);
+		Label(1000,603,FString::Printf(TEXT("주문 주기 %.1f초"),Stats.AttackSeconds()),18,Gold,1);
 	const int StatsList[]={Stats.Attack,Stats.Health,Stats.Range};
 	const TCHAR* const TitleList[]={TEXT("공격력"),TEXT("체력"),TEXT("사거리")};
 	for (int I=0;I<3;++I)

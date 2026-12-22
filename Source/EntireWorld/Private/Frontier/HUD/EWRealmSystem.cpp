@@ -80,14 +80,14 @@ void AEWFrontierHUD::RealmSystem()
 	RealmButton(469,476,661,45,bRealmKeys ? TEXT("조작키 접기") : TEXT("조작키 보기"),RA::Controls);
 	if (bRealmKeys)
 	{
-		const TCHAR* const Keys[]={TEXT("클릭"),TEXT("우클릭"),TEXT("두 번 클릭"),TEXT("드래그"),TEXT("Tab / F"),TEXT("Esc")};
-		const TCHAR* const Actions[]={TEXT("대상 선택"),TEXT("이동 · 상호작용"),TEXT("영웅 · 도시 열기"),TEXT("지도 · 병력 이동"),TEXT("다음 영웅 / 찾기"),TEXT("취소 · 뒤로")};
-		RealmTooltip(466,570,671,39,TEXT("지도 이동"),TEXT("WASD 또는 방향키로 이동하고 Home으로 본성을 찾습니다."));
-		for (int I=0;I<6;++I)
+		const TCHAR* const Keys[]={TEXT("클릭"),TEXT("우클릭"),TEXT("두 번 클릭"),TEXT("드래그"),TEXT("Tab / F"),TEXT("Esc"),TEXT("WASD / 방향키"),TEXT("Home / 휠")};
+		const TCHAR* const Actions[]={TEXT("대상 선택"),TEXT("이동 · 상호작용"),TEXT("영웅 · 도시 열기"),TEXT("지도 · 병력 이동"),TEXT("다음 영웅 / 찾기"),TEXT("취소 · 뒤로"),TEXT("지도 이동"),TEXT("본성 찾기 / 수량 조절")};
+		static_assert(UE_ARRAY_COUNT(Keys)==UE_ARRAY_COUNT(Actions));
+		for (int I=0;I<int(UE_ARRAY_COUNT(Keys));++I)
 		{
-			const float X=477+I%2*342,Y=552+I/2*37;
+			const float X=470+I%2*343,Y=545+I/2*31;
 			Label(X,Y,Keys[I],18,Gold);
-			Label(X+115,Y,Actions[I],18,Paper);
+			Label(X+(I%2 ? 112 : 145),Y,Actions[I],18,Paper);
 		}
 	}
 	if (!M.Title)

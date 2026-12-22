@@ -5,6 +5,15 @@ using namespace EW::Frontier;
 using RA=EW::Frontier::HUD::ERealmAction;
 using RP=EW::Frontier::HUD::ERealmPage;
 
+#if !UE_BUILD_SHIPPING
+// Compare labels within one visible surface. A tooltip or modal can mask a lower layer.
+static void TraceRealmLayer()
+{
+	static const bool Audit=FParse::Param(FCommandLine::Get(),TEXT("EWLayoutAudit"));
+	if (Audit) UE_LOG(LogTemp,Display,TEXT("EW-LAYER %llu"),uint64(GFrameCounter));
+}
+#endif
+
 TArray<FString> AEWFrontierHUD::RealmLines(const FString& Text,float Size,float Width) const
 {
 	TArray<FString> Result,Paragraphs;
@@ -49,6 +58,9 @@ void AEWFrontierHUD::RealmCopy(float X,float Y,float Width,const FString& Text,f
 
 void AEWFrontierHUD::RealmLayer()
 {
+#if !UE_BUILD_SHIPPING
+	TraceRealmLayer();
+#endif
 	RealmUI.Targets.Reset();
 	RealmTip={};
 }
@@ -129,6 +141,9 @@ void AEWFrontierHUD::RealmDrawTooltip()
 		}
 	}
 	if (RealmTip.Title.IsEmpty()) return;
+#if !UE_BUILD_SHIPPING
+	TraceRealmLayer();
+#endif
 	const auto Title=RealmLines(RealmTip.Title,21,404);
 	const auto Body=RealmLines(RealmTip.Body,18,404);
 	const auto Action=RealmLines(RealmTip.Action,18,404);

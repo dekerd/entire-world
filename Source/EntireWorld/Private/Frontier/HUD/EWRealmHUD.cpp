@@ -129,7 +129,7 @@ void AEWFrontierHUD::RealmHeader()
 	if (Destination)
 	{
 		const bool Visiting=Page==RP::Exchange && !InTown;
-		RealmButton(1420,14,146,47,Visiting ? TEXT("도시 열기") : TEXT("세계 지도"),Visiting ? RA::OpenCity : RA::Map);
+		RealmButton(1420,14,146,47,Visiting ? TEXT("도시 열기") : TEXT("세계 지도   ×"),Visiting ? RA::OpenCity : RA::Map);
 	}
 }
 
@@ -318,6 +318,7 @@ void AEWFrontierHUD::RealmRouteGuide()
 		else if (Hit.Object==FRealmObject::Site(Hit.A)) Goal=M.ExplorePoint(Hit.A,H.At);
 		else return;
 	}
+	if (H.At.Equals(Goal,.0001)) return;
 	if (!M.Territory.Known(Goal))
 	{
 		Label(1112,730,TEXT("안개 속  ·  지형 미확인"),18,Muted,1);
@@ -356,6 +357,7 @@ void AEWFrontierHUD::RealmMap()
 		const auto& C=M.Cities[I];
 		if (!C.Friendly && !M.Territory.Known(C.At)) continue;
 		const auto P=Screen(C.At);
+		if (P.X<-90 || P.X>1690 || P.Y<19 || P.Y>828) continue;
 		const bool Chosen=RealmUI.FocusTown && RealmUI.City==I && RealmUI.Hero<0 && RealmUI.Site<0;
 		const FBox2D Bounds({P.X-78,P.Y-136},{P.X+78,P.Y+58});
 		RealmObjectHit(Bounds.Min.X,Bounds.Min.Y,156,194,FRealmObject::Town(I),I);
@@ -365,10 +367,13 @@ void AEWFrontierHUD::RealmMap()
 		if (Chosen || Hover) SelectionFrame(P+FVector2D(0,15),76,43,Hover);
 		const auto Edge=Chosen || Hover ? Gold : C.Friendly ? Ally : Enemy;
 		const float Y=P.Y-116;
-		Plate(P.X-71,Y-18,142,36,C.Friendly ? Teal : Red,Edge,13);
-		Gem(P.X-57,Y,4,Edge);
-		Gem(P.X+57,Y,4,Edge);
-		Label(P.X,Y,C.Name,19,Paper,1);
+		if (Y<95 || Y>674 || P.X<0 || P.X>1600) continue;
+		const float LabelX=FMath::Clamp(float(P.X),75.f,1525.f);
+		Plate(LabelX-71,Y-18,142,36,C.Friendly ? Teal : Red,Edge,13);
+		Gem(LabelX-57,Y,4,Edge);
+		Gem(LabelX+57,Y,4,Edge);
+		Label(LabelX,Y,C.Name,19,Paper,1);
+		if (P.X<75 || P.X>1525) RealmObjectHit(LabelX-71,Y-18,142,36,FRealmObject::Town(I),I);
 	}
 	for (int I=0;I<M.Sites.Num();++I)
 	{
@@ -711,7 +716,7 @@ void AEWFrontierHUD::RealmDialog()
 			const float X=445+235*I;
 			Icon(I+4,X,460,51);
 			Label(X,509,FString(Funds[I])+TEXT("   ")+Num(M.Tokens[I]),20,Schools[I],1);
-			Label(X,544,FString(Doctrines[I])+TEXT(" 사상"),16,Muted,1);
+			Label(X,544,FString(Doctrines[I])+TEXT(" 사상"),18,Muted,1);
 		}
 		for (int I=0;I<2;++I)
 		{
@@ -911,7 +916,7 @@ void AEWFrontierHUD::RealmBattle()
 				RealmButton(598,610,404,60,TEXT("세계 지도로"),RA::Next,0,0,0,true,true);
 			}
 			if (Notable) Label(800,First ? 538 : 576,Highlight,18,Gold,1);
-			Label(800,First ? 571 : 531,Hero.Name+TEXT("   ·   생존 ")+Num(L.Survivors(true)+L.Recovered)+TEXT("    전사 ")+Num(L.Battle.AlliedLosses-L.Recovered)+TEXT("    적 처치 ")+Num(L.Battle.EnemyLosses),First ? 17 : 21,First ? Muted : Paper,1);
+			Label(800,First ? 571 : 531,Hero.Name+TEXT("   ·   생존 ")+Num(L.Survivors(true)+L.Recovered)+TEXT("    전사 ")+Num(L.Battle.AlliedLosses-L.Recovered)+TEXT("    적 처치 ")+Num(L.Battle.EnemyLosses),First ? 19 : 21,First ? Muted : Paper,1);
 			return;
 		}
 		const auto& Target=M.Cities[L.Gate];
