@@ -25,6 +25,12 @@ void AEWFrontierHUD::RealmRoster(FRealmObject Holder,float X,float Y,float Width
 	}
 	const auto& D=RealmUI.Split;
 	const bool City=Holder==FRealmObject::Town(RealmUI.City);
+	FRealmArmy Besieged;
+	if (City && Hostile && RealmUI.Page==RP::Assault)
+	{
+		Besieged=M.SiegePlan(RealmUI.Hero,RealmUI.City).Defenders;
+		Army=&Besieged;
+	}
 	const bool Detail=Height>=130;
 	const float Pitch=Width/FRealmArmy::Size;
 	for (int I=0;I<FRealmArmy::Size;++I)
@@ -66,20 +72,38 @@ void AEWFrontierHUD::RealmExchange()
 {
 	using namespace EW::Frontier::HUD;
 	const auto& M=Board->Realm.GetValue();
-	const int Id=RealmUI.City,V=RealmUI.Visitor;
-	if (M.Visitor(Id,V)!=V || !M.HasHero(V)) { RealmUI.Page=RealmUI.ReturnTo; RealmUI.Split={}; return; }
+	const bool Meeting=RealmUI.Page==RP::Meeting;
+	const int Id=RealmUI.City,V=Meeting ? RealmUI.Hero : RealmUI.Visitor;
+	const int Other=RealmUI.Visitor;
+	if (Meeting ? !M.Together(V,Other) : !M.HasHero(V) || M.Visitor(Id,V)!=V) { RealmUI.CloseWindow(); return; }
 	const auto& H=M.Leaders[V];
 	Sheet(207,110,1186,708,Gold);
 	Label(254,160,TEXT("병력 교환"),27,Gold);
-	Label(826,160,TEXT("한 부대의 동시 공격 한도   ")+Num(FUnitProfile::FrontRank),17,Muted,1);
+	Label(826,160,Meeting ? TEXT("병력만 이동합니다. 영웅의 장비와 이동력은 그대로입니다.") :
+		TEXT("한 부대의 동시 공격 한도   ")+Num(FUnitProfile::FrontRank),17,Muted,1);
 	RealmButton(1292,136,53,47,TEXT("×"),RA::Back);
 	Rect(251,200,1098,1,Rule);
-	CastleView(M.Cities[Id].Family,254,217,110,66);
-	Label(386,250,M.Cities[Id].Name,25,Paper);
-	Label(658,250,TEXT("성 병력   ")+Num(M.Guard(Id)),20,Gold);
-	const int Available=M.MaxPickup(Id,V);
-	Label(1240,250,TEXT("받을 수 있는 병력   ")+Num(Available),20,Available ? Ally : Muted,2);
-	RealmRoster(FRealmObject::Town(Id),248,302,1104,152,true);
+	const auto HeroRow=[&](int Index,float Y,float Cards)
+	{
+		const auto& Leader=M.Leaders[Index];
+		CommanderPortrait(Index,291,Y,37,Ally);
+		Label(351,Y,Leader.Name,26,Paper);
+		Label(658,Y,TEXT("지도력   ")+Num(Leader.Total())+TEXT(" / ")+Num(Leader.Capacity()),20,Ally);
+		Meter(875,Y-3,187,6,float(Leader.Total())/Leader.Capacity(),Ally);
+		if (Meeting) Label(1300,Y,TEXT("남은 이동력   ")+Num(Leader.Movement),18,Gold,2);
+		RealmRoster(FRealmObject::Actor(Index),248,Cards,1104,152,true);
+	};
+	if (Meeting) HeroRow(Other,250,302);
+	else
+	{
+		CastleView(M.Cities[Id].Family,254,217,110,66);
+		Label(386,250,M.Cities[Id].Name,25,Paper);
+		Label(658,250,TEXT("성 병력   ")+Num(M.Guard(Id)),20,Gold);
+		const int Available=M.MaxPickup(Id,V);
+		Label(1240,250,TEXT("받을 수 있는 병력   ")+Num(Available),20,Available ? Ally : Muted,2);
+		RealmRoster(FRealmObject::Town(Id),248,302,1104,152,true);
+		if (!Available && M.Guard(Id)) Label(1264,549,H.Total()>=H.Capacity() ? TEXT("지도력 한도 도달") : TEXT("빈칸 없음"),17,Gold,2);
+	}
 	for (int D:{-1,1})
 	{
 		const int X=800+D*11;
@@ -87,12 +111,12 @@ void AEWFrontierHUD::RealmExchange()
 		for (int J:{-1,1}) Line(X,488+14*D,X+8*J,488+6*D,Gold,2);
 	}
 	Rect(252,488,509,1,Rule); Rect(839,488,509,1,Rule);
-	CommanderPortrait(V,291,549,37,Ally);
-	Label(351,549,H.Name,26,Paper);
-	Label(658,549,TEXT("지도력   ")+Num(H.Total())+TEXT(" / ")+Num(H.Capacity()),20,Ally);
-	Meter(875,546,187,6,float(H.Total())/H.Capacity(),Ally);
-	if (!Available && M.Guard(Id)) Label(1264,549,H.Total()>=H.Capacity() ? TEXT("지도력 한도 도달") : TEXT("빈칸 없음"),17,Gold,2);
-	RealmRoster(FRealmObject::Actor(V),248,605,1104,152,true);
+	HeroRow(V,549,605);
+	if (Meeting)
+	{
+		Label(800,786,TEXT("부대를 상대 영웅의 칸으로 끌어 놓으면 인원을 정하거나 두 부대를 맞바꿀 수 있습니다."),17,Ally,1);
+		return;
+	}
 	const int Fighters=H.Army.Fighters();
 	const auto Tip=Fighters<H.Total() && H.Army.Groups()<FRealmArmy::Size ? TEXT("   ·   부대를 빈칸에 끌어 놓으면 나눌 수 있습니다") : TEXT("");
 	if (Fighters) Label(800,786,TEXT("현재 동시에 공격할 수 있는 병력   ")+Num(Fighters)+Tip,17,Ally,1);
@@ -151,7 +175,7 @@ void AEWFrontierHUD::RealmSplitDialog()
 	auto OwnerName=[&](FRealmObject Holder)
 	{
 		if (Holder==FRealmObject::Town(RealmUI.City)) return M.Cities[RealmUI.City].Name;
-		return M.Leaders[RealmUI.Page==RP::Exchange ? RealmUI.Visitor : RealmUI.Hero].Name;
+		return M.Leaders[Holder==FRealmObject::Actor(RealmUI.Visitor) ? RealmUI.Visitor : RealmUI.Hero].Name;
 	};
 	UnitCard(UnitArt(M.Cities[D.Source.City].Family,D.Source.Tier,D.Source.Company),500,340,100,Border);
 	Label(570,318,M.UnitName(D.Source.City,D.Source.Tier,D.Source.Company),24,Paper);

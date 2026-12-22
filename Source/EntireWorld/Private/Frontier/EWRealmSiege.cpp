@@ -42,14 +42,16 @@ void FRealm::DeploySiege(int Hero,int City)
 	auto& L=DayBattle.Emplace();
 	L.Gate=City;
 	L.Leader=Hero;
-	L.Name=C.Name+TEXT(" 공성전");
+	L.Name=C.Name+(Works[City].EverHeld ? TEXT(" 탈환전") : TEXT(" 공성전"));
+	const auto Plan=SiegePlan(Hero,City);
+	L.StoodDown=Plan.StoodDown;
 	auto& B=L.Battle;
-	B.EnemyTotal=Guard(City);
+	B.EnemyTotal=Plan.Defenders.Total();
 	B.Stage=Phase=ERoundStage::Draft;
 	NoticeTime=0;
 
 	DeployParty(L);
-	const auto& Army=Works[City].Garrison;
+	const auto& Army=Plan.Defenders;
 	const int Enemies=Army.Groups();
 	int Rank=0;
 	for (int Slot=0;Slot<FRealmArmy::Size;++Slot)
@@ -179,7 +181,7 @@ void FRealm::ResolveDayBattle()
 		return;
 	}
 	auto& Army=Works[L.Gate].Garrison;
-	Army={};
+	Army=L.StoodDown;
 	for (const auto& U:L.Battle.Units)
 		if (!U.Friendly()) Army.Put(U.Slot,{U.EnemyFamily,U.Tier,U.Count(),U.Company});
 	if (L.Won)

@@ -425,6 +425,7 @@ void FRealm::Settle()
 	L.CityLost=!L.Won;
 	if (L.CityLost) MarkLost(L.Gate);
 	if (!Owned()) Ending=ERealmEnding::Defeat;
+	else if (L.CityLost) Occupy(L);
 	else if (FinalWave && L.Won && Owned()==Cities.Num()) Ending=ERealmEnding::Victory;
 	if (HasHero(L.Leader) && L.Won)
 	{
@@ -443,6 +444,7 @@ void FRealm::NextWave()
 void FRealm::ResumeManagement()
 {
 	const int Old=Defense.Gate;
+	const int Fallen=Defense.CityLost ? Old : INDEX_NONE;
 	Defense=FDefense{};
 	for (int I=1;I<=Cities.Num();++I)
 	{
@@ -451,10 +453,10 @@ void FRealm::ResumeManagement()
 	}
 	Defense.Name=Cities[Defense.Gate].Name+TEXT(" 방어전");
 	Phase=ERoundStage::Manage;
-	Dawn();
+	Dawn(Fallen);
 }
 
-void FRealm::Dawn()
+void FRealm::Dawn(int Fallen)
 {
 	if (Round==RaidNight) ResolveOutskirts();
 	if (TurnsToWave()==4) SendRaid();
@@ -463,7 +465,8 @@ void FRealm::Dawn()
 	{
 		RefreshTaverns();
 		ResupplyRaid();
-		PlanRaid(RaidCity+1);
+		PlanRaid(Fallen!=INDEX_NONE ? Fallen : RaidCity+1);
+		if (Fallen!=INDEX_NONE && !RaidCount()) PlanRaid(Fallen+1);
 		for (auto& S:Sites)
 		{
 			if (S.Camp() && S.Taken) S.Recruits=CompanyLimit;
