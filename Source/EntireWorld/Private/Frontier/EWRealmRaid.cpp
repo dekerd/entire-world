@@ -31,6 +31,16 @@ void FRealm::PlanRaid(int First)
 	}
 }
 
+int FRealm::ArrivalDay(int Hero,int City) const
+{
+	if (!HasHero(Hero) || !Cities.IsValidIndex(City) || Leaders[Hero].Remaining) return INDEX_NONE;
+	const auto& H=Leaders[Hero];
+	// Direct route to the gate. A borrowed mount expires at dawn, boots remain equipped.
+	const double Left=FGlobe::Distance(H.At,Approach(City,H.At))-H.Reach();
+	const double PerDay=(H.MaxMovement()-H.Riding)*FCommander::StepDistance;
+	return Round+FMath::Max(0,FMath::CeilToInt((Left-.0001)/PerDay));
+}
+
 int FRealm::RaidCount() const
 {
 	if (TurnsToWave()<=3) return Column.Count;

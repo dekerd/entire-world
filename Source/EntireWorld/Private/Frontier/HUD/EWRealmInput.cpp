@@ -221,7 +221,7 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 		if (Hit.Action==RA::Cast) M.Interact({Obj::Actor(M.Engagement().Leader),Obj::Front()},Intent::Invoke);
 		return;
 	}
-	if (M.Phase==ERoundStage::Report && Hit.Action==RA::Next)
+	if (M.Phase==ERoundStage::Report && (Hit.Action==RA::Next || Hit.Action==RA::Organize))
 	{
 		if (M.DayBattle)
 		{
@@ -232,6 +232,7 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 			RealmUI.ActiveHero=Battle.Leader;
 			if (Settle) RealmUI.Site=Battle.Site;
 			else RealmUI.Hero=Battle.Leader;
+			if (Hit.Action==RA::Organize && Battle.Joined+Battle.Stationed>0) RealmUI.OpenExchange(Battle.Leader,Battle.Gate);
 			M.ResumeDayBattle();
 			if (auto* PC=Cast<AEWFrontierController>(PlayerOwner))
 				PC->LookAtMap(Settle ? M.Sites[Battle.Site].At : M.Leaders[Battle.Leader].At);
@@ -303,6 +304,17 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 		if (Field && !M.WaveTonight()) M.EndDay();
 		break;
 	case RA::Forecast: RealmUI.Page=RP::Plan; break;
+	case RA::RaidGoal:
+		if (RealmUI.Page==RP::Plan && A==M.RaidCity &&
+			M.Interact({Obj::Actor(M.Defender),Obj::Town(A)},Intent::Command)==Effect::AssaultPreview)
+		{
+			RealmUI.Hero=RealmUI.ActiveHero=M.Defender;
+			RealmUI.City=A;
+			RealmUI.Site=-1;
+			RealmUI.FocusTown=RealmUI.MarchSelected=false;
+			RealmUI.Page=RP::Assault;
+		}
+		break;
 	case RA::Plan:
 		if (!M.WaveTonight()) break;
 		if (M.HasHero(RealmUI.Hero)) M.Interact({RealmUI.Selected(),Obj::Front()},Intent::Appoint);
@@ -503,9 +515,10 @@ void AEWFrontierHUD::RealmChecks()
 			ensure(RealmUI.Page==RP::Plan); Hit(RA::Map);
 			M.EndDay(); M.Tick(1);
 			M.Travel(0,M.Cities[1].At); M.Tick(4);
-			RealmUI.Hero=0; RealmUI.City=1;
 			ensure(M.AtCity(1,M.Leaders[0].At) && M.Guard(1)==11 && M.Column.Count==3);
-			RealmUI.Page=RP::Assault;
+			RealmUI.Page=RP::Plan;
+			break;
+		case 13: Hit(RA::RaidGoal);
 			break;
 		case 14: Capture(TEXT("ConquestSiege.png")); Hit(RA::Assault); break;
 		case 16:
@@ -516,8 +529,12 @@ void AEWFrontierHUD::RealmChecks()
 			Capture(TEXT("ConquestEnemy.png")); M.Tick(61); break;
 		case 20:
 			if (!ensure(M.Phase==ERoundStage::Report && M.Cities[1].Friendly && M.Engagement().Joined==3)) return;
-			Capture(TEXT("ConquestReward.png")); Hit(RA::Next); break;
+			Capture(TEXT("ConquestReward.png")); Hit(RA::Organize); break;
 		case 22:
+			ensure(RealmUI.Page==RP::Exchange && RealmUI.City==1 && RealmUI.Visitor==0);
+			Capture(TEXT("ConquestOrganize.png"));
+			RealmInput(EKeys::Escape);
+			ensure(RealmUI.Page==RP::Map);
 			ensure(M.Round==5 && M.Cities[1].Friendly && M.Leaders[0].Army[2].City==1);
 			for (int Day=5;Day<=6;++Day)
 			{

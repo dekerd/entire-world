@@ -468,6 +468,8 @@ bool FEWCityRaidTest::RunTest(const FString& Parameters)
 	auto W=RealmFixture();
 	auto& H=W.Leaders[0];
 	H.At=W.Cities[0].At;
+	TestTrue(TEXT("Direct travel estimate stays within movement budget"),W.ArrivalDay(0,1)==2 &&
+		W.ArrivalDay(0,0)==1 && W.ArrivalDay(0,INDEX_NONE)==INDEX_NONE);
 	const auto First=W.PreviewInvasion();
 	TestTrue(TEXT("Alarm draws three real casters without spending any in preview"),W.RaidCity==1 &&
 		First.EnemyTotal==6 && First.Units.Last().EnemyFamily==1 && First.Units.Last().Initial==3 &&
