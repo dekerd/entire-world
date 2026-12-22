@@ -14,6 +14,19 @@ void AEWFrontierHUD::RealmEstateMarker(int Id,FVector2D At)
 	const bool Hover=RealmUI.Site==Id || FVector2D::Distance(At,Mouse)<50;
 	const float X=At.X,Y=At.Y-14;
 	RealmTile(EstatesArt,int(S.Kind)-1,X,Y,Hover ? 89 : 80);
+	if (S.City>=0)
+	{
+		const auto& Order=M.Works[S.City].Crew;
+		const auto& D=S.Development;
+		const bool Working=Order.Active() && Order.Site==Id;
+		if (Working || D.Level)
+		{
+			const int Symbol=Working ? 11 : D.Use==EDevelopment::Watch ? 6 : D.Level==2 ? 5 : 4;
+			CitySprite(Working ? 0 : 3,Symbol,X+26,Y+17,49);
+			Disc(X+35,Y+13,12,Dark);
+			Label(X+35,Y+13,Num(Working ? Order.Days : D.Level),14,Working ? Gold : Ally,1);
+		}
+	}
 	if (S.Guards)
 	{
 		Disc(X+27,Y+19,17,Dark);
@@ -47,9 +60,16 @@ void AEWFrontierHUD::RealmSettlement(int Id)
 		const auto& C=M.Cities[S.City];
 		CastleView(M.Cities[S.City].Family,955,742,146,98);
 		Label(1134,769,C.Name+TEXT(" 영지"),25,C.Friendly ? Ally : Enemy);
-		Label(1134,818,TEXT("이주민  ")+Num(S.Settlers)+TEXT("명"),18,Paper);
-		if (Wild && C.Friendly)
-			RealmButton(1358,764,176,56,TEXT("모집"),RA::RecruitUnit,int(S.Habitat()),S.City,Id,true,true);
+		const auto& Crew=M.Works[S.City].Crew;
+		const auto& D=S.Development;
+		const FString Under=Crew.Active() && Crew.Site==Id ? TEXT("작업 중  ·  ")+Num(Crew.Days)+TEXT("일") :
+			D.Level ? M.Improvement(S.City,Id,D.Use,D.Level).Name : TEXT("이주민  ")+Num(S.Settlers)+TEXT("명");
+		Label(1134,818,Under,17,Paper);
+		if (C.Friendly)
+		{
+			RealmButton(1358,Wild ? 736 : 764,176,53,TEXT("영지 개발"),RA::FieldOffice,S.City,Id,0,true,!D.Level);
+			if (Wild) RealmButton(1358,797,176,53,TEXT("모집"),RA::RecruitUnit,int(S.Habitat()),S.City,Id,true,true);
+		}
 		return;
 	}
 	if (!Wild || S.Guards) Label(544,841,TEXT("이주 인구  ")+Num(S.Settlers)+TEXT("명"),18,Muted);
@@ -84,7 +104,7 @@ void AEWFrontierHUD::RealmSettlement(int Id)
 		Label(1134,818,TEXT("도시 점령 필요"),18,Muted);
 		return;
 	}
-	const int Available=FMath::Max(0,M.Works[Region].Residents-FCityWorks::CivilianFloor);
+	const int Available=M.Works[Region].Available();
 	Label(1134,818,TEXT("이주 가능  ")+Num(Available)+TEXT("명"),18,Muted);
 	const bool OK=M.CanSettle(Id,Region);
 	const int Missing=FMath::Max(0,S.Settlers-Available);
@@ -102,12 +122,19 @@ void AEWFrontierHUD::RealmEstates()
 		if (M.OffersUnit(RealmUI.City,Kind)) Local.Add(Kind);
 	Sheet(163,143,1274,650,Gold);
 	Label(217,201,TEXT("도시 영지    ")+Num(Y.Total),28,Gold);
+	const auto& Crew=M.Works[RealmUI.City].Crew;
+	RealmButton(432,178,210,46,Crew.Active() ? TEXT("외곽 공사  ·  ")+Num(Crew.Days)+TEXT("일") : TEXT("외곽 개발"),RA::FieldOffice,
+		RealmUI.City,Crew.Active() ? Crew.Site : INDEX_NONE,0,true,true);
 	RealmButton(1335,178,51,45,TEXT("×"),RA::Back);
 	Label(687,201,TEXT("턴당 인구  +")+Num(Y.Growth)+TEXT("명"),20,Ally);
 	Label(964,201,TEXT("턴당 골드  +")+Num(Y.Gold),20,Gold);
 	Rect(217,250,1166,1,Rule);
 	Rect(799,280,1,461,Rule);
-	if (!Y.Total) Label(485,507,TEXT("편입한 영지가 없습니다"),20,Muted,1);
+	if (!Y.Total)
+	{
+		Label(485,440,TEXT("편입한 영지가 없습니다"),20,Muted,1);
+		Label(485,491,TEXT("첫날부터 성문 밖 근교에 일꾼을 보낼 수 있습니다."),18,Paper,1);
+	}
 	int Types=0;
 	for (int K=1;K<int(EEstate::Count);++K) if (Y.Count(EEstate(K))) ++Types;
 	const float Pitch=FMath::Min(43.f,(Local.IsEmpty() ? 480.f : 300.f)/FMath::Max(1,Types));

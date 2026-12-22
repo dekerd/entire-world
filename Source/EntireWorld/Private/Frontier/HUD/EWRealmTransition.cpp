@@ -414,7 +414,7 @@ void AEWFrontierHUD::DrawSiegeTransition(const FTexture* Panorama,int Family)
 		Line(X-6-I%14,H+1,X,H,Light,1.6f);
 		Gem(X,H,2+I%3,Light);
 	}
-	if (Alpha>.01f) Portrait(Cue.Attacker,275+Shift,Y,98*FMath::Sqrt(Alpha),Trim);
+	if (Alpha>.01f) CommanderPortrait(Cue.Attacker,275+Shift,Y,98*FMath::Sqrt(Alpha),Trim);
 	Label(408+Shift,Y-43,M.Leaders[Cue.Attacker].Name+TEXT("의 군단"),34,Thread.CopyWithNewOpacity(Alpha));
 	const auto Title=Cue.Site>=0 ? M.Sites[Cue.Site].Name+TEXT(" 교전") : M.Cities[Cue.City].Name+TEXT(" 공성전");
 	Label(404+Shift,Y+29,Title,Cue.Site>=0 ? 48 : 64,Trim);

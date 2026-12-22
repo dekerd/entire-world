@@ -78,13 +78,16 @@ void FRealm::DeployGuardians(FBattlefront& Battle,const FRealmSite& Site) const
 	}
 }
 
-void FRealm::TakeRelic(int Hero,FRealmSite& Site)
+void FRealm::TakeRelic(int Hero,int Index)
 {
+	auto& Site=Sites[Index];
+	if (Site.Taken) return;
 	Leaders[Hero].Relics|=1u<<Site.RelicCity;
 	DeliverMail(Leaders[Hero]);
 	Site.Taken=true;
 	++Tokens[3];
-	Award(Hero,RelicIcon(Site.RelicCity),Site.RelicCity==0 ? 1 : 3,RelicName(Site.RelicCity)+(Works[Site.RelicCity].Offered ? TEXT("  우편 봉헌 · 유물 +1") : TEXT("    유물 +1")));
+	Award(Hero,Index,RelicIcon(Site.RelicCity),Site.RelicCity==0 ? 1 : 3,RelicName(Site.RelicCity)+(Works[Site.RelicCity].Offered ? TEXT("  우편 봉헌 · 유물 +1") : TEXT("    유물 +1")));
+	if (Site.RelicCity!=0) Leaders[Hero].Growth.Add(EHeroSource::Temple,Leaders[Hero].Level);
 }
 
 bool FRealm::CanOffer(int Hero,int City) const

@@ -198,12 +198,51 @@ void AEWFrontierBoard::BeginPlay()
 	UpdateCapital();
 }
 
+#if WITH_EDITOR
+namespace
+{
+// Playable handoff on day eight. Use the ordinary defeat and dawn rules, then
+// place the relief party on the road. A restart always returns to the normal title.
+void PrepareHomecoming(EW::Frontier::FRealm& M)
+{
+	using namespace EW::Frontier;
+	M.Title=false;
+	M.Started=true;
+	M.Liberate(1);
+	M.Works[1].Garrison={};
+	M.Works[0].Garrison={};
+	M.Construct(0,1,0);
+	M.Construct(0,2,0);
+	M.Round=7;
+	M.Assign(1,0);
+	M.EndDay();
+	M.Tick(3);
+	verify(M.ConfirmDeployment());
+	M.Tick(61);
+	M.NextWave();
+	M.Tick(3);
+	M.Assign(0,0);
+	M.Leaders[0].At=FRealmGlobe::Canonical(M.Cities[0].At+FVector2D(-1400,-350));
+	M.Leaders[1].At=FRealmGlobe::Canonical(M.Cities[0].At+FVector2D(-1400,700));
+	M.Leaders[0].Army.Put(0,{1,2,10});
+	M.Leaders[1].Army.Put(0,{0,1,5});
+	M.RevealField();
+	M.Notify(TEXT("레온을 선택하고 세린 초상화를 우클릭해 민병대를 받으세요."));
+	M.NoticeTime=12;
+}
+}
+#endif
+
 void AEWFrontierBoard::StartRealm()
 {
 	const auto& Match=Session.View();
-	const bool Fixture=FParse::Param(FCommandLine::Get(),TEXT("EWRealmChecks")) && (!Realm || !Realm->Title);
+	const bool Example=WITH_EDITOR && !Realm && FParse::Param(FCommandLine::Get(),TEXT("EWHomecoming"));
+	const bool Fixture=!Example && FParse::Param(FCommandLine::Get(),TEXT("EWRealmChecks")) && (!Realm || !Realm->Title);
 	Realm.Emplace(Match.Towns(),Match.Camps(),Fixture ? EW::Frontier::ERealmStart::Developed : EW::Frontier::ERealmStart::NewGame,Match.SeedValue());
 	Realm->Title=!Fixture;
+#if WITH_EDITOR
+	if (Example) PrepareHomecoming(Realm.GetValue());
+#endif
 	Meridian=Realm->Cities[0].At.X;
 	CenterY=Realm->Cities[0].At.Y;
 	++Generation;

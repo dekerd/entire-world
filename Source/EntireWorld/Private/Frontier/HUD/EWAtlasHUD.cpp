@@ -1,5 +1,6 @@
 #include "EW/Frontier/EWFrontierBoard.h"
 #include "EWHUDStyle.h"
+#include "EWRealmStories.h"
 #include "EWLineageArt.h"
 #include "Engine/Texture2D.h"
 #include "ImageUtils.h"
@@ -316,7 +317,8 @@ void AEWFrontierHUD::AtlasLedger()
 		else Label(1356,Y,TEXT("탐색 필요"),16,Muted,1);
 	}
 	Label(658,677,Region.Gift,23,Held==3 ? Ally : Gold);
-	Label(658,718,Region.Benefit,18,Paper);
+	Label(658,707,Region.Benefit,18,Paper);
+	Label(658,738,Stories::Region(Area,Held),18,Gold);
 	Rect(139,761,1322,1,Rule);
 	Label(800,801,TEXT("성 이름을 누르면 5단계 병종을 살펴봅니다    ·    모든 성을 점령한 뒤 최후의 공세를 막으세요"),17,Muted,1);
 }

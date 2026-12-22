@@ -247,13 +247,15 @@ void AEWFrontierHUD::DrawField(const HUD::FFieldView& V)
 			if (J<0) continue;
 			const auto A=Positions[I],B=Positions[J];
 			const auto Mark=U.Friendly() ? Ally : Enemy;
-			Line(A.X,A.Y,B.X,B.Y,Mark,1.5f);
 			if (U.Stats.Skill==ECitySkill::Hold)
 			{
 				const double Reach=U.Stats.CoverReach();
 				const auto Rim=ScreenAt(U.At()+FVector2D(Reach,Reach));
 				Oval(A.X,A.Y,Rim.X-A.X,Rim.Y-A.Y,Mark,1.5f);
 			}
+			if (Placing && (Battle.OpeningOrder().Commands(U) ||
+				(U.Friendly() && U.Slot==RealmUI.OpeningSlot) || (!U.Friendly() && RealmUI.OpeningSlot>=0))) continue;
+			Line(A.X,A.Y,B.X,B.Y,Mark,1.5f);
 			if (Moon)
 			{
 				const auto Rim=ScreenAt(V.Units[J].At()+FVector2D(FUnitProfile::MoonRadius,FUnitProfile::MoonRadius));
@@ -262,6 +264,7 @@ void AEWFrontierHUD::DrawField(const HUD::FFieldView& V)
 		}
 	}
 	Order.Sort([&](int A,int B){return V.Units[A].Y<V.Units[B].Y;});
+	const bool CanOrder=Placing && Board->Realm->Engagement().Battle.HasOpeningChoice();
 	for (int I : Order)
 	{
 		const auto& U=V.Units[I];
@@ -282,14 +285,16 @@ void AEWFrontierHUD::DrawField(const HUD::FFieldView& V)
 		if (Placing && U.Friendly())
 		{
 			RealmButton(P.X-37,P.Y-90,74,116,{},ERealmAction::Position,U.Slot,1);
-			if (RealmUI.DeploySlot==U.Slot || RealmUI.Targets.Last().Bounds.IsInside(Mouse))
+			if (RealmUI.DeploySlot==U.Slot || RealmUI.OpeningSlot==U.Slot || RealmUI.Targets.Last().Bounds.IsInside(Mouse))
 				Oval(P.X,P.Y,39,16,Gold,3);
 		}
+		else if (CanOrder) RealmButton(P.X-37,P.Y-90,74,116,{},ERealmAction::FirstTarget,U.Slot);
 		const float R=32*Perspective;
 		DrawTexture(FieldSheets.Last(),Left+(P.X-41)*Scale,Top+(P.Y-28)*Scale,108*Scale,48*Scale,0,0,1,1);
 		Oval(P.X,P.Y,R,13*Perspective,Ink(0x22190d,.75f),3);
 		Oval(P.X,P.Y,R,13*Perspective,Team,1.6f);
 	}
+	if (Board->Realm) DrawOpening(Board->Realm->Engagement().Battle);
 	for (int I : Order)
 	{
 		const auto& U=V.Units[I];
@@ -496,7 +501,7 @@ void AEWFrontierHUD::DrawField(const HUD::FFieldView& V)
 		if (Placing)
 		{
 			RealmButton(X-39,789,78,85,{},ERealmAction::Position,I);
-			if (RealmUI.DeploySlot==I || RealmUI.Targets.Last().Bounds.IsInside(Mouse))
+			if (RealmUI.DeploySlot==I || RealmUI.OpeningSlot==I || RealmUI.Targets.Last().Bounds.IsInside(Mouse))
 				Box(X-39,789,78,85,Teal,Gold);
 		}
 		DrawSoldier(Slot.Art,X-5,868,75,false,0);

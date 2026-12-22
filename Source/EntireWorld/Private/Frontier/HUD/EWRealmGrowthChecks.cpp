@@ -1,0 +1,231 @@
+#include "EW/Frontier/EWFrontierBoard.h"
+#include "Engine/Texture2D.h"
+#include "UnrealClient.h"
+
+#if !UE_BUILD_SHIPPING
+void AEWFrontierHUD::RealmGrowthChecks()
+{
+	using namespace EW::Frontier;
+	using Action=HUD::ERealmAction;
+	using Page=HUD::ERealmPage;
+	auto& M=Board->Realm.GetValue();
+	static int Step=0;
+	if (M.Transition.Active()) { M.Tick(4); return; }
+	auto Capture=[](const TCHAR* Name){ FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/Name,false,false); };
+	auto Hit=[&](Action Act,int Id=INDEX_NONE)
+	{
+		for (const auto& Target:RealmUI.Targets)
+			if (Target.Action==Act && (Id==INDEX_NONE || Target.A==Id))
+			{
+				const auto Where=Target.Bounds.GetCenter();
+				RealmInput(EKeys::LeftMouseButton,Where);
+				return;
+			}
+		ensureAlwaysMsgf(false,TEXT("City growth UI action %d/%d missing at %d"),int(Act),Id,Step);
+	};
+	constexpr int Guild=FCityBlueprint::Guild;
+	switch (++Step)
+	{
+	case 2:
+	{
+		const auto& Map=Board->Session.View();
+		M=FRealm(Map.Towns(),Map.Camps(),ERealmStart::NewGame,310);
+		FogRevision=0;
+		RealmUI={};
+		RealmUI.FocusTown=true;
+		break;
+	}
+	case 4: Hit(Action::OpenCity); break;
+	case 6:
+		ensure(RealmUI.Page==Page::City && RealmUI.RevealNode<0 && M.Works[0].Built==1);
+		Capture(TEXT("Growth01Start.png")); Hit(Action::Landmark,1); break;
+	case 8:
+		ensure(RealmUI.Page==Page::Tech && RealmUI.Node==1);
+		Capture(TEXT("Growth02Technology.png")); Hit(Action::Build,1); break;
+	case 10:
+		ensure(RealmUI.Page==Page::City && RealmUI.RevealNode==1 && !M.Works[0].Unseen);
+		RealmUI.RevealStart=FPlatformTime::Seconds()-.29;
+		break;
+	case 11: Capture(TEXT("Growth03Raising.png")); break;
+	case 12: RealmUI.RevealStart=FPlatformTime::Seconds()-.85; break;
+	case 13:
+		Capture(TEXT("Growth04Windmill.png")); Hit(Action::Landmark,1);
+		ensure(RealmUI.Page==Page::Tech && RealmUI.Node==1); break;
+	case 15: Hit(Action::Back); break;
+	case 16:
+		RealmUI.RevealStart=0;
+		Hit(Action::Landmark,2); break;
+	case 18: Hit(Action::Build,2); break;
+	case 20: Hit(Action::Tech); break;
+	case 22: Hit(Action::Guilds); break;
+	case 24:
+		ensure(RealmUI.Page==Page::Guilds);
+		Capture(TEXT("Growth05Guilds.png")); Hit(Action::Build,Guild); break;
+	case 26:
+		ensure(M.GuildCraft(0)==EGuild::Settlers && M.Yield(0).Growth==9);
+		Hit(Action::Tech); break;
+	case 28: Hit(Action::Node,4); break;
+	case 30: Hit(Action::Build,4); break;
+	case 32:
+		ensure(M.Works[0].Building==4 && M.Works[0].BuildLeft==1 && !M.Works[0].Has(4));
+		Capture(TEXT("Growth06Site.png")); Hit(Action::Map); break;
+	case 34: Hit(Action::EndDay); break;
+	case 36:
+		ensure(M.Works[0].Has(4) && M.Works[0].Unseen==(1<<4));
+		RealmUI.FocusTown=true;
+		break;
+	case 38: Hit(Action::OpenCity); break;
+	case 40:
+		ensure(RealmUI.RevealNode==4 && !M.Works[0].Unseen);
+		RealmUI.RevealStart=FPlatformTime::Seconds()-.88; break;
+	case 41:
+		Capture(TEXT("Growth07Observatory.png")); Hit(Action::Map); break;
+	case 43:
+		// Use the normal first-day budget through the academy. Later poses isolate the late game.
+		M.Wealth=1000;
+		M.Tokens[0]=4;
+		M.Works[1].Garrison={};
+		M.Liberate(1); M.RewardTime=0;
+		RealmUI={}; RealmUI.City=1; RealmUI.Page=Page::City;
+		break;
+	case 45:
+		ensure(M.Works[1].Built==7 && RealmUI.RevealNode==INDEX_NONE && M.Works[1].Original(2));
+		Hit(Action::Lots); break;
+	case 47: Capture(TEXT("Growth08Moonwell.png")); Hit(Action::Landmark,2); break;
+	case 49:
+		ensure(RealmUI.Node==2 && RealmUI.Page==Page::Tech);
+		Capture(TEXT("Growth09Inherited.png")); Hit(Action::Guilds); break;
+	case 51: Hit(Action::Build,Guild+1); break;
+	case 53: Hit(Action::Landmark,Guild+1); break;
+	case 55:
+		ensure(RealmUI.Page==Page::Guilds && M.GuildCraft(1)==EGuild::Focus);
+		Hit(Action::Pact,0); break;
+	case 57:
+		ensure(M.Partner(0)==1 && M.Partner(1)==0);
+		Capture(TEXT("Growth10Pact.png")); Hit(Action::Back); break;
+	case 59:
+		M.Works[2].Garrison={}; M.Liberate(2);
+		RealmUI={}; RealmUI.City=2; RealmUI.Page=Page::City;
+		break;
+	case 61:
+		Capture(TEXT("Growth11Stonecrest.png"));
+		ensure(M.Construct(2,Guild+1,0) && !M.Works[2].Has(Guild+1));
+		M.EndDay(); M.Tick(1); break;
+	case 63:
+		ensure(M.GuildCraft(2)==EGuild::Alloy && RealmUI.RevealNode==Guild+1);
+		RealmUI.RevealStart=FPlatformTime::Seconds()-.84; break;
+	case 64: Capture(TEXT("Growth12Foundry.png")); break;
+	case 66:
+	{
+		for (const int Node:{3,5,6,7,8,int(EDistrict::Granary)})
+		{
+			M.Works[0].Offered=true;
+			ensure(M.Construct(0,Node,0));
+			for (int Day=0;Day<3 && M.Works[0].Building>=0;++Day)
+			{
+				M.Round=1;
+				M.EndDay();
+				M.Tick(1);
+			}
+		}
+		while (M.Works[0].RevealBuilding()!=INDEX_NONE) {}
+		RealmUI={}; RealmUI.Page=Page::City;
+		break;
+	}
+	case 68: Capture(TEXT("Growth13Capital.png")); Hit(Action::Lots); break;
+	case 70:
+		ensure(M.Cities[0].Population==5);
+		Capture(TEXT("Growth14Labels.png"));
+		break;
+	case 72:
+	{
+		const auto& Map=Board->Session.View();
+		M=FRealm(Map.Towns(),Map.Camps(),ERealmStart::NewGame,310);
+		RealmUI={}; RealmUI.Page=Page::City;
+		break;
+	}
+	case 74: Hit(Action::FieldOffice); break;
+	case 76:
+		ensure(RealmUI.Page==Page::FieldOffice && RealmUI.FieldSite==INDEX_NONE);
+		Capture(TEXT("Growth15Outskirts.png")); Hit(Action::Develop,int(EDevelopment::Produce)); break;
+	case 78:
+		ensure(M.Works[0].Crew.Active() && M.Works[0].Available()==15);
+		Capture(TEXT("Growth16Working.png")); Hit(Action::Map); break;
+	case 80:
+		M.Works[0].Garrison={}; M.EndDay(); M.Tick(1); break;
+	case 82:
+		ensure(M.RaidPreview().Result==EOutskirtsResult::Grain);
+		Capture(TEXT("Growth17Alert.png")); Hit(Action::RaidWatch); break;
+	case 84:
+		ensure(RealmUI.Page==Page::FieldOffice && RealmUI.InCity());
+		Capture(TEXT("Growth18Readiness.png")); Hit(Action::Back);
+		ensure(RealmUI.Page==Page::Map); break;
+	case 86:
+		M.EndDay(); M.Tick(1);
+		ensure(M.RaidPreview().Result==EOutskirtsResult::Grain);
+		break;
+	case 88:
+		M.EndDay(); M.Tick(1); break;
+	case 90:
+		ensure(M.LastOutskirts.Result==EOutskirtsResult::Grain);
+		Capture(TEXT("Growth19Raid.png"));
+		break;
+	case 92:
+		M.Tick(4); RealmUI={}; RealmUI.Page=Page::City;
+		break;
+	case 94:
+		ensure(M.Works[0].Outskirts.Level==1 && M.Works[0].Available()>20);
+		Capture(TEXT("Growth20Harvest.png")); Hit(Action::FieldOffice); break;
+	case 96:
+		Capture(TEXT("Growth21Upgrade.png")); Hit(Action::Back); break;
+	case 98:
+		ensure(RealmUI.Page==Page::City);
+		Hit(Action::Skyline); break;
+	case 100:
+		ensure(RealmUI.Page==Page::Skyline);
+		Capture(TEXT("Growth22Story.png")); Hit(Action::Back); break;
+	case 102:
+		ensure(RealmUI.Page==Page::City);
+		Hit(Action::Tech); break;
+	case 104: Hit(Action::School,2); break;
+	case 106:
+		ensure(RealmUI.Node==4 && RealmUI.School==2 && M.Cities[0].School<0);
+		Capture(TEXT("Growth23School.png")); break;
+	case 108:
+		M.Territory.Reveal(M.Cities[1].At,3000);
+		RealmUI={}; RealmUI.Page=Page::City; RealmUI.City=1;
+		break;
+	case 110:
+		ensure(!M.Cities[1].Friendly && !RealmUI.Targets.ContainsByPredicate([](const auto& Item)
+		{
+			return Item.Action==Action::Build || Item.Action==Action::Tech || Item.Action==Action::Guilds ||
+				Item.Action==Action::Pact || Item.Action==Action::Develop || Item.Action==Action::Landmark;
+		}));
+		Capture(TEXT("Growth24BeforeConquest.png")); break;
+	case 112:
+	{
+		const auto& Map=Board->Session.View();
+		M=FRealm(Map.Towns(),Map.Camps(),ERealmStart::NewGame,310);
+		RealmUI={};
+		M.Works[0].Garrison={};
+		M.EndDay(); M.Tick(1);
+		M.EndDay(); M.Tick(1);
+		break;
+	}
+	case 114: Hit(Action::RaidWatch); break;
+	case 116:
+		ensure(RealmUI.Page==Page::FieldOffice && M.RaidPreview().Shortfall()==3);
+		Capture(TEXT("Growth25UnderAttack.png")); Hit(Action::MusterWatch,3); break;
+	case 118:
+		ensure(M.Guard(0)==3 && !M.RaidPreview().Shortfall() && M.RaidPreview().Result==EOutskirtsResult::Protected);
+		Capture(TEXT("Growth26Guarded.png")); Hit(Action::Back); break;
+	case 120:
+		ensure(RealmUI.Page==Page::Map);
+		UE_LOG(LogTemp,Display,TEXT("CITY-GROWTH cityscape, guilds, cooperation, outskirts, raid and inherited landmarks passed"));
+		FPlatformMisc::RequestExit(false);
+		break;
+	}
+}
+#else
+void AEWFrontierHUD::RealmGrowthChecks() {}
+#endif
