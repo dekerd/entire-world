@@ -157,7 +157,7 @@ void FRealm::ReturnCompany(FDefense& Fight)
 		{
 			const int Saved=FMath::Min(Rescue,B.SlotSize[I]-Party[I].Count);
 			if (Saved<=0) continue;
-			Party.Put(I,{B.SlotOrigin[I],B.SlotTier[I],Saved,B.SlotCompany[I]});
+			Party.Put(I,{B.SlotOrigin[I],B.SlotTier[I],Saved,B.SlotCompany[I],B.SlotSchool[I]});
 			Fight.Recovered+=Saved;
 			Rescue-=Saved;
 		}
