@@ -161,24 +161,27 @@ void AEWFrontierHUD::RealmRecruit()
 	if (RealmUI.Sliding) RealmUI.Quantity=FRealmPanel::SliderCount(Mouse.X,Limit);
 	RealmUI.Quantity=Limit ? FMath::Clamp(RealmUI.Quantity,1,Limit) : 0;
 	const int Q=RealmUI.Quantity, Cost=Q*M.UnitCost(Kind);
-	TArray<ECompany,TInlineAllocator<5>> Offers={ECompany::Regular};
+	TArray<ECompany,TInlineAllocator<6>> Offers={ECompany::Regular};
+	if (const auto Local=M.Graduate(Id); Local!=ECompany::Regular) Offers.Add(Local);
 	for (auto Option:FRealm::Companies)
-		if (const auto* S=M.CampFor(Option); S && S->Taken) Offers.Add(Option);
+		if (M.OffersUnit(Id,Option)) Offers.Add(Option);
 	Sheet(256,189,1088,Offers.Num()>1 ? 615 : 522,Gold);
 	if (Offers.Num()>1)
 	{
 		Rect(308,686,984,1,Rule);
 		for (int I=0;I<Offers.Num();++I)
 		{
-			const float X=800+195*(I-(Offers.Num()-1)*.5f);
+			const float Pitch=Offers.Num()>5 ? 168.f : 195.f;
+			const float X=800+Pitch*(I-(Offers.Num()-1)*.5f), LeftX=X-Pitch*.5f+4;
+			const float TextX=X+28;
 			const auto U=Offers[I];
 			const bool Chosen=U==Kind;
 			const auto Tint=Chosen ? Ally : Border;
-			Plate(X-93,703,186,80,Chosen ? Teal : Well,Tint,5);
-			UnitCard(UnitArt(Id,C.Population,U),X-58,743,68,Tint);
-			Label(X+28,731,M.UnitName(Id,C.Population,U),15,Paper,1);
-			Label(X+28,756,GoldAmount(M.UnitCost(U)),15,Gold,1);
-			RealmButton(X-93,703,186,80,{},RA::RecruitUnit,int(U));
+			Plate(LeftX,703,Pitch-8,80,Chosen ? Teal : Well,Tint,5);
+			UnitCard(UnitArt(Id,C.Population,U),LeftX+33,743,68,Tint);
+			Label(TextX,731,M.UnitName(Id,C.Population,U),15,Paper,1);
+			Label(TextX,756,GoldAmount(M.UnitCost(U)),15,Gold,1);
+			RealmButton(LeftX,703,Pitch-8,80,{},RA::RecruitUnit,int(U));
 		}
 	}
 	Label(314,243,TEXT("병력 모집"),28,Gold);
@@ -192,9 +195,14 @@ void AEWFrontierHUD::RealmRecruit()
 	Label(476,562,M.UnitName(Id,C.Population,Kind),28,Paper,1);
 	Label(476,601,Num(C.Population)+TEXT("단계"),18,Gold,1);
 	const auto Stats=M.UnitStats(Id,C.Population,C.Friendly,Kind);
+	if (Kind!=ECompany::Regular) Label(990,318,M.CompanyInfo(Kind).Skill,17,Ally,1);
+	if (FRealm::IsAcademy(Kind))
+	{
+		Icon(4+C.School,858,370,29);
+		Label(883,370,M.CompanyInfo(Kind).Camp,17,Gold);
+	}
 	if (Contract)
 	{
-		Label(990,318,M.CompanyInfo(Kind).Skill,17,Ally,1);
 		Label(895,370,TEXT("주간 잔여 ")+Num(Contract->Recruits)+TEXT("명"),16,Muted,1);
 	}
 	Label(476,643,FString::Printf(TEXT("공격 %d     체력 %d     사거리 %d"),Stats.Attack,Stats.Health,Stats.Range),18,Paper,1);
@@ -289,10 +297,23 @@ void AEWFrontierHUD::RealmTech()
 		if (!Block.IsEmpty()) Label(481,670,GoldCost(P.Gold),20,Gold);
 		if (P.School>=0) { Icon(4+Path,658,670,36); Label(684,670,TEXT("1"),19,Paper); }
 	}
-	const TCHAR* const Effects[]={TEXT("도시 설립"),TEXT("인구 증가"),TEXT("경비병 훈련"),TEXT("시장 개설"),TEXT("사상 채택"),TEXT("상단 설립"),TEXT("4단계 유닛 해금"),TEXT("인구 증가량   +6 → +12명 / 턴"),TEXT("전설 유닛 해금")};
-	Label(133,737,Effects[Selected],19,Ally);
-	if (!Built && W.Building>=0) Label(609,736,TEXT("완공까지   ")+Num(W.BuildLeft)+TEXT("턴"),18,Gold);
-	else if (Block.IsEmpty()) Label(609,736,P.Turns==1 ? TEXT("즉시 완공") : TEXT("건설 중 모집 불가"),18,Muted);
+	const TCHAR* const Effects[]={TEXT("도시 설립"),TEXT("인구 증가"),TEXT("2단계 유닛 해금"),TEXT("시장 개설"),TEXT("3단계 유닛 해금"),TEXT("상단 설립"),TEXT("4단계 유닛 해금"),TEXT("인구 증가량   +6 → +12명 / 턴"),TEXT("전설 유닛 해금")};
+	if (P.School>=0)
+	{
+		const auto Graduate=FRealm::Academies[Path];
+		const auto& Info=FRealm::CompanyInfo(Graduate);
+		const auto Tier=Selected/2+1;
+		const TCHAR* const Bonuses[]={TEXT("공격 +2"),TEXT("체력 +8"),TEXT("공격 간격 25% 감소"),TEXT("사거리 +40")};
+		Label(133,733,C.Unit(Tier).Name,21,Paper);
+		Label(133,768,Bonuses[Path],18,Ally);
+		Rect(358,708,1,82,Rule);
+		UnitCard(CompanyArt(Graduate),419,749,93,Gold);
+		Label(478,728,Info.Name,22,Gold);
+		Label(477,765,Info.Skill,17,Paper);
+	}
+	else Label(133,737,Effects[Selected],19,Ally);
+	if (!Built && W.Building>=0) Label(P.School>=0 ? 871 : 609,P.School>=0 ? 728 : 736,TEXT("완공까지   ")+Num(W.BuildLeft)+TEXT("턴"),18,Gold);
+	else if (Block.IsEmpty()) Label(P.School>=0 ? 871 : 609,P.School>=0 ? 728 : 736,P.Turns==1 ? TEXT("즉시 완공") : TEXT("건설 중 모집 불가"),18,Muted);
 	const int Guest=M.Visitor(Id,RealmUI.ActiveHero);
 	if (!Built && Selected==8 && Guest>=0 && M.CanOffer(Guest,Id))
 		RealmButton(1107,667,339,72,TEXT("성물 봉헌"),RA::Offer,0,0,0,true,true);

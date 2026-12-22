@@ -68,6 +68,7 @@ void AEWFrontierHUD::DrawRealm()
 		MooncourtArt=FImageUtils::ImportFileAsTexture2D(Path/TEXT("Mooncourt.png"));
 		StonehallArt=FImageUtils::ImportFileAsTexture2D(Path/TEXT("Stonehall.png"));
 		FellowshipArt=FImageUtils::ImportFileAsTexture2D(Path/TEXT("Fellowship.png"));
+		SchoolsArt=FImageUtils::ImportFileAsTexture2D(Path/TEXT("Schools.png"));
 		SanctuariesArt=FImageUtils::ImportFileAsTexture2D(Path/TEXT("Sanctuaries.png"));
 		CompaniesArt=FImageUtils::ImportFileAsTexture2D(Path/TEXT("Companies.png"));
 		PlacesArt=FImageUtils::ImportFileAsTexture2D(Path/TEXT("Places.png"));

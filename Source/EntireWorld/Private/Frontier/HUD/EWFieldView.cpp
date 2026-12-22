@@ -58,12 +58,13 @@ void AEWFrontierHUD::DrawSoldier(int Id,float X,float Y,float Height,bool Revers
 	using namespace EW::Frontier::HUD;
 	const bool Special=Id>=CompanyArtStart;
 	const int Page=BodySheet(Id);
+	const bool School=Id>=CompanyArt(ECompany::Astronomer) && Id<=CompanyArt(ECompany::Riftblade);
 	const bool Expansion=Id>=CompanyArt(ECompany::Priest) && Id<=CompanyArt(ECompany::Hunter);
-	if (Special && (Id>CompanyArt(ECompany::Warlord) || !(Expansion ? FellowshipArt : CompaniesArt))) return;
+	if (Special && (Id>CompanyArt(ECompany::Warlord) || !(School ? SchoolsArt : Expansion ? FellowshipArt : CompaniesArt))) return;
 	if (!Special && (!FieldSheets.IsValidIndex(Page) || !FieldSheets[Page])) { UnitCard(Id,X,Y-Height/2,Height,Gold); return; }
-	UTexture2D* Atlas=Expansion ? FellowshipArt.Get() : Special ? CompaniesArt.Get() : FieldSheets[Page].Get();
+	UTexture2D* Atlas=School ? SchoolsArt.Get() : Expansion ? FellowshipArt.Get() : Special ? CompaniesArt.Get() : FieldSheets[Page].Get();
 	const auto Tile=Special ? CompanyTiles[Id-CompanyArtStart] : BodyTiles[Id-UnitArtStart];
-	const auto Size=Expansion ? FIntPoint(1254,1254) : Special ? FIntPoint(1536,1024) : BodySheetSizes[Page];
+	const auto Size=School || Expansion ? FIntPoint(1254,1254) : Special ? FIntPoint(1536,1024) : BodySheetSizes[Page];
 	const float W=Tile.Right-Tile.Left,H=Tile.Bottom-Tile.Top;
 	const float Width=W*Height/H;
 	const float L=Left+(X-Width*.5f)*Scale,TopY=Top+(Y-Height)*Scale;
@@ -172,7 +173,8 @@ void AEWFrontierHUD::DrawField(const HUD::FFieldView& V)
 		const auto P=Positions[I];
 		const float Step=U.Moving ? FMath::Abs(FMath::Sin(U.Distance*.103f)) : 0;
 		const float Hit=FMath::Sin(U.Swing*UE_PI/.25f);
-		const float Side=U.Friendly() ? 1.f : -1.f;
+		const bool LeftFacing=U.Turned==U.Friendly();
+		const float Side=LeftFacing ? -1.f : 1.f;
 		const float X=P.X+Side*(Hit*12-U.Flash*29);
 		const float H=(U.Company==ECompany::Warlord ? 141 : U.Kind==ERaidKind::Breakers ? 106 : 87)*(1+U.Y*.00024f);
 		const int Family=U.Friendly() ? U.Origin : U.EnemyFamily;
@@ -185,7 +187,7 @@ void AEWFrontierHUD::DrawField(const HUD::FFieldView& V)
 				Gem(P.X-Side*(17+A*20),P.Y-3-9*A,4*A,Ink(0xffdfaa,.48f*(1-A)));
 			}
 		}
-		DrawSoldier(Art,X,P.Y-3-Step*4,H,!U.Friendly(),U.Flash);
+		DrawSoldier(Art,X,P.Y-3-Step*4,H,LeftFacing,U.Flash);
 	}
 	for (int I : Order)
 	{
@@ -211,11 +213,32 @@ void AEWFrontierHUD::DrawField(const HUD::FFieldView& V)
 	{
 		const auto A=ScreenAt(Hit.From)-FVector2D(0,59);
 		const auto B=ScreenAt(Hit.To)-FVector2D(0,54);
-		const auto Color=Hit.Restored ? Ink(0x85ff9c) : Hit.Allied ? Ally : Enemy;
+		if (Hit.Warp)
+		{
+			const float FadeOut=FMath::Clamp(1.f-Hit.Age/.55f,0.f,1.f);
+			for (auto Point:{A,B})
+			{
+				Oval(Point.X,Point.Y+48,50*FadeOut,20*FadeOut,Ink(0x68fff6,FadeOut),3);
+				for (int J=0;J<13;++J)
+				{
+					const double Offset=FMath::Sin(J*3.87+Hit.Age*32)*42;
+					Rect(Point.X+Offset*FadeOut-26,Point.Y+38-J*6,20+(J*17)%47,2+J%4,
+						Ink(J%3 ? 0x4bffef : 0xf3eaff,FadeOut*.84f));
+				}
+			}
+			continue;
+		}
+		if (Hit.Shared && Hit.Age<.32f)
+		{
+			Line(A.X,A.Y,B.X,B.Y,Ink(0xffd075,.9f-Hit.Age*2.7f),4);
+			Oval(B.X,B.Y,35,43,Ink(0xffda85,.96f-3*Hit.Age),3);
+		}
+		const auto Color=Hit.Shared ? Gold : Hit.Restored ? Ink(0x85ff9c) : Hit.Allied ? Ally : Enemy;
 		if (Hit.Ranged && Hit.Age<.2f)
 		{
 			const bool Bomb=Hit.Company==ECompany::Alchemist;
 			const auto Trail=Hit.Restored ? 0x58ed95 : Bomb ? 0xff9245 : Hit.Company==ECompany::Ranger ? 0xabed64 :
+				Hit.Company==ECompany::Medium ? 0xe481ff : Hit.Company==ECompany::Astronomer ? 0x5d8aff :
 				Hit.Company==ECompany::Priest ? 0xffdc73 : 0x60d4ff;
 			Line(A.X,A.Y,B.X,B.Y,Ink(Trail,.56f),7);
 			if (Bomb) Disc(B.X,B.Y,10+Hit.Age*170,Ink(0xff6b23,.55f-2.5f*Hit.Age));
