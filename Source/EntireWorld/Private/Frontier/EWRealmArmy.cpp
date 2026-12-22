@@ -9,6 +9,13 @@ int FRealmArmy::Total() const
 	return N;
 }
 
+int FRealmArmy::Fighters() const
+{
+	int N=0;
+	for (const auto& S:Stacks) N+=FMath::Min(FUnitProfile::FrontRank,S.Count);
+	return N;
+}
+
 int FRealmArmy::Groups() const
 {
 	int N=0;

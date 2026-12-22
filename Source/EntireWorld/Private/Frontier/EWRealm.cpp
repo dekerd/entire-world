@@ -81,6 +81,7 @@ bool FRealm::CanReinforce(int From,int Target,int Count) const
 bool FRealm::Reinforce(int From,int Target,int Count)
 {
 	if (!CanReinforce(From,Target,Count)) return false;
+	Started=true;
 	Source=From;
 	Destination=Target;
 	auto& Army=Works[Source].Garrison;

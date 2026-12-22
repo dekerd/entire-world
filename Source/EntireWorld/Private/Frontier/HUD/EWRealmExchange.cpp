@@ -71,6 +71,7 @@ void AEWFrontierHUD::RealmExchange()
 	const auto& H=M.Leaders[V];
 	Sheet(207,110,1186,708,Gold);
 	Label(254,160,TEXT("병력 교환"),27,Gold);
+	Label(826,160,TEXT("한 칸에서 최대 ")+Num(FUnitProfile::FrontRank)+TEXT("명 동시 공격   ·   나머지는 전사자의 자리를 메웁니다"),17,Muted,1);
 	RealmButton(1292,136,53,47,TEXT("×"),RA::Back);
 	Rect(251,200,1098,1,Rule);
 	CastleView(Id,254,217,110,66);
@@ -92,6 +93,9 @@ void AEWFrontierHUD::RealmExchange()
 	Meter(875,546,187,6,float(H.Total())/H.Capacity(),Ally);
 	if (!Available && M.Guard(Id)) Label(1264,549,H.Total()>=H.Capacity() ? TEXT("지도력 한도 도달") : TEXT("빈칸 없음"),17,Gold,2);
 	RealmRoster(FRealmObject::Actor(V),248,605,1104,152,true);
+	const int Fighters=H.Army.Fighters();
+	const auto Tip=Fighters<H.Total() && H.Army.Groups()<FRealmArmy::Size ? TEXT("   ·   부대를 빈칸에 끌어 놓으면 나눌 수 있습니다") : TEXT("");
+	if (Fighters) Label(800,786,TEXT("현재 동시에 공격할 수 있는 병력   ")+Num(Fighters)+TEXT("명")+Tip,17,Ally,1);
 }
 
 void AEWFrontierHUD::RealmRelease(FVector2D Pixel)
@@ -163,6 +167,14 @@ void AEWFrontierHUD::RealmSplitDialog()
 	Meter(BarLeft,442,BarWidth,8,Ratio,Ally);
 	Disc(BarLeft+BarWidth*Ratio,446,13,Gold);
 	RealmButton(BarLeft-13,418,BarWidth+26,56,{},RA::SplitBar);
-	Label(800,503,Num(D.Source.Count-D.Amount)+TEXT("명 남음     →     ")+Num(D.Target.Count+D.Amount)+TEXT("명"),20,Paper,1);
+	const int Remaining=D.Source.Count-D.Amount, Combined=D.Target.Count+D.Amount;
+	Label(800,495,Num(Remaining)+TEXT("명 남음     →     ")+Num(Combined)+TEXT("명"),20,Paper,1);
+	if (D.Pair.From==D.Pair.To)
+	{
+		const int Rank=FUnitProfile::FrontRank;
+		const int Before=FMath::Min(Rank,D.Source.Count)+FMath::Min(Rank,D.Target.Count);
+		const int After=FMath::Min(Rank,Remaining)+FMath::Min(Rank,Combined);
+		Label(800,530,TEXT("두 칸의 동시 공격 인원    ")+Num(Before)+TEXT("명   →   ")+Num(After)+TEXT("명"),17,After>=Before ? Ally : Gold,1);
+	}
 	RealmButton(680,559,461,57,Num(D.Amount)+TEXT("명 이동"),RA::Transfer,0,0,0,true,true);
 }

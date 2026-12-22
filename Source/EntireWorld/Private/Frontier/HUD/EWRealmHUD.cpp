@@ -376,7 +376,7 @@ void AEWFrontierHUD::RealmPlan()
 	Disc(277,163,19,Gold);
 	Disc(285,156,17,Base);
 	const bool Tonight=M.WaveTonight();
-	const bool Early=M.TurnsToWave()>4;
+	const bool Early=!M.TargetKnown();
 	const int Night=M.Week()*FRealm::DaysPerWeek;
 	const int Total=M.NightFormation(M.Defender).Total();
 	const int Reinforcements=Total-Hero.Total();
@@ -431,10 +431,11 @@ void AEWFrontierHUD::RealmPlan()
 		Label(X+59,497,M.Leaders[I].Name,22,Picked ? Ally : Muted);
 		RealmButton(X-44,450,187,94,{},RA::Assign,I);
 	}
-	const FString Support=Hero.Remaining || !M.AtCity(L.Gate,Hero.At) ? TEXT("원정 중   ·   직속 부대만 참전") :
+	const FString Support=Early ? TEXT("목표 공개 후 주둔군 확인 가능") :
+		Hero.Remaining || !M.AtCity(L.Gate,Hero.At) ? TEXT("원정 중   ·   직속 부대만 참전") :
 		TEXT("직속 ")+Soldiers(Hero.Total())+TEXT("   +   주둔군 ")+Soldiers(Reinforcements);
 	Label(875,497,Support,18,Reinforcements ? Ally : Muted,1);
-	Label(1140,497,TEXT("출전 병력"),18,Muted);
+	Label(1140,497,Early ? TEXT("직속 부대") : TEXT("출전 병력"),18,Muted);
 	Label(1285,497,Soldiers(Total),26,Total ? Ally : Enemy,1);
 	RealmRoster(FRealmObject::Actor(M.Defender),253,555,1094,146,false);
 	Rect(258,725,1084,1,Rule);
@@ -552,7 +553,9 @@ void AEWFrontierHUD::RealmAssault()
 	CastleView(J,907,316,210,132);
 	Label(1153,359,C.Name,30,Paper);
 	Label(1153,409,TEXT("수비대    ")+Soldiers(M.Guard(J)),21,Enemy);
-	RealmRoster(FRealmObject::Actor(I),171,476,559,112,false);
+	Label(354,445,TEXT("동시 공격  ")+Soldiers(H.Army.Fighters())+TEXT("   ·   빈칸에 끌어 나누기"),16,Muted);
+	Label(1153,445,TEXT("동시 공격  ")+Soldiers(M.Works[J].Garrison.Fighters()),16,Muted);
+	RealmRoster(FRealmObject::Actor(I),171,476,559,112,true);
 	Label(800,445,TEXT("VS"),31,Gold,1);
 	Rect(799,307,1,97,Rule);
 	Rect(799,486,1,102,Rule);

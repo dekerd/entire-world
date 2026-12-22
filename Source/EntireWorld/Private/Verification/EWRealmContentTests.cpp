@@ -509,9 +509,23 @@ bool FEWCityConquestTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("No repeat volunteers"),W.Cities[1].Friendly && !W.Engagement().Joined &&
 			!W.Engagement().Stationed && !W.Guard(1) && Hero.Total()==W.Engagement().Survivors(true));
 	}
+	auto Tight=RealmFixture();
+	Tight.Leaders[0].Army.Put(0,{0,4,22});
+	Tight.Works[1].Garrison={};
+	Tight.Works[1].Garrison.Put(0,{1,2,1});
+	if (!TestTrue(TEXT("Win with only one free command point"),Siege(Tight))) return false;
+	Tight.Tick(61);
+	TestTrue(TEXT("Partial overflow is not rounded up or lost"),Tight.Engagement().Joined==1 &&
+		Tight.Engagement().Stationed==2 && Tight.Leaders[0].Total()==23 && Tight.Guard(1)==2);
 	auto W=RealmFixture();
 	W.Liberate(1);
 	for (int Slot=4;Slot<8;++Slot) W.Works[1].Garrison.Put(Slot,{1,2,1});
+	auto Support=RealmFixture();
+	Support.Liberate(1);
+	Support.Started=false;
+	TestTrue(TEXT("Reinforcements can be the first order"),Support.Reinforce(0,1,5) && !Support.CanEndTurn());
+	Support.Tick(12);
+	TestTrue(TEXT("Arrival conserves both armies"),Support.Guard(0)==18 && Support.Guard(1)==19 && !Support.Expedition);
 	TestTrue(TEXT("Support cannot erase troops from a full garrison"),!W.Reinforce(0,1,20) &&
 		!W.Reinforce(0,0,1) && W.Guard(0)==23 && W.Guard(1)==18);
 	return true;
@@ -527,12 +541,15 @@ bool FEWCityRaidTest::RunTest(const FString& Parameters)
 	H.At=W.Cities[0].At;
 	TestTrue(TEXT("Direct travel estimate stays within movement budget"),W.ArrivalDay(0,1)==2 &&
 		W.ArrivalDay(0,0)==1 && W.ArrivalDay(0,INDEX_NONE)==INDEX_NONE);
+	TestTrue(TEXT("Support preview cannot reveal the target before day four"),
+		!W.TargetKnown() && W.NightFormation(0).Total()==0);
 	const auto First=W.PreviewInvasion();
 	TestTrue(TEXT("Alarm draws three real casters without spending any in preview"),W.RaidCity==1 &&
 		First.EnemyTotal==6 && First.Units.Last().EnemyFamily==1 && First.Units.Last().Initial==3 &&
 		First.Units.Last().Stats.Skill==ECitySkill::Moonfall && !W.Column.Count && W.Guard(1)==14);
 	for (int I=0;I<3;++I) Dawn(W);
-	TestTrue(TEXT("Last day to intercept"),W.Round==4 && W.Guard(1)==14 && W.RaidCount()==3);
+	TestTrue(TEXT("Last day to intercept"),W.Round==4 && W.Guard(1)==14 && W.RaidCount()==3 &&
+		W.TargetKnown() && W.NightFormation(0).Total()==23);
 	auto Early=W;
 	Early.Liberate(1);
 	Dawn(Early);

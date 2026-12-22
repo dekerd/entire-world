@@ -21,6 +21,7 @@ struct FRealmArmy
 	const FRealmStack& operator[](int I) const { return Stacks[I]; }
 	static bool Valid(int I) { return I>=0 && I<Size; }
 	int Total() const;
+	int Fighters() const;
 	int Groups() const;
 	bool Accepts(int Slot,int Origin,int Tier,ECompany Kind=ECompany::Regular) const;
 	int FindSlot(int Origin,int Tier,ECompany Kind=ECompany::Regular) const;
@@ -321,6 +322,7 @@ struct FRealm
 	static constexpr int DaysPerWeek=7;
 	int Week() const { return 1+(Round-1)/DaysPerWeek; }
 	int TurnsToWave() const { return Week()*DaysPerWeek-Round+1; }
+	bool TargetKnown() const { return TurnsToWave()<=4; }
 	bool WaveTonight() const { return TurnsToWave()==1; }
 	bool CanEndTurn() const;
 	bool Visit(int Hero,int City);
@@ -446,7 +448,7 @@ struct FRealmPanel
 	ECompany UnitCompany=ECompany::Regular, Recruiting=ECompany::Regular;
 	int District=int(EDistrict::Granary);
 	int Item=-1, Spell=0, UnitCity=0, UnitTier=1;
-	bool EditingArmy() const { return Page==ERealmPage::Exchange || Page==ERealmPage::City || Page==ERealmPage::Character; }
+	bool EditingArmy() const { return Page==ERealmPage::Exchange || Page==ERealmPage::City || Page==ERealmPage::Character || Page==ERealmPage::Assault; }
 	ERealmPage Previous=ERealmPage::Map;
 	int ExpeditionTarget=INDEX_NONE;
 	int VisitCity=INDEX_NONE, VisitHero=INDEX_NONE;

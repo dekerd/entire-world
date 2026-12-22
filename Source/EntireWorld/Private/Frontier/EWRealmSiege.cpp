@@ -69,7 +69,7 @@ FRealmArmy FRealm::NightFormation(int Hero,int* TownSlots) const
 {
 	const auto& H=Leaders[Hero];
 	auto Formation=H.Army;
-	if (H.Remaining || !AtCity(Defense.Gate,H.At)) return Formation;
+	if (!TargetKnown() || H.Remaining || !AtCity(Defense.Gate,H.At)) return Formation;
 	const auto& Garrison=Works[Defense.Gate].Garrison;
 	int Slot=0;
 	for (int Tier=FCity::Tiers;Tier>0;--Tier)

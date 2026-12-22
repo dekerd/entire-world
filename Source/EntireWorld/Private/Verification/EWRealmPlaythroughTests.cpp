@@ -97,13 +97,19 @@ struct FCampaignRoute
 		const int Add=FMath::Min(7,M.Leaders[0].Capacity()-M.Leaders[0].Total());
 		return Enlist(0,Add,0) && M.Leaders[0].Army[1].Company==Company;
 	}
-	bool Finish()
+	bool Finish(int First=1)
 	{
-		if (!Conquer(1) || !Visit(1) || !M.Learn(1,0)) return false;
+		if (First==2)
+		{
+			// Present three smaller guard units to Crush. The other route keeps its deep line.
+			for (int Slot:{3,4})
+				if (M.Interact({Hero,Hero},A::MoveStack,6,0,Slot)!=E::Done) return false;
+		}
+		if (!Conquer(First) || !Visit(First) || !M.Learn(First,0)) return false;
 		const int Space=M.Leaders[0].Capacity()-M.Leaders[0].Total();
-		const int Count=FMath::Min(Space,M.MaxOrder(1));
-		if (Count>0 && !Enlist(1,Count,2)) return false;
-		if (!Conquer(2)) return false;
+		const int Count=FMath::Min(Space,M.MaxOrder(First));
+		if (Count>0 && !Enlist(First,Count,2)) return false;
+		if (!Conquer(3-First)) return false;
 		while (M.Ending==ERealmEnding::None) if (!Rest()) return false;
 		return M.Ending==ERealmEnding::Victory && M.Owned()==3 && M.FinalWave;
 	}
@@ -131,6 +137,13 @@ bool FEWRealmCampaignTest::RunTest(const FString& Parameters)
 		FRealm World(Session.View().Towns(),Session.View().Camps(),ERealmStart::NewGame,Seed);
 		FCampaignRoute Route{World};
 		const bool Opening=Route.Expedition();
+		// Reuse identical first-week decisions, including the same camp and its casualties.
+		auto Reverse=World;
+		FCampaignRoute Mountain{Reverse};
+		const bool Stone=Opening && Mountain.Finish(2);
+		UE_LOG(LogTemp,Display,TEXT("Realm stone first seed %d day %d battles %d gold %d troops %d cities %d victory %d"),
+			Seed,Reverse.Round,Mountain.Battles,Reverse.Wealth,Reverse.Leaders[0].Total(),Reverse.Owned(),Stone);
+		TestTrue(*FString::Printf(TEXT("Seed %d mountain first with divided rows"),Seed),Stone);
 		const bool Victory=Opening && Route.Finish();
 		const auto* Camp=World.Sites.FindByPredicate([](const auto& S){return S.Camp() && S.Taken;});
 		UE_LOG(LogTemp,Display,TEXT("Realm campaign seed %d camp %s day %d battles %d gold %d troops %d cities %d victory %d"),
