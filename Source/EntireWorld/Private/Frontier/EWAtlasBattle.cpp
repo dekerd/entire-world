@@ -329,6 +329,7 @@ void FBattlefront::MonsterOrders(TArrayView<FFrontIntent> Orders,float Delta)
 			}
 		}
 	}
+	ForestOrders(Orders);
 	for (auto& Fire:M.Flames)
 	{
 		if (Fire.Next>FightSeconds+.0001f) continue;
@@ -370,6 +371,7 @@ void FBattlefront::MonsterOrders(TArrayView<FFrontIntent> Orders,float Delta)
 void FBattlefront::MonsterBoon(TArrayView<FFrontIntent> Orders)
 {
 	auto& M=Monsters;
+	ForestBoon(Orders);
 	auto Nearest=[&](int I,bool Allied)
 	{
 		int Pick=INDEX_NONE;

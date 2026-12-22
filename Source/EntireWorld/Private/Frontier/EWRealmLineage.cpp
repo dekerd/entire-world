@@ -244,6 +244,42 @@ constexpr FHouse Houses[]={
 			{{TEXT("광륜구렁이"),TEXT("렌즈날개"),TEXT("낮을 훔친 테두리")}, TEXT("불자리 맞추기"), TEXT("한낮을 가둔 고리"),
 			 TEXT("원 안에서 꼬리에 닿았던 불이 원 밖의 머리로 옮겨 갔다."), T::Far, {A::Mine,A::Collapse,A::Hush}}
 		}
+	},
+	{ // 뒤꿈치골
+		TEXT("숲을 떠나는 발자국이 전부 숲으로 향한 까닭은?"), {
+			{{TEXT("역보산양"),TEXT("불볏나침수"),TEXT("발자국을 쓴 산신")}, TEXT("보폭 재기"), TEXT("걸음을 새긴 바위"),
+			 TEXT("마지막 발굽 자국에 첫 발을 얹으면 길이 제자리로 온다."), T::Trap, {A::Snare,A::Mine,A::Seeker}},
+			{{TEXT("길잡이뿔양"),TEXT("귀향의 흰발"),TEXT("집으로 걷는 숲")}, TEXT("돌아갈 발판"), TEXT("집으로 난 오솔길"),
+			 TEXT("숲에 들어온 아이가 돌아갈 때까지 내 발도 거꾸로 두기로 했다."), T::Shift, {A::Ward,A::Refire,A::Mend}},
+			{{TEXT("불발굽짐승"),TEXT("혼불갈기"),TEXT("흔적을 먹는 붉은 신")}, TEXT("숲의 실종자"), TEXT("지워진 길의 무덤"),
+			 TEXT("뒤돌아본 순간 네 그림자가 앞에서 손짓할 것이다."), T::Lone, {A::Curse,A::Venom,A::Rewind}},
+			{{TEXT("두길산양"),TEXT("톱니발굽"),TEXT("어제의 뒤꿈치")}, TEXT("되밟은 내일"), TEXT("숲의 뒷문"),
+			 TEXT("마지막 발자국을 지우자 달려오던 병사의 첫발도 지워졌다."), T::Trap, {A::Rewind,A::Delay,A::Rift}}
+		}
+	},
+	{ // 만씨앗정
+		TEXT("잃어버린 숲 한 채를 깃털 한 장으로 기를 수 있을까?"), {
+			{{TEXT("꽃가루공작"),TEXT("발아조"),TEXT("계절을 부화시킨 새")}, TEXT("바람에 실린 꽃술"), TEXT("네 계절의 온실"),
+			 TEXT("정원사는 꽃이 지기도 전에 다음 꽃의 자리를 알았다."), T::Strike, {A::Mine,A::Burst,A::Volley}},
+			{{TEXT("구름꼬리새"),TEXT("약초날개"),TEXT("만종수의 시무르그")}, TEXT("치유의 낙종"), TEXT("만 가지 씨앗의 둥지"),
+			 TEXT("다친 날개의 빈자리에 처음 보는 꽃이 피었다."), T::Rescue, {A::Mercy,A::Salute,A::Pledge}},
+			{{TEXT("찔레부리"),TEXT("잿빛산란조"),TEXT("검은 과수원의 왕모")}, TEXT("새가 물어 온 밤"), TEXT("씨앗을 묻는 석관"),
+			 TEXT("도려낸 병을 씨앗으로 심었더니 모르는 목소리가 돋았다."), T::Loss, {A::Grief,A::Venom,A::Feast}},
+			{{TEXT("태엽날개"),TEXT("회전꽃새"),TEXT("해를 돌리는 수레새")}, TEXT("두 번째 개화"), TEXT("계절을 건너뛴 과수원"),
+			 TEXT("가을을 돌려 끼우자 나무에 지난해 봄의 꽃이 다시 맺혔다."), T::Bell, {A::Refire,A::Salute,A::Chorus}}
+		}
+	},
+	{ // 문지기굴
+		TEXT("세 입이 서로 다른 이름을 부르면 누가 문을 통과할까?"), {
+			{{TEXT("잔향사냥개"),TEXT("동굴삼두견"),TEXT("메아리를 문 세 입")}, TEXT("세 겹의 짖음"), TEXT("되울리는 세 문"),
+			 TEXT("셋이 같은 음으로 짖자 문 안에 숨은 자의 뼈가 울렸다."), T::Near, {A::Pulse,A::Arc,A::Burst}},
+			{{TEXT("문턱지기개"),TEXT("열쇠갈기"),TEXT("돌아온 자의 파수견")}, TEXT("귀환의 암호"), TEXT("기다리는 자의 문고리"),
+			 TEXT("떠날 때 맡긴 내 이름을 세 입이 고스란히 지키고 있었다."), T::Pair, {A::Wall,A::Salute,A::Pledge}},
+			{{TEXT("지하삼두견"),TEXT("망혼을 좇는 개"),TEXT("검은 문 케르베로스")}, TEXT("셋째 입의 삯"), TEXT("지하의 세 밥그릇"),
+			 TEXT("첫째는 이름을, 둘째는 숨을. 마지막 입은 네가 놓지 못한 것을 받는다."), T::Trap, {A::Curse,A::Price,A::Sweep}},
+			{{TEXT("엇문쌍두견"),TEXT("빗장삼두견"),TEXT("세 갈래의 한 문")}, TEXT("문짝 바꿔 달기"), TEXT("안팎이 뒤섞인 문"),
+			 TEXT("셋째 문을 열었더니 첫째 입속이었다."), T::CloseShot, {A::Rift,A::Hush,A::Dust}}
+		}
 	}
 };
 static_assert(UE_ARRAY_COUNT(Houses)==Atlas::End && LastTier==FCity::Tiers && Forms==14);
@@ -356,7 +392,7 @@ int GuardianSchool(int Family)
 	switch (Family)
 	{
 	case 0: case 5: return 1;
-	case 3: case 7: return 3;
+	case 3: case 7: case 19: return 3;
 	case 10: case 13: case 16: return 2;
 	default: return 0;
 	}

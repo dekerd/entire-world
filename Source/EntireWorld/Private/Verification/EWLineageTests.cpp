@@ -286,4 +286,79 @@ bool FEWBranchFightTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FEWForestTest,"EntireWorld.Map.LegendForest",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+// EW: DP-FRONTIERTEST
+bool FEWForestTest::RunTest(const FString& Parameters)
+{
+	for (bool Allied:{true,false})
+	{
+		for (bool Master:{false,true})
+		{
+			FLineageScene Team(Allied);
+			Team.Spawn(true,19,-1,2,2,455);
+			Team.Spawn(true,20,-1,2,3,386,-115);
+			Team.Spawn(true,21,-1,2,3,805,95);
+			Team.Spawn(false,-1,-1,1,2,1050);
+			Team[0].Stats.Empowered=Team[2].Stats.Empowered=Master;
+			Team[1].HP-=10;
+			Team.Fight.PrepareRanks();
+			Team[3].X=Allied ? 625.f : FBattlefront::Length-625.f;
+			Team[3].Distance=425;
+			Team[3].Cooldown=2.f;
+			Team.Fight.Step(.05f);
+			const float Destination=Master ? 1035.f : 885.f;
+			TestTrue(TEXT("Hooves return an approaching stack along its own route"),
+				FMath::Abs((Allied ? Team[3].X : FBattlefront::Length-Team[3].X)-Destination)<10.f);
+			TestTrue(TEXT("Pollen reaches a wounded shooter outside the seed circle"),
+				Team.Fight.Monsters.Seeds.IsEmpty() && Team[1].HP==Team[1].Initial*Team[1].Stats.Health);
+			TestTrue(TEXT("A crossing in one step counts, on both sides of the field"),
+				Team.Fight.Monsters.Mouths[int(Allied)]==1 && FMath::IsNearlyEqual(Team[3].Cooldown,Master ? 3.35f : 2.75f,.01f));
+			Team[3].X=Allied ? 750.f : FBattlefront::Length-750.f;
+			Team.Fight.Step(.05f);
+			TestTrue(TEXT("An enemy cannot be bitten a second time by the same door"),Team.Fight.Monsters.Mouths[int(Allied)]==1);
+
+			FLineageScene Garden(Allied);
+			Garden.Spawn(true,20,-1,1,3,400);
+			Garden.Spawn(true,-1,-1,1,2,245,120);
+			Garden.Spawn(false,-1,-1,1,2,650);
+			Garden[1].HP-=24;
+			Garden.Begin();
+			TestTrue(TEXT("A seed waits for a wounded friend"),Garden.Fight.Monsters.Seeds.Num()==1 && Garden[1].HP==1976);
+			Garden[1].X=Allied ? 590.f : FBattlefront::Length-590.f;
+			Garden.Fight.Step(.1f);
+			TestTrue(TEXT("Only one harvest at a seed"),Garden.Fight.Monsters.Seeds.IsEmpty() && Garden[1].HP==1985);
+		}
+		FLineageScene Trap(Allied);
+		Trap.Spawn(true,21,2,3,3,600);
+		Trap.Spawn(true,21,2,3,3,598,110);
+		for (int J=0;J<4;++J) Trap.Spawn(false,-1,-1,1,2,710,-120.f+76.f*J);
+		Trap.Begin();
+		TestTrue(TEXT("Three mouths shared across all split stacks and one school rite"),
+			Trap.Fight.Monsters.Mouths[int(Allied)]==3 && Trap.Fight.Lineages.Fired(21,2,Allied) &&
+			Trap.Fight.Lineages.Events.Num()==1 && Trap[5].Cooldown<20.f);
+	}
+	for (bool United:{false,true})
+	{
+		FLineageScene Track(true);
+		Track.Spawn(true,19,-1,1,3,420);
+		Track.Spawn(false,-1,-1,1,2,950);
+		Track[0].HP-=8;
+		if (United) Track.Fight.Monsters.Boons=1<<int(EProvince::Grove);
+		Track.Fight.PrepareRanks();
+		Track.Fight.Step(2.f);
+		TestEqual(TEXT("The first displacement reserves a trail in the united province only"),Track.Fight.Monsters.Trail.IsSet(),United);
+		Track.Fight.Step(1.6f);
+		TestTrue(TEXT("Retracing the route heals exactly once and delays the returning enemy"),
+			!Track.Fight.Monsters.Trail && Track[0].HP==(United ? 69 : 61) && (Track[1].Cooldown>17.f)==United);
+		Track[0].HP-=5;
+		const int Once=Track[0].HP;
+		Track.Fight.Step(.5f);
+		TestEqual(TEXT("Repeated crossings never reopen the boon"),Track[0].HP,Once);
+	}
+	return true;
+}
+
 #endif

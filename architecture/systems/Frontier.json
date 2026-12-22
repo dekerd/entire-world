@@ -67,6 +67,7 @@
       "implementation": [
         "EntireWorld/Private/Frontier/HUD/EWRealmHUD.cpp",
         "EntireWorld/Private/Frontier/HUD/EWAtlasHUD.cpp",
+        "EntireWorld/Private/Frontier/HUD/EWLineageArt.h",
         "EntireWorld/Private/Frontier/HUD/EWAtlasChecks.cpp",
         "EntireWorld/Private/Frontier/HUD/EWRealmCity.cpp",
         "EntireWorld/Private/Frontier/HUD/EWRealmAdventureHUD.cpp",
@@ -102,6 +103,7 @@
         "EntireWorld/Private/Frontier/EWCityTactics.cpp#FBattlefront::PlanTactics",
         "EntireWorld/Private/Frontier/EWAtlasBattle.cpp",
         "EntireWorld/Private/Frontier/EWLineageBattle.cpp",
+        "EntireWorld/Private/Frontier/EWForestBattle.cpp",
         "EntireWorld/Private/Frontier/EWArena.cpp"
       ]
     },
@@ -904,6 +906,7 @@
       "tests": [
         "EntireWorld.Map.FrontierLegions",
         "EntireWorld.Map.LegendLines",
+        "EntireWorld.Map.LegendForest",
         "EntireWorld.Map.LegendBranches",
         "EntireWorld.Map.LegendInheritance"
       ],

@@ -37,7 +37,7 @@ struct FRepeatOrder
 {
 	int32 Destination, Count;
 };
-enum class EProvince : uint8 { None, Peaks, Ocean, Foundry, Night, March, Crown, Count };
+enum class EProvince : uint8 { None, Peaks, Ocean, Foundry, Night, March, Crown, Grove, Count };
 inline constexpr int ProvinceCount=int(EProvince::Count)-1;
 inline constexpr int KeepsPerProvince=3;
 inline constexpr int WorldCityCount=1+ProvinceCount*KeepsPerProvince;
@@ -45,7 +45,7 @@ static_assert(WorldCityCount<31); // commander spells, rests and relics are inde
 enum class ECitySkill : uint8
 {
 	None, Hold, Moonfall, Crush, Flank, Echo, Rekindle, Sway,
-	Fold=32, Story, Stilt, Hook, Maw, Horizon, Iron, Thorn, Hydra, Dream, Judgement, Ember
+	Fold=32, Story, Stilt, Hook, Maw, Horizon, Iron, Thorn, Hydra, Dream, Judgement, Ember, Backtrack, Seed, Threshold
 };
 
 struct FUnitProfile
@@ -388,6 +388,11 @@ struct FMonsterBattle
 	// All links outlive array compaction, so they store side + formation slot.
 	struct FThread { bool Allied; int A,B,Percent; };
 	struct FFlame { FVector2D Center; bool Allied; int Power,Radius; float Next; int Pulses=3; };
+	struct FSeed { FVector2D Center; bool Allied; int Power; double Radius; };
+	struct FTrail { FVector2D At; bool Allied; int Slot; };
+	TArray<FSeed> Seeds;
+	TOptional<FTrail> Trail;
+	int Bitten[2]={},Mouths[2]={};
 	struct FSignal { FVector2D From,To; const TCHAR* Text; bool Allied; float Time=.82f; };
 	TArray<FThread> Threads;
 	TArray<FFlame> Flames;
@@ -475,6 +480,8 @@ private:
 	void MonsterGuard(TArrayView<FFrontIntent> Orders,int Target,const FFrontUnit& Source,int& Damage,bool Contact);
 	void MonsterOrders(TArrayView<FFrontIntent> Orders,float Delta);
 	void MonsterBoon(TArrayView<FFrontIntent> Orders);
+	void ForestOrders(TArrayView<FFrontIntent> Orders);
+	void ForestBoon(TArrayView<FFrontIntent> Orders);
 	void RecordFeat(bool Allied,ECitySkill Skill,int Targets,int Value);
 	void ReturnAshes(float Delta);
 	void TacticOrders(TArrayView<FFrontIntent> Orders,float Delta);
