@@ -12,12 +12,26 @@ void AEWFrontierHUD::RealmCity()
 	const auto& M=Board->Realm.GetValue();
 	const int Id=RealmUI.City;
 	const auto& C=M.Cities[Id];
-	const auto& Work=M.Works[Id];
 	auto* Picture=TownPicture(C);
 	const auto View=RealmUI.Page;
+	if (View==RP::Skyline)
+	{
+		if (M.Provinces.RegionOf(Id)!=EProvince::None) AtlasTown(Id,0,77,649);
+		else RealmArt(Picture,0,77,1600,649);
+		Rect(0,726,1600,174,Base);
+		Label(83,775,C.Name+TEXT("   ·   ")+C.Role,25,Gold);
+		Label(83,830,C.RealmProfile(C.Population).Specialty(),19,Paper);
+		RealmButton(1267,776,265,58,TEXT("도시 전경으로"),RA::Back);
+		return;
+	}
 	if (View!=RP::City)
 	{
-		if (Atlas::HasArt(C.Family)) AtlasView(C.Family,0,0,1600,900);
+		if (C.Friendly)
+		{
+			Rect(0,77,1600,823,Base);
+			RealmCityscape();
+		}
+		else if (Atlas::HasArt(C.Family)) AtlasView(C.Family,0,0,1600,900);
 		else RealmArt(Picture);
 		Rect(0,77,1600,823,Ink(0x060f19,.58f));
 		if (View==RP::Ledger) AtlasLedger();
@@ -26,7 +40,9 @@ void AEWFrontierHUD::RealmCity()
 		else if (View==RP::Offer || View==RP::Stock) RealmDialog();
 		else if (View==RP::Recruit) RealmRecruit();
 		else if (View==RP::Tech) RealmTech();
+		else if (View==RP::Guilds) RealmGuilds();
 		else if (View==RP::Estates) RealmEstates();
+		else if (View==RP::FieldOffice) RealmFieldOffice();
 		else if (View==RP::Districts) RealmDistricts();
 		else RealmTownPage();
 		return;
@@ -36,7 +52,8 @@ void AEWFrontierHUD::RealmCity()
 	const float Rail=C.Friendly ? 120.f : 0.f;
 	constexpr float Header=77, Dock=726;
 	const float W=1600-Rail,H=Dock-Header;
-	if (M.Provinces.RegionOf(Id)!=EProvince::None) AtlasTown(Id,Rail,Header,H);
+	if (C.Friendly) RealmCityscape();
+	else if (M.Provinces.RegionOf(Id)!=EProvince::None) AtlasTown(Id,Rail,Header,H);
 	else if (Picture)
 	{
 		const float Ratio=float(Picture->GetSizeX())/Picture->GetSizeY();
@@ -53,15 +70,6 @@ void AEWFrontierHUD::RealmCity()
 	Label(106,Dock+(C.Friendly ? 78 : 106),Num(M.Guard(Id)),31,Paper,1);
 	if (C.Friendly) RealmButton(26,Dock+111,160,40,TEXT("영지   ")+Num(M.Yield(Id).Total),RA::Estates);
 	RealmRoster(FRealmObject::Town(Id),226,Dock+15,1360,144,C.Friendly,!C.Friendly);
-	if (C.Friendly && Work.Building>=0)
-	{
-		const auto P=M.Project(Id,Work.Building,FMath::Max(0,C.School));
-		Plate(150,643,365,62,Base,Border,9);
-		Label(171,668,P.Name,20,Paper);
-		Label(455,668,Num(Work.BuildLeft)+TEXT("턴"),19,Gold,1);
-		Meter(171,691,323,4,1.-double(Work.BuildLeft)/P.Turns,Gold);
-		RealmButton(150,643,365,62,{},Work.Building>=int(EDistrict::Granary) ? RA::Districts : RA::Tech);
-	}
 }
 
 void AEWFrontierHUD::RealmMenu()
@@ -255,7 +263,10 @@ void AEWFrontierHUD::RealmTech()
 	const auto& C=M.Cities[Id];
 	const auto& W=M.Works[Id];
 	Sheet(68,101,1464,720,Gold);
-	Label(116,144,TEXT("도시 발전"),27,Gold);
+	Label(116,144,C.Name+TEXT("   ·   도시 발전"),27,Gold);
+	const int Guild=W.GuildNode();
+	const FString Trade=Guild>=0 ? M.Project(Id,Guild,0).Name : TEXT("고유 길드");
+	RealmButton(872,119,246,48,Trade,RA::Guilds,0,0,0,true,Guild<0 && C.Population>=2);
 	const int BuiltDistrict=W.District();
 	const FString Feature=BuiltDistrict>=0 ? M.DistrictInfo(BuiltDistrict).Name : TEXT("특화 건물");
 	RealmButton(1139,119,240,48,Feature,RA::Districts,0,0,0,true,BuiltDistrict<0 && C.Population>=2);
@@ -291,7 +302,7 @@ void AEWFrontierHUD::RealmTech()
 			const bool Highlight=Node==Selected;
 			Plate(X-104,Y-38,208,76,Highlight ? Ink(0x533c26) : Built ? Teal : Well,Highlight ? Gold : Built ? Ally : Border,9);
 			Label(X,Y-9,P.Name,21,Paper,1);
-			Label(X,Y+19,Built ? FCityWorks::BuiltText : Building ? TEXT("건설 중  ")+Num(W.BuildLeft)+TEXT("턴") : Num(P.Turns)+TEXT("턴 ")+GoldCost(P.Gold),15,Built ? Ally : Gold,1);
+			Label(X,Y+19,Built ? (W.Original(Node) ? (Id ? TEXT("점령 전 건물") : TEXT("기존 건물")) : FCityWorks::BuiltText) : Building ? TEXT("건설 중  ")+Num(W.BuildLeft)+TEXT("턴") : Num(P.Turns)+TEXT("턴 ")+GoldCost(P.Gold),15,Built ? Ally : Gold,1);
 			RealmButton(X-104,Y-38,208,76,{},RA::Node,Node);
 		}
 		Label(X,575,C.Unit(T+1).Name,19,C.Population==T+1 ? Ally : Muted,1);
@@ -308,7 +319,6 @@ void AEWFrontierHUD::RealmTech()
 		if (!Block.IsEmpty()) Label(481,670,GoldCost(P.Gold),20,Gold);
 		if (P.School>=0) { Icon(4+Path,658,670,36); Label(684,670,TEXT("1"),19,Paper); }
 	}
-	const TCHAR* const Effects[]={TEXT("도시 설립"),TEXT("인구 증가"),TEXT("2단계 유닛 해금"),TEXT("시장 개설"),TEXT("3단계 유닛 해금"),TEXT("상단 설립"),TEXT("4단계 유닛 해금"),TEXT("인구 증가량   +6 → +12명 / 턴"),TEXT("전설 유닛 해금")};
 	if (P.School>=0)
 	{
 		const auto Graduate=FRealm::Academies[Path];
@@ -322,7 +332,7 @@ void AEWFrontierHUD::RealmTech()
 		Label(478,728,Info.Name,22,Gold);
 		Label(477,765,Info.Skill,17,Paper);
 	}
-	else Label(133,737,Effects[Selected],19,Ally);
+	else Label(133,737,M.BuildingBenefit(Id,Selected),18,Ally);
 	if (!Built && W.Building>=0) Label(P.School>=0 ? 871 : 609,P.School>=0 ? 728 : 736,TEXT("완공까지   ")+Num(W.BuildLeft)+TEXT("턴"),18,Gold);
 	else if (Block.IsEmpty()) Label(P.School>=0 ? 871 : 609,P.School>=0 ? 728 : 736,P.Turns==1 ? TEXT("즉시 완공") : TEXT("건설 중 모집 불가"),18,Muted);
 	const int Guest=M.Visitor(Id,RealmUI.ActiveHero);

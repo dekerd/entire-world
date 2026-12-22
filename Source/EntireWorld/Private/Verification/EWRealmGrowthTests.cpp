@@ -96,4 +96,122 @@ bool FEWCityPactTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FEWCityFieldsTest,"EntireWorld.Map.CityFields",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+// EW: DP-FRONTIERTEST
+bool FEWCityFieldsTest::RunTest(const FString& Parameters)
+{
+	using Use=EDevelopment;
+	auto M=GrowthFixture();
+	auto& W=M.Works[0];
+	M.Wealth=500;
+	const int Farm=M.Sites.IndexOfByPredicate([&M](const auto& S){return S.Kind==EEstate::Wheat && M.EstateRegion(S.At)==0;});
+	if (!TestTrue(TEXT("The first farm and assigned jurisdiction exist"),M.Sites.IsValidIndex(Farm))) return false;
+	auto& Wheat=M.Sites[Farm];
+	Wheat.Guards=0;
+	M.Territory.Reveal(Wheat.At,120);
+	TestFalse(TEXT("An idle unclaimed field is not a free construction site"),M.Develop(0,Farm,Use::Produce));
+	TestTrue(TEXT("An outlying field accepts a real crew on the first day"),M.Develop(0,INDEX_NONE,Use::Produce));
+	TestTrue(TEXT("Workers in one town share the same population floor"),M.Wealth==490 && W.Residents==120 && W.Available()==15 &&
+		M.MaxOrder(0)==15 && !M.Recruit(0,16) && !M.Develop(0,INDEX_NONE,Use::Watch));
+	W.Residents=109;
+	TestTrue(TEXT("Workers cannot also settle the neighbouring estate"),!M.CanSettle(Farm,0));
+	W.Residents=120;
+	TestTrue(TEXT("A city building and an outdoor job progress independently"),
+		M.Construct(0,1,0) && W.Crew.Days==2 && W.Has(1) && M.Yield(0).Growth==6);
+	M.EndDay(); M.Tick(1);
+	TestTrue(TEXT("No early harvest or release"),W.Crew.Days==1 && W.Available()==21 && W.Outskirts.Level==0);
+	M.EndDay(); M.Tick(1);
+	TestTrue(TEXT("First development completed, workers and harvest visible"),
+		!W.Crew.Active() && W.Available()==32 && W.Outskirts.Level==1 && M.Yield(0).Growth==8);
+	TestFalse(TEXT("Land use is committed and a market is needed for the upgrade"),
+		M.Develop(0,INDEX_NONE,Use::Watch) || M.Develop(0,INDEX_NONE,Use::Produce));
+	TestTrue(TEXT("Market opens the advanced improvement"),M.Construct(0,2,0) && M.Construct(0,3,0) &&
+		M.Develop(0,INDEX_NONE,Use::Produce) && W.Crew.People==8);
+	M.Liberate(1);
+	TestTrue(TEXT("The next city has a separate crew and a distinct output"),
+		M.Develop(1,INDEX_NONE,Use::Produce) && M.Improvement(1,INDEX_NONE,Use::Produce,1).Income==2);
+	M.EndDay(); M.Tick(1);
+	M.EndDay(); M.Tick(1);
+	TestTrue(TEXT("Final output replaces the first level instead of duplicating it"),
+		M.Yield(0).Growth==10 && M.Yield(1).Gold==M.Works[1].Income()+2 &&
+		W.Outskirts.Level==2 && !M.Develop(0,INDEX_NONE,Use::Produce));
+	const auto Target=FRealmObject::Town(0);
+	const auto Estate=FRealmObject::Site(Farm);
+	TestTrue(TEXT("Annex and improve in place"),M.Interact({Estate,Target},ERealmIntent::Settle)==ERealmEffect::Done &&
+		M.Develop(0,Farm,Use::Watch) && !M.Develop(1,Farm,Use::Produce));
+	const int RoadCount=M.Roads.Num();
+	M.EndDay(); M.Tick(1);
+	TestTrue(TEXT("No road duplication or loss of the initial farm bonus"),
+		M.Yield(0).Protection==1 && M.Yield(0).Growth==12 && M.Roads.Num()==RoadCount);
+	const FRealmSite SameKind=M.Sites[Farm];
+	const int Twin=M.Sites.Add(SameKind);
+	M.Sites[Twin].Development={};
+	TestTrue(TEXT("Same estate type, different decision"),M.Develop(0,Twin,Use::Produce) && M.Sites[Farm].Development.Use==Use::Watch);
+	TestFalse(TEXT("Invalid requests never spend another crew"),M.Develop(1,-2,Use::Watch) || M.Develop(-1,Farm,Use::Watch) ||
+		M.Develop(1,INDEX_NONE,Use::None) || M.Develop(1,Twin,Use::Watch));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FEWOutskirtsTest,"EntireWorld.Map.OutskirtsRaid",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+// EW: DP-FRONTIERTEST
+bool FEWOutskirtsTest::RunTest(const FString& Parameters)
+{
+	using Result=EOutskirtsResult;
+	const auto Day=[](FRealm& M){M.EndDay(); M.Tick(1);};
+	auto First=GrowthFixture();
+	First.Works[0].Garrison={};
+	TestTrue(TEXT("First day has no surprise attack"),First.RaidPreview().Result==Result::None);
+	Day(First);
+	const int Source=First.RaidCity, Guard=First.Guard(Source);
+	TestTrue(TEXT("Day two predicts a specific cost and source"),First.RaidPreview().City==Source &&
+		First.RaidPreview().Result==Result::Cargo && First.RaidPreview().Lost==6 && First.RaidPreview().Strength==3);
+	auto Ignored=First;
+	Day(Ignored);
+	const int Before=Ignored.Wealth+Ignored.Income();
+	Day(Ignored);
+	TestTrue(TEXT("Nonlethal raid happens once, without taking a city or double-charging the enemy"),
+		Ignored.Round==4 && Ignored.Wealth==Before-6 && Ignored.Guard(Source)==Guard && Ignored.Cities[0].Friendly &&
+		Ignored.LastOutskirts.Result==Result::Cargo && Ignored.RaidPreview().Result==Result::None);
+	const int Next=Ignored.Wealth+Ignored.Income();
+	Day(Ignored);
+	TestTrue(TEXT("Only the main column leaves its source on day five"),
+		Ignored.Wealth==Next && Ignored.Guard(Source)==Guard-3 && Ignored.Column.Count==3);
+	auto Tower=First;
+	TestTrue(TEXT("The warning is early enough to build a lookout"),Tower.Develop(0,INDEX_NONE,EDevelopment::Watch));
+	Day(Tower);
+	TestTrue(TEXT("Lookout protects an empty castle without a hero"),Tower.RaidPreview().Result==Result::Protected);
+	Day(Tower);
+	TestTrue(TEXT("Protection verified when the raid actually arrives"),Tower.LastOutskirts.Result==Result::Protected);
+	auto Workers=First;
+	TestTrue(TEXT("An unfinished project is at risk"),Workers.Develop(0,INDEX_NONE,EDevelopment::Produce));
+	Day(Workers);
+	Day(Workers);
+	TestTrue(TEXT("Labor is delayed, not erased or charged twice"),Workers.LastOutskirts.Result==Result::Delayed &&
+		Workers.Works[0].Crew.Days==1 && !Workers.Works[0].Outskirts.Level);
+	Day(Workers);
+	TestTrue(TEXT("The project resumes the day after the raid"),Workers.Works[0].Outskirts.Level==1);
+	auto Grain=GrowthFixture();
+	Grain.Works[0].Garrison={};
+	TestTrue(TEXT("Cultivate first"),Grain.Develop(0,INDEX_NONE,EDevelopment::Produce));
+	Day(Grain); Day(Grain);
+	const int People=Grain.Works[0].Residents;
+	Day(Grain);
+	TestTrue(TEXT("Only excess production is lost"),Grain.LastOutskirts.Result==Result::Grain &&
+		Grain.Works[0].Residents==People+3 && Grain.Works[0].Outskirts.Level==1);
+	auto Conquered=First;
+	Conquered.Liberate(Source);
+	Day(Conquered); Day(Conquered);
+	TestTrue(TEXT("Defeating the source cancels the raid"),Conquered.LastOutskirts.Result==Result::Conquered);
+	auto Defended=First;
+	TestTrue(TEXT("A small garrison suffices"),Defended.Recruit(0,3));
+	Day(Defended); Day(Defended);
+	TestTrue(TEXT("The garrison is retained"),Defended.LastOutskirts.Result==Result::Protected && Defended.Guard(0)==3);
+	Day(Defended); Day(Defended); Day(Defended);
+	TestTrue(TEXT("First real siege is still on day seven"),Defended.WaveTonight() && Defended.PreviewInvasion().EnemyTotal==6);
+	return true;
+}
+
 #endif

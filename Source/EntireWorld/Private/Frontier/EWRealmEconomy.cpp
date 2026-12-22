@@ -24,7 +24,7 @@ int FRealm::MaxOrder(int City,int Preferred,ECompany Kind) const
 		RecruitSlot(City,Preferred,Kind)==INDEX_NONE || Works[City].Building>=0) return 0;
 	if (!OffersUnit(City,Kind)) return 0;
 	const int Stock=WeeklyStock(City,Kind);
-	const int Limit=FMath::Clamp(Works[City].Residents-FCityWorks::CivilianFloor,0,Wealth/UnitCost(Kind));
+	const int Limit=FMath::Clamp(Works[City].Available(),0,Wealth/UnitCost(Kind));
 	return Stock==INDEX_NONE ? Limit : FMath::Min(Limit,Stock);
 }
 
@@ -91,7 +91,7 @@ FProject FRealm::Project(int City,int Node,int School) const
 	}
 	const bool Academy=Node>=4 && !(Node%2);
 	const int Tuition=Academy && UsesCraft(City,EGuild::Scholars) ? 12 : 0;
-	return {Plan.Buildings[Node],Cost(Gold[Node],Turns[Node])-Tuition,Duration(Turns[Node]),Academy ? School : -1};
+	return {Plan.Buildings[Node],FMath::Max(0,Cost(Gold[Node],Turns[Node])-Tuition),Duration(Turns[Node]),Academy ? School : -1};
 }
 
 FString FRealm::BuildBlock(int City,int Node,int School) const
@@ -169,6 +169,7 @@ void FRealm::AdvanceCity(int City)
 	auto& W=Works[City];
 	const auto Daily=Yield(City);
 	W.Residents+=Daily.Growth;
+	AdvanceField(City);
 	Tokens[0]+=Daily.Count(EEstate::Academy);
 	Tokens[1]+=Daily.Count(EEstate::Abbey);
 	Tokens[2]+=Daily.Count(EEstate::Shrine);

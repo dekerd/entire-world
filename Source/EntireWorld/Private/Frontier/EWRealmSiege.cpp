@@ -106,7 +106,8 @@ void FRealm::DeployFormation(FDefense& Encounter,const FRealmArmy& Formation) co
 	{
 		const auto& Stack=Formation[Slot];
 		if (!Stack.Count) continue;
-		const auto Stats=UnitStats(Stack.City,Stack.Tier,true,Stack.Company);
+		auto Stats=UnitStats(Stack.City,Stack.Tier,true,Stack.Company);
+		if (&Encounter==&Defense) Stats.Health+=Yield(Encounter.Gate).Protection;
 		const auto P=FBattlefront::Formation(Rank++,Allies,true,Stats.Range>150);
 		B.SlotOrigin[Slot]=Stack.City;
 		B.SlotTier[Slot]=Stack.Tier;

@@ -454,6 +454,7 @@ void FRealm::ResumeManagement()
 
 void FRealm::Dawn()
 {
+	if (Round==RaidNight) ResolveOutskirts();
 	if (TurnsToWave()==4) SendRaid();
 	++Round;
 	if ((Round-1)%DaysPerWeek==0)
@@ -474,6 +475,12 @@ void FRealm::Dawn()
 	}
 	Wealth+=Income();
 	for (int I=0;I<Cities.Num();++I) if (Cities[I].Friendly) AdvanceCity(I);
+	if (Round==RaidNight+1 && LastOutskirts.Result!=EOutskirtsResult::None)
+	{
+		if (LastOutskirts.Result==EOutskirtsResult::Grain) Works[0].Residents-=LastOutskirts.Lost;
+		if (LastOutskirts.Result==EOutskirtsResult::Cargo) Wealth-=LastOutskirts.Lost;
+		Notify(Cities[LastOutskirts.City].Name+TEXT(" 정찰대   ·   ")+LastOutskirts.Outcome());
+	}
 }
 
 void FRealm::Tick(float Seconds)

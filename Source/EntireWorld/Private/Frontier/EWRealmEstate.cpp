@@ -186,7 +186,7 @@ bool FRealm::CanSettle(int Site,int City) const
 		!Sites.IsValidIndex(Site) || !Cities.IsValidIndex(City) || !Cities[City].Friendly) return false;
 	const auto& S=Sites[Site];
 	return S.Estate() && !S.Guards && S.City==INDEX_NONE && Territory.Known(S.At) && EstateRegion(S.At)==City &&
-		Works[City].Residents-S.Settlers>=FCityWorks::CivilianFloor;
+		Works[City].Available()>=S.Settlers;
 }
 
 bool FRealm::Annex(int Site,int City)
@@ -215,6 +215,7 @@ FEstateYield FRealm::Yield(int City) const
 	if (UsesCraft(City,EGuild::Settlers)) Y.Growth+=3;
 	if (UsesCraft(City,EGuild::Exchange)) Y.Gold+=2*FMath::Min(3,Y.Total);
 	if (UsesCraft(City,EGuild::Caravan)) Y.Gold+=4;
+	CollectFields(City,Y);
 	return Y;
 }
 

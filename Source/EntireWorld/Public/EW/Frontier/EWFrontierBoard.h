@@ -146,6 +146,8 @@ public:
 	void RealmEstateMarker(int Id,FVector2D At);
 	void RealmSettlement(int Id);
 	void RealmEstates();
+	void RealmFieldOffice();
+	void RealmOutskirtsAlert();
 	void RealmUnitInfo();
 	void RealmSystem();
 	void AtlasTitle();
@@ -176,6 +178,12 @@ public:
 	void RealmSplitAmount(double X);
 	void RealmSplitDialog();
 	void RealmTech();
+	void RealmGuilds();
+	void RealmCityscape();
+	void RealmGrowthChecks();
+	UTexture2D* CitySheet(int Id);
+	void CitySprite(int Set,int Tile,float X,float Bottom,float Width,float Alpha=1,float Stage=1,bool Highlight=false);
+	UPROPERTY(Transient) TArray<TObjectPtr<UTexture2D>> CitySheets;
 	void RealmDistricts();
 	void RealmRecruit();
 	void RealmMenu();
