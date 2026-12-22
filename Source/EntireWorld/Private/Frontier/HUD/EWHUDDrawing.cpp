@@ -168,14 +168,14 @@ void AEWFrontierHUD::EntityArt(int Id,float X,float Y,float Radius,FLinearColor 
 	else Portrait(Id,X,Y,Radius,Edge);
 }
 
-void AEWFrontierHUD::Portrait(int Id,float X,float Y,float Radius,FLinearColor Edge)
+void AEWFrontierHUD::Portrait(int Id,float X,float Y,float Radius,FLinearColor Edge,UTexture2D* Page)
 {
 	using namespace EW::Frontier::HUD;
-	if (!ensure(Id>=0 && Id<UnitArtStart) || !ArtAtlas) return;
+	if (!ensure(Id>=0 && Id<UnitArtStart) || (!Page && !ArtAtlas)) return;
 	Disc(X,Y,Radius+2,Dark);
 	Disc(X,Y,Radius,Edge);
 	Disc(X,Y,Radius-1.5f,Dark);
-	auto* Atlas=ArtAtlas.Get();
+	auto* Atlas=Page ? Page : ArtAtlas.Get();
 	constexpr int Columns=4, Rows=4;
 	const int Tile=Id;
 	const float R=Radius-3;

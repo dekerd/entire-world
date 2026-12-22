@@ -3,6 +3,7 @@
 #include "EW/Frontier/EWCampaign.h"
 #include "EW/Frontier/EWRealmAtlas.h"
 #include "EW/Frontier/EWRealmTerrain.h"
+#include "EW/Frontier/EWRealmHeroes.h"
 
 namespace EW::Frontier
 {
@@ -72,7 +73,7 @@ struct FCommander
 	int MoveCost(double Distance) const { return FMath::Min(Movement,FMath::FloorToInt((StepProgress+Distance+.0001)/StepDistance)); }
 	int Equipment=0;
 	bool Equipped(EDiscovery Kind) const { return (Equipment & (1<<int(Kind)))!=0; }
-	int MaxMovement() const { return DailyMove+Riding+(Equipped(EDiscovery::Spring) ? 2 : 0); }
+	int MaxMovement() const { return DailyMove+Riding+int(Id==EHeroId::Mire)*2+(Equipped(EDiscovery::Spring) ? 2 : 0); }
 	void RefreshMovement() { Movement=MaxMovement(); StepProgress=0; }
 	uint32 Rested=0;
 	int Visiting=INDEX_NONE;
@@ -87,7 +88,7 @@ struct FCommander
 	bool Fang=false, EchoBell=false;
 	bool SecondLife=false;
 	int RowedDay=0;
-	int Sight() const { return Equipped(EDiscovery::Light) ? 3300 : 2200; }
+	int Sight() const { return 2200+(Equipped(EDiscovery::Light) ? 1100 : 0)+(Id==EHeroId::Serin ? 600 : 0); }
 	void RecoverSteps(int Steps)
 	{
 		Movement=FMath::Min(MaxMovement(),Movement+Steps);
@@ -99,11 +100,12 @@ struct FCommander
 		Level+=Experience/3;
 		Experience%=3;
 	}
-	enum class EPower : uint8 { Delay, Haste };
-	EPower Power=EPower::Delay;
-	FString PowerName() const { return Power==EPower::Delay ? TEXT("위압") : TEXT("가속"); }
+	EHeroId Id=EHeroId::Leon;
+	const FHeroProfile& Profile() const { return FHeroProfile::Get(Id); }
+	FString PowerName() const { return Profile().Spell; }
+	float RetreatSeconds() const { return Equipped(EDiscovery::Sleep) || Id==EHeroId::Nisha ? 1.f : 3.f; }
 	int Total() const { return Army.Total(); }
-	int Capacity() const { return 22+Level+(Equipped(EDiscovery::Beacon) ? 3 : 0); }
+	int Capacity() const { return 22+Level+(Id==EHeroId::Somok ? 4 : 0)+(Equipped(EDiscovery::Beacon) ? 3 : 0); }
 	FRealmRoute Route;
 	double Spent=0;
 	TArray<FTravelNote> Journal{};
@@ -193,6 +195,9 @@ struct FDefense
 	FBattlefront Battle;
 	int Leader=-1;
 	bool Won=false, CityLost=false, SpellUsed=false;
+	int PromisedGold=0;
+	FString LastPower;
+	float PowerFlash=0;
 	int Bounty=0, Recovered=0;
 	float EchoAt=0;
 	bool Exhausted() const { return SpellUsed && !EchoAt; }
@@ -365,7 +370,8 @@ struct FRealm
 	bool Travel(int Hero,FVector2D Point);
 	void RevealField();
 	TArray<FCity> Cities;
-	FCommander Leaders[2];
+	int32 HeroSeed=0;
+	TArray<FCommander> Leaders;
 	static constexpr int Landmarks=4;
 	TArray<FRealmSite> Sites;
 	int EstateRegion(FVector2D At) const;
@@ -409,8 +415,12 @@ struct FRealm
 	FCityWorks Works[FCity::Families];
 	int Round=1, HeroCount=1;
 	static constexpr int HireGold=60;
-	int Candidate() const { return HeroCount < int(UE_ARRAY_COUNT(Leaders)) ? HeroCount : INDEX_NONE; }
-	bool CanHire(int City,int Hero) const;
+	int FindHero(EHeroId Id) const;
+	int Candidate() const;
+	TArray<FTavern> Taverns;
+	int NextVisitor(int City,int Current) const;
+	int StudyCost(int Hero) const { return FCityWorks::SpellGold-(HasHero(Hero) && Leaders[Hero].Id==EHeroId::Noa ? 10 : 0); }
+	bool CanHire(int City,int Profile) const;
 	bool HasHero(int I) const { return I>=0 && I<HeroCount; }
 	bool Title=false, FinalWave=false;
 	ERealmEnding Ending=ERealmEnding::None;
@@ -512,7 +522,9 @@ private:
 	void PlanRaid(int First);
 	void SendRaid();
 	void ResupplyRaid();
-	void JoinHero(int City);
+	void RefreshTaverns();
+	void JoinHero(int City,EHeroId Id);
+	void ApplyHeroTraits(FDefense& Encounter) const;
 	void BuildRoads(int32 Seed);
 	void BuildEstates(int32 Seed,FVector2D Outpost);
 	void BuildCamps(int32 Seed,FVector2D Outpost);
@@ -564,14 +576,14 @@ private:
 
 namespace HUD
 {
-enum class ERealmPage : uint8 { Map, Ledger, City, Plan, Offer, Reinforce, Assault, Stock, Exchange, Character, Encounter, InspectUnit, Recruit, Tavern, Tech, Magic, Estates, Districts, Guilds, Skyline, FieldOffice, Journal };
+enum class ERealmPage : uint8 { Map, Ledger, HeroList, City, Plan, Offer, Reinforce, Assault, Stock, Exchange, Character, Encounter, InspectUnit, Recruit, Tavern, Tech, Magic, Estates, Districts, Guilds, Skyline, FieldOffice, Journal };
 enum class ERealmAction : uint8
 {
 	Map, Object, OpenCity, Plan, Offer, Stock, Back, Recruit, RecruitUnit, Slider, Order,
 	Tech, Node, School, Build, Districts, District, Exchange, GarrisonCard, ArmySlot, SplitBar, SplitAdjust, SplitCancel, Transfer, Magic, Learn, Next,
 	Assign, Deliver, Count, Reinforce, Assault, ViaBridge, Fight, Position, BeginFight, Cast, Retreat, Organize, Restart,
 	NewRun, Region, Ledger, Title, Settings, Controls, Volume, Resolution, Sensitivity, Quit, Confirm, Cancel, Finish,
-	Character, Item, InspectUnit, InspectColumn, Forecast, RaidGoal, Engage, Withdraw, Choose, March, Spell, Front, Origin, Reward, PickVisitor, Tavern, Hire, Settle, Estates, EndDay, Ascend,
+	Character, Item, InspectUnit, InspectColumn, Forecast, RaidGoal, Engage, Withdraw, Choose, March, Spell, Front, Origin, Reward, PickVisitor, HeroList, FocusHero, Tavern, Hire, Settle, Estates, EndDay, Ascend,
 	Lots, Landmark, Guilds, TradePage, Pact, Dissolve, Skyline, FieldSite, Develop, FieldOffice, RaidWatch, ReadNote
 };
 struct FRealmHit
@@ -650,6 +662,7 @@ struct FRealmPanel
 		{
 		case P::Journal: return P::Character;
 		case P::InspectUnit: return Previous;
+		case P::HeroList:
 		case P::Ledger: return ReturnTo;
 		case P::Exchange:
 		case P::Stock:

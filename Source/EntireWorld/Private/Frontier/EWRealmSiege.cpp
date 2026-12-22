@@ -143,6 +143,14 @@ void FRealm::ReturnCompany(FDefense& Fight)
 		Party.Put(I,{City,B.SlotTier[I],Returned,B.SlotCompany[I]});
 		Fight.Recovered+=Returned;
 	}
+	if (Fight.Won && Leaders[Fight.Leader].Id==EHeroId::Rakan)
+		for (int I=0;I<FRealmArmy::Size;++I)
+		{
+			if (B.SlotSize[I]<=Party[I].Count) continue;
+			Party.Put(I,{B.SlotOrigin[I],B.SlotTier[I],1,B.SlotCompany[I]});
+			++Fight.Recovered;
+			break;
+		}
 	auto& Hero=Leaders[Fight.Leader].Army;
 	for (int I=0;I<FRealmArmy::Size;++I)
 	{
@@ -155,7 +163,6 @@ void FRealm::ReturnCompany(FDefense& Fight)
 void FRealm::ResolveDayBattle()
 {
 	auto& L=DayBattle.GetValue();
-	auto& H=Leaders[L.Leader];
 	ReturnCompany(L);
 	Phase=ERoundStage::Report;
 	if (L.Site>=0)
@@ -171,6 +178,7 @@ void FRealm::ResolveDayBattle()
 	{
 		const bool First=!Works[L.Gate].EverHeld;
 		Liberate(L.Gate);
+		auto& H=Leaders[L.Leader];
 		H.Gain(2);
 		if (First)
 		{

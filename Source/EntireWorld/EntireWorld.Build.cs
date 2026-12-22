@@ -25,6 +25,7 @@ public class EntireWorld : ModuleRules
 		RuntimeDependencies.Add("$(ProjectDir)/Resources/Realm/field.png", StagedFileType.UFS);
 		RuntimeDependencies.Add("$(ProjectDir)/Resources/Realm/Atlas/*.png", StagedFileType.UFS);
 		RuntimeDependencies.Add("$(ProjectDir)/Resources/Realm/Cities/*.png", StagedFileType.UFS);
+		RuntimeDependencies.Add("$(ProjectDir)/Resources/Realm/Heroes/*.png", StagedFileType.UFS);
 
 		// Uncomment if you are using online features
 		// PrivateDependencyModuleNames.Add("OnlineSubsystem");

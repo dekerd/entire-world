@@ -426,6 +426,8 @@ struct FBattlefront
 	TArray<FFrontStrike> Strikes;
 	TArray<FCityTactic> Tactics;
 	FMonsterBattle Monsters;
+	struct FHeroBolt { int From, Target, Power; };
+	TArray<FHeroBolt> HeroBolts;
 	FCityFeat FriendlyFeat, EnemyFeat;
 	FString MonsterHighlight;
 	FString BattleHighlight(bool PreferEnemy) const;
@@ -454,6 +456,7 @@ private:
 	double Pending=0;
 	void RecordMonster(const TCHAR* Caption,int Value,int Score);
 	void BeginMonsters();
+	void ResolveHeroBolts(TArrayView<FFrontIntent> Orders);
 	int MonsterPower(FFrontUnit& U,const FFrontUnit& Target,int Power);
 	void MonsterGuard(TArrayView<FFrontIntent> Orders,int Target,const FFrontUnit& Source,int& Damage,bool Contact);
 	void MonsterOrders(TArrayView<FFrontIntent> Orders,float Delta);
