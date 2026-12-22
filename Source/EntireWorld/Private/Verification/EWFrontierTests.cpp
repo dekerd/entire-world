@@ -1124,10 +1124,12 @@ bool FEWFrontierRealmTest::RunTest(const FString& Parameters)
 			const auto& U=Wave.Units[K];
 			const auto& Other=Changed.Units[K];
 			const bool Heavy=U.Kind==ERaidKind::Breakers;
+			const auto Base=U.Company!=ECompany::Regular ? Sample.CompanyInfo(U.Company).Grades[0] :
+				Heavy ? FUnitProfile{32,6,88,1150} : FUnitProfile{22,3,82,1000};
 			Count+=U.Initial;
 			TestTrue(TEXT("Night troops keep their base stats"),U.EnemyFamily<0 && Other.EnemyFamily<0 &&
 				U.Kind==Other.Kind && U.Initial==Other.Initial && U.HP==Other.HP &&
-				U.Stats.Health==(Heavy ? 32 : 22) && U.Stats.Attack==(Heavy ? 6 : 3));
+				U.Company==Other.Company && U.Stats.Health==Base.Health && U.Stats.Attack==Base.Attack && U.Stats.Range==Base.Range);
 		}
 		TestTrue(TEXT("Linear weekly headcount"),Count==6+2*(Week-1) && Count==Wave.EnemyTotal && Wave.Breakers==Count/10);
 	}

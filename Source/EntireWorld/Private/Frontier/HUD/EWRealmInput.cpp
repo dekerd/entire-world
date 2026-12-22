@@ -1206,6 +1206,48 @@ void AEWFrontierHUD::RealmChecks()
 		ensure(M.Works[RealmUI.City].Offered && !M.Leaders[0].Carries(RealmUI.City));
 		if (Frame==394) UE_LOG(LogTemp,Display,TEXT("Realm moon and stone trials, battlefields and relic offerings verified"));
 		break;
+	case 395:
+	{
+		M.Round=42;
+		M.Started=true;
+		RealmUI={};
+		auto& H=M.Leaders[0];
+		H.Army={};
+		H.Army.Put(0,{0,3,8});
+		H.Army.Put(1,{1,2,4,ECompany::Ranger});
+		H.Army.Put(2,{0,2,6,ECompany::Warden});
+		H.Army.Put(3,{2,2,5,ECompany::Alchemist});
+		M.Defender=0;
+		M.RewardTime=M.NoticeTime=0;
+		break;
+	}
+	case 397: Hit(RA::Plan); break;
+	case 398:
+		ensure(RealmUI.Page==RP::Plan && M.PreviewInvasion().Units.Last().Company==ECompany::Warlord);
+		Capture(TEXT("RealmLastNight.png")); Hit(RA::Fight); break;
+	case 399:
+		ensure(M.Phase==ERoundStage::Draft && M.FinalWave);
+		Capture(TEXT("RealmLastDraft.png"));
+		Hit(RA::BeginFight); break;
+	case 400:
+		for (int I=0;I<300 && M.Phase==ERoundStage::Fight;++I)
+		{
+			M.Tick(.05f);
+			if (M.Defense.Battle.Units.ContainsByPredicate([](const auto& U){return U.ChargingSlam() && U.Cooldown<.74f;})) break;
+		}
+		break;
+	case 401:
+		ensure(M.Phase==ERoundStage::Fight && M.Defense.Battle.Units.ContainsByPredicate([](const auto& U){return U.ChargingSlam();}));
+		Capture(TEXT("RealmLastSlam.png"));
+		Hit(RA::Cast); break;
+	case 402:
+		ensure(M.Defense.SpellUsed);
+		M.Tick(60); break;
+	case 403:
+		ensure(M.Phase==ERoundStage::Report);
+		Capture(TEXT("RealmLastReport.png"));
+		UE_LOG(LogTemp,Display,TEXT("Realm mixed weekly formation, final commander and warning verified"));
+		break;
 	case 185:
 		ensure(!M.DayBattle && M.Phase==ERoundStage::Manage && M.Round==4 && M.Visitor(1,0)==0 && RealmUI.Hero==0);
 		Capture(TEXT("RealmConquest.png"));

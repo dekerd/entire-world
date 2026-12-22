@@ -341,4 +341,75 @@ bool FEWRealmRelicsTest::RunTest(const FString& Parameters)
 		Sanctuary.Guardians[2].Company==ECompany::Shade && !Sanctuary.Taken && !Draw.Leaders[0].Carries(2));
 	return true;
 }
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FEWRealmVanguardTest,"EntireWorld.Map.FrontierVanguard",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+// EW: DP-FRONTIERTEST
+bool FEWRealmVanguardTest::RunTest(const FString& Parameters)
+{
+	using C=ECompany;
+	constexpr C Rotation[]={C::Ranger,C::Warden,C::Alchemist,C::Shade};
+	for (const bool Last:{false,true})
+	{
+		auto M=RealmFixture();
+		M.Leaders[0].Army.Put(0,{0,1,23});
+		if (Last) { M.Liberate(1); M.Liberate(2); }
+		for (int Week=1;Week<=64;++Week)
+		{
+			M.Round=7*Week;
+			const auto Wave=M.PreviewInvasion();
+			if (!TestTrue(TEXT("Weekly stack limit including the commander"),Wave.Units.Num()<=FBattlefront::Slots)) return false;
+			int Total=0,Bosses=0,Specialists=0;
+			bool MainSeen=false;
+			for (int I=0;I<Wave.Units.Num();++I)
+			{
+				const auto& U=Wave.Units[I];
+				for (int J=0;J<I;++J)
+				{
+					if (FVector2D::Distance(U.At(),Wave.Units[J].At())<FBattlefront::FriendlySpacing)
+						return TestTrue(*FString::Printf(TEXT("Starting formations overlap in week %d, slots %d and %d"),Week,I,J),false);
+				}
+				Total+=U.Count();
+				TestTrue(TEXT("One slot per group and no empty groups"),U.Slot==I && U.Count()>0 &&
+					U.Count()==U.Initial && !U.Friendly() && U.EnemyFamily==INDEX_NONE);
+				if (U.Company==C::Warlord) Bosses+=U.Count();
+				else if (U.Company!=C::Regular)
+				{
+					if (Week>=2 && U.Company==Rotation[(Week-2)%4]) MainSeen=true;
+					++Specialists;
+				}
+			}
+			TestTrue(TEXT("Weekly specialists with a single final commander and fixed total"),Total==6+2*(Week-1) &&
+				Total==Wave.EnemyTotal && Bosses==int(Last) && MainSeen==(Week>1) && Specialists==int(Week>1)+int(Week>=6));
+		}
+		M.Round=42;
+		const auto Preview=M.PreviewInvasion();
+		M.EndDay(); M.Tick(3);
+		const auto& Deployed=M.Defense.Battle;
+		if (!TestTrue(TEXT("Preview and deployment use one roster"),M.Phase==ERoundStage::Draft &&
+			Deployed.Units.Num()==Preview.Units.Num()+1 && M.FinalWave==Last)) return false;
+		for (int I=0;I<Preview.Units.Num();++I)
+		{
+			const auto& U=Preview.Units[I];
+			const auto& V=Deployed.Units[I+1];
+			TestTrue(TEXT("Identity, position, count, rank and health are exact"),V.Company==U.Company &&
+				U.Kind==V.Kind && U.At()==V.At() && U.Initial==V.Initial && U.Tier==V.Tier && U.HP==V.HP);
+		}
+	}
+	FBattlefront Field;
+	for (int Slot=0;Slot<3;++Slot)
+	{
+		Field.Units.Add({0,1,Slot,ERaidKind::Unknown,{120,1,310,1000},Slot==0 ? 605.f : 695.f,120,Slot==0 ? 0.f : Slot==1 ? 135.f : -237.f});
+		Field.Units.Last().Cooldown=60;
+	}
+	Field.Units.Add({INDEX_NONE,1,0,ERaidKind::Raiders,{650,45,110,2900},695,650});
+	Field.Units.Last().Company=C::Warlord;
+	Field.Step(.5f);
+	TestTrue(TEXT("Visible windup before damage"),Field.Units.Last().ChargingSlam() && Field.Strikes.IsEmpty());
+	Field.Step(1.1f);
+	TestTrue(TEXT("Slam hits two nearby squads and spares the distant squad"),Field.Strikes.Num()==2 &&
+		Field.Units[0].HP==75 && Field.Units[1].HP==75 && Field.Units[2].HP==120);
+	return true;
+}
 #endif

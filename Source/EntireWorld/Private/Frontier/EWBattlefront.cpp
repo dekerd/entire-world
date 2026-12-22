@@ -17,7 +17,9 @@ FVector2D FBattlefront::Formation(int Slot,int Total,bool Friendly,bool Ranged)
 	const bool Rear=Slot>=Front;
 	const int Size=Rear ? Total-Front : Front;
 	const double Y=((Rear ? Slot-Front : Slot)-.5*(Size-1))*184.+(Rear ? 21 : -12);
-	const double X=335-(Rear ? 142 : 0)-(Ranged ? 100 : 0);
+	// A ranged group in the first line still needs room for melee troops behind it.
+	const double Offset=Ranged ? (Lines>1 && !Rear ? 28. : 100.) : 0.;
+	const double X=335-(Rear ? 142 : 0)-Offset;
 	return {Friendly ? X : FBattlefront::Length-X,Y};
 }
 
@@ -105,17 +107,17 @@ void FBattlefront::Spawn(TConstArrayView<FCity> Cities)
 	SpawnEnemies();
 }
 
-void FBattlefront::SpawnEnemies()
+void FBattlefront::SpawnEnemies(int Reserved)
 {
 	const int Regular=EnemyTotal-Breakers;
-	const int Groups=FMath::Min(Slots-(Breakers>0),FMath::DivideAndRoundUp(Regular,4));
+	const int Groups=FMath::Min(Slots-Reserved-(Breakers>0),FMath::DivideAndRoundUp(Regular,4));
 	const int EnemySlots=Groups+(Breakers>0);
 	for (int I=0;I<EnemySlots;++I)
 	{
 		const bool Heavy=I==Groups;
 		const int Count=Heavy ? Breakers : Regular/Groups+(I<Regular%Groups);
 		const auto Stats=Heavy ? FUnitProfile{32,6,88,1150} : FUnitProfile{22,3,82,1000};
-		const auto P=Formation(I,EnemySlots,false,false);
+		const auto P=Formation(I,EnemySlots+Reserved,false,false);
 		Units.Add({INDEX_NONE,1,I,Heavy ? ERaidKind::Breakers : ERaidKind::Infantry,Stats,float(P.X),Count*Stats.Health,float(P.Y),Count});
 	}
 	Stage=ERoundStage::Fight;
@@ -198,6 +200,13 @@ EPhase FBattlefront::Tick()
 		if (NearestSquared<=FMath::Square(U.Stats.Range+.01))
 		{
 			if (U.Cooldown>1.e-5f) continue;
+			if (U.Company==ECompany::Warlord && !U.HasStruck)
+			{
+				// The first blow also gives the player a chance to see the impact area.
+				U.HasStruck=true;
+				U.Cooldown=FFrontUnit::Windup;
+				continue;
+			}
 			U.Cooldown=U.Stats.AttackSeconds();
 			U.Swing=.25f;
 			const int Power=U.Stats.Attack*U.Count()*(U.Company==ECompany::Ranger && !U.HasStruck ? 2 : 1);
@@ -207,13 +216,18 @@ EPhase FBattlefront::Tick()
 			{
 				const auto& Hit=Units[J];
 				if (Hit.Friendly()==U.Friendly()) continue;
-				if (J!=Target && (U.Company!=ECompany::Alchemist || (Hit.At()-Victim.At()).SizeSquared()>145.*145.)) continue;
+				if (J!=Target)
+				{
+					const bool Explosion=U.Company==ECompany::Alchemist && (Hit.At()-Victim.At()).SizeSquared()<=145.*145.;
+					const bool Slam=U.Company==ECompany::Warlord && (Hit.At()-U.At()).SizeSquared()<=FMath::Square(FFrontUnit::SlamRadius);
+					if (!Explosion && !Slam) continue;
+				}
 				bool Shielded=false;
 				if (Ranged)
 					for (const auto& Guard:Units)
 						if (Guard.Company==ECompany::Warden && Guard.Friendly()==Hit.Friendly() &&
 							(Guard.At()-Hit.At()).SizeSquared()<=175.*175.) { Shielded=true; break; }
-				const int Raw=J==Target ? Power : (Power+1)/2;
+				const int Raw=J==Target || U.Company==ECompany::Warlord ? Power : (Power+1)/2;
 				const int Damage=Shielded ? (Raw*3+2)/5 : Raw;
 				Orders[J].Damage+=Damage;
 				Strikes.Add({U.At(),Hit.At(),Damage,U.Friendly(),Ranged,0,U.Company,Shielded});

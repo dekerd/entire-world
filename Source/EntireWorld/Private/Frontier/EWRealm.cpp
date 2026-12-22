@@ -271,11 +271,10 @@ void FRealm::EndDay()
 
 FBattlefront FRealm::PreviewInvasion() const
 {
-	// Only the week advances the night army. Siege defenders remain local to the town.
 	FBattlefront Wave;
 	Wave.EnemyTotal=6+2*(Week()-1);
 	Wave.Breakers=Wave.EnemyTotal/10;
-	Wave.SpawnEnemies();
+	SpawnVanguard(Wave,0);
 	Wave.Stage=ERoundStage::Draft;
 	return Wave;
 }

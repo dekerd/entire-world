@@ -307,6 +307,8 @@ struct FFrontUnit
 	int EnemyFamily=INDEX_NONE;
 	ECompany Company=ECompany::Regular;
 	bool HasStruck=false;
+	static constexpr float SlamRadius=189.f, Windup=1.5f;
+	bool ChargingSlam() const { return Company==ECompany::Warlord && HasStruck && !Moving && Cooldown>0 && Cooldown<=Windup; }
 	int Count() const { return HP>0 ? 1+(HP-1)/Stats.Health : 0; }
 	FVector2D At() const { return {X,Y}; }
 	bool Friendly() const { return Origin!=INDEX_NONE; }
@@ -350,7 +352,7 @@ struct FBattlefront
 	bool Adjust(TConstArrayView<FCity> Cities,int City,int Change);
 	bool Deploy(FCityState& City);
 	void Spawn(TConstArrayView<FCity> Cities);
-	void SpawnEnemies();
+	void SpawnEnemies(int Reserved=0);
 	EPhase Step(float Seconds);
 private:
 	double Pending=0;

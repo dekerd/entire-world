@@ -352,6 +352,7 @@ private:
 	void ConnectEstate(int Site,int City);
 	bool Annex(int Site,int City);
 	void DeployDefense();
+	void SpawnVanguard(FBattlefront& Wave,int Reserved) const;
 	void ResumeManagement();
 	void Dawn();
 	void AdvanceCity(int City);

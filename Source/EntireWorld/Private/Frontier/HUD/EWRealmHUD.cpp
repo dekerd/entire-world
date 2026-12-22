@@ -376,8 +376,17 @@ void AEWFrontierHUD::RealmPlan()
 		const auto& U=Enemies[I];
 		const float X=800+(I-(Enemies.Num()-1)*.5f)*Pitch;
 		Plate(X-Pitch*.5f+4,267,Pitch-8,146,Ink(0x21151e),Ink(0x89433b),5);
-		UnitCard(RaidArt(U.Kind),X,319,84,Enemy);
-		Label(X,372,FMatch::UnitName(U.Kind),16,Paper,1);
+		const bool Boss=U.Company==ECompany::Warlord;
+		const bool Normal=U.Company==ECompany::Regular;
+		const FString Name=Boss ? TEXT("잿빛 군주") : Normal ? FMatch::UnitName(U.Kind) : FString(M.CompanyInfo(U.Company).Name);
+		UnitCard(Normal ? RaidArt(U.Kind) : CompanyArt(U.Company),X,319,84,Enemy);
+		Label(X,372,Name,16,Boss ? Gold : Paper,1);
+		if (!Normal && FBox2D({X-Pitch*.5f+4,267},{X+Pitch*.5f-4,413}).IsInside(Mouse))
+		{
+			const auto Tip=Boss ? TEXT("내려찍기   붉은 원 안의 모든 부대에 피해") : M.CompanyInfo(U.Company).Skill;
+			Plate(573,212,454,38,Well,Border,4);
+			Label(800,231,Tip,17,Gold,1);
+		}
 		Label(X,396,Soldiers(U.Initial),20,Enemy,1);
 	}
 	Rect(258,436,1084,1,Rule);

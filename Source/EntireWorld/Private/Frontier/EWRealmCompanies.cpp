@@ -83,4 +83,40 @@ void FRealm::BuildCamps(int32 Seed)
 		S.Guards=6+I*2;
 	}
 }
+
+// Leave slots and headcount already allocated to other attackers untouched.
+void FRealm::SpawnVanguard(FBattlefront& Wave,int Reserved) const
+{
+	// Reserve one place within the same weekly headcount for the final commander.
+	const int Night=Week();
+	const bool Last=Owned()==Cities.Num();
+	Wave.EnemyTotal-=int(Last);
+	Wave.SpawnEnemies(Reserved+int(Last));
+	Wave.EnemyTotal+=int(Last);
+	if (Last)
+	{
+		const FUnitProfile Lord{650,45,110,2900};
+		Wave.Units.Add({INDEX_NONE,1,Wave.Units.Num(),ERaidKind::Raiders,Lord,0,Lord.Health,0,1});
+		Wave.Units.Last().Company=ECompany::Warlord;
+	}
+	// A single specialist from week two. From week six a second, complementary group joins.
+	static constexpr ECompany Main[]={ECompany::Ranger,ECompany::Warden,ECompany::Alchemist,ECompany::Shade};
+	static constexpr ECompany Support[]={ECompany::Warden,ECompany::Alchemist,ECompany::Shade,ECompany::Ranger};
+	const int Plan=(FMath::Max(Night,2)-2)%UE_ARRAY_COUNT(Main);
+	const int Line=Wave.Units.Num()-int(Last)-int(Wave.Breakers>0);
+	for (int I=0;I<Wave.Units.Num();++I)
+	{
+		auto& U=Wave.Units[I];
+		if (I==Line-1 && Night>=2) U.Company=Main[Plan];
+		if (I==Line-2 && Night>=6) U.Company=Support[Plan];
+		if (I<Line && U.Company!=ECompany::Regular)
+		{
+			U.Stats=CompanyInfo(U.Company).Grades[0];
+			U.HP=U.Initial*U.Stats.Health;
+		}
+		if (U.Company==ECompany::Regular) continue;
+		const auto P=FBattlefront::Formation(I,Wave.Units.Num()+Reserved,false,U.Stats.Range>150);
+		U.X=float(P.X); U.Y=float(P.Y);
+	}
+}
 }
