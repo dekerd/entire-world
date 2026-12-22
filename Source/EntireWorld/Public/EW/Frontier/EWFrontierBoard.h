@@ -143,6 +143,7 @@ public:
 	void RealmTavern();
 	void RealmHeroList();
 	void RealmArmory();
+	void RealmGearIndex();
 	void RealmHeroBook();
 	void RealmGiftCards();
 	void HeroCardArt(EW::Frontier::FHeroCard Card,float X,float Y,float Size);

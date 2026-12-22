@@ -27,6 +27,15 @@ void AEWFrontierHUD::RealmHeroChecks()
 	{
 		FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/Name,false,false);
 	};
+	auto CheckPart=[&](EKitSlot Part)
+	{
+		ensure(RealmUI.Page==P::GearIndex && RealmUI.PartPick==int(Part));
+		for (int I=0;I<int(EHeroGear::Count);++I)
+		{
+			const bool Here=RealmUI.Targets.ContainsByPredicate([I](const auto& T){return T.Action==A::BrowseGear && T.A==I;});
+			ensure(Here==(FHeroCard::Slot(EHeroGear(I))==Part));
+		}
+	};
 	const auto& Map=Board->Session.View();
 	switch (++Frame)
 	{
@@ -114,44 +123,86 @@ void AEWFrontierHUD::RealmHeroChecks()
 		Capture(TEXT("HeroReplaced.png")); Hit(A::WearGear,int(EHeroGear::BellHood)); break;
 	case 25:
 		ensure(M.Leaders[RealmUI.Hero].WornCount()==5);
-		Hit(A::WearGear,int(EHeroGear::BellHood)); break;
-	case 26: Hit(A::Back); break;
-	case 27: Hit(A::HeroBook); break;
-	case 28: Hit(A::PickLesson,int(EHeroId::Serin)); break;
-	case 29: Capture(TEXT("HeroBook.png")); Hit(A::PrepareSpell,int(EHeroId::Serin)); break;
-	case 30:
+		Hit(A::GearIndex,int(EKitSlot::Helm)); break;
+	case 26:
+		CheckPart(EKitSlot::Helm);
+		Hit(A::BrowseGear,int(EHeroGear::GearCrown)); break;
+	case 27:
+		ensure(RealmUI.CatalogPick==int(EHeroGear::GearCrown) && !RealmUI.Targets.ContainsByPredicate([](const auto& T)
+		{
+			return T.Action==A::InspectOwned || T.Action==A::WearGear || T.Action==A::LocateGear;
+		}));
+		Capture(TEXT("HeroCatalog.png")); Hit(A::GearIndex,int(EKitSlot::Weapon)); break;
+	case 28: CheckPart(EKitSlot::Weapon); Hit(A::GearIndex,int(EKitSlot::Armor)); break;
+	case 29: CheckPart(EKitSlot::Armor); Hit(A::GearIndex,int(EKitSlot::Boots)); break;
+	case 30: CheckPart(EKitSlot::Boots); Hit(A::GearIndex,int(EKitSlot::Charm)); break;
+	case 31:
+		CheckPart(EKitSlot::Charm);
+		Capture(TEXT("HeroCharms.png")); Hit(A::GearIndex,int(EKitSlot::Offhand)); break;
+	case 32:
+		CheckPart(EKitSlot::Offhand);
+		Hit(A::BrowseGear,int(EHeroGear::EchoBell)); break;
+	case 33: Hit(A::InspectOwned,int(EHeroGear::EchoBell)); break;
+	case 34:
+		ensure(RealmUI.Page==P::Armory && RealmUI.GearPick==int(EHeroGear::EchoBell) &&
+			M.Leaders[RealmUI.Hero].WornCount()==5);
+		Hit(A::PickGear,int(EHeroGear::BellHood)); break;
+	case 35: Hit(A::WearGear,int(EHeroGear::BellHood)); break;
+	case 36: Hit(A::Back); break;
+	case 37: Hit(A::HeroBook); break;
+	case 38: Hit(A::PickLesson,int(EHeroId::Serin)); break;
+	case 39: Capture(TEXT("HeroBook.png")); Hit(A::PrepareSpell,int(EHeroId::Serin)); break;
+	case 40:
 		ensure(M.Leaders[RealmUI.Hero].Growth.Prepared==EHeroId::Serin);
 		Hit(A::Back); break;
-	case 31: Hit(A::Back); break;
-	case 32: M.Leaders[RealmUI.Hero].Gain(3); break;
-	case 33: Capture(TEXT("HeroMapReward.png")); Hit(A::HeroGifts); break;
-	case 34: Hit(A::ChooseGift,0); break;
-	case 35: ensure(RealmUI.Page==P::Map); break;
-	case 36: Hit(A::Forecast); break;
-	case 37: Hit(A::HeroList); break;
-	case 38: Capture(TEXT("HeroDefenders.png")); Hit(A::FocusHero,M.FindHero(EHeroId::Yura)); break;
-	case 39:
+	case 41: Hit(A::Back); break;
+	case 42: M.Leaders[RealmUI.Hero].Gain(3); break;
+	case 43: Capture(TEXT("HeroMapReward.png")); Hit(A::HeroGifts); break;
+	case 44: Hit(A::ChooseGift,0); break;
+	case 45: ensure(RealmUI.Page==P::Map); break;
+	case 46: Hit(A::Forecast); break;
+	case 47: Hit(A::HeroList); break;
+	case 48: Capture(TEXT("HeroDefenders.png")); Hit(A::FocusHero,M.FindHero(EHeroId::Yura)); break;
+	case 49:
 		ensure(M.Defender==M.FindHero(EHeroId::Yura) && RealmUI.Page==P::Plan);
 		Capture(TEXT("HeroPlan.png"));
 		RealmUI={};
 		M.Round=7; M.EndDay();
 		break;
-	case 41:
+	case 51:
 		ensure(M.Phase==ERoundStage::Draft);
 		Capture(TEXT("HeroDeploy.png"));
 		Hit(A::BeginFight); break;
-	case 42: Capture(TEXT("HeroDualCast.png")); Hit(A::Cast,0); break;
-	case 44:
+	case 52: Capture(TEXT("HeroDualCast.png")); Hit(A::Cast,0); break;
+	case 54:
 		ensure(M.Engagement().SpellUsed && M.Engagement().LastPower==TEXT("불씨 비"));
 		Capture(TEXT("HeroCast.png")); break;
-	case 45:
+	case 55:
 		M.Engagement().Battle.FightSeconds+=3.f;
 		break;
-	case 46: Hit(A::Cast,1); break;
-	case 47:
+	case 56: Hit(A::Cast,1); break;
+	case 57:
 		ensure(M.Engagement().LastPower==TEXT("가속") && M.Engagement().Exhausted());
 		Capture(TEXT("HeroSecondCast.png"));
 		break;
-	case 49: UE_LOG(LogTemp,Display,TEXT("Hero HUD verified")); break;
+	case 59:
+	{
+		M=FRealm(Map.Towns(),Map.Camps(),ERealmStart::NewGame,310);
+		RealmUI={};
+		RealmUI.Hero=0; RealmUI.Page=P::Armory;
+		const int Site=M.GearSite(FHeroCard::Find(EDiscovery::Beacon));
+		if (ensure(M.Sites.IsValidIndex(Site))) M.Territory.Reveal(M.Sites[Site].At,600);
+		FogRevision=0;
+		break;
+	}
+	case 60: Hit(A::GearIndex,int(EKitSlot::Offhand)); break;
+	case 61: Hit(A::BrowseGear,int(FHeroCard::Find(EDiscovery::Beacon))); break;
+	case 62:
+		Capture(TEXT("HeroLocate.png")); Hit(A::LocateGear,int(FHeroCard::Find(EDiscovery::Beacon))); break;
+	case 63:
+		ensure(RealmUI.Page==P::Map && RealmUI.Site==M.GearSite(FHeroCard::Find(EDiscovery::Beacon)) &&
+			M.Leaders[0].Remaining==0 && M.Leaders[0].Site==INDEX_NONE && M.Leaders[0].WornCount()==0);
+		Capture(TEXT("HeroLocated.png")); break;
+	case 64: UE_LOG(LogTemp,Display,TEXT("Hero HUD verified")); break;
 	}
 }

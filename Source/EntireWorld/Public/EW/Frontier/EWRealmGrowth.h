@@ -34,6 +34,8 @@ struct FHeroCard
 	static EKitSlot Slot(EHeroGear Item);
 	static const TCHAR* SlotName(EKitSlot Slot);
 	static const TCHAR* Source(EHeroSource Cause);
+	static EKitSlot Favored(EHeroSource Cause);
+	static FString FindAt(EHeroGear Item);
 };
 
 struct FHeroClaim

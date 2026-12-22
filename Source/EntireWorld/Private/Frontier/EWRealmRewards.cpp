@@ -41,9 +41,7 @@ FHeroGrowth::FHand FHeroGrowth::Deal(int32 WorldSeed,EHeroId Owner) const
 	}
 	// Every source favors one part. Offer distinct parts before offering two
 	// weapons (for example), and allow all remaining parts if a pool runs dry.
-	using S=EKitSlot;
-	static constexpr S Preferred[]={S::Count,S::Armor,S::Charm,S::Weapon,S::Boots,S::Helm};
-	static_assert(UE_ARRAY_COUNT(Preferred)==int(EHeroSource::Count));
+	const auto Preferred=FHeroCard::Favored(Claim.Cause);
 	uint32 Selected=0;
 	while (Items.Num() && Hand.Num()<Choices)
 	{
@@ -51,7 +49,7 @@ FHeroGrowth::FHand FHeroGrowth::Deal(int32 WorldSeed,EHeroId Owner) const
 		for (int I=0;I<Items.Num();++I)
 		{
 			const auto Part=FHeroCard::Slot(EHeroGear(Items[I]));
-			const int Score=4*int(!(Selected & (1u<<int(Part))))+2*int(!Selected && Preferred[int(Claim.Cause)]==Part);
+			const int Score=4*int(!(Selected & (1u<<int(Part))))+2*int(!Selected && Preferred==Part);
 			if (Score>Priority) { Best=I; Priority=Score; }
 		}
 		const auto Item=EHeroGear(Items[Best]);
@@ -112,6 +110,24 @@ bool FCommander::Receive(EHeroGear Item)
 	else EchoBell=true;
 	Growth.Active[int(Slot)]=int8(1+int(Old==EHeroGear::Count ? Item : Old));
 	return true;
+}
+
+int FRealm::GearSite(EHeroGear Item) const
+{
+	if (Item<EHeroGear::Discovery || Item>=EHeroGear::Count) return INDEX_NONE;
+	if (Item==EHeroGear::Fang) return Sites.IsValidIndex(Den) ? Den : INDEX_NONE;
+	if (Item==EHeroGear::EchoBell)
+		return Sites.IndexOfByPredicate([](const FRealmSite& S){return S.Belfry();});
+	const auto Kind=EDiscovery(int(Item)-int(EHeroGear::Discovery));
+	return Sites.IndexOfByPredicate([Kind](const FRealmSite& S){return S.Discovery==Kind;});
+}
+
+bool FRealm::CanLocateGear(EHeroGear Item) const
+{
+	const int Site=GearSite(Item);
+	return Phase==ERoundStage::Manage && !DayBattle && !Title && Ending==ERealmEnding::None &&
+		!Transition.Active() && Available(Site) &&
+		Territory.Known(Sites[Site].At);
 }
 
 bool FRealm::CanOutfit(int Hero) const

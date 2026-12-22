@@ -143,6 +143,7 @@ bool FEWRealmSignaturesTest::RunTest(const FString& Parameters)
 		auto& U=B.Units;
 		if (!TestTrue(*FString::Printf(TEXT("Only %s can command this army once"),Info.Name),
 			!M.Cast(1) && M.Cast(0) && L.SpellUsed && !M.Cast(0) && L.LastPower==Info.Spell)) return false;
+		TestTrue(TEXT("Only the combatant announces the spell"),L.PowerFlash>0 && M.NoticeTime==0);
 		bool Effect=false;
 		switch (Id)
 		{
@@ -263,6 +264,25 @@ bool FEWRealmArmoryTest::RunTest(const FString& Parameters)
 	auto M=HeroTestWorld();
 	auto& H=M.Leaders[0];
 	H.Relics=5;
+	const auto Beacon=FHeroCard::Find(EDiscovery::Beacon);
+	const int Place=M.GearSite(Beacon);
+	const int Tower=M.GearSite(G::EchoBell);
+	if (!TestTrue(TEXT("A fixed item links to its own location"),M.Sites.IsValidIndex(Place) &&
+		M.Sites[Place].Discovery==EDiscovery::Beacon && M.GearSite(G::Fang)==FRealm::Den &&
+		M.Sites.IsValidIndex(Tower) && M.Sites[Tower].Belfry())) return false;
+	TestTrue(TEXT("No fake map pins for random or absent rewards"),M.GearSite(G::Windbow)==INDEX_NONE &&
+		!M.CanLocateGear(G::Watch) && M.GearSite(FHeroCard::Find(EDiscovery::Ferry))==INDEX_NONE &&
+		!M.CanLocateGear(G::Count) && FHeroCard::FindAt(G::Count).IsEmpty());
+	M.Territory={};
+	TestFalse(TEXT("Catalog does not reveal an undiscovered beacon"),M.CanLocateGear(Beacon));
+	M.Territory.Reveal(M.Sites[Place].At,600);
+	TestTrue(TEXT("A discovered beacon can be shown"),M.CanLocateGear(Beacon));
+	M.Sites[Place].Taken=true;
+	TestFalse(TEXT("Already spent rewards cannot be targeted"),M.CanLocateGear(Beacon));
+	M.Sites[Place].Taken=false;
+	M.Sites[Place].Reopens=M.Round+1;
+	TestFalse(TEXT("A closed location is not a live target"),M.CanLocateGear(Beacon));
+	M.Sites[Place].Reopens=0;
 	const G Slots[]={G::OwlMask,G::Windbow,G::TideScale,G::Boots,G::Watch,G::EchoBell};
 	for (int I=0;I<int(S::Count);++I)
 	{
@@ -297,6 +317,7 @@ bool FEWRealmArmoryTest::RunTest(const FString& Parameters)
 	H.Id=EHeroId::Noa;
 	TestTrue(TEXT("Study discounts combine"),M.ToggleGear(0,G::GearCrown) && M.StudyCost(0)==12);
 	M.Phase=ERoundStage::Draft;
+	TestFalse(TEXT("The catalog cannot leave deployment for the map"),M.CanLocateGear(Beacon));
 	TestTrue(TEXT("Deployment freezes all effects"),!M.ToggleGear(0,G::RedHelm) && H.Wears(G::GearCrown));
 	TSet<FString> Names;
 	int Distribution[int(S::Count)]={};
@@ -305,6 +326,7 @@ bool FEWRealmArmoryTest::RunTest(const FString& Parameters)
 		const auto Item=G(I);
 		const auto Card=FHeroCard::Gear(Item);
 		Names.Add(Card.Title());
+		TestFalse(TEXT("Every item has acquisition instructions"),FHeroCard::FindAt(Item).IsEmpty());
 		TestTrue(TEXT("All items have full text and a real slot"),!Card.Category().IsEmpty() && !Card.Hint().IsEmpty() &&
 			!Card.Effect().IsEmpty() && FHeroCard::Slot(Item)<S::Count);
 		if (Item<G::Discovery) ++Distribution[int(FHeroCard::Slot(Item))];

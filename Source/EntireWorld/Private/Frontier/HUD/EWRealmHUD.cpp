@@ -144,6 +144,7 @@ void AEWFrontierHUD::DrawRealm()
 				else if (RealmUI.Page==RP::Assault) RealmAssault();
 				else if (RealmUI.Page==RP::Character) RealmCharacter();
 				else if (RealmUI.Page==RP::Armory) RealmArmory();
+				else if (RealmUI.Page==RP::GearIndex) RealmGearIndex();
 				else if (RealmUI.Page==RP::HeroBook) RealmHeroBook();
 				else if (RealmUI.Page==RP::HeroGifts) RealmGiftCards();
 				else if (RealmUI.Page==RP::Encounter) RealmEncounter();
@@ -205,7 +206,9 @@ void AEWFrontierHUD::DrawRealm()
 		}
 		if (M.NoticeTime>0)
 		{
-			const int BannerY=RealmUI.Page==RP::Plan ? 80 : 107;
+			const bool HeroPage=RealmUI.Page==RP::Armory || RealmUI.Page==RP::HeroBook || RealmUI.Page==RP::GearIndex ||
+				RealmUI.Page==RP::HeroGifts || RealmUI.Page==RP::Character;
+			const int BannerY=HeroPage ? 841 : RealmUI.Page==RP::Plan ? 80 : 107;
 			Plate(522,BannerY,556,45,Base,Border,8);
 			Label(800,BannerY+22,M.Notice,18,Gold,1);
 		}

@@ -300,6 +300,38 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 			RealmUI.Page=RP::Armory;
 		}
 		break;
+	case RA::GearIndex:
+		if ((RealmUI.Page==RP::Armory || RealmUI.Page==RP::GearIndex) && M.HasHero(RealmUI.Hero) && A>=0 && A<int(EKitSlot::Count))
+		{
+			RealmUI.PartPick=A;
+			RealmUI.CatalogPick=INDEX_NONE;
+			RealmUI.Page=RP::GearIndex;
+		}
+		break;
+	case RA::BrowseGear:
+		if (RealmUI.Page==RP::GearIndex && A>=0 && A<int(EHeroGear::Count) &&
+			int(FHeroCard::Slot(EHeroGear(A)))==RealmUI.PartPick) RealmUI.CatalogPick=A;
+		break;
+	case RA::InspectOwned:
+		if (RealmUI.Page==RP::GearIndex && Hit.B==RealmUI.Hero && A==RealmUI.CatalogPick &&
+			M.HasHero(RealmUI.Hero) && A>=0 && A<int(EHeroGear::Count) &&
+			M.Leaders[RealmUI.Hero].Owns(EHeroGear(A)))
+		{
+			RealmUI.CloseWindow();
+			RealmUI.GearPick=A;
+		}
+		break;
+	case RA::LocateGear:
+		if (RealmUI.Page==RP::GearIndex && Hit.B==RealmUI.Hero && A==RealmUI.CatalogPick &&
+			M.HasHero(RealmUI.Hero) && A>=0 && A<int(EHeroGear::Count) &&
+			!M.Leaders[RealmUI.Hero].Owns(EHeroGear(A)) && M.CanLocateGear(EHeroGear(A)))
+		{
+			const int Target=M.GearSite(EHeroGear(A));
+			RealmUI.CloseWindow(true);
+			Interact(Obj::Site(Target),Target,Intent::Select);
+			if (auto* PC=Cast<AEWFrontierController>(PlayerOwner)) PC->LookAtMap(M.Sites[Target].At);
+		}
+		break;
 	case RA::PickGear:
 		if (RealmUI.Page==RP::Armory && M.HasHero(RealmUI.Hero) && A>=0 && A<int(EHeroGear::Count) &&
 			M.Leaders[RealmUI.Hero].Owns(EHeroGear(A))) RealmUI.GearPick=A;

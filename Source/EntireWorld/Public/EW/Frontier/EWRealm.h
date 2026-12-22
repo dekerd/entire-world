@@ -365,6 +365,8 @@ struct FRealm
 		const auto& H=Leaders[Hero];
 		return FCityWorks::SpellGold-(H.Id==EHeroId::Noa ? 10 : 0)-(H.Wears(EHeroGear::GearCrown) ? 8 : 0);
 	}
+	int GearSite(EHeroGear Item) const;
+	bool CanLocateGear(EHeroGear Item) const;
 	bool CanOutfit(int Hero) const;
 	bool ToggleGear(int Hero,EHeroGear Item);
 	bool PrepareSpell(int Hero,EHeroId Id);
@@ -510,7 +512,7 @@ private:
 
 namespace HUD
 {
-enum class ERealmPage : uint8 { Map, Ledger, HeroList, City, Plan, Offer, Reinforce, Assault, Stock, Exchange, Character, Encounter, InspectUnit, Recruit, Tavern, Tech, Magic, Estates, Districts, Armory, HeroBook, HeroGifts };
+enum class ERealmPage : uint8 { Map, Ledger, HeroList, City, Plan, Offer, Reinforce, Assault, Stock, Exchange, Character, Encounter, InspectUnit, Recruit, Tavern, Tech, Magic, Estates, Districts, Armory, HeroBook, HeroGifts, GearIndex };
 enum class ERealmAction : uint8
 {
 	Map, Object, OpenCity, Plan, Offer, Stock, Back, Recruit, RecruitUnit, Slider, Order,
@@ -518,7 +520,8 @@ enum class ERealmAction : uint8
 	Assign, Deliver, Count, Reinforce, Assault, ViaBridge, Fight, Position, BeginFight, Cast, Retreat, Organize, Restart,
 	NewRun, Region, Ledger, Title, Settings, Controls, Volume, Resolution, Sensitivity, Quit, Confirm, Cancel, Finish,
 	Character, Item, InspectUnit, InspectColumn, Forecast, RaidGoal, Engage, Withdraw, Choose, March, Spell, Front, Origin, Reward, PickVisitor, HeroList, FocusHero, Tavern, Hire, Settle, Estates, EndDay, Ascend,
-	Armory, HeroBook, HeroGifts, PickGear, WearGear, PickLesson, PrepareSpell, ChooseGift
+	Armory, HeroBook, HeroGifts, PickGear, WearGear, PickLesson, PrepareSpell, ChooseGift,
+	GearIndex, BrowseGear, LocateGear, InspectOwned
 };
 struct FRealmHit
 {
@@ -562,6 +565,7 @@ struct FRealmPanel
 	ECompany UnitCompany=ECompany::Regular, Recruiting=ECompany::Regular;
 	int District=int(EDistrict::Granary);
 	int Item=-1, Spell=0, UnitCity=0, UnitTier=1;
+	int PartPick=0, CatalogPick=INDEX_NONE;
 	int GearPick=INDEX_NONE, Lesson=INDEX_NONE, PrizeHero=INDEX_NONE;
 	ERealmPage GiftParent=ERealmPage::Map;
 	bool EditingArmy() const { return Page==ERealmPage::Exchange || Page==ERealmPage::City || Page==ERealmPage::Character || Page==ERealmPage::Assault; }
@@ -590,6 +594,7 @@ struct FRealmPanel
 		using P=ERealmPage;
 		switch (Window)
 		{
+		case P::GearIndex: return P::Armory;
 		case P::Armory:
 		case P::HeroBook: return P::Character;
 		case P::HeroGifts: return GiftParent;

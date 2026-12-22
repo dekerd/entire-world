@@ -260,7 +260,6 @@ bool FRealm::Cast(int Front,int Page)
 	if (!HasHero(L.Leader)) return false;
 	const auto& Caster=Leaders[L.Leader];
 	if (!L.CastPower(Caster,Page)) return false;
-	Notify(Caster.Name+TEXT("  ·  ")+L.LastPower);
 	return true;
 }
 
