@@ -174,7 +174,7 @@ EPhase FBattlefront::Tick()
 	Strikes.RemoveAll([](const auto& Hit){ return Hit.Age>.55f; });
 
 	// Read a single snapshot. Retaliation and incoming casualties resolve together.
-	struct FIntent { FVector2D At=FVector2D::ZeroVector; int Damage=0; };
+	struct FIntent { FVector2D At=FVector2D::ZeroVector; int Damage=0, Healing=0; bool Frost=false; };
 	TArray<FIntent,TInlineAllocator<2*Slots>> Orders;
 	Orders.SetNum(Units.Num());
 	for (int I=0;I<Units.Num();++I)
@@ -182,6 +182,7 @@ EPhase FBattlefront::Tick()
 		auto& U=Units[I];
 		U.Flash=FMath::Max(0.f,U.Flash-TickTime);
 		U.Swing=FMath::Max(0.f,U.Swing-TickTime);
+		U.Chilled=FMath::Max(0.f,U.Chilled-TickTime);
 		U.Cooldown=FMath::Max(0.f,U.Cooldown-TickTime);
 		double NearestSquared=TNumericLimits<double>::Max();
 		int Target=INDEX_NONE;
@@ -209,7 +210,28 @@ EPhase FBattlefront::Tick()
 			}
 			U.Cooldown=U.Stats.AttackSeconds();
 			U.Swing=.25f;
-			const int Power=U.Stats.Attack*U.Count()*(U.Company==ECompany::Ranger && !U.HasStruck ? 2 : 1);
+			const bool Charge=U.Company==ECompany::Lancer && U.Distance>=300;
+			const bool First=!U.HasStruck && (U.Company==ECompany::Ranger || Charge);
+			const bool Giant=U.Company==ECompany::Hunter && Victim.Stats.Health>=60;
+			const int Power=U.Stats.Attack*U.Count()*(First || Giant ? 2 : 1);
+			if (U.Company==ECompany::Priest)
+			{
+				// Heal the wounded front member of one living stack, never its dead members.
+				int Patient=INDEX_NONE, Wound=0;
+				for (int J=0;J<Units.Num();++J)
+				{
+					const auto& Ally=Units[J];
+					if (Ally.Friendly()!=U.Friendly() || (Ally.At()-U.At()).SizeSquared()>360.*360.) continue;
+					const int Missing=Ally.Count()*Ally.Stats.Health-Ally.HP-Orders[J].Healing;
+					if (Missing>Wound) { Patient=J; Wound=Missing; }
+				}
+				if (Patient>=0)
+				{
+					const int Restored=FMath::Min(Wound,U.Count()*(U.Tier+1));
+					Orders[Patient].Healing+=Restored;
+					Strikes.Add({U.At(),Units[Patient].At(),0,U.Friendly(),true,0,U.Company,false,Restored});
+				}
+			}
 			U.HasStruck=true;
 			const bool Ranged=U.Stats.Range>150;
 			for (int J=0;J<Units.Num();++J)
@@ -230,6 +252,7 @@ EPhase FBattlefront::Tick()
 				const int Raw=J==Target || U.Company==ECompany::Warlord ? Power : (Power+1)/2;
 				const int Damage=Shielded ? (Raw*3+2)/5 : Raw;
 				Orders[J].Damage+=Damage;
+				if (U.Company==ECompany::Frost) Orders[J].Frost=true;
 				Strikes.Add({U.At(),Hit.At(),Damage,U.Friendly(),Ranged,0,U.Company,Shielded});
 			}
 			continue;
@@ -248,7 +271,8 @@ EPhase FBattlefront::Tick()
 		for (int Side : {-1,1}) Avoid(Boulder(Side),RockClearance);
 		for (int J=0;J<Units.Num();++J)
 			if (J!=I && Units[J].Friendly()==U.Friendly()) Avoid(Units[J].At(),CombatSpacing*.92);
-		Orders[I].At+=Dir*FMath::Min(double((U.Company==ECompany::Shade ? 163.f : U.Origin==3 ? 132.f : 95.f)*TickTime),FMath::Sqrt(NearestSquared)-U.Stats.Range+.2);
+		const float Speed=U.Company==ECompany::Shade ? 163.f : U.Company==ECompany::Lancer ? 149.f : U.Origin==3 ? 132.f : 95.f;
+		Orders[I].At+=Dir*FMath::Min(double(Speed*(U.Chilled>0 ? .5f : 1.f)*TickTime),FMath::Sqrt(NearestSquared)-U.Stats.Range+.2);
 	}
 	for (int Pass=0;Pass<3;++Pass)
 	{
@@ -281,7 +305,8 @@ EPhase FBattlefront::Tick()
 	{
 		auto& U=Units[I];
 		const int Before=U.Count();
-		U.HP=FMath::Max(0,U.HP-Orders[I].Damage);
+		U.HP=FMath::Max(0,U.HP+Orders[I].Healing-Orders[I].Damage);
+		if (Orders[I].Frost) U.Chilled=2;
 		const int Loss=Before-U.Count();
 		if (U.Friendly()) { AlliedLosses+=Loss; Fallen[U.Origin]+=Loss; }
 		else EnemyLosses+=Loss;

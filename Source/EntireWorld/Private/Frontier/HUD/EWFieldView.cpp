@@ -58,11 +58,12 @@ void AEWFrontierHUD::DrawSoldier(int Id,float X,float Y,float Height,bool Revers
 	using namespace EW::Frontier::HUD;
 	const bool Special=Id>=CompanyArtStart;
 	const int Page=BodySheet(Id);
-	if (Special && (!CompaniesArt || Id>CompanyArt(ECompany::Warlord))) return;
+	const bool Expansion=Id>=CompanyArt(ECompany::Priest) && Id<=CompanyArt(ECompany::Hunter);
+	if (Special && (Id>CompanyArt(ECompany::Warlord) || !(Expansion ? FellowshipArt : CompaniesArt))) return;
 	if (!Special && (!FieldSheets.IsValidIndex(Page) || !FieldSheets[Page])) { UnitCard(Id,X,Y-Height/2,Height,Gold); return; }
-	UTexture2D* Atlas=Special ? CompaniesArt.Get() : FieldSheets[Page].Get();
+	UTexture2D* Atlas=Expansion ? FellowshipArt.Get() : Special ? CompaniesArt.Get() : FieldSheets[Page].Get();
 	const auto Tile=Special ? CompanyTiles[Id-CompanyArtStart] : BodyTiles[Id-UnitArtStart];
-	const auto Size=Special ? FIntPoint(1536,1024) : BodySheetSizes[Page];
+	const auto Size=Expansion ? FIntPoint(1254,1254) : Special ? FIntPoint(1536,1024) : BodySheetSizes[Page];
 	const float W=Tile.Right-Tile.Left,H=Tile.Bottom-Tile.Top;
 	const float Width=W*Height/H;
 	const float L=Left+(X-Width*.5f)*Scale,TopY=Top+(Y-Height)*Scale;
@@ -144,6 +145,7 @@ void AEWFrontierHUD::DrawField(const HUD::FFieldView& V)
 		const auto P=Positions[I];
 		const float Perspective=1+U.Y*.00024f;
 		const auto Team=U.Friendly() ? Ally : Enemy;
+		if (U.Chilled>0) Oval(P.X,P.Y,39*Perspective,18*Perspective,Ink(0x5ddcff,.94f),3);
 		if (U.ChargingSlam() || (U.Company==ECompany::Warlord && U.Swing>0))
 		{
 			const auto Radius=ScreenAt(U.At()+FVector2D(FFrontUnit::SlamRadius,FFrontUnit::SlamRadius))-P;
@@ -209,17 +211,23 @@ void AEWFrontierHUD::DrawField(const HUD::FFieldView& V)
 	{
 		const auto A=ScreenAt(Hit.From)-FVector2D(0,59);
 		const auto B=ScreenAt(Hit.To)-FVector2D(0,54);
-		const auto Color=Hit.Allied ? Ally : Enemy;
+		const auto Color=Hit.Restored ? Ink(0x85ff9c) : Hit.Allied ? Ally : Enemy;
 		if (Hit.Ranged && Hit.Age<.2f)
 		{
 			const bool Bomb=Hit.Company==ECompany::Alchemist;
-			const auto Trail=Bomb ? 0xff9245 : Hit.Company==ECompany::Ranger ? 0xabed64 : 0x60d4ff;
+			const auto Trail=Hit.Restored ? 0x58ed95 : Bomb ? 0xff9245 : Hit.Company==ECompany::Ranger ? 0xabed64 :
+				Hit.Company==ECompany::Priest ? 0xffdc73 : 0x60d4ff;
 			Line(A.X,A.Y,B.X,B.Y,Ink(Trail,.56f),7);
 			if (Bomb) Disc(B.X,B.Y,10+Hit.Age*170,Ink(0xff6b23,.55f-2.5f*Hit.Age));
 			if (Hit.Blocked) Disc(B.X,B.Y,34,Ink(0x70bfff,.55f-2.5f*Hit.Age));
 			Line(A.X,A.Y,B.X,B.Y,Paper,2);
 		}
-		if (Hit.Age<.2f)
+		if (Hit.Restored && Hit.Age<.3f)
+		{
+			Line(B.X-9,B.Y,B.X+9,B.Y,Color,5);
+			Line(B.X,B.Y-9,B.X,B.Y+9,Color,5);
+		}
+		else if (Hit.Age<.2f)
 		{
 			const auto Point=Hit.Ranged ? B : (A+B)*.5;
 			Gem(Point.X,Point.Y,9-Hit.Age*38,Paper);
@@ -243,7 +251,7 @@ void AEWFrontierHUD::DrawField(const HUD::FFieldView& V)
 			})) break;
 		}
 		Labels.Add(Anchor);
-		Label(Anchor.X,Anchor.Y-Hit.Age*46,TEXT("-")+Num(Hit.Damage),19,Color,1);
+		Label(Anchor.X,Anchor.Y-Hit.Age*46,Hit.Restored ? TEXT("+")+Num(Hit.Restored) : TEXT("-")+Num(Hit.Damage),19,Color,1);
 	}
 
 	// Fixed slot order survives deaths, just like the draft.

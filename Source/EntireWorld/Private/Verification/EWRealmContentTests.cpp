@@ -36,26 +36,31 @@ bool FEWRealmCompaniesTest::RunTest(const FString& Parameters)
 	using C=ECompany;
 	using O=FRealmObject;
 	const auto Hero=O::Actor(0), Home=O::Town(0);
-	TSet<C> Openers;
-	for (int Seed=0;Seed<32;++Seed)
+	TMap<C,int> Openers;
+	for (int Seed=0;Seed<96;++Seed)
 	{
 		const auto World=RealmFixture(Seed);
 		TSet<C> Seen;
+		int Ranged=0;
 		for (const auto& S:World.Sites) if (S.Camp())
 		{
 			Seen.Add(S.Company);
+			if (World.CompanyInfo(S.Company).Grades[0].Range>150) ++Ranged;
 			if (S.Guards==6)
 			{
-				Openers.Add(S.Company);
+				Openers.Add(S.Company,Seed);
 				TestTrue(TEXT("First camp in starting vision"),World.Territory.Known(S.At));
 			}
 		}
 		TestEqual(TEXT("Four distinct camps"),Seen.Num(),4);
+		TestEqual(TEXT("Exactly two ranged and two melee"),Ranged,2);
+		for (auto Kind:FRealm::Companies)
+			if (!Seen.Contains(Kind)) TestFalse(TEXT("A company absent this run cannot be recruited"),World.MaxOrder(0,-1,Kind)>0);
 	}
-	TestEqual(TEXT("Any company can be the first"),Openers.Num(),4);
+	if (!TestEqual(TEXT("Any company can be the first"),Openers.Num(),8)) return false;
 	for (auto Kind:FRealm::Companies)
 	{
-		auto World=RealmFixture();
+		auto World=RealmFixture(Openers.FindChecked(Kind));
 		const int Id=World.Sites.IndexOfByPredicate([Kind](const auto& S){return S.Company==Kind;});
 		if (!TestTrue(TEXT("Camp exists"),Id>=0)) return false;
 		auto& S=World.Sites[Id];
@@ -104,11 +109,12 @@ bool FEWRealmCompaniesTest::RunTest(const FString& Parameters)
 	}
 
 	// Isolate one attack tick. The other stacks cannot act until the snapshot is resolved.
-	auto Strike=[](C Attacker,C Protector)
+	auto Strike=[](C Attacker,C Protector,float Distance=0)
 	{
 		FBattlefront B;
 		B.Units.Add({0,1,0,ERaidKind::Unknown,{100,10,380,1000},320,100,0,1});
 		B.Units[0].Company=Attacker;
+		B.Units[0].Distance=Distance;
 		B.Units.Add({-1,1,0,ERaidKind::Infantry,{100,1,84,1000},540,100,0,1,5});
 		B.Units.Add({-1,1,1,ERaidKind::Infantry,{100,1,300,1000},550,100,112,1,5});
 		B.Units[2].Company=Protector;
@@ -122,6 +128,57 @@ bool FEWRealmCompaniesTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Guard reduces allied damage taken"),Strike(C::Ranger,C::Warden).Units[1].HP,88);
 	TestEqual(TEXT("Splash hits adjacent stack"),Strike(C::Alchemist,C::Regular).Units[2].HP,95);
 	TestEqual(TEXT("Assassin targets back line"),Strike(C::Shade,C::Regular).Units[2].HP,90);
+	TestEqual(TEXT("Short approach"),Strike(C::Lancer,C::Regular,299).Units[1].HP,90);
+	auto Charge=Strike(C::Lancer,C::Regular,300);
+	TestEqual(TEXT("First attack after a long charge"),Charge.Units[1].HP,80);
+	Charge.Step(1.f);
+	TestEqual(TEXT("Next attack returns to normal"),Charge.Units[1].HP,70);
+	TestEqual(TEXT("Anti-heavy doubles against high individual health"),Strike(C::Hunter,C::Regular).Units[1].HP,80);
+	// Both shots have the same range. A slower approach leaves room for the charge.
+	auto LanceHit=[](float X,C Support)
+	{
+		FBattlefront B;
+		B.Units.Add({0,1,0,ERaidKind::Unknown,FRealm::CompanyInfo(C::Lancer).Grades[0],X,23,0,1});
+		B.Units[0].Company=C::Lancer;
+		B.Units.Add({0,1,1,ERaidKind::Unknown,FRealm::CompanyInfo(C::Frost).Grades[0],510,16,135,1});
+		B.Units[1].Company=Support;
+		B.Units.Add({-1,1,0,ERaidKind::Infantry,{150,1,82,1000},1050,150,0,1,15});
+		for (int Tick=0;Tick<120;++Tick)
+		{
+			B.Step(.05f);
+			for (const auto& Event:B.Strikes)
+				if (Event.Company==C::Lancer) return Event.Damage;
+		}
+		return 0;
+	};
+	// At long range the riders can charge either way. At close range the
+	// support spell arrives too late. Check the band between the two.
+	int ExtraCharges=0;
+	for (float X=400;X<=520;X+=10)
+	{
+		const int Basic=LanceHit(X,C::Regular), Slowed=LanceHit(X,C::Frost);
+		if (Basic==4 && Slowed==8) ++ExtraCharges;
+		TestTrue(TEXT("Frost never prevents the charge"),Basic>0 && Slowed>=Basic);
+		if (X==400) TestEqual(TEXT("Long approach charges unaided"),Basic,8);
+		if (X==520) TestEqual(TEXT("Late frost cannot save a short approach"),Slowed,4);
+	}
+	TestTrue(TEXT("Frost grants extra charge positions"),ExtraCharges>0);
+	UE_LOG(LogTemp,Display,TEXT("Realm frost added %d of 13 charge positions"),ExtraCharges);
+	auto Cold=Strike(C::Frost,C::Regular);
+	auto Warm=Strike(C::Regular,C::Regular);
+	Cold.Units[0].Cooldown=Warm.Units[0].Cooldown=10;
+	Cold.Step(.5f); Warm.Step(.5f);
+	TestTrue(TEXT("Frost slows movement"),Cold.Units[1].Chilled>1 && Warm.Units[1].X<Cold.Units[1].X-18);
+	Cold.Step(2.f);
+	TestEqual(TEXT("Frost expires"),Cold.Units[1].Chilled,0.f);
+	FBattlefront Healers;
+	Healers.Units.Add({0,1,0,ERaidKind::Unknown,{20,1,310,1000},460,120,0,6});
+	Healers.Units.Last().Company=C::Priest;
+	Healers.Units.Add({0,1,1,ERaidKind::Unknown,{20,1,310,1000},460,35,130,3});
+	Healers.Units.Add({-1,1,0,ERaidKind::Infantry,{150,1,310,1000},700,150,0,1,15});
+	Healers.Step(.05f);
+	TestTrue(TEXT("Priest caps healing at the current living count"),Healers.Units[1].HP==40 && Healers.Units[1].Count()==2 &&
+		Healers.Strikes.ContainsByPredicate([](const auto& V){return V.Restored==5;}));
 	return true;
 }
 

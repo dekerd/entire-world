@@ -429,6 +429,7 @@ void AEWFrontierHUD::RealmChecks()
 {
 	static int Frame=0;
 	static double BeforeDrag=0;
+	static ECompany FirstCamp=ECompany::Regular;
 	auto& M=Board->Realm.GetValue();
 	auto Click=[&](float X,float Y)
 	{
@@ -993,7 +994,7 @@ void AEWFrontierHUD::RealmChecks()
 		break;
 	case 314:
 	{
-		ensure(CompaniesArt && PlacesArt);
+		ensure(CompaniesArt && PlacesArt && FellowshipArt && SanctuariesArt);
 		RealmUI={};
 		M.Leaders[0].At=M.Cities[0].At;
 		M.Leaders[0].Army={};
@@ -1001,6 +1002,7 @@ void AEWFrontierHUD::RealmChecks()
 		M.Leaders[0].RefreshMovement();
 		const int Id=M.Sites.IndexOfByPredicate([](const auto& S){return S.Camp() && S.Guards==6;});
 		ensure(Id>=0 && M.Territory.Known(M.Sites[Id].At));
+		FirstCamp=M.Sites[Id].Company;
 		RealmUI.Site=Id;
 		CastChecked<AEWFrontierController>(PlayerOwner)->LookAtMap(M.Cities[0].At);
 		break;
@@ -1033,9 +1035,9 @@ void AEWFrontierHUD::RealmChecks()
 		for (auto& S:M.Sites) if (S.Camp()) { S.Taken=true; S.Guards=0; S.Recruits=M.CompanyLimit; }
 		break;
 	case 326: Hit(RA::Recruit); break;
-	case 327: Hit(RA::RecruitUnit,int(ECompany::Warden)); break;
+	case 327: Hit(RA::RecruitUnit,int(FirstCamp)); break;
 	case 328:
-		ensure(RealmUI.Recruiting==ECompany::Warden);
+		ensure(RealmUI.Recruiting==FirstCamp);
 		Hit(RA::Slider); break;
 	case 329:
 		Capture(TEXT("RealmCampRecruit.png"));
@@ -1043,11 +1045,11 @@ void AEWFrontierHUD::RealmChecks()
 	case 331:
 	{
 		const int Slot=M.Works[0].FlashSlot;
-		ensure(Slot>=0 && M.Works[0].Garrison[Slot].Company==ECompany::Warden);
+		ensure(Slot>=0 && M.Works[0].Garrison[Slot].Company==FirstCamp);
 		Hit(RA::GarrisonCard,Slot,EKeys::RightMouseButton); break;
 	}
 	case 333:
-		ensure(RealmUI.Page==RP::InspectUnit && RealmUI.UnitCompany==ECompany::Warden);
+		ensure(RealmUI.Page==RP::InspectUnit && RealmUI.UnitCompany==FirstCamp);
 		Capture(TEXT("RealmCampDetail.png"));
 		Hit(RA::Back); break;
 	case 334:
@@ -1055,7 +1057,8 @@ void AEWFrontierHUD::RealmChecks()
 		auto& Army=M.Leaders[0].Army;
 		Army={};
 		Army.Put(0,{0,1,6});
-		for (auto Kind:FRealm::Companies) Army.Put(int(Kind),{0,1,4,Kind});
+		int Slot=1;
+		for (const auto& S:M.Sites) if (S.Camp()) Army.Put(Slot++,{0,1,4,S.Company});
 		RealmUI={}; RealmUI.Page=RP::Character; RealmUI.Hero=0;
 		break;
 	}
@@ -1247,6 +1250,49 @@ void AEWFrontierHUD::RealmChecks()
 		ensure(M.Phase==ERoundStage::Report);
 		Capture(TEXT("RealmLastReport.png"));
 		UE_LOG(LogTemp,Display,TEXT("Realm mixed weekly formation, final commander and warning verified"));
+		break;
+	case 404: Hit(RA::Restart); break;
+	case 406:
+	{
+		M.Title=false;
+		M.Started=true;
+		M.Round=28;
+		M.Wealth=500;
+		RealmUI={}; RealmUI.Page=RP::City;
+		int Id=0;
+		auto& H=M.Leaders[0];
+		H.Army={};
+		for (auto& S:M.Sites)
+		{
+			if (!S.Camp()) continue;
+			S.Company=ECompany(int(ECompany::Priest)+Id);
+			S.Name=M.CompanyInfo(S.Company).Camp;
+			S.Taken=true; S.Guards=0; S.Recruits=M.CompanyLimit;
+			H.Army.Put(Id,{0,1,5,S.Company});
+			++Id;
+		}
+		break;
+	}
+	case 407: Hit(RA::Recruit); break;
+	case 408: Hit(RA::RecruitUnit,int(ECompany::Lancer)); break;
+	case 409:
+		ensure(RealmUI.Recruiting==ECompany::Lancer);
+		Capture(TEXT("RealmFellowship.png"));
+		Hit(RA::Order); break;
+	case 410:
+		ensure(M.Works[0].FlashSlot>=0 && M.Works[0].Garrison[M.Works[0].FlashSlot].Company==ECompany::Lancer);
+		RealmUI={}; RealmUI.Page=RP::Character; RealmUI.Hero=0;
+		break;
+	case 411:
+		Capture(TEXT("RealmFellowshipRoster.png")); RealmUI={}; M.EndDay(); break;
+	case 412:
+		ensure(M.Phase==ERoundStage::Draft);
+		Capture(TEXT("RealmFellowshipDraft.png"));
+		Hit(RA::BeginFight); break;
+	case 413: M.Tick(3.4f); break;
+	case 414:
+		Capture(TEXT("RealmFellowshipBattle.png"));
+		UE_LOG(LogTemp,Display,TEXT("Realm new company recruitment, portraits and combat verified"));
 		break;
 	case 185:
 		ensure(!M.DayBattle && M.Phase==ERoundStage::Manage && M.Round==4 && M.Visitor(1,0)==0 && RealmUI.Hero==0);
