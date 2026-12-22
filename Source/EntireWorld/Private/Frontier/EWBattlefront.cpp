@@ -276,6 +276,54 @@ void FBattlefront::PrepareRanks()
 	RealmBattle=true;
 	for (auto& U:Units)
 		if (U.Stats.Skill==ECitySkill::Moonfall) U.Cooldown=U.Stats.ChargeTime();
+	Tactics=PlanTactics();
+}
+
+void FBattlefront::QueueDamage(TArrayView<FFrontIntent> Orders,const FFrontUnit& U,int J,int Raw,ECitySkill Skill)
+{
+	const auto& Hit=Units[J];
+	const bool Allegiance=!Hit.Friendly();
+	const bool Ranged=U.Stats.Range>150;
+	bool Shielded=false;
+	if (Ranged)
+		for (const auto& Guard:Units)
+			if (Guard.Company==ECompany::Warden && Guard.Friendly()==Hit.Friendly() &&
+				(Guard.At()-Hit.At()).SizeSquared()<=175.*175.) { Shielded=true; break; }
+	int Damage=Shielded ? (Raw*3+2)/5 : Raw;
+	if (Ranged && Hit.Company==ECompany::QuartzGolem && Hit.HP*2>Hit.Initial*Hit.Stats.Health)
+	{
+		Damage=(Damage+1)/2;
+		Shielded=true;
+	}
+	// A single living guard takes a share. No recursion, immunity or extra HP.
+	const int Guard=Damage>=3 ? OathKeeper(Units,J) : INDEX_NONE;
+	if (Guard>=0)
+	{
+		const auto& Knight=Units[Guard];
+		const int Shared=FMath::Min(Damage/3,FMath::Max(0,Knight.HP-Orders[Guard].Damage));
+		if (Shared)
+		{
+			Damage-=Shared;
+			Orders[Guard].Damage+=Shared;
+			Strikes.Add({Hit.At(),Knight.At(),Shared,Allegiance,false,0,Knight.Company,false,0,false,true});
+		}
+	}
+	// Only contact damage remaining after protection triggers thorns. Never reflect a reflection.
+	if (!Ranged && Skill!=ECitySkill::Echo && Hit.Company==ECompany::BriarBoar)
+	{
+		const int Contact=FMath::Min(Damage,FMath::Max(0,Hit.HP-Orders[J].Damage));
+		const int Thorns=(Contact+2)/5;
+		const int Source=UnitAtSlot(U.Friendly(),U.Slot);
+		if (Thorns>0 && Source!=INDEX_NONE)
+		{
+			Orders[Source].Damage+=Thorns;
+			Strikes.Add({Hit.At(),U.At(),Thorns,Hit.Friendly(),false,0,Hit.Company});
+			Strikes.Last().Thorns=true;
+		}
+	}
+	Orders[J].Damage+=Damage;
+	if (Skill!=ECitySkill::Sway && U.Company==ECompany::Frost) Orders[J].Frost=true;
+	Strikes.Add({U.At(),Hit.At(),Damage,Allegiance,Ranged,0,U.Company,Shielded,0,false,false,Skill});
 }
 
 EPhase FBattlefront::Tick()
@@ -285,9 +333,10 @@ EPhase FBattlefront::Tick()
 	Strikes.RemoveAll([](const auto& Hit){ return Hit.Age>.55f; });
 
 	// Read a single snapshot. Retaliation and incoming casualties resolve together.
-	struct FIntent { FVector2D At=FVector2D::ZeroVector; int Damage=0, Healing=0; bool Frost=false; };
-	TArray<FIntent,TInlineAllocator<2*Slots>> Orders;
+	if (!Tactics.IsEmpty()) ReturnAshes(TickTime);
+	TArray<FFrontIntent,TInlineAllocator<2*Slots>> Orders;
 	Orders.SetNum(Units.Num());
+	if (!Tactics.IsEmpty()) TacticOrders(Orders,TickTime);
 	TArray<FVector2D,TInlineAllocator<Slots>> Landings;
 	for (int I=0;I<Units.Num();++I)
 	{
@@ -296,14 +345,16 @@ EPhase FBattlefront::Tick()
 		U.Swing=FMath::Max(0.f,U.Swing-TickTime);
 		U.Chilled=FMath::Max(0.f,U.Chilled-TickTime);
 		U.Cooldown=FMath::Max(0.f,U.Cooldown-TickTime);
-		const int Target=TargetFor(U);
-		Orders[I].At=U.At();
+		auto& Intent=Orders[I];
+		Intent.At=U.At();
+		if (Intent.Waiting && !Intent.Betray) continue;
+		const int Target=Intent.Focus==INDEX_NONE ? TargetFor(U) : Intent.Focus;
 		if (Target==INDEX_NONE) continue;
 		const auto& Victim=Units[Target];
 		const double NearestSquared=(U.At()-Victim.At()).SizeSquared();
 		U.Turned=(Victim.X<U.X)==U.Friendly();
 		const bool Evade=U.Company==ECompany::MistStag && NearestSquared<=FMath::Square(132.);
-		if (!U.Shifted && (Evade || (U.Company==ECompany::Riftblade && FightSeconds>=FFrontUnit::RiftDelay)))
+		if (!Intent.Betray && !U.Shifted && (Evade || (U.Company==ECompany::Riftblade && FightSeconds>=FFrontUnit::RiftDelay)))
 		{
 			U.Shifted=true;
 			if (auto Exit=Evade ? MistExit(U,Units,Landings) : RiftExit(U,Units,Landings))
@@ -328,6 +379,13 @@ EPhase FBattlefront::Tick()
 			U.Swing=.25f;
 			const int Fighters=RealmBattle ? FMath::Min(FUnitProfile::FrontRank,U.Count()) : U.Count();
 			int Power=U.Stats.Attack*Fighters;
+			if (Intent.Betray)
+			{
+				// A redirected blow is a single ordinary attack, with neither a spell nor a second trigger.
+				QueueDamage(Orders,U,Target,Power,ECitySkill::Sway);
+				U.HasStruck=true;
+				continue;
+			}
 			const bool Moon=U.Stats.Skill==ECitySkill::Moonfall;
 			if (Moon) Power=(Power*11+2)/5;
 			else if (U.Stats.Skill==ECitySkill::Crush)
@@ -365,8 +423,12 @@ EPhase FBattlefront::Tick()
 					Strikes.Add({U.At(),Units[Patient].At(),0,U.Friendly(),true,0,U.Company,false,Restored});
 				}
 			}
+			if (!Tactics.IsEmpty()) TacticStrike(U,Victim,Power,Orders[Target]);
+			// A scribe's ordinary shot and a mesmerist's sword are not a second signature event.
+			auto Effect=U.Stats.Skill;
+			if (Effect>=ECitySkill::Flank && Effect<=ECitySkill::Sway &&
+				(Effect!=ECitySkill::Flank || Orders[Target].Delay<=0)) Effect=ECitySkill::None;
 			U.HasStruck=true;
-			const bool Ranged=U.Stats.Range>150;
 			const int Arc=U.Company==ECompany::StormHawk ? ArcTarget(Units,Target) : INDEX_NONE;
 			for (int J=0;J<Units.Num();++J)
 			{
@@ -378,50 +440,13 @@ EPhase FBattlefront::Tick()
 					const double Radius=Slam ? FFrontUnit::SlamRadius : Moon ? FUnitProfile::MoonRadius : U.Company==ECompany::Alchemist ? 145. : 0.;
 					if (!Radius || (Hit.At()-(Slam ? U : Victim).At()).SizeSquared()>FMath::Square(Radius)) continue;
 				}
-				bool Shielded=false;
-				if (Ranged)
-					for (const auto& Guard:Units)
-						if (Guard.Company==ECompany::Warden && Guard.Friendly()==Hit.Friendly() &&
-							(Guard.At()-Hit.At()).SizeSquared()<=175.*175.) { Shielded=true; break; }
 				const int Raw=J==Arc || (J!=Target && U.Company==ECompany::Alchemist) ? (Power+1)/2 : Power;
-				int Damage=Shielded ? (Raw*3+2)/5 : Raw;
-				if (Ranged && Hit.Company==ECompany::QuartzGolem && Hit.HP*2>Hit.Initial*Hit.Stats.Health)
-				{
-					Damage=(Damage+1)/2;
-					Shielded=true;
-				}
-				// A single living guard takes a share. No recursion, immunity or extra HP.
-				const int Guard=Damage>=3 ? OathKeeper(Units,J) : INDEX_NONE;
-				if (Guard>=0)
-				{
-					const auto& Knight=Units[Guard];
-					const int Shared=FMath::Min(Damage/3,FMath::Max(0,Knight.HP-Orders[Guard].Damage));
-					if (Shared)
-					{
-						Damage-=Shared;
-						Orders[Guard].Damage+=Shared;
-						Strikes.Add({Hit.At(),Knight.At(),Shared,U.Friendly(),false,0,Knight.Company,false,0,false,true});
-					}
-				}
-				// Only actual melee damage triggers thorns. Overkill and reflections never reflect again.
-				if (!Ranged && Hit.Company==ECompany::BriarBoar)
-				{
-					const int Contact=FMath::Min(Damage,FMath::Max(0,Hit.HP-Orders[J].Damage));
-					const int Thorns=(Contact+2)/5;
-					if (Thorns>0)
-					{
-						Orders[I].Damage+=Thorns;
-						Strikes.Add({Hit.At(),U.At(),Thorns,Hit.Friendly(),false,0,Hit.Company});
-						Strikes.Last().Thorns=true;
-					}
-				}
-				Orders[J].Damage+=Damage;
-				if (U.Company==ECompany::Frost) Orders[J].Frost=true;
-				Strikes.Add({J==Arc ? Victim.At() : U.At(),Hit.At(),Damage,U.Friendly(),Ranged,0,U.Company,Shielded,0,false,false,U.Stats.Skill});
+				QueueDamage(Orders,U,J,Raw,Effect);
+				if (J==Arc) Strikes.Last().From=Victim.At();
 			}
 			continue;
 		}
-		FVector2D Dir=(Victim.At()-U.At()).GetSafeNormal();
+		FVector2D Dir=(Intent.Via.Get(Victim.At())-U.At()).GetSafeNormal();
 		// Steer around the two outcrops and friendly ranks instead of queuing on a lane.
 		auto Avoid=[&](FVector2D Center,double Radius)
 		{
@@ -435,7 +460,8 @@ EPhase FBattlefront::Tick()
 		for (int Side : {-1,1}) Avoid(Boulder(Side),RockClearance);
 		for (int J=0;J<Units.Num();++J)
 			if (J!=I && Units[J].Friendly()==U.Friendly()) Avoid(Units[J].At(),CombatSpacing*.92);
-		const float Speed=U.Company==ECompany::Shade ? 163.f : U.Company==ECompany::Lancer ? 149.f : U.Origin==3 ? 132.f : 95.f;
+		const float Speed=U.Company==ECompany::Shade ? 163.f : U.Company==ECompany::Lancer ? 149.f :
+			U.Stats.Skill==ECitySkill::Flank || (!RealmBattle && U.Origin==3) ? 132.f : 95.f;
 		Orders[I].At+=Dir*FMath::Min(double(Speed*(U.Chilled>0 ? .5f : 1.f)*TickTime),FMath::Sqrt(NearestSquared)-U.Stats.Range+.2);
 	}
 	for (int Pass=0;Pass<3;++Pass)
@@ -474,7 +500,12 @@ EPhase FBattlefront::Tick()
 		const int Loss=Before-U.Count();
 		if (U.Friendly()) { AlliedLosses+=Loss; Fallen[U.Origin]+=Loss; }
 		else EnemyLosses+=Loss;
-		if (!U.HP) continue;
+		if (!U.HP)
+		{
+			if (!Tactics.IsEmpty()) TacticLoss(U);
+			continue;
+		}
+		U.Cooldown+=Orders[I].Delay;
 		if (Orders[I].Damage>0) U.Flash=.16f;
 		const float Travel=float(FVector2D::Distance(U.At(),Orders[I].At));
 		U.Moving=Travel>.25f;
