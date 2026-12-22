@@ -137,6 +137,7 @@ void AEWFrontierHUD::DrawField(const HUD::FFieldView& V)
 		Order.Add(I);
 		Positions.Add(ScreenAt(V.Units[I].At()));
 	}
+	const FFrontUnit* Hovered=nullptr;
 	if (Board->Realm)
 	{
 		const auto& Battle=Board->Realm->Engagement().Battle;
@@ -144,14 +145,21 @@ void AEWFrontierHUD::DrawField(const HUD::FFieldView& V)
 		{
 			const auto& U=V.Units[I];
 			const bool Moon=U.Stats.Skill==ECitySkill::Moonfall;
-			const bool Selected=Placing && ((U.Friendly() && RealmUI.DeploySlot==U.Slot) ||
-				(Mouse-Positions[I]+FVector2D(0,40)).SizeSquared()<42.*42.);
+			const bool Hover=(Mouse-Positions[I]+FVector2D(0,40)).SizeSquared()<42.*42.;
+			const bool Selected=Placing && ((U.Friendly() && RealmUI.DeploySlot==U.Slot) || Hover);
+			if (U.Stats.Skill!=ECitySkill::None && (Selected || Hover)) Hovered=&U;
 			if (!Selected && (!Moon || Placing || U.Cooldown>1.8f)) continue;
 			const int J=Battle.TargetFor(U);
 			if (J<0) continue;
 			const auto A=Positions[I],B=Positions[J];
 			const auto Mark=U.Friendly() ? Ally : Enemy;
 			Line(A.X,A.Y,B.X,B.Y,Mark,1.5f);
+			if (U.Stats.Skill==ECitySkill::Hold)
+			{
+				const double Reach=U.Stats.CoverReach();
+				const auto Rim=ScreenAt(U.At()+FVector2D(Reach,Reach));
+				Oval(A.X,A.Y,Rim.X-A.X,Rim.Y-A.Y,Mark,1.5f);
+			}
 			if (Moon)
 			{
 				const auto Rim=ScreenAt(V.Units[J].At()+FVector2D(FUnitProfile::MoonRadius,FUnitProfile::MoonRadius));
@@ -259,9 +267,22 @@ void AEWFrontierHUD::DrawField(const HUD::FFieldView& V)
 		Label(Anchor.X,Anchor.Y-Hit.Age*46,TEXT("-")+Num(Hit.Damage),19,Color,1);
 	}
 
+	if (Hovered && Board->Realm && Board->Realm->NoticeTime<=0)
+	{
+		const auto& U=*Hovered;
+		const int Family=U.Friendly() ? U.Origin : U.EnemyFamily;
+		const auto& M=Board->Realm.GetValue();
+		if (M.Cities.IsValidIndex(Family))
+		{
+			const auto& Town=M.Cities[Family];
+			const auto Team=U.Friendly() ? Ally : Enemy;
+			Plate(391,99,818,43,Base,Team,5);
+			Label(800,120,Town.Name+TEXT("  ·  ")+Town.Unit(U.Tier).Name+TEXT("     ")+U.Stats.Specialty(),17,Paper,1);
+		}
+	}
 	// Fixed slot order survives deaths, just like the draft.
 	Plate(284,780,1032,104,Ink(0x111928,.95f),Border,13);
-	Label(378,817,(V.DayBattle || Board->Realm) ? TEXT("직속 부대") : TEXT("연합군"),20,Ally,1);
+	Label(378,817,V.DayBattle ? TEXT("직속 부대") : Board->Realm ? TEXT("방어군") : TEXT("연합군"),20,Ally,1);
 	Label(378,851,Num(V.Allies)+TEXT("명"),24,Paper,1);
 	Label(1222,817,V.Wolves ? TEXT("잿빛 늑대") : V.DayBattle ? TEXT("수비대") : TEXT("외부신 군단"),19,Enemy,1);
 	Label(1222,851,Num(V.Enemies)+(V.Wolves ? TEXT("마리") : TEXT("명")),24,Paper,1);

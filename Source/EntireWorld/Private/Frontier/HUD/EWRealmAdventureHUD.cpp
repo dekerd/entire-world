@@ -186,18 +186,24 @@ void AEWFrontierHUD::RealmUnitInfo()
 	const int Id=RealmUI.UnitCity,Tier=RealmUI.UnitTier;
 	const auto& C=M.Cities[Id];
 	const auto Kind=RealmUI.UnitCompany;
-	const auto Stats=M.UnitStats(Id,Tier,C.Friendly || RealmUI.Previous==RP::Character,Kind);
+	const auto Stats=RealmUI.ViewingColumn && M.Column.Count ? M.ColumnStats :
+		M.UnitStats(Id,Tier,!RealmUI.ViewingColumn && (C.Friendly || RealmUI.Previous==RP::Character),Kind);
 	Sheet(385,213,830,484,Gold);
 	RealmButton(1122,234,52,46,TEXT("×"),RA::Back);
-	Label(449,269,TEXT("유닛 상세"),27,Gold);
+	Label(449,269,RealmUI.ViewingColumn ? TEXT("적 출병 부대") : TEXT("유닛 상세"),27,Gold);
 	if (!RealmUI.InCity() || Id!=RealmUI.City) Label(860,269,C.Name,19,Muted,1);
 	Label(1036,269,Num(Tier)+TEXT("단계"),19,Paper,1);
 	Rect(444,312,706,1,Rule);
 	UnitCard(UnitArt(Id,Tier,Kind),598,461,205,Border);
 	Label(598,613,M.UnitName(Id,Tier,Kind),27,Paper,1);
 	Label(800,659,Kind==ECompany::Regular ? Stats.Specialty() : M.CompanyInfo(Kind).Skill,19,Ally,1);
+	if (Kind==ECompany::Regular)
+	{
+		const auto How=C.Friendly ? C.Name+TEXT("에서 모집 가능") : C.Name+TEXT(" 점령 후 모집");
+		Label(1000,Stats.Skill==ECitySkill::Moonfall ? 633 : 606,How,17,Gold,1);
+	}
 	if (Stats.Skill==ECitySkill::Moonfall)
-		Label(1014,606,FString::Printf(TEXT("주문 주기 %.1f초"),Stats.AttackSeconds()),16,Gold,1);
+		Label(1000,603,FString::Printf(TEXT("주문 주기 %.1f초"),Stats.AttackSeconds()),16,Gold,1);
 	const int StatsList[]={Stats.Attack,Stats.Health,Stats.Range};
 	const TCHAR* const TitleList[]={TEXT("공격력"),TEXT("체력"),TEXT("사거리")};
 	for (int I=0;I<3;++I)

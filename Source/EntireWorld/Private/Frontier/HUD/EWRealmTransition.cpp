@@ -163,6 +163,33 @@ struct FVeil
 };
 }
 
+void AEWFrontierHUD::PlayMoonChime()
+{
+	if (RealmVolume<=0 || !GetWorld()->AllowAudioPlayback()) return;
+	// The rising pair is identical on both sides. Synchronized casters share one warning.
+	constexpr int Rate=24000, Count=Rate*9/10;
+	auto* Wave=NewObject<USoundWaveProcedural>(this);
+	Wave->SetSampleRate(Rate);
+	Wave->NumChannels=1;
+	Wave->Duration=float(Count)/Rate;
+	Wave->bLooping=false;
+	TArray<int16> Frames;
+	Frames.SetNumUninitialized(Count);
+	auto Bell=[](float T,float Hz)
+	{
+		if (T<=0) return 0.f;
+		const float Phase=2*PI*Hz*T;
+		return Ramp(T,0,.012f)*FMath::Exp(-5*T)*(FMath::Sin(Phase)+.23f*FMath::Sin(2.01f*Phase));
+	};
+	for (int I=0;I<Count;++I)
+	{
+		const float T=float(I)/Rate;
+		Frames[I]=int16(11000*(Bell(T,587.33f)+Bell(T-.18f,880.f))*(1-Ramp(T,.8f,.9f)));
+	}
+	Wave->QueueAudio(reinterpret_cast<const uint8*>(Frames.GetData()),Count*sizeof(int16));
+	if (auto* Audio=UGameplayStatics::SpawnSound2D(this,Wave,RealmVolume*.045f)) Audio->StopDelayed(Wave->Duration);
+}
+
 void AEWFrontierHUD::DrawRealmTransition()
 {
 	using namespace EW::Frontier::HUD;

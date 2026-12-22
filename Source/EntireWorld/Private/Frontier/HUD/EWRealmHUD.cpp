@@ -398,7 +398,7 @@ void AEWFrontierHUD::RealmPlan()
 		Label(X,396,Early ? TEXT("?") : Soldiers(U.Initial),20,Enemy,1);
 		if (Native)
 		{
-			RealmButton(X-Pitch*.5f+4,267,Pitch-8,146,{},RA::InspectUnit,U.EnemyFamily,U.Tier);
+			RealmButton(X-Pitch*.5f+4,267,Pitch-8,146,{},RA::InspectColumn,U.EnemyFamily,U.Tier);
 			Label(X,283,M.Cities[U.EnemyFamily].Name,14,Gold,1);
 		}
 	}
@@ -610,6 +610,12 @@ void AEWFrontierHUD::RealmBattle()
 		RealmButton(598,610,404,60,Over ? TEXT("최종 결과") : TEXT("다음 날"),Over ? RA::Finish : RA::Next,0,0,0,true,true);
 		return;
 	}
+	const bool Warning=M.Phase==ERoundStage::Fight && L.Battle.Units.ContainsByPredicate([](const auto& U)
+	{
+		return U.Stats.Skill==ECitySkill::Moonfall && U.Cooldown<=1.8f;
+	});
+	if (Warning && !MoonWarning) PlayMoonChime();
+	MoonWarning=Warning;
 	auto Field=ReadField(L.Battle,M.Cities);
 	Field.DayBattle=M.DayBattle.IsSet();
 	Field.Wolves=L.Site==FRealm::Den;

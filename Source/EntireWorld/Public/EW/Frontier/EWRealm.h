@@ -399,7 +399,7 @@ enum class ERealmAction : uint8
 	Tech, Node, School, Build, Districts, District, Exchange, GarrisonCard, ArmySlot, SplitBar, SplitAdjust, SplitCancel, Transfer, Magic, Learn, Next,
 	Assign, Deliver, Count, Reinforce, Assault, Fight, Position, BeginFight, Cast, Retreat, Restart,
 	NewRun, Title, Settings, Controls, Volume, Resolution, Sensitivity, Quit, Confirm, Cancel, Finish,
-	Character, Item, InspectUnit, Forecast, Engage, Withdraw, Choose, March, Spell, Front, Origin, Reward, PickVisitor, Tavern, Hire, Settle, Estates, EndDay
+	Character, Item, InspectUnit, InspectColumn, Forecast, Engage, Withdraw, Choose, March, Spell, Front, Origin, Reward, PickVisitor, Tavern, Hire, Settle, Estates, EndDay
 };
 struct FRealmHit
 {
@@ -439,7 +439,7 @@ struct FRealmPanel
 	ERealmPage Page=ERealmPage::Map;
 	int City=0, Hero=-1, ActiveHero=0, Site=-1, Troops=12;
 	int Quantity=1, RecruitAt=INDEX_NONE, Node=7, School=1, Visitor=-1;
-	bool FocusTown=false, MarchSelected=false;
+	bool FocusTown=false, MarchSelected=false, ViewingColumn=false;
 	ECompany UnitCompany=ECompany::Regular, Recruiting=ECompany::Regular;
 	int District=int(EDistrict::Granary);
 	int Item=-1, Spell=0, UnitCity=0, UnitTier=1;

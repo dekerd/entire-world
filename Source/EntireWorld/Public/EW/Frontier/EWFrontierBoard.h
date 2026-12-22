@@ -173,6 +173,8 @@ public:
 	void DrawRealmTransition();
 	void DrawSiegeTransition(const FTexture* Panorama);
 	int RealmCueStage=0;
+	bool MoonWarning=false;
+	void PlayMoonChime();
 	void RealmAssault();
 	void RealmDialog();
 	void RealmChecks();

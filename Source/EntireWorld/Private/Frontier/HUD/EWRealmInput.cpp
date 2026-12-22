@@ -147,9 +147,10 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 				RealmUI.Page=RP::Plan;
 				return;
 			}
-			if (Hit.Action==RA::ArmySlot || Hit.Action==RA::GarrisonCard || Hit.Action==RA::InspectUnit)
+			if (Hit.Action==RA::ArmySlot || Hit.Action==RA::GarrisonCard || Hit.Action==RA::InspectUnit || Hit.Action==RA::InspectColumn)
 			{
-				if (Hit.Action==RA::InspectUnit)
+				RealmUI.ViewingColumn=Hit.Action==RA::InspectColumn;
+				if (Hit.Action==RA::InspectUnit || RealmUI.ViewingColumn)
 				{
 					RealmUI.UnitCity=Hit.A;
 					RealmUI.UnitTier=Hit.B; RealmUI.UnitCompany=ECompany(Hit.C);
@@ -271,7 +272,9 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 		[[fallthrough]];
 	case RA::Character: RealmUI.Item=-1; RealmUI.Page=RP::Character; break;
 	case RA::Item: RealmUI.Item=A; break;
+	case RA::InspectColumn:
 	case RA::InspectUnit:
+		RealmUI.ViewingColumn=Hit.Action==RA::InspectColumn;
 		RealmUI.Previous=RealmUI.Page;
 		RealmUI.UnitCity=A;
 		RealmUI.UnitTier=Hit.B; RealmUI.UnitCompany=ECompany(Hit.C);
@@ -463,6 +466,83 @@ void AEWFrontierHUD::RealmChecks()
 	};
 	auto Release=[&](double X,double Y){ RealmRelease(FVector2D(Left,Top)+FVector2D(X,Y)*Scale); };
 	using Ref=FRealmObject;
+	if (FParse::Param(FCommandLine::Get(),TEXT("EWConquestChecks")))
+	{
+		// Rehearse the same spell on opposite teams through the real plan and battle panels.
+		if (M.Transition.Active()) { M.Tick(3); return; }
+		switch (++Frame)
+		{
+		case 2:
+		{
+			const auto& Map=Board->Session.View();
+			M=FRealm(Map.Towns(),Map.Camps(),ERealmStart::NewGame,310);
+			RealmUI={};
+			FogRevision=0;
+			M.Visit(0,0); M.Tick(4);
+			ensure(M.Visitor(0,0)==0);
+			M.Interact({Ref::Town(0),Ref::Actor(0)},ERealmIntent::MoveStack,12,0,0);
+			M.Interact({Ref::Town(0),Ref::Actor(0)},ERealmIntent::MoveStack,11,0,1);
+			for (int Day=1;Day<=3;++Day)
+			{
+				M.Travel(0,M.Cities[1].At); M.Tick(4);
+				M.EndDay(); M.Tick(1);
+			}
+			CastChecked<AEWFrontierController>(PlayerOwner)->LookAtMap(M.Cities[1].At);
+			break;
+		}
+		case 6:
+			ensure(M.Round==4 && M.Leaders[0].Total()==23 && M.Guard(1)==14);
+			Capture(TEXT("ConquestMap.png")); Hit(RA::Forecast); break;
+		case 8:
+			ensure(RealmUI.Page==RP::Plan && M.RaidCount()==3);
+			Capture(TEXT("ConquestForecast.png")); Hit(RA::InspectColumn,1); break;
+		case 10:
+			ensure(RealmUI.Page==RP::InspectUnit && RealmUI.UnitCity==1);
+			Capture(TEXT("ConquestUnit.png")); Hit(RA::Back); break;
+		case 12:
+			ensure(RealmUI.Page==RP::Plan); Hit(RA::Map);
+			M.EndDay(); M.Tick(1);
+			M.Travel(0,M.Cities[1].At); M.Tick(4);
+			RealmUI.Hero=0; RealmUI.City=1;
+			ensure(M.AtCity(1,M.Leaders[0].At) && M.Guard(1)==11 && M.Column.Count==3);
+			RealmUI.Page=RP::Assault;
+			break;
+		case 14: Capture(TEXT("ConquestSiege.png")); Hit(RA::Assault); break;
+		case 16:
+			ensure(M.DayBattle && M.Phase==ERoundStage::Draft);
+			Capture(TEXT("ConquestDraft.png")); Hit(RA::BeginFight); M.Tick(5.2f); break;
+		case 18:
+			ensure(M.Phase==ERoundStage::Fight && M.Engagement().Battle.Units.Last().Stats.Skill==ECitySkill::Moonfall);
+			Capture(TEXT("ConquestEnemy.png")); M.Tick(61); break;
+		case 20:
+			if (!ensure(M.Phase==ERoundStage::Report && M.Cities[1].Friendly && M.Engagement().Joined==3)) return;
+			Capture(TEXT("ConquestReward.png")); Hit(RA::Next); break;
+		case 22:
+			ensure(M.Round==5 && M.Cities[1].Friendly && M.Leaders[0].Army[2].City==1);
+			for (int Day=5;Day<=6;++Day)
+			{
+				M.Visit(0,0); M.Tick(4);
+				M.EndDay(); M.Tick(1);
+			}
+			M.Visit(0,0); M.Tick(4);
+			break;
+		case 24: Hit(RA::Plan); break;
+		case 26: Capture(TEXT("ConquestBoth.png")); Hit(RA::Fight); break;
+		case 28:
+			ensure(!M.DayBattle && M.Phase==ERoundStage::Draft && M.Defense.Battle.SlotOrigin[2]==1);
+			Hit(RA::BeginFight); M.Tick(5.2f); break;
+		case 30: Capture(TEXT("ConquestAlly.png")); M.Tick(FMath::Max(0.f,6.47f-M.Defense.Battle.FightSeconds)); break;
+		case 31:
+			ensure(M.Defense.Battle.Strikes.ContainsByPredicate([](const auto& S){return S.Allied && S.Skill==ECitySkill::Moonfall;}));
+			Capture(TEXT("ConquestImpact.png")); M.Tick(61); break;
+		case 33:
+			ensure(M.Defense.Won && M.Phase==ERoundStage::Report);
+			UE_LOG(LogTemp,Display,TEXT("CITY-TEST Captured Moonfall and cast it against the departed column"));
+			break;
+		case 36: FPlatformMisc::RequestExit(false); break;
+		}
+		return;
+	}
 	const bool Record=FParse::Param(FCommandLine::Get(),TEXT("EWTransitionShots"));
 	const bool RecordSiege=FParse::Param(FCommandLine::Get(),TEXT("EWSiegeShots"));
 	if ((Record && Frame>=41 && Frame<=54) || (RecordSiege && Frame>=169 && Frame<=182))
