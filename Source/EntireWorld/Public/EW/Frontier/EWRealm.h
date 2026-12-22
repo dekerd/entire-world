@@ -72,6 +72,18 @@ struct FTravelNote
 {
 	int Site,Day;
 };
+// Stored in atlas order. A location and its outcome live in the site,
+// an individual hero keeps only the permanent gifts they actually claimed.
+enum class EWonder : uint8 { Hart, Gate, Ark, Nest, Observatory, Crown, Lantern, None };
+struct FWonderDefinition
+{
+	EProvince Province;
+	const TCHAR* Name;
+	const TCHAR* Tale;
+	const TCHAR* Prize;
+	int Gold, Experience;
+};
+
 struct FCommander
 {
 	FString Name;
@@ -94,7 +106,7 @@ struct FCommander
 	int WornCount() const;
 	int MaxMovement() const
 	{
-		return DailyMove+Riding+int(Id==EHeroId::Mire)*2+(Equipped(EDiscovery::Spring) ? 2 : 0)+
+		return DailyMove+Riding+int(Gift(EWonder::Hart))+int(Id==EHeroId::Mire)*2+(Equipped(EDiscovery::Spring) ? 2 : 0)+
 			Growth.Rank(EHeroTalent::Rider)+int(Wears(EHeroGear::Boots) || Wears(EHeroGear::ShadowBoots));
 	}
 	void RefreshMovement() { Movement=MaxMovement(); StepProgress=0; }
@@ -109,11 +121,13 @@ struct FCommander
 	int Spells=0;
 	int Experience=0;
 	bool Fang=false, EchoBell=false;
+	uint32 Gifts=0;
+	bool Gift(EWonder Kind) const { return (Gifts & (1u<<int(Kind)))!=0; }
 	bool SecondLife=false;
 	int RowedDay=0;
 	int Sight() const
 	{
-		return 2200+(Equipped(EDiscovery::Light) ? 1100 : 0)+(Id==EHeroId::Serin ? 600 : 0)+
+		return 2200+1050*int(Gift(EWonder::Observatory))+(Equipped(EDiscovery::Light) ? 1100 : 0)+(Id==EHeroId::Serin ? 600 : 0)+
 			450*Growth.Rank(EHeroTalent::Scout)+900*int(Wears(EHeroGear::Scope))+
 			600*int(Wears(EHeroGear::OwlMask))+400*int(Wears(EHeroGear::Boots));
 	}
@@ -138,8 +152,9 @@ struct FCommander
 	int EchoSeconds() const;
 	float RetreatSeconds() const { return Equipped(EDiscovery::Sleep) || Wears(EHeroGear::ShadowBoots) || Id==EHeroId::Nisha ? 1.f : 3.f; }
 	int Total() const { return Army.Total(); }
-	int Capacity() const { return 22+Level+Growth.Rank(EHeroTalent::Column)*2+(Id==EHeroId::Somok ? 4 : 0)+(Equipped(EDiscovery::Beacon) ? 3 : 0); }
-	FRealmRoute Route;
+	int Capacity() const { return 22+Level+4*int(Gift(EWonder::Crown))+Growth.Rank(EHeroTalent::Column)*2+(Id==EHeroId::Somok ? 4 : 0)+(Equipped(EDiscovery::Beacon) ? 3 : 0); }
+	FRealmRoute Route, Onward;
+	int OnwardCity=INDEX_NONE, OnwardSite=INDEX_NONE, OnwardVersion=0;
 	double Spent=0;
 	TArray<FTravelNote> Journal{};
 	void Move(FVector2D Destination,float Seconds,FRealmRoute Path={});
@@ -212,6 +227,11 @@ struct FRealmSite
 	FVector2D Landing=FVector2D::ZeroVector;
 	bool ChoseItem=false; // A site is resolved once. Equipping another item never rewrites this choice.
 	FDevelopment Development;
+	EWonder Wonder=EWonder::None;
+	int Stone=0, Chamber=1, Twin=INDEX_NONE;
+	FIntPoint Ends=FIntPoint(INDEX_NONE,INDEX_NONE);
+	bool ExpeditionSite() const { return Wonder!=EWonder::None; }
+	bool HasDepth() const { return Wonder==EWonder::Nest && Chamber==1; }
 	bool Belfry() const { return BellFloor>0; }
 	bool Shrine() const { return RelicCity!=INDEX_NONE; }
 	bool OffersChoice() const { return Discovery!=EDiscovery::None; }
@@ -449,13 +469,26 @@ struct FRealm
 	const FDefense& Engagement() const { return DayBattle ? DayBattle.GetValue() : Defense; }
 	void ResumeDayBattle();
 	FRealmTerrain Terrain;
-	double TravelCost(FVector2D From,FVector2D To) const { return Terrain.Trace(From,To).Cost(); }
-	bool Travel(int Hero,FVector2D Point);
+	double TravelCost(FVector2D From,FVector2D To,bool ForestPath=false) const
+	{
+		const auto Path=Terrain.Trace(From,To,DBL_MAX,ForestPath);
+		return Path.Reachable ? Path.Cost() : DBL_MAX;
+	}
+	FRealmRoute RouteTo(int Hero,FVector2D Point,int City=INDEX_NONE) const;
+	bool Travel(int Hero,FVector2D Point,int City=INDEX_NONE);
 	void RevealField();
 	TArray<FCity> Cities;
 	int32 HeroSeed=0;
 	TArray<FCommander> Leaders;
 	static constexpr int Landmarks=4;
+	int LanternHero=INDEX_NONE, LanternGoal=INDEX_NONE;
+	static constexpr int WonderIcon=420, NestPurse=100;
+	static const FWonderDefinition& WonderInfo(EWonder Kind);
+	FRealmArmy WonderGuard(EWonder Kind,int Chamber) const;
+	int ProvinceWonder(EProvince Area) const;
+	int LitStars() const;
+	bool CanParley(int Hero,int Site) const;
+	FString WonderGoal(const FRealmSite& Site) const;
 	TArray<FRealmSite> Sites;
 	int EstateRegion(FVector2D At) const;
 	FEstateYield Yield(int City) const;
@@ -548,6 +581,7 @@ struct FRealm
 	float RewardTime=0;
 	FString Reward;
 	TArray<FRealmRoad> Roads;
+	FRealmRoute SupplyRoute;
 	const FRealmRoad* MarchRoad() const;
 	FVector2D MarchPoint(double Ahead=0) const;
 	void Liberate(int City);
@@ -627,6 +661,8 @@ struct FRealm
 	int RaidCount() const;
 	const TCHAR* SiegeSpecialty(int City,int Hero=INDEX_NONE) const;
 	int ArrivalDay(int Hero,int City) const;
+	int VisitDay(int Hero,int Site) const;
+	FVector2D VisitPoint(int Hero,int Site) const;
 	TOptional<FRealmCrossing> EarlierCrossing(int Hero,int City) const;
 	FBattlefront PreviewInvasion() const;
 	struct FSiegePlan
@@ -671,6 +707,13 @@ private:
 	void AdvanceWorks(int City,int Turns);
 	void BuildShrines(int32 Seed);
 	void BuildBelfry(int32 Seed);
+	void BuildWonders(int32 Seed);
+	void BuildLanterns(int32 Seed);
+	void SettleWonder(const FDefense& Fight);
+	void ClaimWonder(int Hero,int Site,bool Alternate=false);
+	bool ChooseWonder(int Hero,int Site,int Option);
+	void Unbar(const FRealmSite& Gate);
+	void HintWonder(EProvince Area);
 	void PlaceDen(int32 Seed);
 	TArray<FVector2D> FerryBanks() const;
 	bool Ascend(int Hero,int Site);
@@ -720,7 +763,7 @@ enum class ERealmAction : uint8
 	Tech, Node, School, Build, Districts, District, Exchange, GarrisonCard, ArmySlot, SplitBar, SplitAdjust, SplitCancel, Transfer, Magic, Learn, Next,
 	Assign, Deliver, Count, Reinforce, Assault, ViaBridge, Fight, Position, FirstTarget, BeginFight, Cast, Retreat, Organize, Restart,
 	ReviewBattle, LeaveReview, ReviewSpeed,
-	NewRun, Ledger, Province, Locate, OriginPage, Title, Settings, Controls, Volume, Resolution, Sensitivity, Quit, Confirm, Cancel, Finish,
+	NewRun, Ledger, Province, Locate, LocateWonder, MarchToSite, OriginPage, Title, Settings, Controls, Volume, Resolution, Sensitivity, Quit, Confirm, Cancel, Finish,
 	Character, Item, InspectUnit, InspectColumn, Forecast, RaidGoal, Engage, Withdraw, Choose, March, Spell, Front, Origin, Reward, PickVisitor, HeroList, FocusHero, Tavern, Hire, Settle, Estates, EndDay, Ascend,
 	Lots, Landmark, Guilds, TradePage, Pact, Dissolve, Skyline, FieldSite, Develop, FieldOffice, RaidWatch, MusterWatch, ReadNote,
 	Armory, HeroBook, HeroGifts, PickGear, WearGear, PickLesson, PrepareSpell, ChooseGift, VisitTown,
@@ -815,6 +858,7 @@ struct FRealmPanel
 	static constexpr int SupplyPageSize=6;
 	static constexpr int RelicId(int City){return 10+City;}
 	static constexpr int SpellId(int City){return City<3 ? 3+City : 10+WorldCityCount+City;}
+	static constexpr int WonderId(EWonder Kind){return 10+2*WorldCityCount+int(EDiscovery::None)+int(Kind);}
 	static constexpr int GearId(EDiscovery Kind){return Kind<EDiscovery::Ferry ? 6+int(Kind) : 10+2*WorldCityCount+int(Kind);}
 	int Item=-1, Spell=0, UnitCity=0, UnitTier=1;
 	int UnitSlot=INDEX_NONE, FormTier=1, FormSchool=INDEX_NONE;

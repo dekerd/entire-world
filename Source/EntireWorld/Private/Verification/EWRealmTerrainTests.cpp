@@ -93,14 +93,16 @@ bool FEWRealmTerrainTest::RunTest(const FString& Parameters)
 		Big.Travel(0,Goal);
 		Small.Travel(0,Goal);
 		const auto Preview=Terrain.Trace(At,Goal);
-		const auto Marker=FRealmGlobe::Along(At,Goal,Preview.Fraction(Leader.Reach()));
+		const auto Marker=Preview.AtCost(Leader.Reach());
 		Big.Tick(4);
 		TestTrue(*FString::Printf(TEXT("Seed %d daily movement marker"),Seed),FRealmGlobe::Distance(Marker,Big.Leaders[0].At)<.05);
 		for (int I=0;I<100;++I) Small.Tick(.04f);
 		TestTrue(TEXT("Movement and cost survive frame splitting"),Small.Leaders[0].At.Equals(Big.Leaders[0].At,.01) &&
 			Small.Leaders[0].Movement==Big.Leaders[0].Movement && Small.Leaders[0].Reach()==0);
-		TestTrue(*FString::Printf(TEXT("Seed %d a day-long path is clipped to available effort (%.1f)"),Seed,World.TravelCost(At,Big.Leaders[0].At)),
-			FMath::Abs(World.TravelCost(At,Big.Leaders[0].At)-Leader.Reach())<30.);
+		TestTrue(*FString::Printf(TEXT("Seed %d a day-long path is clipped to available effort (%.1f)"),Seed,Big.Leaders[0].Route.Cost()),
+			FMath::Abs(Big.Leaders[0].Route.Cost()-Leader.Reach())<.001 &&
+			FMath::Abs(Big.Leaders[0].Route.Cost()+Big.Leaders[0].Onward.Cost()-Preview.Cost())<.001 &&
+			(Preview.Detour || FMath::Abs(World.TravelCost(At,Big.Leaders[0].At)-Leader.Reach())<30.));
 		for (const auto& Road:World.Roads)
 		{
 			if (Road.A!=0) continue;
@@ -163,7 +165,7 @@ bool FEWRealmTerrainTest::RunTest(const FString& Parameters)
 			for (int N=0;N<4 && !Moving.AtCity(City,Moving.Leaders[0].At);++N)
 			{
 				if (N) { Moving.EndDay(); Moving.Tick(2); }
-				Moving.Travel(0,Moving.Approach(City,Moving.Leaders[0].At));
+				Moving.Travel(0,Moving.Approach(City,Moving.Leaders[0].At),City);
 				Moving.Tick(4);
 			}
 			TestTrue(*FString::Printf(TEXT("Seed %d city %d direct arrival on day %d"),Seed,City,Day),
@@ -211,7 +213,7 @@ bool FEWRealmProvinceTerrainTest::RunTest(const FString& Parameters)
 	int DeepTowers=0, Stretches=0, Crossings=0, Ferries=0, Posts=0, Hunts=0, WithGoal=0, WithChoice=0;
 	for (int Seed:{310,0,1948,9,1,2,3,4,5,6,7,8,11,12,21,77,96,311,MAX_int32,MIN_int32})
 	{
-		if (!TestTrue(TEXT("Generate the next region pair"),Session.Restart(Seed))) return false;
+		if (!TestTrue(TEXT("Generate the next complete world"),Session.Restart(Seed))) return false;
 		FRealm World(Session.View().Towns(),Session.View().Camps(),ERealmStart::NewGame,Seed);
 		if (!TestEqual(TEXT("One capital and every region"),World.Cities.Num(),WorldCityCount)) return false;
 		const auto& Terrain=World.Terrain;
@@ -294,12 +296,28 @@ bool FEWRealmProvinceTerrainTest::RunTest(const FString& Parameters)
 		for (int I=0;I<World.Cities.Num();++I)
 			TestTrue(*FString::Printf(TEXT("Seed %d city %d estates %d near %d"),Seed,I,Total[I],Near[I].Num()),Total[I]==8 && Near[I].Num()==6);
 
+		int Links[ProvinceCount+1]{};
+		TSet<int> All{0};
+		for (int Pass=0;Pass<World.Cities.Num();++Pass)
+		{
+			const int Before=All.Num();
+			for (const auto& Link:World.Roads)
+			{
+				if (All.Contains(Link.A)) All.Add(Link.B);
+				else if (All.Contains(Link.B)) All.Add(Link.A);
+			}
+			if (Before==All.Num()) break;
+		}
+		TestEqual(TEXT("Every city is connected to the capital"),All.Num(),WorldCityCount);
 		for (const auto& Link:World.Roads)
 		{
 			const int I=Link.A,J=Link.B;
 			if (I==0 || World.Provinces.RegionOf(I)!=World.Provinces.RegionOf(J)) continue;
-			const auto* Road=World.Roads.FindByPredicate([&](const auto& P){ return P.Connects(I,J); });
-			if (!TestNotNull(TEXT("Approach, middle, inner keep"),Road)) return false;
+			const auto* Road=&Link;
+			++Links[int(World.Provinces.RegionOf(I))];
+			if (!TestTrue(TEXT("A road has a playable segment"),Road->Points.Num()>=2 &&
+				FRealmGlobe::Distance(Road->Points[0],World.Cities[I].At)<.01 &&
+				FRealmGlobe::Distance(Road->Points.Last(),World.Cities[J].At)<.01)) return false;
 			const auto Kind=World.Provinces.RegionOf(I);
 			Seen.Add(Kind);
 			++Stretches;
@@ -321,13 +339,15 @@ bool FEWRealmProvinceTerrainTest::RunTest(const FString& Parameters)
 					const auto S=Terrain.Surface(P+FVector2D(-D.Y,D.X)*Side);
 					if (Kind==EProvince::Peaks) Signature|=S.Cover<-.42f && S.Tone>.5f;
 					else if (Kind==EProvince::Foundry) Signature|=S.Cover<-.42f && S.Tone<-.5f;
-					else if (Kind==EProvince::Night) Signature|=S.Cover>.42f && S.Tone<-.5f;
+					else if (Kind==EProvince::Night || Kind==EProvince::Grove) Signature|=S.Cover>.42f && S.Tone<-.5f;
 					else Signature|=FMath::Abs(S.Cover)<.42f && S.Tone>.15f;
 				}
 			}
 			TestTrue(*FString::Printf(TEXT("Seed %d %s landscape on road %d to %d"),Seed,Atlas::Domain(Kind).Name,I,J),Signature);
 			Crossings+=int(Kind==EProvince::Ocean && Signature);
 		}
+		for (int Id=1;Id<=ProvinceCount;++Id)
+			TestTrue(*FString::Printf(TEXT("Seed %d contiguous %s"),Seed,Atlas::Domain(EProvince(Id)).Name),Links[Id]>=KeepsPerProvince-1);
 	}
 	UE_LOG(LogTemp,Display,TEXT("Frontier provinces %d regional roads %d ocean crossings %d"),Seen.Num(),Stretches,Crossings);
 	UE_LOG(LogTemp,Display,TEXT("Frontier crossings %d ferries %d posts %d hunts"),Ferries,Posts,Hunts);
@@ -339,5 +359,111 @@ bool FEWRealmProvinceTerrainTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Bell towers can appear both near the first front and inland"),DeepTowers>0 && DeepTowers<20);
 	TestEqual(TEXT("All province landscapes sampled"),Seen.Num(),int(EProvince::Count)-1);
 	return true;
+}
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FEWRealmPassagesTest,"EntireWorld.Map.FrontierPassages",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+// EW: DP-FRONTIERTEST
+bool FEWRealmPassagesTest::RunTest(const FString& Parameters)
+{
+	using G=ERealmGround;
+	using Geo=FRealmGlobe;
+	auto* Board=FindTerrainBoard();
+	if (!TestNotNull(TEXT("Passages use the real board"),Board)) return false;
+	auto* Run=NewObject<UEWRunStateSubsystem>(NewObject<UGameInstance>());
+	FSession Session;
+	if (!Session.Start(Run,Board->Places,Board->Sites,310,{},ERules::Legions,ELevelSource::Generated)) return false;
+	TSet<G> Checked,Surfaces;
+	bool Wrapped=false;
+	for (int Seed:{310,11,1948})
+	{
+		if (!Session.Restart(Seed)) return false;
+		FRealm W(Session.View().Towns(),Session.View().Camps(),ERealmStart::NewGame,Seed);
+		const auto& T=W.Terrain;
+		for (const auto& Road:W.Roads)
+			for (auto P:Road.Points) if (!T.Passable(P))
+			{
+				AddError(FString::Printf(TEXT("Blocked road %d–%d on seed %d"),Road.A,Road.B,Seed));
+				return false;
+			}
+		for (int I=0;I<W.Sites.Num();++I)
+		{
+			const auto& S=W.Sites[I];
+			const int City=W.EstateRegion(S.At);
+			const auto From=W.Cities[City].At;
+			const auto Entry=W.ExplorePoint(I,From);
+			const auto Path=T.Trace(From,Entry);
+			if (!TestTrue(*FString::Printf(TEXT("Can reach %s, seed %d"),*S.Name,Seed),
+				T.Passable(S.At) && Path.Reachable && Geo::Distance(Entry,Path.End())<.01)) return false;
+			if (S.Discovery==EDiscovery::Ferry || S.Wonder==EWonder::Ark)
+				TestTrue(TEXT("Both ends of the crossing are safe"),T.Passable(S.Landing) && T.Trace(S.Landing,From).Reachable);
+		}
+		constexpr double Size=FRealmTerrain::TileSize;
+		for (double X=-Geo::Circumference*.5+Size*.5;X<Geo::Circumference*.5;X+=Size*3)
+			for (double Y=-Geo::Pole+Size*.5;Y<Geo::Pole;Y+=Size*3)
+				Surfaces.Add(T.Ground({X,Y}));
+		for (auto P:T.Relief())
+		{
+			const G Kind=T.Ground(P);
+			if (Checked.Contains(Kind)) continue;
+			if (!TestFalse(TEXT("Relief represents an actual physical obstacle"),T.Passable(P))) return false;
+			auto& H=W.Leaders[0];
+			const auto Before=H.At;
+			const auto Budget=H.Reach();
+			const bool Invalid=W.Travel(0,P);
+			TestEqual(TEXT("A blocked click never looks free"),W.TravelCost(Before,P),DBL_MAX);
+			if (!TestTrue(TEXT("Blocked orders cannot move, consume points or trigger encounters"),
+				!Invalid && H.At==Before && H.Reach()==Budget && !H.Remaining && W.EncounterSite<0 && !T.Trace(Before,P).Reachable)) return false;
+			for (auto D:{FVector2D(Size,0),FVector2D(0,Size)})
+			{
+				auto A=P,B=P;
+				for (int K=0;K<13 && !T.Passable(A);++K) A=Geo::Canonical(A-D);
+				for (int K=0;K<13 && !T.Passable(B);++K) B=Geo::Canonical(B+D);
+				if (!T.Passable(A) || !T.Passable(B)) continue;
+				const auto Walk=T.Trace(A,B);
+				if (!Walk.Detour) continue;
+				if (!TestTrue(TEXT("Walk around a barrier to the requested destination"),
+					Walk.Reachable && Walk.End().Equals(B,.01) && Walk.Cost()>Geo::Distance(A,B))) return false;
+				for (double Cost=0;Cost<Walk.Cost();Cost+=7.)
+					if (!T.Passable(Walk.AtCost(Cost))) { AddError(TEXT("Detour slipped through a corner")); return false; }
+				const double First=Walk.Cost()*.37;
+				auto Part=T.Trace(A,B,First);
+				TestTrue(TEXT("The clipped route follows the forecast around bends"),
+					Part.End().Equals(Walk.AtCost(First),.01) && FMath::Abs(Part.Cost()-First)<.01);
+				auto Order=W;
+				auto& Hero=Order.Leaders[0];
+				Hero.At=A;
+				Hero.Movement=1;
+				if (!Order.Travel(0,B)) return false;
+				Order.Tick(4);
+				TestTrue(TEXT("A new order to the same goal continues the original detour"),
+					Hero.At.Equals(Walk.AtCost(FCommander::StepDistance),.02) &&
+					FMath::Abs(Order.RouteTo(0,B).Cost()-FMath::Max(0.,Walk.Cost()-FCommander::StepDistance))<.02);
+				FRealmRoad Causeway{0,-1,{A,B}};
+				Order.Terrain.OpenRoad(Causeway);
+				const auto Shorter=Order.Terrain.Trace(A,B);
+				TestTrue(TEXT("A newly opened causeway invalidates the old detour"),
+					!Shorter.Detour && Shorter.Reachable && Shorter.Cost()<Walk.Cost() &&
+					Order.Terrain.Revision()!=T.Revision());
+				UE_LOG(LogTemp,Display,TEXT("PASSAGE seed %d terrain %d detour %.2f opened %.2f"),
+					Seed,int(Kind),Walk.Cost()/FCommander::StepDistance,Shorter.Cost()/FCommander::StepDistance);
+				Checked.Add(Kind);
+				break;
+			}
+		}
+		for (int I=-8;I<=8 && !Wrapped;++I)
+		{
+			const FVector2D A(Geo::Circumference*.5-350,I*650.),B(-A.X,A.Y);
+			const auto Path=T.Trace(A,B);
+			if (!Path.Reachable) continue;
+			Wrapped=Path.Cost()<4000. && Path.End().Equals(B,.01);
+		}
+	}
+	for (G Kind:{G::Cliff,G::Lava,G::Thorns,G::DeepWater})
+		TestTrue(*FString::Printf(TEXT("Obstacle %d demonstrated in play"),int(Kind)),Checked.Contains(Kind));
+	for (G Kind:{G::Snow,G::Sand,G::Ash,G::Marsh,G::Ridge,G::Forest,G::River})
+		TestTrue(*FString::Printf(TEXT("Terrain %d costs movement"),int(Kind)),Surfaces.Contains(Kind) &&
+			FRealmTerrain::Passable(Kind) && FRealmTerrain::Resistance(Kind)>1.);
+	return TestTrue(TEXT("The edge is not a wall"),Wrapped);
 }
 #endif

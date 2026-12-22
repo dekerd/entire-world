@@ -107,7 +107,7 @@ bool FRealm::Ascend(int Hero,int Site)
 	if (!DayBattle || Phase!=ERoundStage::Report || Transition.Active() || !Sites.IsValidIndex(Site) ||
 		DayBattle->Leader!=Hero || DayBattle->Site!=Site || !DayBattle->Won || !Leaders[Hero].Total()) return false;
 	auto& Tower=Sites[Site];
-	if (!Tower.Belfry() || Tower.Taken || Tower.BellFloor>=BellTop) return false;
+	if (Tower.Taken || (!Tower.HasDepth() && (!Tower.Belfry() || Tower.BellFloor>=BellTop))) return false;
 	// Reuse exactly the survivors of this visit. No map turn, city refill or cash-out between floors.
 	Transition={INDEX_NONE,false,false,Hero};
 	Transition.Site=Site;

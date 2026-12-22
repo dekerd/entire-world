@@ -62,7 +62,15 @@ struct FExpansion
 			const double Range=G::Distance(Point,P[0]);
 			const double Link=G::Distance(P[From],Point);
 			const double Out=Previous>=0 ? G::Distance(Point,P[Previous]) : Link;
-			const double Score=Stream.FRandRange(0.f,2400.f)+.25*FMath::Min(27500.,Range)
+			// Where the first two fronts are far apart, put the third keep
+			// between their approaches. Both routes then have a way forwards.
+			double Detour=0.;
+			if (Plan.RegionOf(Id)==EProvince::March && !Joined(1,2))
+			{
+				const double West=G::Distance(Point,P[1]),East=G::Distance(Point,P[2]);
+				Detour=8.*FMath::Max(0.,FMath::Max(West,East)-12200.)+.23*(West+East);
+			}
+			const double Score=Stream.FRandRange(0.f,2400.f)+.25*FMath::Min(27500.,Range)-Detour
 				-3.*FMath::Max(0.,Link-FMatch::Reach)-1.7*FMath::Max(0.,Out-FMatch::Reach)
 				-(From==0 ? 1600. : 0.)-(Exit ? .48*FMath::Abs(Other-9700.) : -.28*FMath::Min(15000.,Other));
 			if (Score<=Best) return;
@@ -79,7 +87,13 @@ struct FExpansion
 				Try(From,Offset(P[From],Stream.FRandRange(7900.f,10500.f),Angle));
 			}
 		};
-		if (Previous!=INDEX_NONE) Fan(Previous);
+		if (Previous!=INDEX_NONE)
+		{
+			Fan(Previous);
+			if (Anchor==INDEX_NONE)
+				for (int From:Built)
+					if (From!=Previous && Plan.RegionOf(From)==Plan.RegionOf(Id)) Fan(From);
+		}
 		if (Anchor==INDEX_NONE) for (int From:Built) Fan(From);
 		// An enclosed keep may have no room beside its gate. The open
 		// frontier is still connected even if this edge needs an extra stop.
@@ -94,7 +108,15 @@ struct FExpansion
 				}
 		check(Anchor!=INDEX_NONE);
 		Join(Anchor,Id);
-		if (Previous!=INDEX_NONE && Previous!=Anchor && G::Distance(P[Previous],P[Id])<14500.) Join(Previous,Id);
+		if (Previous!=INDEX_NONE && Plan.RegionOf(Anchor)!=Plan.RegionOf(Id))
+		{
+			// The new keep had to be founded from outside its own district.
+			// Connect its nearest sibling, preserving a playable local loop.
+			int Sibling=Previous;
+			for (int City:Built)
+				if (Plan.RegionOf(City)==Plan.RegionOf(Id) && G::Distance(P[Id],P[City])<G::Distance(P[Id],P[Sibling])) Sibling=City;
+			Join(Sibling,Id);
+		}
 		Built.Add(Id);
 	}
 
@@ -154,8 +176,8 @@ FPlan Generate(TConstArrayView<FCity> Towns,TConstArrayView<FSite> Camps,int32 S
 	FExpansion Map{Plan,FRandomStream(Seed^0x183b721)};
 	const int March=Plan.Slot(EProvince::March,2);
 	Map.Grow(March,Deal.RandRange(1,2),true);
-	const int Other=Plan.Routes.Last().X==1 ? 2 : 1;
-	if (G::Distance(Plan.Places[March],Plan.Places[Other])<12500.) Map.Join(Other,March);
+	for (int I:{1,2})
+		if (!Map.Joined(1,2) || G::Distance(Plan.Places[March],Plan.Places[I])<12500.) Map.Join(I,March);
 
 	Order.Insert(EProvince::Crown,Deal.RandRange(0,Order.Num()));
 	for (auto Area:Order)
