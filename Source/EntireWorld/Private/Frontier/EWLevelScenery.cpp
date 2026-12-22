@@ -61,7 +61,7 @@ void PaintRoads(FColor* Pixels,int W,int H,TConstArrayView<FRealmRoad> Roads,int
 			{
 				const FVector2D V=FVector2D(X,Y)-A;
 				const double T=FMath::Clamp(FVector2D::DotProduct(V,D)/LengthSquared,0.,1.);
-				const float R=float((V-D*T).Size());
+				const float R=float((V-D*T).Size())*(Road.B<0 ? 1.55f : 1.f);
 				const int Id=Y*W+(X+W)%W;
 				if (R>=Distance[Id]) continue;
 				if (Distance[Id]==12.f) Touched.Add(Id);

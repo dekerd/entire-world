@@ -222,13 +222,18 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 	}
 	if (M.Phase==ERoundStage::Report && Hit.Action==RA::Next)
 	{
-		if (M.Siege)
+		if (M.DayBattle)
 		{
 			RealmUI={};
-			RealmUI.City=M.Siege->Gate;
-			RealmUI.Hero=RealmUI.ActiveHero=M.Siege->Leader;
-			M.ResumeSiege();
-			if (auto* PC=Cast<AEWFrontierController>(PlayerOwner)) PC->LookAtMap(M.Leaders[RealmUI.Hero].At);
+			const auto& Battle=M.DayBattle.GetValue();
+			const bool Settle=Battle.Won && Battle.Site>=0 && M.Sites[Battle.Site].Estate();
+			if (Battle.Gate>=0) RealmUI.City=Battle.Gate;
+			RealmUI.ActiveHero=Battle.Leader;
+			if (Settle) RealmUI.Site=Battle.Site;
+			else RealmUI.Hero=Battle.Leader;
+			M.ResumeDayBattle();
+			if (auto* PC=Cast<AEWFrontierController>(PlayerOwner))
+				PC->LookAtMap(Settle ? M.Sites[Battle.Site].At : M.Leaders[Battle.Leader].At);
 			return;
 		}
 		M.NextWave();
@@ -279,16 +284,8 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 	case RA::Engage:
 	case RA::Withdraw:
 	{
-		const int Site=M.EncounterSite;
-		if (M.Interact({RealmUI.Selected(),Obj::Site(Site)},Hit.Action==RA::Engage ? Intent::Engage : Intent::Withdraw)==Effect::Done)
-		{
+		if (M.Interact({RealmUI.Selected(),Obj::Site(M.EncounterSite)},Hit.Action==RA::Engage ? Intent::Engage : Intent::Withdraw)==Effect::Done)
 			RealmUI.Page=RP::Map;
-			if (M.Sites[Site].Estate() && !M.Sites[Site].Guards)
-			{
-				Interact(Obj::Site(Site),Site,Intent::Select);
-				M.RewardTime=0;
-			}
-		}
 		break;
 	}
 	case RA::Origin: RealmUI.City=A; RealmUI.Troops=FMath::Min(RealmUI.Troops,M.Guard(A)); break;
@@ -484,7 +481,15 @@ void AEWFrontierHUD::RealmChecks()
 		ensure(RealmUI.Page==RP::Map && RealmUI.Selected()==Ref::Town(0) && Board->Meridian==BeforeDrag);
 		break;
 	case 10: Hit(RA::OpenCity); break;
-	case 11: ensure(RealmUI.Page==RP::City && M.Started); Capture(TEXT("RealmCity.png")); Hit(RA::Recruit); break;
+	case 11:
+		ensure(RealmUI.Page==RP::City && M.Started);
+		for (const auto& T:RealmUI.Targets)
+		{
+			if (T.Action==RA::Recruit || T.Action==RA::Tavern || T.Action==RA::Tech)
+				ensure(T.Bounds.Max.X<=120 && T.Bounds.Min.Y>=77 && T.Bounds.Max.Y<=726);
+			if (T.Action==RA::GarrisonCard) ensure(T.Bounds.Min.Y>=726 && T.Bounds.Max.Y<=900);
+		}
+		Capture(TEXT("RealmCity.png")); Hit(RA::Recruit); break;
 	case 12:
 		ensure(HUD::FRealmPanel::SliderCount(728,0)==0 && HUD::FRealmPanel::SliderCount(1252,1)==1);
 		ensure(HUD::FRealmPanel::SliderCount(728,2)==1 && HUD::FRealmPanel::SliderCount(1252,2)==2);
@@ -592,7 +597,7 @@ void AEWFrontierHUD::RealmChecks()
 	case 59: ensure(RealmUI.Hero==0); Capture(TEXT("RealmHero.png")); M.Sites[2].At=M.Cities[0].At+FVector2D(1600,0); M.Explore(0,2); M.Tick(18); break;
 	case 60: ensure(M.Offer(0)); break;
 	case 61: ensure(M.Leaders[0].Delivering); M.Tick(20); RealmUI.Hero=-1; RealmUI.Page=RP::City; break;
-	case 62: ensure(M.CanOffer(0)); Hit(RA::Offer); break;
+	case 62: ensure(M.CanOffer(0)); Capture(TEXT("RealmCityFullMenu.png")); Hit(RA::Offer); break;
 	case 63: ensure(RealmUI.Page==RP::Offer && RealmUI.InCity() && M.Leaders[0].Chalice); Capture(TEXT("RealmOffer.png")); Hit(RA::Back); break;
 	case 64: Hit(RA::Tech); break;
 	case 65: Hit(RA::Node,8,EKeys::RightMouseButton); break;
@@ -728,12 +733,12 @@ void AEWFrontierHUD::RealmChecks()
 		break;
 	case 172: ensure(M.Leaders[0].Assault==1); M.Tick(8); break;
 	case 173:
-		ensure(M.Siege && M.Phase==ERoundStage::Draft);
+		ensure(M.DayBattle && M.Phase==ERoundStage::Draft);
 		Capture(TEXT("RealmSiegeDeploy.png"));
 		Hit(RA::BeginFight);
 		break;
 	case 175:
-		ensure(M.Siege && M.Phase==ERoundStage::Fight && M.AtCity(1,M.Leaders[0].At));
+		ensure(M.DayBattle && M.Phase==ERoundStage::Fight && M.AtCity(1,M.Leaders[0].At));
 		Hit(RA::Cast);
 		if (!RecordSiege) M.Tick(2.5f);
 		break;
@@ -742,7 +747,7 @@ void AEWFrontierHUD::RealmChecks()
 		M.Tick(65);
 		break;
 	case 181:
-		ensure(M.Siege && M.Phase==ERoundStage::Report && M.Cities[1].Friendly);
+		ensure(M.DayBattle && M.Phase==ERoundStage::Report && M.Cities[1].Friendly);
 		if (!RecordSiege) Capture(TEXT("RealmAssaultResult.png"));
 		Hit(RA::Next);
 		break;
@@ -760,8 +765,17 @@ void AEWFrontierHUD::RealmChecks()
 	case 205: ensure(M.EncounterHero==0 && RealmUI.Page==RP::Encounter); Capture(TEXT("RealmEncounter.png")); Hit(RA::Withdraw); break;
 	case 207: ensure(M.EncounterHero<0 && !M.Sites[3].Taken); Object(Ref::Site(3),EKeys::RightMouseButton); M.Tick(2); break;
 	case 209: Hit(RA::Engage); break;
+	case 210:
+		ensure(M.Phase==ERoundStage::Draft && M.Engagement().Site==FRealm::Den && !M.Leaders[0].Fang);
+		Capture(TEXT("RealmDenDraft.png")); Hit(RA::BeginFight); break;
+	case 211:
+		ensure(M.Phase==ERoundStage::Fight && !M.Sites[3].Taken);
+		Capture(TEXT("RealmDenFight.png")); M.Tick(61); M.Tick(1); break;
 	case 212:
-		ensure(M.Leaders[0].Fang && M.Sites[3].Taken);
+		ensure(M.Phase==ERoundStage::Report && M.Engagement().Won);
+		Hit(RA::Next); break;
+	case 213:
+		ensure(M.Phase==ERoundStage::Manage && M.Leaders[0].Fang && M.Sites[3].Taken);
 		Capture(TEXT("RealmLoot.png")); Hit(RA::Reward); break;
 	case 214: Hit(RA::Item,0); break;
 	case 216: Capture(TEXT("RealmEquipment.png")); Hit(RA::Back); break;
@@ -891,10 +905,26 @@ void AEWFrontierHUD::RealmChecks()
 	case 291:
 		ensure(M.EncounterSite==FRealm::Landmarks);
 		Capture(TEXT("RealmEstateGuard.png")); Hit(RA::Engage); break;
+	case 292:
+		ensure(M.Phase==ERoundStage::Draft && M.Engagement().Site==FRealm::Landmarks);
+		Capture(TEXT("RealmEstateDraft.png"));
+		Hit(RA::Position,0); Release(590,441); break;
 	case 293:
-		ensure(RealmUI.Site==FRealm::Landmarks && M.CanSettle(RealmUI.Site,0));
-		Capture(TEXT("RealmEstate.png")); Hit(RA::Settle,0); break;
+		ensure(M.Phase==ERoundStage::Draft && !M.Engagement().Battle.FightSeconds);
+		Hit(RA::BeginFight); break;
+	case 294:
+		ensure(M.Phase==ERoundStage::Fight && M.Sites[FRealm::Landmarks].Guards);
+		Hit(RA::Cast); M.Tick(1.35f); break;
+	case 295:
+		ensure(M.Engagement().SpellUsed && M.Engagement().Battle.FightSeconds>1 && M.Phase==ERoundStage::Fight);
+		Capture(TEXT("RealmEstateFight.png")); M.Tick(61); M.Tick(1); break;
+	case 296:
+		ensure(M.Phase==ERoundStage::Report && M.Engagement().Won);
+		Capture(TEXT("RealmEstateResult.png")); Hit(RA::Next); break;
 	case 297:
+		ensure(M.Round==14 && RealmUI.Site==FRealm::Landmarks && M.CanSettle(RealmUI.Site,0));
+		Capture(TEXT("RealmEstate.png")); Hit(RA::Settle,0); break;
+	case 298:
 		ensure(M.Yield(0).Total==1);
 		Capture(TEXT("RealmEstateRoad.png"));
 		RealmUI.City=0; RealmUI.Page=RP::City; break;
@@ -906,8 +936,37 @@ void AEWFrontierHUD::RealmChecks()
 		ensure(RealmUI.Page==RP::City);
 		UE_LOG(LogTemp,Display,TEXT("Realm estate encounter, annexation, road and city panel verified"));
 		break;
+	case 304:
+		RealmUI={};
+		M.Works[0].Residents=500;
+		for (int I=FRealm::Landmarks+1;I<M.Sites.Num();++I)
+		{
+			auto& S=M.Sites[I];
+			if (M.EstateRegion(S.At)!=0) continue;
+			S.Guards=0;
+			M.Territory.Reveal(S.At,900);
+			M.Interact({Ref::Site(I),Ref::Town(0)},ERealmIntent::Settle);
+		}
+		CastChecked<AEWFrontierController>(PlayerOwner)->LookAtMap(M.Cities[0].At);
+		break;
+	case 308:
+		ensure(M.Yield(0).Total==7);
+		Capture(TEXT("RealmEstateNetwork.png"));
+		break;
+	case 309:
+		RealmUI.Site=FRealm::Landmarks+2;
+		M.Sites[RealmUI.Site].Guards=0;
+		M.Territory.Reveal(M.Cities[2].At,3300);
+		CastChecked<AEWFrontierController>(PlayerOwner)->LookAtMap(M.Cities[2].At);
+		break;
+	case 313:
+		ensure(!M.CanSettle(RealmUI.Site,0) && !RealmUI.Targets.ContainsByPredicate(
+			[](const auto& T){ return T.Action==RA::Settle; }));
+		Capture(TEXT("RealmEstateForeign.png"));
+		UE_LOG(LogTemp,Display,TEXT("Realm local estate network and blocked foreign settlement verified"));
+		break;
 	case 185:
-		ensure(!M.Siege && M.Phase==ERoundStage::Manage && M.Round==4 && M.Visitor(1,0)==0 && RealmUI.Hero==0);
+		ensure(!M.DayBattle && M.Phase==ERoundStage::Manage && M.Round==4 && M.Visitor(1,0)==0 && RealmUI.Hero==0);
 		Capture(TEXT("RealmConquest.png"));
 		UE_LOG(LogTemp,Display,TEXT("Realm hero siege, combat, capture and same wave resume verified"));
 		UE_LOG(LogTemp,Display,TEXT("Realm selected pair, right click arrival, roster split, cancellation and site isolation verified"));

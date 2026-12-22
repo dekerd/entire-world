@@ -39,7 +39,7 @@ void FRealm::BeginSiege(int Hero)
 void FRealm::DeploySiege(int Hero,int City)
 {
 	const auto& C=Cities[City];
-	auto& L=Siege.Emplace();
+	auto& L=DayBattle.Emplace();
 	L.Gate=City;
 	L.Leader=Hero;
 	L.Name=C.Name+TEXT(" 공성전");
@@ -94,29 +94,34 @@ void FRealm::DeployFormation(FDefense& Encounter,const FRealmArmy& Formation) co
 	}
 }
 
-void FRealm::ResolveSiege()
+void FRealm::ResolveDayBattle()
 {
-	auto& L=Siege.GetValue();
+	auto& L=DayBattle.GetValue();
 	auto& H=Leaders[L.Leader];
 	H.Army={};
+	for (const auto& U:L.Battle.Units)
+		if (U.Friendly()) H.Army[U.Slot]={U.Origin,U.Tier,U.Count()};
+	Phase=ERoundStage::Report;
+	if (L.Site>=0)
+	{
+		FinishEncounter(L);
+		return;
+	}
 	auto& Army=Works[L.Gate].Garrison;
 	Army={};
 	for (const auto& U:L.Battle.Units)
-	{
-		if (U.Friendly()) H.Army[U.Slot]={U.Origin,U.Tier,U.Count()};
-		else Army.Put(U.Slot,{U.EnemyFamily,U.Tier,U.Count()});
-	}
+		if (!U.Friendly()) Army.Put(U.Slot,{U.EnemyFamily,U.Tier,U.Count()});
 	if (L.Won)
 	{
 		Liberate(L.Gate);
 		H.Gain(2);
 	}
-	Phase=ERoundStage::Report;
 }
 
-void FRealm::ResumeSiege()
+void FRealm::ResumeDayBattle()
 {
-	if (!Siege || Phase!=ERoundStage::Report || Transition.Active()) return;
-	Transition={Siege->Gate,true,!Siege->Won,Siege->Leader};
+	if (!DayBattle || Phase!=ERoundStage::Report || Transition.Active()) return;
+	Transition={DayBattle->Gate,true,!DayBattle->Won,DayBattle->Leader};
+	Transition.Site=DayBattle->Site;
 }
 }

@@ -284,7 +284,7 @@ void AEWFrontierBoard::Tick(float DeltaSeconds)
 	if (Realm)
 	{
 		if (PaintedRoads!=Realm->Roads.Num()) ApplyLayout();
-		Realm->Tick(Realm->Transition.Active() ? FMath::Min(DeltaSeconds,.1f) : DeltaSeconds);
+		Realm->Tick((Realm->Transition.Active() || Realm->Phase==EW::Frontier::ERoundStage::Fight) ? FMath::Min(DeltaSeconds,.1f) : DeltaSeconds);
 		if (Realm->Phase!=EW::Frontier::ERoundStage::Manage) return;
 		UpdateCapital();
 		for (int I=0;I<Realm->HeroCount;++I)

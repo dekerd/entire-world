@@ -114,20 +114,24 @@ void AEWFrontierHUD::RealmSettlement(int Id)
 		Label(1134,792,TEXT("수비대   ")+Num(S.Guards)+TEXT("명"),24,Enemy);
 		return;
 	}
-	const float W=600.f/M.Owned();
-	int Slot=0;
-	for (int I=0;I<M.Cities.Num();++I)
+	const int Region=M.EstateRegion(S.At);
+	const auto& C=M.Cities[Region];
+	if (!C.Friendly && !M.Territory.Known(C.At))
 	{
-		const auto& C=M.Cities[I];
-		if (!C.Friendly) continue;
-		const float X=934+W*Slot++;
-		const int Residents=M.Works[I].Residents;
-		const bool OK=M.CanSettle(Id,I);
-		Label(X+W/2,747,C.Name,21,Paper,1);
-		Label(X+W/2,782,TEXT("이주 가능  ")+Num(FMath::Max(0,Residents-FCityWorks::CivilianFloor))+TEXT("명"),16,Muted,1);
-		const float Width=FMath::Min(W-16,262.f);
-		RealmButton(X+(W-Width)/2,811,Width,46,OK ? Num(S.Settlers)+TEXT("명 이주") : TEXT("인구 부족"),RA::Settle,I,Id,0,OK,true);
+		Label(1234,792,TEXT("관할 도시 미발견"),21,Muted,1);
+		return;
 	}
+	CastleView(Region,955,742,146,98);
+	Label(1134,764,C.Name+TEXT(" 관할"),22,C.Friendly ? Ally : Enemy);
+	if (!C.Friendly)
+	{
+		Label(1134,818,TEXT("도시 점령 필요"),18,Muted);
+		return;
+	}
+	const int Available=FMath::Max(0,M.Works[Region].Residents-FCityWorks::CivilianFloor);
+	Label(1134,818,TEXT("이주 가능  ")+Num(Available)+TEXT("명"),17,Muted);
+	const bool OK=M.CanSettle(Id,Region);
+	RealmButton(1358,764,176,56,OK ? Num(S.Settlers)+TEXT("명 이주") : TEXT("인구 부족"),RA::Settle,Region,Id,0,OK,true);
 }
 
 void AEWFrontierHUD::RealmEstates()
@@ -154,21 +158,21 @@ void AEWFrontierHUD::RealmEstates()
 		Label(399,RowY,TEXT("× ")+Num(N),18,Gold,2);
 		Label(435,RowY,S->Benefit,17,Muted);
 	}
-	auto Set=[&](float RowY,const TCHAR* Title,EEstate A,int Need,EEstate B,bool On,const TCHAR* Bonus)
+	auto Set=[&](float RowY,const TCHAR* Title,EEstate A,EEstate B,bool On,const TCHAR* Bonus)
 	{
 		const auto Color=On ? Ally : Muted;
 		Gem(853,RowY,10,On ? Ally : Border);
 		Label(878,RowY,Title,22,On ? Ally : Paper);
 		Label(1364,RowY,On ? TEXT("활성") : TEXT("미완성"),16,Color,2);
-		const auto Progress=[&](EEstate Kind,int Required)
+		const auto Progress=[&](EEstate Kind)
 		{
 			const auto* S=M.Sites.FindByPredicate([Kind](const auto& Land){return Land.Kind==Kind;});
-			return S->Name+TEXT("  ")+Num(Y.Count(Kind))+TEXT(" / ")+Num(Required);
+			return S->Name+TEXT("  ")+Num(Y.Count(Kind))+TEXT(" / 1");
 		};
-		Label(878,RowY+41,Progress(A,Need)+TEXT("       ")+Progress(B,1),18,Gold);
+		Label(878,RowY+41,Progress(A)+TEXT("       ")+Progress(B),18,Gold);
 		Label(878,RowY+80,Bonus,18,Color);
 	};
-	Set(309,TEXT("곡창 지대"),EEstate::Wheat,3,EEstate::Mill,Y.Granary(),TEXT("도시 인구 증가량 2배"));
-	Set(465,TEXT("철의 왕국"),EEstate::Iron,1,EEstate::Forge,Y.Arsenal(),TEXT("근접 유닛 공격력 +30%"));
-	Set(621,TEXT("기사단"),EEstate::Pasture,2,EEstate::Order,Y.Cavalry(),TEXT("4단계 이상 유닛 체력 +50%"));
+	Set(309,TEXT("곡창 지대"),EEstate::Wheat,EEstate::Mill,Y.Granary(),TEXT("도시 인구 증가량 2배"));
+	Set(465,TEXT("철의 왕국"),EEstate::Iron,EEstate::Forge,Y.Arsenal(),TEXT("근접 유닛 공격력 +30%"));
+	Set(621,TEXT("기사단"),EEstate::Pasture,EEstate::Order,Y.Cavalry(),TEXT("4단계 이상 유닛 체력 +50%"));
 }

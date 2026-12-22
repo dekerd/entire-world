@@ -115,7 +115,7 @@ void AEWFrontierHUD::DrawField(const HUD::FFieldView& V)
 				auto& T=Rocks.AddDefaulted_GetRef();
 				T.V0_Pos=Point(Pivot); T.V1_Pos=Point(A); T.V2_Pos=Point(B);
 				T.V0_UV=Pivot/AtlasSize; T.V1_UV=A/AtlasSize; T.V2_UV=B/AtlasSize;
-				T.V0_Color=T.V1_Color=T.V2_Color=V.Siege ? FLinearColor::White : FLinearColor(.39f,.46f,.68f);
+				T.V0_Color=T.V1_Color=T.V2_Color=V.DayBattle ? FLinearColor::White : FLinearColor(.39f,.46f,.68f);
 			}
 		}
 		Canvas->K2_DrawTriangle(FieldArt,MoveTemp(Rocks));
@@ -166,7 +166,8 @@ void AEWFrontierHUD::DrawField(const HUD::FFieldView& V)
 				Gem(P.X-Side*(17+A*20),P.Y-3-9*A,4*A,Ink(0xffdfaa,.48f*(1-A)));
 			}
 		}
-		DrawSoldier(Art,X,P.Y-3-Step*4,H,!U.Friendly(),U.Flash);
+		if (V.Wolves && !U.Friendly()) RealmBadge(101,X,P.Y-H*.46f-Step*5,H*.89f);
+		else DrawSoldier(Art,X,P.Y-3-Step*4,H,!U.Friendly(),U.Flash);
 	}
 	for (int I : Order)
 	{
@@ -220,10 +221,10 @@ void AEWFrontierHUD::DrawField(const HUD::FFieldView& V)
 
 	// Fixed slot order survives deaths, just like the draft.
 	Plate(284,780,1032,104,Ink(0x111928,.95f),Border,13);
-	Label(378,817,(V.Siege || Board->Realm) ? TEXT("직속 부대") : TEXT("연합군"),20,Ally,1);
+	Label(378,817,(V.DayBattle || Board->Realm) ? TEXT("직속 부대") : TEXT("연합군"),20,Ally,1);
 	Label(378,851,Num(V.Allies)+TEXT("명"),24,Paper,1);
-	Label(1222,817,V.Siege ? TEXT("수비대") : TEXT("외부신 군단"),19,Enemy,1);
-	Label(1222,851,Num(V.Enemies)+TEXT("명"),24,Paper,1);
+	Label(1222,817,V.Wolves ? TEXT("잿빛 늑대") : V.DayBattle ? TEXT("수비대") : TEXT("외부신 군단"),19,Enemy,1);
+	Label(1222,851,Num(V.Enemies)+(V.Wolves ? TEXT("마리") : TEXT("명")),24,Paper,1);
 	for (int I=0;I<FBattlefront::Slots;++I)
 	{
 		const auto& Slot=V.Roster[I];

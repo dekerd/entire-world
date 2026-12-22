@@ -76,9 +76,9 @@ struct FEstateYield
 	int Counts[int(EEstate::Count)]={};
 	int Total=0, Growth=0, Gold=0;
 	int Count(EEstate Kind) const { return Counts[int(Kind)]; }
-	bool Granary() const { return Count(EEstate::Wheat)>=3 && Count(EEstate::Mill); }
+	bool Granary() const { return Count(EEstate::Wheat) && Count(EEstate::Mill); }
 	bool Arsenal() const { return Count(EEstate::Iron) && Count(EEstate::Forge); }
-	bool Cavalry() const { return Count(EEstate::Pasture)>=2 && Count(EEstate::Order); }
+	bool Cavalry() const { return Count(EEstate::Pasture) && Count(EEstate::Order); }
 };
 
 struct FRealmSite
@@ -94,7 +94,8 @@ struct FRealmSite
 struct FDefense
 {
 	FString Name;
-	int Gate=0;
+	int Gate=0, Site=INDEX_NONE;
+	float LastStrike=0;
 	FBattlefront Battle;
 	int Leader=-1;
 	bool Won=false, CityLost=false, SpellUsed=false;
@@ -164,8 +165,9 @@ struct FRealmTransition
 	bool Offensive() const { return Attacker!=INDEX_NONE; }
 	float Elapsed=0;
 	bool Sunrise=false;
-	bool Active() const { return Sunrise || City!=INDEX_NONE; }
-	float RevealAt() const { return Sunrise ? .43f : Returning ? .40f : Offensive() ? 1.90f : 2.06f; }
+	int Site=INDEX_NONE;
+	bool Active() const { return Sunrise || City!=INDEX_NONE || Site!=INDEX_NONE; }
+	float RevealAt() const { return Sunrise ? .43f : Returning ? .40f : Site>=0 ? 1.24f : Offensive() ? 1.90f : 2.06f; }
 	float Duration() const { return RevealAt()+(Sunrise ? .39f : Returning ? .44f : .54f); }
 };
 
@@ -187,20 +189,22 @@ struct FRealm
 	FVector2D Approach(int City,FVector2D From) const;
 	bool CanAssault(int Hero,int City) const;
 	bool Contested(int City) const;
-	const FDefense& Engagement() const { return Siege ? Siege.GetValue() : Defense; }
-	void ResumeSiege();
+	FDefense& Engagement() { return DayBattle ? DayBattle.GetValue() : Defense; }
+	const FDefense& Engagement() const { return DayBattle ? DayBattle.GetValue() : Defense; }
+	void ResumeDayBattle();
 	bool Travel(int Hero,FVector2D Point);
 	void RevealField();
 	TArray<FCity> Cities;
 	FCommander Leaders[2];
 	static constexpr int Landmarks=4;
 	TArray<FRealmSite> Sites;
+	int EstateRegion(FVector2D At) const;
 	FEstateYield Yield(int City) const;
 	FUnitProfile UnitStats(int City,int Tier,bool Friendly) const;
 	bool CanSettle(int Site,int City) const;
 	FDefense Defense;
 	FRealmTransition Transition;
-	TOptional<FDefense> Siege;
+	TOptional<FDefense> DayBattle;
 	FCityWorks Works[3];
 	int Round=1, HeroCount=1;
 	static constexpr int HireGold=60;
@@ -275,6 +279,7 @@ private:
 	void JoinHero(int City);
 	void BuildRoads(int32 Seed);
 	void BuildEstates(int32 Seed);
+	void ConnectEstate(int Site,int City);
 	bool Annex(int Site,int City);
 	void DeployDefense();
 	void ResumeManagement();
@@ -288,7 +293,9 @@ private:
 	bool StartAssault(int Hero,int City);
 	void BeginSiege(int Hero);
 	void DeploySiege(int Hero,int City);
-	void ResolveSiege();
+	void ResolveDayBattle();
+	void DeployEncounter(int Hero,int Site);
+	void FinishEncounter(const FDefense& Fight);
 	void DeployParty(FDefense& Encounter);
 	void DeployFormation(FDefense& Encounter,const FRealmArmy& Formation) const;
 	void ApplyCommander(FDefense& Encounter);

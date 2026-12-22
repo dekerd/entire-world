@@ -13,10 +13,11 @@ void AEWFrontierHUD::RealmCity()
 	const int Id=RealmUI.City;
 	const auto& C=M.Cities[Id];
 	const auto& Work=M.Works[Id];
-	RealmArt(Id ? TownViews[Id-1].Get() : BranfordArt[C.Population-1].Get());
+	auto* Picture=Id ? TownViews[Id-1].Get() : BranfordArt[C.Population-1].Get();
 	const auto View=RealmUI.Page;
 	if (View!=RP::City)
 	{
+		RealmArt(Picture);
 		Rect(0,77,1600,823,Ink(0x060f19,.58f));
 		if (View==RP::InspectUnit) RealmUnitInfo();
 		else if (View==RP::Exchange) RealmExchange();
@@ -27,32 +28,36 @@ void AEWFrontierHUD::RealmCity()
 		else RealmTownPage();
 		return;
 	}
-	Fade(0,477,1600,423,Mist,Dark);
-
-	if (!C.Friendly)
+	// Cover the space between the navigation rail and the garrison without
+	// stretching the panorama or hiding buildings behind the command buttons.
+	const float Rail=C.Friendly ? 120.f : 0.f;
+	constexpr float Header=77, Dock=726;
+	const float W=1600-Rail,H=Dock-Header;
+	if (Picture)
 	{
-		Sheet(198,615,1204,201,Enemy);
-		Label(242,644,TEXT("적 수비대"),21,Enemy);
-		Label(357,644,Num(M.Guard(Id))+TEXT("명"),24,Paper);
-		RealmRoster(FRealmObject::Town(Id),220,670,1160,133,false,true);
-		return;
+		const float Ratio=float(Picture->GetSizeX())/Picture->GetSizeY();
+		const float U=FMath::Min(1.f,W/(H*Ratio)),V=FMath::Min(1.f,H*Ratio/W);
+		DrawTexture(Picture,Left+Rail*Scale,Top+Header*Scale,W*Scale,H*Scale,(1-U)*.5f,(1-V)*.5f,U,V);
 	}
-	const bool Building=Work.Building>=0;
-	if (Building)
+	if (C.Friendly) RealmMenu();
+
+	const auto Accent=C.Friendly ? Gold : Enemy;
+	Rect(0,Dock,1600,900-Dock,Base);
+	Rect(0,Dock,1600,2,Border);
+	Rect(211,Dock+18,1,138,Rule);
+	Label(106,Dock+(C.Friendly ? 36 : 59),C.Friendly ? TEXT("성 병력") : TEXT("적 수비대"),19,Accent,1);
+	Label(106,Dock+(C.Friendly ? 78 : 106),Num(M.Guard(Id))+TEXT("명"),31,Paper,1);
+	if (C.Friendly) RealmButton(26,Dock+111,160,40,TEXT("영지   ")+Num(M.Yield(Id).Total),RA::Estates);
+	RealmRoster(FRealmObject::Town(Id),226,Dock+15,1360,144,C.Friendly,!C.Friendly);
+	if (C.Friendly && Work.Building>=0)
 	{
 		const auto P=M.Project(Id,Work.Building,FMath::Max(0,C.School));
-		Plate(604,471,392,62,Base,Border,9);
-		Label(629,496,P.Name,20,Paper);
-		Label(920,496,Num(Work.BuildLeft)+TEXT("턴"),19,Gold,1);
-		Meter(628,519,344,4,1.-double(Work.BuildLeft)/P.Turns,Gold);
-		RealmButton(604,471,392,62,{},RA::Tech);
+		Plate(150,643,365,62,Base,Border,9);
+		Label(171,668,P.Name,20,Paper);
+		Label(455,668,Num(Work.BuildLeft)+TEXT("턴"),19,Gold,1);
+		Meter(171,691,323,4,1.-double(Work.BuildLeft)/P.Turns,Gold);
+		RealmButton(150,643,365,62,{},RA::Tech);
 	}
-	Sheet(198,551,1204,201,Gold);
-	RealmButton(1214,560,158,38,TEXT("영지   ")+Num(M.Yield(Id).Total),RA::Estates);
-	Label(242,580,TEXT("성 병력"),21,Gold);
-	Label(357,580,Num(M.Guard(Id))+TEXT("명"),24,Paper);
-	RealmRoster(FRealmObject::Town(Id),220,606,1160,133,true);
-	RealmMenu();
 }
 
 void AEWFrontierHUD::RealmMenu()
@@ -63,23 +68,27 @@ void AEWFrontierHUD::RealmMenu()
 	const bool Offering=Guest>=0 && RealmUI.City==0 && M.CanOffer(Guest);
 	constexpr int CityActions=3;
 	const int N=CityActions+(Guest<0 ? 0 : Offering ? 3 : 2);
-	const float Start=800-(N-1)*54-(Guest>=0 ? 46 : 0);
+	constexpr float X=60, Pitch=94, GuestSpace=76;
+	const float Start=401-(N-1)*Pitch*.5f-(Guest>=0 ? GuestSpace*.5f : 0);
+	Rect(0,77,120,649,Base);
+	Rect(118,77,2,649,Border);
 	const RA Actions[]={RA::Tech,RA::Recruit,RA::Tavern,RA::Exchange,RA::Magic,RA::Offer};
 	const TCHAR* const Titles[]={TEXT("도시 발전"),TEXT("병력 모집"),TEXT("영웅 모집"),TEXT("병력 교환"),TEXT("마법 학습"),TEXT("성물 봉헌")};
 	if (Guest>=0)
 	{
-		const float GuestX=Start+CityActions*108-8;
-		Portrait(Guest,GuestX,817,31,Ally);
+		const float GuestY=Start+(CityActions-.5f)*Pitch+GuestSpace*.5f;
+		Portrait(Guest,X,GuestY,31,Ally);
+		for (int D:{-1,1}) Line(X+D*36,GuestY,X+D*51,GuestY,Ally,1);
 		const int Other=1-Guest;
 		if (M.HasHero(Other) && M.Visitor(RealmUI.City,Other)==Other)
 		{
-			Portrait(Other,GuestX+20,842,16,Border);
-			RealmButton(GuestX-40,779,84,80,{},RA::PickVisitor,Other);
+			Portrait(Other,X+23,GuestY+19,16,Border);
+			RealmButton(X-42,GuestY-37,84,74,{},RA::PickVisitor,Other);
 		}
 	}
 	for (int I=0;I<N;++I)
 	{
-		const float X=Start+108*I+(I>=CityActions ? 92 : 0), Y=817;
+		const float Y=Start+Pitch*I+(I>=CityActions ? GuestSpace : 0);
 		const bool Hover=FVector2D::Distance(Mouse,{X,Y})<=45;
 		const auto Edge=Hover ? Paper : I>=CityActions ? Ally : Gold;
 		Disc(X,Y,47,Dark);
@@ -128,8 +137,8 @@ void AEWFrontierHUD::RealmMenu()
 		else Icon(Actions[I]==RA::Magic ? 4 : 0,X,Y,53);
 		if (Hover)
 		{
-			Plate(X-74,Y-89,148,36,Base,Edge,6);
-			Label(X,Y-71,Titles[I],17,Paper,1);
+			Plate(129,Y-19,136,38,Base,Edge,6);
+			Label(197,Y,Titles[I],17,Paper,1);
 		}
 		RealmButton(X-45,Y-45,90,90,{},Actions[I]);
 	}

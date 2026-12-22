@@ -428,7 +428,7 @@ void AEWFrontierHUD::RealmBattle()
 	using namespace EW::Frontier::HUD;
 	const auto& M=Board->Realm.GetValue();
 	RealmArt(FieldArt);
-	if (!M.Siege)
+	if (!M.DayBattle)
 	{
 		Rect(0,0,1600,900,Ink(0x061443,.42f));
 		Fade(0,0,1600,415,Ink(0x040a27,.64f),Mist);
@@ -438,8 +438,21 @@ void AEWFrontierHUD::RealmBattle()
 	{
 		Rect(0,0,1600,900,Ink(0x06121c,.73f));
 		Sheet(385,166,830,564,Gold);
+		if (L.Site>=0)
+		{
+			const bool Den=L.Site==FRealm::Den;
+			const auto& H=M.Leaders[L.Leader];
+			Portrait(L.Leader,800,291,72,L.Won ? Ally : Enemy);
+			const auto Result=!L.Won ? TEXT(" 패배") : Den ? TEXT(" 토벌") : TEXT(" 해방");
+			Label(800,411,M.Sites[L.Site].Name+Result,34,L.Won ? Ally : Enemy,1);
+			Label(800,477,H.Name+TEXT("    생존  ")+Soldiers(H.Total())+TEXT("     전사  ")+Soldiers(L.Battle.AlliedLosses),21,Paper,1);
+			const auto Spoils=Den ? TEXT("늑대 송곳니     부적 +1     경험치 +3") : TEXT("경험치 +1");
+			Label(800,539,L.Won ? FString(Spoils) : TEXT("남은 적  ")+Num(L.Survivors(false))+(Den ? TEXT("마리") : TEXT("명")),20,Gold,1);
+			RealmButton(598,610,404,60,L.Won && !Den ? TEXT("영지로 돌아가기") : TEXT("세계 지도로"),RA::Next,0,0,0,true,true);
+			return;
+		}
 		CastleView(L.Gate,642,217,316,190);
-		if (M.Siege)
+		if (M.DayBattle)
 		{
 			Label(800,460,M.Cities[L.Gate].Name+(L.Won ? TEXT(" 점령") : TEXT(" 공성 실패")),35,L.Won ? Ally : Enemy,1);
 			Label(800,531,M.Leaders[L.Leader].Name+TEXT("   ·   생존 ")+Soldiers(L.Survivors(true))+TEXT("    전사 ")+Soldiers(L.Battle.AlliedLosses)+TEXT("    적 처치 ")+Soldiers(L.Battle.EnemyLosses),21,Paper,1);
@@ -459,7 +472,8 @@ void AEWFrontierHUD::RealmBattle()
 		return;
 	}
 	auto Field=ReadField(L.Battle,M.Cities);
-	Field.Siege=M.Siege.IsSet();
+	Field.DayBattle=M.DayBattle.IsSet();
+	Field.Wolves=L.Site==FRealm::Den;
 	const bool Placing=M.Phase==ERoundStage::Draft;
 	if (Placing && Field.Allies)
 	{
@@ -489,9 +503,9 @@ void AEWFrontierHUD::RealmBattle()
 		Gem(P.X,P.Y,7,Edge);
 	}
 	Plate(408,13,784,78,Base,Gold);
-	RealmMark(434,45,9,true,M.Siege ? Enemy : Ally);
-	Label(452,45,M.Siege ? L.Name : (M.FinalWave ? TEXT("최후 · ") : TEXT("밤 · "))+L.Name,23,Paper);
-	Label(819,45,Soldiers(L.Survivors(true))+TEXT("   VS   ")+Soldiers(L.Survivors(false)),22,Paper,1);
+	RealmMark(434,45,9,true,M.DayBattle ? Enemy : Ally);
+	Label(452,45,M.DayBattle ? L.Name : (M.FinalWave ? TEXT("최후 · ") : TEXT("밤 · "))+L.Name,23,Paper);
+	Label(819,45,Soldiers(L.Survivors(true))+TEXT("   VS   ")+Num(L.Survivors(false))+(Field.Wolves ? TEXT("마리") : TEXT("명")),22,Paper,1);
 	Label(1090,45,Placing ? TEXT("부대 배치") : Clock(L.Battle.FightSeconds),21,Gold,1);
 	if (!Placing) Meter(451,72,698,6,L.Battle.Position*.01,Ally);
 	if (L.Leader>=0)
@@ -500,7 +514,7 @@ void AEWFrontierHUD::RealmBattle()
 		Portrait(L.Leader,89,828,43,Ally);
 		Label(153,821,H.Name,22,Paper);
 		if (Placing) RealmButton(1333,800,239,64,TEXT("배치 완료 · 전투 시작"),RA::BeginFight,0,0,0,true,true);
-		else RealmButton(1333,800,239,64,L.SpellUsed ? TEXT("시전 완료") : H.PowerName(),RA::Cast,0,0,0,!L.SpellUsed,true);
+		else if (!L.LastStrike) RealmButton(1333,800,239,64,L.SpellUsed ? TEXT("시전 완료") : H.PowerName(),RA::Cast,0,0,0,!L.SpellUsed,true);
 	}
 	else Label(138,831,TEXT("지휘관 없음"),19,Paper,1);
 }

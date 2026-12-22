@@ -2,6 +2,19 @@
 
 namespace EW::Frontier
 {
+// Borders depend on geography alone, even while a castle is hidden or hostile.
+int FRealm::EstateRegion(FVector2D At) const
+{
+	int Region=INDEX_NONE;
+	double Best=DBL_MAX;
+	for (int I=0;I<Cities.Num();++I)
+	{
+		const double D=FGlobe::Distance(At,Cities[I].At);
+		if (D<Best) { Best=D; Region=I; }
+	}
+	return Region;
+}
+
 void FRealm::BuildEstates(int32 Seed)
 {
 	using E=EEstate;
@@ -39,7 +52,8 @@ void FRealm::BuildEstates(int32 Seed)
 	{
 		const auto& Entry=Types[int(Deck[I])-1];
 		check(Entry.Kind==Deck[I]);
-		const auto Center=Cities[I%Cities.Num()].At;
+		const int Region=I%Cities.Num();
+		const auto Center=Cities[Region].At;
 		const bool Local=I<NearCount;
 		FVector2D Best=Center;
 		double Score=-DBL_MAX;
@@ -58,6 +72,7 @@ void FRealm::BuildEstates(int32 Seed)
 					Offset.Y>1370 || (I==0 && FMath::Abs(Offset.Y)>=1200)) continue;
 			}
 			const auto P=FGlobe::Canonical(Center+Offset);
+			if (EstateRegion(P)!=Region) continue;
 			double Space=FMath::Min(1600.,FGlobe::Pole-FMath::Abs(P.Y));
 			for (const auto& City:Cities)
 				Space=FMath::Min(Space,FGlobe::Distance(P,City.At)-(Local ? 300. : 2260.));
@@ -80,7 +95,7 @@ bool FRealm::CanSettle(int Site,int City) const
 	if (Title || Transition.Active() || Phase!=ERoundStage::Manage || EncounterHero>=0 ||
 		!Sites.IsValidIndex(Site) || !Cities.IsValidIndex(City) || !Cities[City].Friendly) return false;
 	const auto& S=Sites[Site];
-	return S.Estate() && !S.Guards && S.City==INDEX_NONE && Territory.Known(S.At) &&
+	return S.Estate() && !S.Guards && S.City==INDEX_NONE && Territory.Known(S.At) && EstateRegion(S.At)==City &&
 		Works[City].Residents-S.Settlers>=FCityWorks::CivilianFloor;
 }
 
@@ -90,22 +105,7 @@ bool FRealm::Annex(int Site,int City)
 	auto& S=Sites[Site];
 	Works[City].Residents-=S.Settlers;
 	S.City=City;
-	// Negative destinations keep spurs out of the castle-to-castle march graph.
-	auto& Road=Roads.AddDefaulted_GetRef();
-	Road.A=City;
-	Road.B=-1-Site;
-	const auto Start=Cities[City].At;
-	const double Bend=FMath::Min(540.,FGlobe::Distance(Start,S.At)*.11)*(Site%2 ? 1 : -1);
-	const int Steps=FMath::Max(24,FMath::CeilToInt(FGlobe::Distance(Start,S.At)/95.));
-	for (int I=0;I<Steps;++I)
-	{
-		const double T=double(I)/Steps;
-		const auto P=FGlobe::Along(Start,S.At,T);
-		const auto D=FGlobe::Heading(P,S.At);
-		const double Offset=Bend*FMath::Sin(UE_DOUBLE_PI*T)*(1.+.45*FMath::Cos(3*UE_DOUBLE_PI*T));
-		Road.Points.Add(FGlobe::Canonical(P+FVector2D(-D.Y,D.X)*Offset));
-	}
-	Road.Points.Add(S.At);
+	ConnectEstate(Site,City);
 	Started=true;
 	return true;
 }

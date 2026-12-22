@@ -21,6 +21,47 @@ FVector2D FRealm::MarchPoint(double Ahead) const
 	return FGlobe::Along(Cities[Source].At,Cities[Destination].At,T);
 }
 
+void FRealm::ConnectEstate(int Site,int City)
+{
+	const auto End=Sites[Site].At;
+	const auto Castle=Cities[City].At;
+	FVector2D Start=Castle;
+	// Prefer a fork outside the castle. Only open a new exit on the
+	// unserved side of town when branching would require doubling back.
+	double Best=FGlobe::Distance(Castle,End)*1.15;
+	for (const auto& Path:Roads)
+	{
+		if (Path.A!=City && Path.B!=City) continue;
+		for (int I=0;I<Path.Points.Num();++I)
+		{
+			const auto P=Path.Points[Path.A==City ? I : Path.Points.Num()-1-I];
+			if (EstateRegion(P)!=City) break;
+			if (FGlobe::Distance(P,Castle)<550) continue;
+			if (Path.B<0 && FGlobe::Distance(P,Path.Points.Last())<280) continue;
+			const double D=FGlobe::Distance(P,End);
+			if (D<Best) { Best=D; Start=P; }
+		}
+	}
+	// Negative destinations keep spurs out of the castle-to-castle march graph.
+	auto& Spur=Roads.AddDefaulted_GetRef();
+	Spur.A=City;
+	Spur.B=-1-Site;
+	const double Length=FGlobe::Distance(Start,End);
+	const int Steps=FMath::Max(4,FMath::CeilToInt(Length/85.));
+	const double Bend=FMath::Min(225.,Length*.09)*(Site%2 ? 1 : -1);
+	Spur.Points.Add(Start);
+	for (int I=1;I<Steps;++I)
+	{
+		const double T=double(I)/Steps;
+		const auto P=FGlobe::Along(Start,End,T);
+		const auto D=FGlobe::Heading(P,End);
+		const double Offset=Bend*FMath::Sin(UE_DOUBLE_PI*T)*(1.+.32*FMath::Cos(3*UE_DOUBLE_PI*T));
+		const auto Q=FGlobe::Canonical(P+FVector2D(-D.Y,D.X)*Offset);
+		Spur.Points.Add(EstateRegion(Q)==City ? Q : P);
+	}
+	Spur.Points.Add(End);
+}
+
 // EW: DP-RANDOMMAP
 void FRealm::BuildRoads(int32 Seed)
 {

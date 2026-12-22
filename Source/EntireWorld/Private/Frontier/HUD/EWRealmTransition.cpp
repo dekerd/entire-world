@@ -198,7 +198,6 @@ void AEWFrontierHUD::DrawRealmTransition()
 		Label(800,Baseline,Num(Day)+TEXT("일차"),38,Ink(0xfff3ce,Alpha),1);
 		return;
 	}
-	const auto& City=M.Cities[Cue.City];
 	const bool Back=Cue.Returning;
 	const float T=Cue.Elapsed, Open=Cue.RevealAt();
 	const int Stage=T<.24f ? 1 : T<Open-.04f ? 2 : 3;
@@ -215,6 +214,8 @@ void AEWFrontierHUD::DrawRealmTransition()
 	const auto Metal=Ink(0xffdb92);
 	const auto Accent=Danger ? Ink(0xd9422c) : Ink(0x45d2ad);
 	const auto Lacquer=Danger ? Ink(0x801921) : Ink(0x10655d);
+	if (Cue.Site>=0) return DrawSiegeTransition(FieldArt ? FieldArt->GetResource() : nullptr);
+	const auto& City=M.Cities[Cue.City];
 	auto* Picture=Cue.City ? TownViews[Cue.City-1].Get() : BranfordArt[City.Population-1].Get();
 	auto* Texture=Picture ? Picture->GetResource() : nullptr;
 	if (Cue.Offensive()) return DrawSiegeTransition(Texture);
@@ -384,5 +385,6 @@ void AEWFrontierHUD::DrawSiegeTransition(const FTexture* Panorama)
 	}
 	if (Alpha>.01f) Portrait(Cue.Attacker,275+Shift,Y,98*FMath::Sqrt(Alpha),Trim);
 	Label(408+Shift,Y-43,M.Leaders[Cue.Attacker].Name+TEXT("의 군단"),34,Thread.CopyWithNewOpacity(Alpha));
-	Label(404+Shift,Y+29,M.Cities[Cue.City].Name+TEXT(" 공성전"),64,Trim);
+	const auto Title=Cue.Site>=0 ? M.Sites[Cue.Site].Name+TEXT(" 교전") : M.Cities[Cue.City].Name+TEXT(" 공성전");
+	Label(404+Shift,Y+29,Title,Cue.Site>=0 ? 48 : 64,Trim);
 }

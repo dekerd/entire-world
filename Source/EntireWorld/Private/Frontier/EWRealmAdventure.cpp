@@ -45,48 +45,50 @@ void FRealm::Award(int Hero,int Icon,int XP,FString Text)
 bool FRealm::ResolveEncounter(int Hero,bool Fight)
 {
 	if (Phase!=ERoundStage::Manage || !HasHero(Hero) || EncounterHero!=Hero || !Sites.IsValidIndex(EncounterSite)) return false;
-	auto& H=Leaders[Hero];
-	if (Fight && !H.Total()) return false;
-	auto& Site=Sites[EncounterSite];
-	const bool Guarded=Site.Estate();
-	int& Count=Guarded ? Site.Guards : Wolves;
-	const FUnitProfile Profile=Guarded ? FUnitProfile{18,3,82,1100} : Wolf;
-	EncounterSite=EncounterHero=-1;
-	if (!Fight) return true;
-
-	// Resolve one encounter using the same formation and combat steps as a siege.
-	FDefense Skirmish;
-	Skirmish.Leader=Hero;
-	DeployParty(Skirmish);
-	auto& Battle=Skirmish.Battle;
-	const auto P=FBattlefront::Formation(0,1,false,false);
-	Battle.EnemyTotal=Count;
-	Battle.Stage=ERoundStage::Fight;
-	Battle.Units.Add({INDEX_NONE,1,0,ERaidKind::Raiders,Profile,float(P.X),Count*Profile.Health,float(P.Y),Count});
-	ApplyCommander(Skirmish);
-	const auto Result=Battle.Step(60);
-	H.Army={};
-	for (const auto& Unit:Battle.Units)
-		if (Unit.Friendly()) H.Army[Unit.Slot]={Unit.Origin,Unit.Tier,Unit.Count()};
-	Count=Skirmish.Survivors(false);
-	if (Result==EPhase::Won && H.Total())
+	if (Fight)
 	{
-		if (Guarded)
-		{
-			Award(Hero,14,1,Site.Name+TEXT(" 해방"));
-			return true;
-		}
-		Site.Taken=true;
-		H.Fang=true;
-		++Tokens[2];
-		Award(Hero,100,3,TEXT("늑대 송곳니   ·   부적 +1"));
+		if (!Leaders[Hero].Total()) return false;
+		Transition={INDEX_NONE,false,false,Hero};
+		Transition.Site=EncounterSite;
 	}
-	else
-	{
-		Count=FMath::Max(1,Count);
-		Notify(FString::Printf(TEXT("교전 실패   ·   전사 %d명"),Battle.AlliedLosses));
-	}
+	EncounterSite=EncounterHero=INDEX_NONE;
 	return true;
+}
+
+void FRealm::DeployEncounter(int Hero,int Site)
+{
+	const auto& S=Sites[Site];
+	const int Count=S.Estate() ? S.Guards : Wolves;
+	const FUnitProfile Profile=S.Estate() ? FUnitProfile{18,3,82,1100} : Wolf;
+	auto& L=DayBattle.Emplace();
+	L.Leader=Hero;
+	L.Gate=INDEX_NONE;
+	L.Site=Site;
+	L.Name=S.Name+TEXT(" 교전");
+	L.Battle.Stage=Phase=ERoundStage::Draft;
+	NoticeTime=RewardTime=0;
+	DeployParty(L);
+	const auto P=FBattlefront::Formation(0,1,false,false);
+	L.Battle.EnemyTotal=Count;
+	L.Battle.Units.Add({INDEX_NONE,1,0,ERaidKind::Raiders,Profile,float(P.X),Count*Profile.Health,float(P.Y),Count});
+	ApplyCommander(L);
+}
+
+void FRealm::FinishEncounter(const FDefense& Fight)
+{
+	auto& Site=Sites[Fight.Site];
+	int& Count=Site.Estate() ? Site.Guards : Wolves;
+	Count=Fight.Won ? 0 : FMath::Max(1,Fight.Survivors(false));
+	if (!Fight.Won) return;
+	if (Site.Estate())
+	{
+		Leaders[Fight.Leader].Gain(1);
+		return;
+	}
+	Site.Taken=true;
+	Leaders[Fight.Leader].Fang=true;
+	++Tokens[2];
+	Award(Fight.Leader,100,3,TEXT("늑대 송곳니   ·   부적 +1"));
 }
 
 FString FRealm::SpellName(int Index)

@@ -176,11 +176,14 @@ bool FEWFrontierTest::RunTest(const FString& Parameters)
 		for (const auto& Town:World.Cities)
 		{
 			TSet<EEstate> Nearby;
-			int Count=0;
+			int Count=0, RegionCount=0;
 			for (int I=FRealm::Landmarks;I<World.Sites.Num();++I)
 			{
 				const auto& Site=World.Sites[I];
+				const int Region=World.EstateRegion(Site.At);
+				if (&Town==&World.Cities[Region]) ++RegionCount;
 				if (FGlobe::Distance(Site.At,Town.At)>3300) continue;
+				TestTrue(TEXT("Nearby estate belongs to nearest castle"),&Town==&World.Cities[Region]);
 				Nearby.Add(Site.Kind);
 				++Count;
 				const auto Delta=FGlobe::Near(Site.At,Town.At.X)-Town.At;
@@ -188,6 +191,7 @@ bool FEWFrontierTest::RunTest(const FString& Parameters)
 					Delta.Y>=-2370 && Delta.Y<1400 && (FMath::Abs(Delta.X)>850 || Delta.Y>900 || Delta.Y<-1540));
 				if (Town.Friendly) TestTrue(TEXT("Opening fog reveals nearby estates"),World.Territory.Known(Site.At));
 			}
+			TestEqual(TEXT("Seven estates in each catchment"),RegionCount,7);
 			TestTrue(*FString::Printf(TEXT("Seed %d, %s has six distinct nearby estates (%d / %d)"),
 				Seed,*Town.Name,Nearby.Num(),Count),Count==6 && Nearby.Num()==6);
 		}
@@ -911,36 +915,84 @@ bool FEWFrontierRealmTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("Withdraw does not clear the garrison"),Land.EncounterSite==Id &&
 			Land.Interact({Leon,Point},Intent::Withdraw)==Effect::Done && Field.Guards && Land.Explore(0,Id));
 		Land.Tick(9);
-		TestTrue(TEXT("Liberation grants no income before settlement"),Land.Interact({Leon,Point},Intent::Engage)==Effect::Done &&
+		const int Movement=Land.Leaders[0].Movement;
+		FRealm Loss=Land;
+		Loss.Leaders[0].Army[0].Count=1;
+		TestTrue(TEXT("Begin encounter with small party"),Loss.Interact({Leon,Point},Intent::Engage)==Effect::Done);
+		Loss.Tick(3); Loss.ConfirmDeployment(); Loss.Tick(61); Loss.Tick(1);
+		TestTrue(TEXT("Lost skirmish leaves guards, city and weekly defense intact"),Loss.Phase==ERoundStage::Report &&
+			!Loss.Engagement().Won && Loss.Sites[Id].Guards>0 && !Loss.Leaders[0].Total() &&
+			Loss.Cities[0].Friendly && Loss.Guard(0)==Land.Guard(0) && !Loss.Defense.Sent());
+		Loss.ResumeDayBattle(); Loss.Tick(2);
+		TestTrue(TEXT("Defeat returns to same turn"),Loss.CanEndTurn() && Loss.Round==1 && Loss.Available(Id));
+		TestTrue(TEXT("Engage only starts a transition"),Land.Interact({Leon,Point},Intent::Engage)==Effect::Done &&
+			Land.Transition.Site==Id && Field.Guards>0 && !Land.DayBattle);
+		Land.Tick(3); Land.Tick(90);
+		TestTrue(TEXT("Wait for player deployment"),Land.Phase==ERoundStage::Draft && Land.Engagement().Site==Id &&
+			!Land.Engagement().Battle.FightSeconds && Land.PlaceUnit(0,{350,0}) && Land.ConfirmDeployment());
+		Land.Tick(.3f);
+		TestTrue(TEXT("Party moves in real time and can cast once"),Land.Phase==ERoundStage::Fight &&
+			Land.Engagement().Battle.FightSeconds>0 && Land.Engagement().Battle.Units[0].X>350 &&
+			Land.Cast(0) && !Land.Cast(0) && Field.Guards>0);
+		Land.Tick(61); Land.Tick(1);
+		TestTrue(TEXT("Explicit report before return"),Land.Phase==ERoundStage::Report && Land.Engagement().Won &&
+			!Land.CanSettle(Id,0) && !Land.Defense.Sent());
+		Land.ResumeDayBattle(); Land.Tick(2);
+		TestTrue(TEXT("Liberation grants no income before settlement"),Land.Round==1 && Land.Leaders[0].Movement==Movement &&
 			!Field.Guards && Field.City==-1 && !Land.Yield(0).Total && !Land.Explore(0,Id));
 		Land.Works[0].Residents=104;
 		TestTrue(TEXT("Must keep 100 residents"),!Land.CanSettle(Id,0) && !Land.CanSettle(Id,2));
 		Land.Works[0].Residents=105;
-		TestTrue(TEXT("Settle once and link to the chosen city"),Land.Interact({Point,Home},Intent::Settle)==Effect::Done &&
+		TestTrue(TEXT("Settle once and link to the local network"),Land.Interact({Point,Home},Intent::Settle)==Effect::Done &&
 			Land.Interact({Point,Home},Intent::Settle)==Effect::None && Land.Works[0].Residents==100 && Land.MaxOrder(0)==0 &&
 			Land.Yield(0).Growth==Land.Works[0].Rate()+2 && Land.Roads.Num()==Roads+1 &&
-			Land.Roads.Last().Points[0].Equals(Cities[0].At,.001) && Land.Roads.Last().Points.Last()==Field.At);
+			Land.Roads.Last().A==0 && Land.Roads.Last().Points.Last()==Field.At);
 		{
-			FRealm SplitLand=Land;
-			SplitLand.Liberate(2);
-			for (int I=Id;I<SplitLand.Sites.Num();++I)
-			{
-				auto& S=SplitLand.Sites[I];
-				if (S.Kind!=EEstate::Forge && S.Kind!=EEstate::Iron) continue;
-				S.Guards=0;
-				SplitLand.Territory.Reveal(S.At,900);
-				const int Town=S.Kind==EEstate::Forge ? 0 : 2;
-				SplitLand.Works[Town].Residents=150;
-				TestTrue(TEXT("Each city can settle remote estates"),SplitLand.Interact(
-					{Obj::Site(I),Obj::Town(Town)},Intent::Settle)==Effect::Done);
-			}
-			TestTrue(TEXT("No cross-city synergy"),!SplitLand.Yield(0).Arsenal() && !SplitLand.Yield(2).Arsenal());
+			FRealm Split=Land;
+			auto& Remote=Split.Sites[Id+2];
+			Remote.Guards=0;
+			Split.Territory.Reveal(Remote.At,900);
+			Split.Works[0].Residents=300;
+			const auto Plot=Obj::Site(Id+2);
+			TestTrue(TEXT("Remote liberation cannot annex to capital or hostile castle"),
+				Split.EstateRegion(Remote.At)==2 && !Split.CanSettle(Id+2,2) &&
+				Split.Interact({Plot,Home},Intent::Settle)==Effect::None &&
+				Split.Works[0].Residents==300 && Split.Roads.Num()==Roads+1 && Remote.City==INDEX_NONE);
+			Split.Liberate(2);
+			Split.Works[2].Residents=150;
+			TestTrue(TEXT("Captured castle alone supplies its own estates"),!Split.CanSettle(Id+2,0) &&
+				Split.Interact({Plot,Obj::Town(2)},Intent::Settle)==Effect::Done &&
+				Remote.City==2 && Split.Yield(2).Total==1 && Split.Yield(0).Total==1);
+			Split.Sites[Id].Kind=EEstate::Iron;
+			Remote.Kind=EEstate::Forge;
+			TestTrue(TEXT("No cross-city synergy"),!Split.Yield(0).Arsenal() && !Split.Yield(2).Arsenal());
 		}
+		{
+			FRealm Fork=M;
+			Fork.Works[0].Residents=200;
+			const auto Junction=Fork.Roads[0].At(.29);
+			auto Link=[&](int I,FVector2D At)
+			{
+				Fork.Sites[I].At=At;
+				Fork.Sites[I].Guards=0;
+				Fork.Territory.Reveal(At,900);
+				return Fork.Interact({Obj::Site(I),Home},Intent::Settle)==Effect::Done;
+			};
+			const auto End=Junction+FVector2D(0,1550);
+			TestTrue(TEXT("Short spur from a local trunk"),Link(Id,End) &&
+				Fork.Roads[0].Points.Contains(Fork.Roads.Last().Points[0]) &&
+				FGlobe::Distance(Fork.Roads.Last().Points[0],End)<1650);
+			const auto Spur=Fork.Roads.Last();
+			TestTrue(TEXT("Second site can fork from first spur"),Link(Id+3,Spur.At(.6)+FVector2D(450,0)) &&
+				Spur.Points.Contains(Fork.Roads.Last().Points[0]));
+		}
+		// Stress stacking independently of the number of plots dealt to one region.
 		Land.Works[0].Residents=1000;
 		for (int I=Id+1;I<Land.Sites.Num();++I)
 		{
 			auto& Site=Land.Sites[I];
 			Site.Guards=0;
+			Site.At=FVector2D(3400+I*10,500);
 			if (!Land.Territory.Known(Site.At)) TestFalse(TEXT("No blind annexation"),Land.CanSettle(I,0));
 			Land.Territory.Reveal(Site.At,900);
 			TestTrue(TEXT("No estate slot limit"),Land.Interact({Obj::Site(I),Home},Intent::Settle)==Effect::Done);
@@ -991,7 +1043,11 @@ bool FEWFrontierRealmTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("No loot on arrival or withdrawal"),M.EncounterHero==0 && !M.Leaders[0].Fang &&
 		!M.Sites[3].Taken && !M.ResolveEncounter(1,true) && M.ResolveEncounter(0,false) && M.Wolves==6 && M.Explore(0,3));
 	M.Tick(1);
-	TestTrue(TEXT("Win once with the selected party"),M.ResolveEncounter(0,true) && M.Wolves==0 && M.Sites[3].Taken &&
+	TestTrue(TEXT("Den uses the same deployment"),M.ResolveEncounter(0,true) && M.Transition.Site==FRealm::Den);
+	M.Tick(3);
+	TestTrue(TEXT("No wolf loot before battle"),M.Phase==ERoundStage::Draft && M.Wolves==6 && !M.Leaders[0].Fang && M.ConfirmDeployment());
+	M.Tick(61); M.Tick(1); M.ResumeDayBattle(); M.Tick(2);
+	TestTrue(TEXT("Win once with the selected party"),M.Round==1 && M.Phase==ERoundStage::Manage && M.Wolves==0 && M.Sites[3].Taken &&
 		M.Leaders[0].Fang && M.Leaders[0].Level==2 && M.Leaders[0].Army[6].Count>0 && M.Tokens[2]==1 &&
 		!M.ResolveEncounter(0,true) && !M.Explore(0,3));
 	M=FRealm(Cities,Camps);
@@ -1225,27 +1281,27 @@ bool FEWFrontierRealmTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Hero can launch from preview"),M.Interact(Raid,Intent::Siege)==Effect::Moving);
 	M.Tick(30);
 	const double TimeLeft=M.Leaders[0].Movement;
-	TestTrue(TEXT("Only arrival starts the offensive sweep"),!M.Siege && M.Transition.Attacker==0 && M.Transition.City==1 && !M.Transition.Returning);
+	TestTrue(TEXT("Only arrival starts the offensive sweep"),!M.DayBattle && M.Transition.Attacker==0 && M.Transition.City==1 && !M.Transition.Returning);
 	M.Tick(.7f);
-	if (!TestTrue(TEXT("Siege deployed behind cover"),M.Siege.IsSet() && M.Phase==ERoundStage::Draft)) return false;
+	if (!TestTrue(TEXT("Siege deployed behind cover"),M.DayBattle.IsSet() && M.Phase==ERoundStage::Draft)) return false;
 	TestTrue(TEXT("No spell before reveal"),!M.Cast(0));
 	M.Tick(2);
-	TestTrue(TEXT("Siege opens on frame zero"),!M.Transition.Active() && !M.Siege->Battle.FightSeconds && M.Leaders[0].Movement==TimeLeft);
-	TestTrue(TEXT("Exactly this party and garrison"),M.Siege->Leader==0 && M.Siege->Sent()==27 &&
-		M.Siege->Survivors(false)==14 && M.Siege->Battle.SlotSize[3]==12 && M.Siege->Battle.SlotSize[7]==15 &&
-		M.Siege->Battle.SlotSize[0]==0 && M.Guard(0)==19 && M.Guard(2)==32 && !M.Defense.Sent());
-	TestTrue(TEXT("Siege deployment rejects overlap"),!M.PlaceUnit(3,M.Siege->Battle.Units[1].At()) &&
+	TestTrue(TEXT("Siege opens on frame zero"),!M.Transition.Active() && !M.DayBattle->Battle.FightSeconds && M.Leaders[0].Movement==TimeLeft);
+	TestTrue(TEXT("Exactly this party and garrison"),M.DayBattle->Leader==0 && M.DayBattle->Sent()==27 &&
+		M.DayBattle->Survivors(false)==14 && M.DayBattle->Battle.SlotSize[3]==12 && M.DayBattle->Battle.SlotSize[7]==15 &&
+		M.DayBattle->Battle.SlotSize[0]==0 && M.Guard(0)==19 && M.Guard(2)==32 && !M.Defense.Sent());
+	TestTrue(TEXT("Siege deployment rejects overlap"),!M.PlaceUnit(3,M.DayBattle->Battle.Units[1].At()) &&
 		M.PlaceUnit(3,{360,-100}) && M.ConfirmDeployment());
 	TestTrue(TEXT("Independent hero spell"),M.Interact({Obj::Actor(0),Obj::Front()},Intent::Invoke)==Effect::Done && !M.Cast(0) && !M.Defense.SpellUsed);
 	M.Tick(65);
 	TestTrue(TEXT("Capture preserves commander survivors and pauses wave"),M.Phase==ERoundStage::Report && M.Cities[1].Friendly &&
-		M.Guard(1)==0 && M.Leaders[0].Total()+M.Siege->Battle.AlliedLosses==27 && M.Leaders[0].Movement==TimeLeft &&
+		M.Guard(1)==0 && M.Leaders[0].Total()+M.DayBattle->Battle.AlliedLosses==27 && M.Leaders[0].Movement==TimeLeft &&
 		M.Leaders[0].Army[3].Count+M.Leaders[0].Army[7].Count==M.Leaders[0].Total());
-	M.ResumeSiege();
-	TestTrue(TEXT("Return keeps victorious pair"),M.Siege.IsSet() && M.Transition.Attacker==0 && M.Transition.Returning && !M.Transition.Lost);
+	M.ResumeDayBattle();
+	TestTrue(TEXT("Return keeps victorious pair"),M.DayBattle.IsSet() && M.Transition.Attacker==0 && M.Transition.Returning && !M.Transition.Lost);
 	M.Tick(1);
 	TestTrue(TEXT("Movement preserved during siege return"),!M.Transition.Active() && M.Leaders[0].Movement==TimeLeft);
-	TestTrue(TEXT("Resume same wave as visitor"),!M.Siege && M.Phase==ERoundStage::Manage && M.Round==4 && M.Visitor(1,0)==0 && !M.Defense.Sent());
+	TestTrue(TEXT("Resume same wave as visitor"),!M.DayBattle && M.Phase==ERoundStage::Manage && M.Round==4 && M.Visitor(1,0)==0 && !M.Defense.Sent());
 	M=FRealm(Cities,Camps,ERealmStart::Developed);
 	M.Territory.Reveal(Cities[1].At,1100);
 	M.Leaders[0].Army[4]={0,1,1};
@@ -1256,11 +1312,11 @@ bool FEWFrontierRealmTest::RunTest(const FString& Parameters)
 	M.Tick(65);
 	TestTrue(TEXT("Defeat keeps survivors in enemy city"),M.Phase==ERoundStage::Report && !M.Cities[1].Friendly &&
 		M.Guard(1)>0 && M.Guard(1)==M.Works[1].Garrison[0].Count && !M.Leaders[0].Total());
-	M.ResumeSiege();
+	M.ResumeDayBattle();
 	TestTrue(TEXT("Return marks failed assault"),M.Transition.Offensive() && M.Transition.Lost && M.Transition.Returning);
 	M.Tick(1);
 	M.Tick(.05f);
-	TestTrue(TEXT("Return to same day"),!M.Siege && !M.Transition.Active() && M.CanEndTurn());
+	TestTrue(TEXT("Return to same day"),!M.DayBattle && !M.Transition.Active() && M.CanEndTurn());
 	M=FRealm(Cities,Camps,ERealmStart::Developed);
 	const FRealmPair Visit{Obj::Actor(1),Obj::Town(2)};
 	TestTrue(TEXT("No actor means no dispatch"),M.Interact({Obj::Site(0),Obj::Town(2)},Intent::Command)==Effect::None);

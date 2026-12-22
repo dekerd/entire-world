@@ -326,7 +326,7 @@ bool FRealm::CanPlace(int Slot,FVector2D At) const
 bool FRealm::PlaceUnit(int Slot,FVector2D At)
 {
 	if (!CanPlace(Slot,At)) return false;
-	auto& B=Siege ? Siege->Battle : Defense.Battle;
+	auto& B=Engagement().Battle;
 	for (auto& U:B.Units)
 		if (U.Friendly() && U.Slot==Slot)
 		{
@@ -340,7 +340,7 @@ bool FRealm::PlaceUnit(int Slot,FVector2D At)
 bool FRealm::ConfirmDeployment()
 {
 	if (Phase!=ERoundStage::Draft || Transition.Active()) return false;
-	auto& B=Siege ? Siege->Battle : Defense.Battle;
+	auto& B=Engagement().Battle;
 	B.Stage=Phase=ERoundStage::Fight;
 	return true;
 }
@@ -366,7 +366,7 @@ void FRealm::ApplyCommander(FDefense& Encounter)
 bool FRealm::Cast(int Front)
 {
 	if (Transition.Active() || Phase!=ERoundStage::Fight || Front!=0) return false;
-	auto& L=Siege ? Siege.GetValue() : Defense;
+	auto& L=Engagement();
 	if (L.Battle.Stage!=ERoundStage::Fight || L.Leader<0 || L.SpellUsed) return false;
 	L.SpellUsed=true;
 	const auto& Caster=Leaders[L.Leader];
@@ -406,7 +406,7 @@ void FRealm::Settle()
 
 void FRealm::NextWave()
 {
-	if (Phase!=ERoundStage::Report || Siege || Ending!=ERealmEnding::None || !Owned() || Transition.Active()) return;
+	if (Phase!=ERoundStage::Report || DayBattle || Ending!=ERealmEnding::None || !Owned() || Transition.Active()) return;
 	Transition={Defense.Gate,true,!Defense.Won};
 }
 
@@ -450,9 +450,10 @@ void FRealm::Tick(float Seconds)
 			{
 				if (Transition.Returning)
 				{
-					Siege.Reset();
+					DayBattle.Reset();
 					Phase=ERoundStage::Manage;
 				}
+				else if (Transition.Site>=0) DeployEncounter(Transition.Attacker,Transition.Site);
 				else DeploySiege(Transition.Attacker,Transition.City);
 			}
 			else if (Transition.Returning) ResumeManagement();
@@ -467,12 +468,27 @@ void FRealm::Tick(float Seconds)
 	RewardTime=FMath::Max(0.f,RewardTime-Seconds);
 	if (Phase==ERoundStage::Fight)
 	{
-		auto& L=Siege ? Siege.GetValue() : Defense;
+		auto& L=Engagement();
+		// Let the final impact play out without another simulation step.
+		if (L.LastStrike>0)
+		{
+			for (auto& Hit:L.Battle.Strikes) Hit.Age+=Seconds;
+			L.Battle.Strikes.RemoveAll([](const auto& Hit){return Hit.Age>.55f;});
+			for (auto& Unit:L.Battle.Units)
+			{
+				Unit.Swing=FMath::Max(0.f,Unit.Swing-Seconds);
+				Unit.Flash=FMath::Max(0.f,Unit.Flash-Seconds);
+			}
+			L.LastStrike=FMath::Max(0.f,L.LastStrike-Seconds);
+			if (!L.LastStrike) ResolveDayBattle();
+			return;
+		}
 		const auto Result=L.Battle.Step(Seconds);
 		if (Result==EPhase::Playing && L.Battle.FightSeconds<60) return;
 		L.Won=Result==EPhase::Won;
 		L.Battle.Stage=ERoundStage::Report;
-		if (Siege) ResolveSiege();
+		if (L.Site>=0) L.LastStrike=.55f;
+		else if (DayBattle) ResolveDayBattle();
 		else Settle();
 		return;
 	}
