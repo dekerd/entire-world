@@ -447,6 +447,24 @@ bool FEWCityAbilityTest::RunTest(const FString& Parameters)
 	};
 	TestEqual(TEXT("Front rank limits the strike"),Hit(6),Stone.Attack*FUnitProfile::FrontRank);
 	TestTrue(TEXT("Crush rewards striking a dense formation"),Hit(12)>Hit(6) && Hit(6)>Hit(3));
+
+	auto Magic=RealmFixture();
+	auto& Captain=Magic.Leaders[0];
+	Captain.Spells=7;
+	Captain.At=Magic.Cities[1].At;
+	Magic.RevealField();
+	for (int I=0;I<3;++I) Captain.Army.Put(I,{I,I==2 ? 3 : 2,4});
+	Magic.Interact({FRealmObject::Actor(0),FRealmObject::Town(1)},ERealmIntent::Siege);
+	Magic.Tick(3);
+	if (!TestTrue(TEXT("Deploy city troops with learned spells"),Magic.ConfirmDeployment())) return false;
+	const auto& Ranks=Magic.Engagement().Battle.Units;
+	TestTrue(TEXT("Commander augments allied specialties only"),Ranks[0].Stats.CoverReach()==280 &&
+		Ranks[1].Stats.Attack==Moon.Attack+2 && Ranks[2].Stats.Empowered && !Ranks.Last().Stats.Empowered &&
+		FMath::IsNearlyEqual(Ranks[1].Cooldown,Ranks[1].Stats.AttackSeconds()*.75f) &&
+		Ranks.Last().Cooldown==Moon.AttackSeconds());
+	const float OwnCharge=Ranks[1].Cooldown;
+	TestTrue(TEXT("Delay does not reset an allied spell or stack"),Magic.Cast(0) && !Magic.Cast(0) &&
+		Ranks[1].Cooldown==OwnCharge && FMath::IsNearlyEqual(Ranks.Last().Cooldown,Moon.AttackSeconds()+3));
 	return true;
 }
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FEWCityConquestTest,"EntireWorld.Map.FrontierCityConquest",

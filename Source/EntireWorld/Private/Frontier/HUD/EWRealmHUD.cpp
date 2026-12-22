@@ -167,8 +167,9 @@ void AEWFrontierHUD::DrawRealm()
 		}
 		if (M.NoticeTime>0)
 		{
-			Plate(522,107,556,45,Base,Border,8);
-			Label(800,129,M.Notice,18,Gold,1);
+			const int BannerY=RealmUI.Page==RP::Plan ? 80 : 107;
+			Plate(522,BannerY,556,45,Base,Border,8);
+			Label(800,BannerY+22,M.Notice,18,Gold,1);
 		}
 		if (bRealmSettings || RealmConfirm!=RA::Cancel) RealmSystem();
 	}

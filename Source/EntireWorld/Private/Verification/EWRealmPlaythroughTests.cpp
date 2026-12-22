@@ -22,11 +22,25 @@ struct FCampaignRoute
 	FRealm& M;
 	const O Hero=O::Actor(0), Home=O::Town(0);
 	int Battles=0;
+	int Acquired=0, Without=INDEX_NONE;
+	// Separate, non-playable control. Replay the deployed boss fight with the
+	// captured cities' troops left out, retaining all other positions and spells.
+	void CompareLastBattle()
+	{
+		auto Copy=M;
+		auto& B=Copy.Defense.Battle;
+		for (const auto& U:B.Units) if (U.Friendly() && U.Origin>0) Acquired+=U.Count();
+		B.Units.RemoveAll([](const auto& U){return U.Friendly() && U.Origin>0;});
+		B.Step(2.55f);
+		Copy.Cast(0);
+		Without=B.Step(57.45f)==EPhase::Won ? Copy.Defense.Survivors(true) : 0;
+	}
 	bool Fight()
 	{
 		M.Tick(3);
 		if (!M.ConfirmDeployment()) return false;
 		++Battles;
+		if (M.FinalWave && !M.DayBattle) CompareLastBattle();
 		M.Tick(2.55f);
 		M.Interact({Hero,O::Front()},A::Invoke);
 		M.Tick(60); M.Tick(1);
@@ -97,11 +111,11 @@ struct FCampaignRoute
 		const int Add=FMath::Min(7,M.Leaders[0].Capacity()-M.Leaders[0].Total());
 		return Enlist(0,Add,0) && M.Leaders[0].Army[1].Company==Company;
 	}
-	bool Finish(int First=1)
+	bool Finish(int First,bool Divide)
 	{
-		if (First==2)
+		if (Divide)
 		{
-			// Present three smaller guard units to Crush. The other route keeps its deep line.
+			// Same army, two formations. All troop changes go through the normal split action.
 			for (int Slot:{3,4})
 				if (M.Interact({Hero,Hero},A::MoveStack,6,0,Slot)!=E::Done) return false;
 		}
@@ -137,19 +151,28 @@ bool FEWRealmCampaignTest::RunTest(const FString& Parameters)
 		FRealm World(Session.View().Towns(),Session.View().Camps(),ERealmStart::NewGame,Seed);
 		FCampaignRoute Route{World};
 		const bool Opening=Route.Expedition();
-		// Reuse identical first-week decisions, including the same camp and its casualties.
-		auto Reverse=World;
-		FCampaignRoute Mountain{Reverse};
-		const bool Stone=Opening && Mountain.Finish(2);
-		UE_LOG(LogTemp,Display,TEXT("Realm stone first seed %d day %d battles %d gold %d troops %d cities %d victory %d"),
-			Seed,Reverse.Round,Mountain.Battles,Reverse.Wealth,Reverse.Leaders[0].Total(),Reverse.Owned(),Stone);
-		TestTrue(*FString::Printf(TEXT("Seed %d mountain first with divided rows"),Seed),Stone);
-		const bool Victory=Opening && Route.Finish();
+		if (!TestTrue(*FString::Printf(TEXT("Seed %d camp contract and first defense"),Seed),Opening)) continue;
 		const auto* Camp=World.Sites.FindByPredicate([](const auto& S){return S.Camp() && S.Taken;});
-		UE_LOG(LogTemp,Display,TEXT("Realm campaign seed %d camp %s day %d battles %d gold %d troops %d cities %d victory %d"),
-			Seed,Camp ? *Camp->Name : TEXT("-"),World.Round,Route.Battles,World.Wealth,World.Leaders[0].Total(),World.Owned(),Victory);
-		TestTrue(*FString::Printf(TEXT("Seed %d camp contract into first defense and expansion"),Seed),Opening);
-		TestTrue(*FString::Printf(TEXT("Seed %d capture both castles and win the final defense"),Seed),Victory);
+		// The four branches start from the same day, camp, roster and gold.
+		for (int First:{1,2})
+			for (bool Divide:{false,true})
+			{
+				auto Branch=World;
+				FCampaignRoute Plan{Branch};
+				const bool Won=Plan.Finish(First,Divide);
+				UE_LOG(LogTemp,Display,TEXT("Realm campaign seed %d camp %s first %d split %d day %d battles %d gold %d troops %d cities %d victory %d"),
+					Seed,Camp ? *Camp->Name : TEXT("-"),First,Divide,Branch.Round,Route.Battles+Plan.Battles,Branch.Wealth,
+					Branch.Leaders[0].Total(),Branch.Owned(),Won);
+				UE_LOG(LogTemp,Display,TEXT("Realm comparison seed %d first %d split %d acquired %d survivors %d without %d"),
+					Seed,First,Divide,Plan.Acquired,Branch.Defense.Survivors(true),Plan.Without);
+				if (Won) TestTrue(TEXT("Every completed campaign reached the final encounter"),Plan.Without>=0);
+				if (First==1 && !Divide)
+					TestTrue(*FString::Printf(TEXT("Seed %d moon first with a deep line"),Seed),Won);
+				if (First==2 && Divide)
+					TestTrue(*FString::Printf(TEXT("Seed %d mountain first with divided rows"),Seed),Won);
+				TestTrue(TEXT("All plans obey command and victory conditions"),Branch.Leaders[0].Total()<=Branch.Leaders[0].Capacity() &&
+					(!Won || (Branch.Owned()==3 && Branch.FinalWave)));
+			}
 	}
 	return true;
 }
