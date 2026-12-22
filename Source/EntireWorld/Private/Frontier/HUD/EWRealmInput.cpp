@@ -35,7 +35,7 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 		RealmUI.Page=RP::Map;
 		return;
 	}
-	if (Key==EKeys::Escape)
+	if (Key==EKeys::Escape || (Key==EKeys::RightMouseButton && RealmUI.Page==RP::Journal))
 	{
 		RealmUI.CloseWindow();
 		return;
@@ -565,7 +565,13 @@ void AEWFrontierHUD::RealmChecks()
 		case 24: Capture(TEXT("StorySpring.png")); Hit(RA::ReadNote,0); break;
 		case 26: ensure(RealmUI.Note==0); Hit(RA::ReadNote,1); break;
 		case 28: ensure(RealmUI.Note==1); RealmInput(EKeys::RightMouseButton); break;
-		case 30: ensure(RealmUI.Page==RP::Character); Visit(EDiscovery::Caravan,1); break;
+		case 29: ensure(RealmUI.Page==RP::Character); Hit(RA::ReadNote); break;
+		case 30:
+			ensure(RealmUI.Page==RP::Journal);
+			RealmInput(EKeys::RightMouseButton,FVector2D(800,450));
+			ensure(RealmUI.Page==RP::Character);
+			Visit(EDiscovery::Caravan,1);
+			break;
 		case 32: Capture(TEXT("StoryMarket.png")); Hit(RA::Choose,1); break;
 		case 34: ensure(Notes.Num()==2 && M.Leaders[1].Journal.Num()==1); Hit(RA::Reward); break;
 		case 36:

@@ -21,5 +21,6 @@ const TCHAR* Ending(const FRealm& World);
 const TCHAR* Defense(const FDefense& Fight);
 const TCHAR* Inscription(const FRealm& World,EDiscovery Kind);
 const TCHAR* Site(const FRealm& World,int Index);
+const TCHAR* Margin(const FRealmSite& Site,int Index);
 const TCHAR* Outcome(const FRealm& World,int Hero,int Index);
 }

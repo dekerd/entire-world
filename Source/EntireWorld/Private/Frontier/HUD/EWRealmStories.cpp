@@ -355,6 +355,31 @@ const TCHAR* Site(const FRealm& World,int Index)
 		TEXT("채석공이 돌을 두드렸다. 맞은편 산에서 같은 박자로 답이 왔다.");
 }
 
+const TCHAR* Margin(const FRealmSite& Place,int Index)
+{
+	static constexpr const TCHAR* Letters[]={
+		TEXT("“저 아이와 나는 동갑이었다. 오늘만 벌써 세 번.”   — 레브"),
+		TEXT("“해가 지면 누가 먼저 불을 켜는지 보려고 밤을 새웠다. 별 쪽이 졌다.”   — 노아"),
+		TEXT("“외상은 거절했지. 어제의 내가 이미 떼먹고 갔더군.”   — 카디르"),
+		TEXT("“번개가 칠 때마다 내 그림자는 누구에게 절을 하는 걸까.”   — 연화"),
+		TEXT("“내 배가 나보다 먼저 돌아왔다는 소문을 여기서 들었다.”   — 미레"),
+		TEXT("“성문은 부수면 되지만 남의 편지를 뜯는 건 영 마음에 걸려.”   — 토란"),
+		TEXT("“새가 우는 동안은 활시위를 놓지 마. 저건 사람이 내는 소리야.”   — 아린"),
+		TEXT("“달이 이 책을 읽는 데 한 달이 걸린다. 그래서 하루에 한 쪽씩 밝아진다.”   — 비안"),
+		TEXT("“등대를 등지고 서 봐. 맨 앞 사람의 그림자가 한 발 더 가 있을 거야.”   — 니샤"),
+		TEXT("“투구 안쪽에 귀 모양을 새긴 건 돌아오는 발소리를 들으라고.”   — 보르"),
+		TEXT("“내가 맡은 막차에는 빈자리가 하나 있다. 되도록 오래 비워 둘 생각이다.”   — 라칸"),
+		TEXT("“사과를 불에 던지지 마. 다 꺼진 모닥불이 어제만큼 다시 타오르거든.”   — 유라")
+	};
+	static_assert(UE_ARRAY_COUNT(Letters)==int(EDiscovery::None));
+	if (Place.OffersChoice()) return Letters[int(Place.Discovery)];
+	if (Place.Belfry()) return TEXT("“밤마다 종을 세었다. 마지막 소리가 들리면 내 보초가 끝났다.”   — 시엘");
+	if (Index==FRealm::Den) return TEXT("“늑대 새끼는 아직 사람 발자국이 위험하다는 걸 모른다.”   — 오르바");
+	if (Index==0) return TEXT("“잘린 그루터기 위에 앉아 보렴. 그 나무가 어느 쪽으로 걷던 중인지 알게 돼.”   — 소목");
+	if (Index==1) return TEXT("“눈이 오면 돌을 나르던 길이 제일 먼저 드러나. 저 밑에 아직 열이 남았어.”   — 헤다");
+	return nullptr;
+}
+
 const TCHAR* Outcome(const FRealm& World,int Leader,int Index)
 {
 	const auto& S=World.Sites[Index];

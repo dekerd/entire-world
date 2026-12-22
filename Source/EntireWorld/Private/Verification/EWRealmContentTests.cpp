@@ -512,6 +512,25 @@ bool FEWRealmStoryTest::RunTest(const FString& Parameters)
 	auto W=RealmFixture();
 	using D=EDiscovery;
 	W.Liberate(1);
+	TSet<FString> Writers;
+	auto ReadSignature=[&](const FRealmSite& Site,int Index)
+	{
+		const TCHAR* Line=Stories::Margin(Site,Index);
+		FString Words,Writer;
+		if (TestTrue(TEXT("A margin note has a signature"),Line && FString(Line).Split(TEXT("— "),&Words,&Writer) && !Writer.IsEmpty()))
+			Writers.Add(Writer);
+	};
+	for (int I=0;I<int(D::None);++I)
+	{
+		FRealmSite Site;
+		Site.Discovery=D(I);
+		ReadSignature(Site,INDEX_NONE);
+	}
+	for (int Index:{0,1,FRealm::Den}) ReadSignature(W.Sites[Index],Index);
+	FRealmSite Tower;
+	Tower.BellFloor=1;
+	ReadSignature(Tower,INDEX_NONE);
+	TestEqual(TEXT("Each traveler leaves a distinct note"),Writers.Num(),16);
 	const FString Before=Stories::Hero(W,1);
 	W.Leaders[0].Equipment=1<<int(D::Beacon);
 	TestTrue(TEXT("The companion recalls the horn"),Before!=Stories::Hero(W,1));

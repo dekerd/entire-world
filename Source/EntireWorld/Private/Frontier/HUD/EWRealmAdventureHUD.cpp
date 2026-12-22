@@ -103,10 +103,11 @@ void AEWFrontierHUD::RealmJournal()
 	Label(1088,205,Num(Entry.Day)+TEXT("일차"),21,Muted,1);
 	RealmButton(1204,181,54,48,TEXT("×"),RA::Back);
 	Rect(342,263,916,1,Rule);
-	Label(800,313,S.Name,32,Paper,1);
-	Label(800,Tale ? 372 : 391,Stories::Site(M,Entry.Site),21,Paper,1);
-	if (Tale) Label(800,411,Tale->Turn,21,Paper,1);
-	Label(800,459,Stories::Outcome(M,Id,Entry.Site),21,Gold,1);
+	Label(800,305,S.Name,30,Paper,1);
+	Label(800,Tale ? 350 : 375,Stories::Site(M,Entry.Site),21,Paper,1);
+	if (Tale) Label(800,385,Tale->Turn,21,Paper,1);
+	Label(800,426,Stories::Outcome(M,Id,Entry.Site),21,Gold,1);
+	if (const auto* Note=Stories::Margin(S,Entry.Site)) Label(800,468,Note,18,Muted,1);
 	FString Caption=S.Benefit;
 	if (Tale) RealmBadge(FRealm::GiftIcon(S.Discovery,Kept),800,555,115);
 	else if (S.Shrine())
@@ -260,13 +261,13 @@ void AEWFrontierHUD::RealmLoot()
 	{
 		Plate(393,515,814,133,Base,Gold,8);
 		Label(800,550,Stories::Outcome(M,M.RewardHero,Notes.Last().Site),19,Paper,1);
-		RealmButton(1022,581,155,51,TEXT("수첩 읽기"),RA::ReadNote,Notes.Num()-1,M.RewardHero);
 	}
 	else Plate(393,570,814,78,Base,Gold,8);
 	RealmBadge(M.RewardIcon,444,607,52);
 	Label(487,606,M.Reward,18,Gold);
 	Meter(400,640,800,3,M.RewardTime/3,Gold);
-	RealmButton(393,Recorded ? 515 : 570,620,Recorded ? 133 : 78,{},RA::Reward);
+	RealmButton(393,Recorded ? 515 : 570,814,Recorded ? 133 : 78,{},RA::Reward);
+	if (Recorded) RealmButton(1022,581,155,51,TEXT("수첩 읽기"),RA::ReadNote,Notes.Num()-1,M.RewardHero);
 }
 
 void AEWFrontierHUD::RealmUnitInfo()
