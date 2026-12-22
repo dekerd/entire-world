@@ -1,6 +1,5 @@
 #include "EW/Frontier/EWRealmAtlas.h"
 #include "EW/Frontier/EWRealm.h"
-#include "EWLevelLayout.h"
 
 namespace EW::Frontier
 {
@@ -27,7 +26,10 @@ const FOrigin& Origin(int Family)
 		{TEXT("아홉목"),TEXT("다중 공격"),4,12,2,0,TEXT("잿물 분화구"),TEXT("꺼지지 않는 목숨"),TEXT("갈라지는 목"),TEXT("자라난 머리의 위력 50% → 75%")},
 		{TEXT("잠장터"),TEXT("첫 타격 흡수"),2,12,3,-1,TEXT("반쯤 꾼 꿈"),TEXT("아침의 베개"),TEXT("단잠"),TEXT("삼킬 피해 한도 1인당 8 → 13")},
 		{TEXT("검은 저울"),TEXT("부상자 추격"),3,15,3,2,TEXT("깃털의 뜰"),TEXT("두근거리는 추"),TEXT("저무는 재판"),TEXT("판결 기준 체력 35% → 50%")},
-		{TEXT("눈불숲"),TEXT("불길 추적"),4,12,3,3,TEXT("재 속의 눈"),TEXT("밤을 비추는 비늘"),TEXT("야광"),TEXT("불길 반경 130 → 175")}
+		{TEXT("눈불숲"),TEXT("불길 추적"),4,12,3,3,TEXT("재 속의 눈"),TEXT("밤을 비추는 비늘"),TEXT("야광"),TEXT("불길 반경 130 → 175")},
+		{TEXT("뒤꿈치골"),TEXT("발길 되감기"),2,14,3,-1,TEXT("떠난 자의 샛길"),TEXT("거꾸로 난 발굽"),TEXT("되밟는 산길"),TEXT("되돌리는 거리 260 → 410")},
+		{TEXT("만씨앗정"),TEXT("아군 회복"),3,13,3,1,TEXT("첫 빗방울의 연못"),TEXT("만종수의 깃털"),TEXT("꽃비"),TEXT("씨앗이 맺히는 반경 155 → 235")},
+		{TEXT("문지기굴"),TEXT("길목 봉쇄"),4,11,2,2,TEXT("강 아래 세 문"),TEXT("아무도 쓰지 않은 열쇠"),TEXT("세 번째 문"),TEXT("문지기의 공격 지연 0.8초 → 1.4초")}
 	};
 	static_assert(UE_ARRAY_COUNT(Places)==End);
 	check(Family>=0 && Family<End);
@@ -120,6 +122,27 @@ const FLine& Line(int Family)
 			{TEXT("보이타타"),{38,8,329,1240}},
 			{TEXT("눈불비룡"),{53,12,349,1200}},
 			{TEXT("천눈의 태양뱀"),{73,16,366,1150}}
+		}},
+		{ECitySkill::Backtrack,TEXT("거꾸로 난 발굽  ·  걸어서 접근한 적 하나를 출발점 쪽으로 되돌림"),{
+			{TEXT("불볏새끼노루"),{23,3,88,1010}},
+			{TEXT("거꾸로산양"),{39,5,92,965}},
+			{TEXT("역보산양"),{59,8,99,930}},
+			{TEXT("불볏나침수"),{85,11,105,895}},
+			{TEXT("발자국을 쓴 산신"),{116,15,110,855}}
+		}},
+		{ECitySkill::Seed,TEXT("씨앗길  ·  첫 명중 지점에 씨앗을 뿌려 그곳의 아군 또는 밀려난 적 곁의 아군을 치료"),{
+			{TEXT("씨눈참새"),{17,3,302,1250}},
+			{TEXT("꽃비늘매"),{28,5,320,1210}},
+			{TEXT("구름꼬리새"),{41,8,336,1150}},
+			{TEXT("약초날개"),{58,11,352,1100}},
+			{TEXT("만종수의 시무르그"),{79,16,375,1050}}
+		}},
+		{ECitySkill::Threshold,TEXT("세 개의 입  ·  반경 180에 들어온 서로 다른 적 셋을 한 번씩 물고 공격을 늦춤"),{
+			{TEXT("열쇠강아지"),{26,3,82,1100}},
+			{TEXT("쌍문사냥개"),{45,5,88,1060}},
+			{TEXT("지하삼두견"),{69,8,95,1010}},
+			{TEXT("망혼을 좇는 개"),{97,11,100,970}},
+			{TEXT("검은 문 케르베로스"),{135,15,107,930}}
 		}}
 	};
 	static_assert(UE_ARRAY_COUNT(Lines)==Count);
@@ -136,13 +159,6 @@ const TCHAR* Specialty(ECitySkill Skill)
 	return Species.Specialty;
 }
 
-const TCHAR* RegionTitle(ERealmRegion Region)
-{
-	static const TCHAR* const Titles[]={TEXT("서부 변경"),TEXT("옛 왕도"),TEXT("괴수의 땅"),TEXT("두 세계")};
-	static_assert(UE_ARRAY_COUNT(Titles)==int(ERealmRegion::Count));
-	return Titles[int(Region)];
-}
-
 const FDomain& Domain(EProvince Province)
 {
 	static const FDomain Domains[]={
@@ -152,45 +168,21 @@ const FDomain& Domain(EProvince Province)
 		{TEXT("검은 풀무"),TEXT("담금질"),TEXT("첫 전사자가 나오면 가장 가까운 아군이 즉시 반격"),{13,14,15}},
 		{TEXT("해 없는 들"),TEXT("밤 사냥"),TEXT("첫 적 부대가 쓰러지면 가까운 적에게 불길이 옮겨붙음"),{16,17,18}},
 		{TEXT("옛 변경"),TEXT("귀환의 종"),TEXT("체력이 처음 절반 이하가 된 아군이 방금 잃은 체력의 절반 회복"),{1,2,5}},
-		{TEXT("옛 왕도"),TEXT("왕명"),TEXT("첫 공격을 마친 아군이 사거리 안이면 즉시 한 번 더 공격"),{3,4,6}}
+		{TEXT("옛 왕도"),TEXT("왕명"),TEXT("첫 공격을 마친 아군이 사거리 안이면 즉시 한 번 더 공격"),{3,4,6}},
+		{TEXT("돌아오는 숲"),TEXT("귀로"),TEXT("처음 밀려난 적이 옛자리를 다시 지나면 1.5초 지연 · 아군 한 부대 치료"),{19,20,21}}
 	};
 	static_assert(UE_ARRAY_COUNT(Domains)==int(EProvince::Count));
 	return Domains[int(Province)];
 }
 
-// Slots 1 and 2 are the two approaches. Roads lead onwards to 3,4 and 5,6 respectively.
 EProvince FPlan::RegionOf(int City) const
 {
-	if (City<=0 || City>=Size()) return EProvince::None;
-	for (int Id:FLevelLayout::Regions[0]) if (Id==City) return Left;
-	return Right;
-}
-
-int FPlan::OriginAt(int City) const
-{
-	check(City>=0 && City<Size());
-	const auto Province=RegionOf(City);
-	if (Province==EProvince::None) return City;
-	const auto& Road=FLevelLayout::Regions[Province==Left ? 0 : 1];
-	for (int Depth=0;Depth<UE_ARRAY_COUNT(Road);++Depth)
-		if (Road[Depth]==City) return Domain(Province).Families[Depth];
+	if (City<=0 || City>=Size() || Size()<First) return EProvince::None;
+	for (int I=1;I<=ProvinceCount;++I)
+		for (int Family:Domain(EProvince(I)).Families)
+			if (Family==OriginAt(City)) return EProvince(I);
 	checkNoEntry();
-	return 0;
-}
-
-FPlan Choose(ERealmRegion Region,int32 Seed)
-{
-	if (Region==ERealmRegion::West) return {};
-	if (Region==ERealmRegion::Crown) return {EProvince::March,EProvince::Crown};
-	FRandomStream Stream(Seed^0x4753af);
-	const int A=Stream.RandRange(int(EProvince::Peaks),int(EProvince::Night));
-	if (Region==ERealmRegion::World)
-	{
-		const auto Old=Stream.RandRange(0,1) ? EProvince::March : EProvince::Crown;
-		return Stream.RandRange(0,1) ? FPlan{EProvince(A),Old} : FPlan{Old,EProvince(A)};
-	}
-	const int B=Stream.RandRange(int(EProvince::Peaks),int(EProvince::Night)-1);
-	return {EProvince(A),EProvince(B>=A ? B+1 : B)};
+	return EProvince::None;
 }
 }
 
@@ -214,8 +206,8 @@ const Atlas::FDomain* FRealm::ProvincePrize(int City) const
 int FRealm::UnionMask() const
 {
 	int Mask=0;
-	for (auto RegionId:{Provinces.Left,Provinces.Right})
-		if (Held(RegionId)==3) Mask|=1<<int(RegionId);
+	for (int I=1;I<=ProvinceCount;++I)
+		if (Held(EProvince(I))==KeepsPerProvince) Mask|=1<<I;
 	return Mask;
 }
 }

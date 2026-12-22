@@ -8,7 +8,9 @@ public class EntireWorld : ModuleRules
 	{
 		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
 		bEnableExceptions = true;
-		PrivateIncludePaths.Add(System.IO.Path.Combine(ModuleDirectory, "..", "..", "Intermediate", "Blueprint"));
+		// UnrealBuildTool discards missing include paths before the project pre-build generates its headers.
+		var Contracts = System.IO.Directory.CreateDirectory(System.IO.Path.Combine(ModuleDirectory, "..", "..", "Intermediate", "Blueprint"));
+		PrivateIncludePaths.Add(Contracts.FullName);
 	
 		PublicDependencyModuleNames.AddRange(new string[] {
 			"Core", "CoreUObject", "Engine", "InputCore",

@@ -69,6 +69,9 @@ void FBattlefront::BeginMonsters()
 	for (auto& U:Units)
 	{
 		if (U.Stats.Skill>=ECitySkill::Fold) M.Enabled=true;
+		U.Branch.Start=U.At();
+		if (U.Company==ECompany::Regular && Lineage::Bound(U.Tier,U.Stats.School)>=0 &&
+			Lineage::Path(U.Stats.Family,U.Stats.School)) M.Enabled=Lineages.Active=true;
 		if (!U.Friendly() && (!Longest || Longest->Stats.Range<U.Stats.Range)) Longest=&U;
 	}
 	if (M.Whistle && Longest) Longest->Hesitate=true;
@@ -110,9 +113,14 @@ void FBattlefront::MonsterGuard(TArrayView<FFrontIntent> Orders,int Target,const
 		Monsters.Signal(Source.At(),V.At(),TEXT("종이 대역"),V.Friendly());
 		return;
 	}
-	if (V.Stats.Skill==MonsterSkill::Iron && Contact) ++Orders[Target].Teeth;
+	if (V.Stats.Skill==MonsterSkill::Iron && Contact)
+	{
+		++Orders[Target].Teeth;
+		Orders[Target].NativeTarget=UnitAtSlot(Source.Friendly(),Source.Slot);
+	}
 	if (V.Stats.Skill!=MonsterSkill::Dream || V.UsedTrait) return;
 	V.UsedTrait=true;
+	Orders[Target].NativeTarget=UnitAtSlot(Source.Friendly(),Source.Slot);
 	const int Eat=FMath::Min(Damage,InFront(V)*(V.Stats.Empowered ? 13 : 8));
 	int Friend=Target;
 	double Best=DBL_MAX;
@@ -181,6 +189,7 @@ void FBattlefront::MonsterOrders(TArrayView<FFrontIntent> Orders,float Delta)
 			const bool Win=U.Count()>Weight;
 			const int Light=Win ? Target : I, Heavy=Win ? I : Target;
 			const bool Moved=U.Count()!=Weight && Pull(Light,Orders[Heavy].At,U.Stats.Empowered ? 650. : 430.,82.);
+			if (Moved) Orders[I].NativeTarget=Target;
 			M.Signal(U.At(),V.At(),!Moved ? TEXT("팽팽한 줄") : Win ? TEXT("꼬리손") : TEXT("역으로 끌려감"),Ally);
 			if (Win && Moved && Ally && M.Ready(EProvince::Ocean))
 			{
@@ -204,6 +213,7 @@ void FBattlefront::MonsterOrders(TArrayView<FFrontIntent> Orders,float Delta)
 			}
 			if (Patient<0) continue;
 			Spent|=MonsterBit(Type);
+			Orders[I].NativeTarget=Patient;
 			Swap(Orders[I].At,Orders[Patient].At);
 			Orders[I].Displaced=Orders[Patient].Displaced=true;
 			M.Signal(U.At(),Units[Patient].At(),TEXT("문턱 넘기"),Ally);
@@ -236,6 +246,7 @@ void FBattlefront::MonsterOrders(TArrayView<FFrontIntent> Orders,float Delta)
 		}
 		if (Other<0) continue;
 		Spent|=MonsterBit(Type);
+		Orders[I].NativeTarget=Act.StrikeAt;
 		if (Fold) Pull(Other,Orders[Act.StrikeAt].At,Length,FriendlySpacing+2);
 		else M.Threads.Add({V.Friendly(),V.Slot,Units[Other].Slot,U.Stats.Empowered ? 55 : 35});
 		M.Signal(Units[Other].At(),V.At(),Fold ? TEXT("접힌 산길") : TEXT("이야기실"),Ally);
@@ -257,6 +268,7 @@ void FBattlefront::MonsterOrders(TArrayView<FFrontIntent> Orders,float Delta)
 			{
 				if (Ally) RecordMonster(TEXT("한입에 덮친 부대   "),Inside.Num(),Inside.Num()*InFront(U)*U.Stats.Attack);
 				U.UsedTrait=true;
+				Orders[I].NativeTarget=Inside[0];
 				M.Signal(Act.At,Act.At,TEXT("갈비 덫"),Ally);
 				for (int J:Inside) QueueDamage(Orders,U,J,InFront(U)*U.Stats.Attack,Type);
 			}
@@ -317,6 +329,7 @@ void FBattlefront::MonsterOrders(TArrayView<FFrontIntent> Orders,float Delta)
 			}
 		}
 	}
+	ForestOrders(Orders);
 	for (auto& Fire:M.Flames)
 	{
 		if (Fire.Next>FightSeconds+.0001f) continue;
@@ -358,6 +371,7 @@ void FBattlefront::MonsterOrders(TArrayView<FFrontIntent> Orders,float Delta)
 void FBattlefront::MonsterBoon(TArrayView<FFrontIntent> Orders)
 {
 	auto& M=Monsters;
+	ForestBoon(Orders);
 	auto Nearest=[&](int I,bool Allied)
 	{
 		int Pick=INDEX_NONE;

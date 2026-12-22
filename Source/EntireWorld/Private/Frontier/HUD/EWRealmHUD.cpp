@@ -307,7 +307,7 @@ void AEWFrontierHUD::RealmRouteGuide()
 	FVector Origin,Ray;
 	if (!PlayerOwner->DeprojectScreenPositionToWorld(Left+Scale*Mouse.X,Top+Scale*Mouse.Y,Origin,Ray) || Ray.Z>=0) return;
 	const auto Point=Origin-Ray*(Origin.Z/Ray.Z);
-	auto Goal=FGlobe::Canonical({Point.Y,-Point.X});
+	auto Goal=FRealmGlobe::Canonical({Point.Y,-Point.X});
 	const int HitIndex=RealmUI.HitIndex(Mouse,true);
 	if (HitIndex>=0)
 	{
@@ -443,8 +443,8 @@ void AEWFrontierHUD::RealmMap()
 	}
 	if (M.Provinces.Size()>3)
 	{
-		const int Unified=(M.Held(M.Provinces.Left)==3)+(M.Held(M.Provinces.Right)==3);
-		RealmButton(314,851,166,34,TEXT("지역 통일   ")+Num(Unified)+TEXT(" / 2"),RA::Ledger);
+		const int Unified=FMath::CountBits64(uint64(M.UnionMask()));
+		RealmButton(314,847,166,38,TEXT("지역 통일   ")+Num(Unified)+TEXT(" / ")+Num(ProvinceCount),RA::Ledger);
 	}
 	FHero First{},Second{};
 	First.At=M.Leaders[0].At;
@@ -462,7 +462,7 @@ void AEWFrontierHUD::RealmMap()
 	for (const auto& S : M.Sites)
 	{
 		if (!M.Territory.Known(S.At)) continue;
-		const auto P=MiniCenter+FVector2D(FGlobe::Longitude(S.At.X-Home),S.At.Y)*(MiniWidth/FGlobe::Circumference);
+		const auto P=MiniCenter+FVector2D(FRealmGlobe::Longitude(S.At.X-Home),S.At.Y)*(MiniWidth/FRealmGlobe::Circumference);
 		const auto Tint=S.City>=0 ? (M.Cities[S.City].Friendly ? Ally : Enemy) : S.Guards ? Enemy : Gold;
 		Disc(P.X,P.Y,3,S.Taken ? Ally : Tint);
 	}
@@ -493,7 +493,7 @@ void AEWFrontierHUD::RealmMap()
 			for (int I=0;I<M.Cities.Num();++I)
 			{
 				if (!M.Cities[I].Friendly || !M.Guard(I)) continue;
-				const auto D=FGlobe::Distance(H.At,M.Cities[I].At);
+				const auto D=FRealmGlobe::Distance(H.At,M.Cities[I].At);
 				if (D<Distance) { Town=I; Distance=D; }
 			}
 			Rect(753,754,794,1,Rule);
@@ -678,7 +678,7 @@ void AEWFrontierHUD::RealmPlan()
 		if (Arrival!=INDEX_NONE && !M.Cities[M.RaidCity].Friendly)
 		{
 			const auto& Town=M.Cities[M.RaidCity];
-			const auto D=FGlobe::Heading(Hero.At,Town.At);
+			const auto D=FRealmGlobe::Heading(Hero.At,Town.At);
 			static const TCHAR* const Directions[]={TEXT("동쪽"),TEXT("남동쪽"),TEXT("남쪽"),TEXT("남서쪽"),TEXT("서쪽"),TEXT("북서쪽"),TEXT("북쪽"),TEXT("북동쪽")};
 			const int Dir=(FMath::RoundToInt(FMath::Atan2(D.Y,D.X)*4./UE_DOUBLE_PI)+8)%8;
 			const FString Route=M.AtCity(M.RaidCity,Hero.At) ? Hero.Name+TEXT("   ·   ")+Town.Name+TEXT(" 성문 도착") :
@@ -744,16 +744,24 @@ void AEWFrontierHUD::RealmDialog()
 	RealmUI.Troops=FMath::Clamp(RealmUI.Troops,0,Max);
 	const int Count=RealmUI.Troops;
 	Label(345,272,M.Cities[Target].Name+TEXT(" 증원"),29,Gold);
-	int Index=0;
+	TArray<int,TInlineAllocator<WorldCityCount>> Sources;
 	for (int I=0;I<M.Cities.Num();++I)
-		if (I!=Target && M.Cities[I].Friendly && M.Guard(I)>0)
-			{
-			const bool Seven=M.Cities.Num()>3;
-			const float X=Seven ? 654+Index%3*189 : 738+Index*225;
-			const float Y=Seven ? 231+Index/3*41 : 249;
-			RealmButton(X,Y,Seven ? 181 : 211,Seven ? 37 : 46,M.Cities[I].Name+TEXT("   ")+Num(M.Guard(I)),RA::Origin,I,0,0,true,I==From);
-			++Index;
-		}
+		if (I!=Target && M.Cities[I].Friendly && M.Guard(I)>0) Sources.Add(I);
+	const int PageSize=FRealmPanel::SupplyPageSize;
+	const int Pages=FMath::DivideAndRoundUp(Sources.Num(),PageSize);
+	RealmUI.SourcePage=FMath::Clamp(RealmUI.SourcePage,0,FMath::Max(0,Pages-1));
+	const int Page=RealmUI.SourcePage;
+	if (Pages>1)
+	{
+		RealmButton(370,304,49,35,TEXT("◀"),RA::OriginPage,Page-1,0,0,Page>0);
+		Label(482,321,Num(Page+1)+TEXT(" / ")+Num(Pages),16,Paper,1);
+		RealmButton(547,304,49,35,TEXT("▶"),RA::OriginPage,Page+1,0,0,Page+1<Pages);
+	}
+	for (int Slot=0;Slot<PageSize && Sources.IsValidIndex(Page*PageSize+Slot);++Slot)
+	{
+		const int I=Sources[Page*PageSize+Slot];
+		RealmButton(654+Slot%3*189,231+Slot/3*41,181,37,M.Cities[I].Name+TEXT("   ")+Num(M.Guard(I)),RA::Origin,I,0,0,true,I==From);
+	}
 	CastleView(M.Cities[From].Family,374,354,215,138);
 	CastleView(M.Cities[Target].Family,1011,354,215,138);
 	Label(481,530,M.Cities[From].Name+TEXT("   ·   잔류 ")+Num(Max-Count),20,Ally,1);

@@ -10,7 +10,7 @@ void AEWFrontierHUD::NavigateMinimap(FVector2D P,double HomeX)
 {
 	using namespace EW::Frontier::HUD;
 	if (auto* Controller = Cast<AEWFrontierController>(PlayerOwner))
-		Controller->LookAtMap(FVector2D(HomeX,0)+(P-MiniCenter)*(FGlobe::Circumference/MiniWidth));
+		Controller->LookAtMap(FVector2D(HomeX,0)+(P-MiniCenter)*(Board->WorldWidth()/MiniWidth));
 }
 
 // EW: DP-FRONTIERMAP
@@ -20,7 +20,7 @@ void AEWFrontierHUD::Minimap(const FMinimap& Mini)
 	const auto& M = Mini.Markers;
 	constexpr float W = MiniWidth, H = W/2;
 	const double HomeX = Mini.HomeX;
-	const float StartU = HomeX/FGlobe::Circumference+(HomeX<0 ? 1. : 0.);
+	const float StartU = HomeX/Board->WorldWidth()+(HomeX<0 ? 1. : 0.);
 	const float X = MiniCenter.X-W/2, Y = MiniCenter.Y-H/2;
 	Chrome.Add(MiniBounds);
 	if (MiniBounds.IsInsideOrOn(Mouse)) Hint.Reset();
@@ -58,11 +58,11 @@ void AEWFrontierHUD::Minimap(const FMinimap& Mini)
 	Surface(Fog,FExploration::Height*FExploration::Cell);
 	for (int I=1; I<8; ++I) Rect(X+I*W/8,Y,1,H,Ink(0xccddce,.1f));
 	for (int I=1; I<4; ++I) Rect(X,Y+I*H/4,W,1,Ink(0xccddce,.1f));
-	auto Pixel = [&](FVector2D P){return MiniCenter+FVector2D(FGlobe::Longitude(P.X-HomeX),P.Y)*(W/FGlobe::Circumference);};
+	auto Pixel = [&](FVector2D P){return MiniCenter+FVector2D(FGlobe::Longitude((P.X-HomeX)/Board->WorldScale())*Board->WorldScale(),P.Y)*(W/Board->WorldWidth());};
 	// Clip the continuous projected edges against each copy of the map.
 	auto Segment = [&](FVector2D A,FVector2D B,FLinearColor Tint,float Weight)
 	{
-		const auto Delta = (B-A)*(W/FGlobe::Circumference);
+		const auto Delta = (B-A)*(W/Board->WorldWidth());
 		for (int Tile=-1; Tile<=1; ++Tile)
 		{
 			const auto P = Pixel(A)+FVector2D(Tile*W,0);

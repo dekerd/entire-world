@@ -2,6 +2,7 @@
 
 #include "EW/Frontier/EWCampaign.h"
 #include "EW/Frontier/EWRealmAtlas.h"
+#include "EW/Frontier/EWRealmLineage.h"
 #include "EW/Frontier/EWRealmTerrain.h"
 
 namespace EW::Frontier
@@ -11,7 +12,15 @@ struct FRealmStack
 {
 	int City=INDEX_NONE, Tier=0, Count=0;
 	ECompany Company=ECompany::Regular;
-	bool Fits(int Origin,int Rank,ECompany Kind=ECompany::Regular) const { return !Count || (City==Origin && Tier==Rank && Company==Kind); }
+	// Only regulars of rank three or higher carry a school. This is a birth record.
+	int School=INDEX_NONE;
+	bool Fits(int Origin,int Rank,ECompany Kind=ECompany::Regular,int Branch=INDEX_NONE) const
+	{
+		return !Count || (City==Origin && Tier==Rank && Company==Kind &&
+			(Kind!=ECompany::Regular || Rank<Lineage::FirstTier || School==Branch));
+	}
+	bool Fits(const FRealmStack& Other) const { return Fits(Other.City,Other.Tier,Other.Company,Other.School); }
+	FRealmStack WithCount(int Number) const { auto Copy=*this; Copy.Count=Number; return Copy; }
 	bool operator==(const FRealmStack&) const =default;
 };
 
@@ -25,8 +34,9 @@ struct FRealmArmy
 	int Total() const;
 	int Fighters() const;
 	int Groups() const;
-	bool Accepts(int Slot,int Origin,int Tier,ECompany Kind=ECompany::Regular) const;
-	int FindSlot(int Origin,int Tier,ECompany Kind=ECompany::Regular) const;
+	bool Accepts(int Slot,int Origin,int Tier,ECompany Kind=ECompany::Regular,int Branch=INDEX_NONE) const;
+	int FindSlot(int Origin,int Tier,ECompany Kind=ECompany::Regular,int Branch=INDEX_NONE) const;
+	int FindSlot(const FRealmStack& Key) const { return FindSlot(Key.City,Key.Tier,Key.Company,Key.School); }
 	void Put(int Slot,FRealmStack Stack);
 	FRealmStack Take(int Slot,int Count);
 	FRealmArmy Pick(int Count) const;
@@ -75,7 +85,7 @@ struct FCommander
 	float Remaining=0, Duration=0;
 	FVector2D Goal() const { return Remaining>0 ? To : At; }
 	uint32 Relics=0;
-	bool Carries(int City) const { return City>=0 && City<FCity::Families && (Relics & (1u<<City)); }
+	bool Carries(int City) const { return City>=0 && City<WorldCityCount && (Relics & (1u<<City)); }
 	bool Delivering=false;
 	FRealmArmy Army;
 	int Spells=0;
@@ -190,6 +200,7 @@ struct FCityWorks
 	int Built=1, Building=-1;
 	int BuildLeft=0;
 	bool Offered=false, EverHeld=false;
+	bool InheritedSchool=false;
 	FRealmArmy Garrison;
 	bool Has(int Node) const { return (Built & (1<<Node))!=0; }
 	bool Has(EDistrict Kind) const { return Has(int(Kind)); }
@@ -271,13 +282,13 @@ struct FRealmRoad
 
 struct FRealm
 {
-	FRealm(TConstArrayView<FCity> Towns,TConstArrayView<FSite> Camps,ERealmStart Start=ERealmStart::NewGame,int32 Seed=0,ERealmRegion Scenario=ERealmRegion::West);
-	ERealmRegion Scenario=ERealmRegion::West;
+	FRealm(TConstArrayView<FCity> Towns,TConstArrayView<FSite> Camps,ERealmStart Start=ERealmStart::NewGame,int32 Seed=0);
+	FRealm(Atlas::FPlan Plan,ERealmStart Start,int32 Seed);
 	Atlas::FPlan Provinces;
 	int Held(EProvince Province) const;
 	int UnionMask() const;
 	const Atlas::FDomain* ProvincePrize(int City) const;
-	FExploration Territory;
+	FExploration Territory{FRealmGlobe::Scale};
 	static constexpr double CityReach=610.;
 	bool AtCity(int City,FVector2D Point) const;
 	FVector2D Approach(int City,FVector2D From) const;
@@ -298,7 +309,8 @@ struct FRealm
 	TArray<FRealmSite> Sites;
 	int EstateRegion(FVector2D At) const;
 	FEstateYield Yield(int City) const;
-	FUnitProfile UnitStats(int City,int Tier,bool Friendly,ECompany Kind=ECompany::Regular) const;
+	FRealmStack NativeStack(int City,int Tier,int Count,ECompany Kind=ECompany::Regular) const;
+	FUnitProfile UnitStats(int City,int Tier,bool Friendly,ECompany Kind=ECompany::Regular,int School=INDEX_NONE) const;
 	static constexpr int TreasureIcon=200, BellIcon=220, BellTop=3;
 	static constexpr int JourneyBase=320;
 	static constexpr int JourneyCount=int(EDiscovery::None)-int(EDiscovery::Ferry);
@@ -320,13 +332,13 @@ struct FRealm
 	bool OffersUnit(int City,ECompany Kind) const;
 	static const FCompanyProfile& CompanyInfo(ECompany Kind);
 	static int UnitCost(ECompany Kind);
-	FString UnitName(int City,int Tier,ECompany Kind) const;
+	FString UnitName(int City,int Tier,ECompany Kind,int School=INDEX_NONE) const;
 	const FRealmSite* CampFor(ECompany Kind) const;
 	bool CanSettle(int Site,int City) const;
 	FDefense Defense;
 	FRealmTransition Transition;
 	TOptional<FDefense> DayBattle;
-	FCityWorks Works[FCity::Families];
+	FCityWorks Works[WorldCityCount];
 	int Round=1, HeroCount=1;
 	static constexpr int HireGold=60;
 	int Candidate() const { return HeroCount < int(UE_ARRAY_COUNT(Leaders)) ? HeroCount : INDEX_NONE; }
@@ -365,6 +377,12 @@ struct FRealm
 	int RecruitSlot(int City,int Preferred=INDEX_NONE,ECompany Kind=ECompany::Regular) const;
 	int MaxOrder(int City,int Preferred=INDEX_NONE,ECompany Kind=ECompany::Regular) const;
 	bool Recruit(int City,int Count,int Preferred=INDEX_NONE,ECompany Kind=ECompany::Regular);
+	bool TierOpen(int City,int Tier) const;
+	FRealmStack NextTier(const FRealmStack& Unit,bool AtAnvil=false) const;
+	int PromotionCost(int City,int Slot) const;
+	bool Promote(int City,int Slot,const FRealmStack& Expected);
+	bool CanAdopt(int City,int School) const;
+	bool Adopt(int City,int School);
 	static const FDistrictDefinition& DistrictInfo(int Node);
 	FProject Project(int City,int Node,int School) const;
 	FString BuildBlock(int City,int Node,int School) const;
@@ -430,6 +448,7 @@ private:
 	void BuildShrines(int32 Seed);
 	void BuildBelfry(int32 Seed);
 	void PlaceDen(int32 Seed);
+	TArray<FVector2D> FerryBanks() const;
 	bool Ascend(int Hero,int Site);
 	void SettleBelfry(const FDefense& Encounter);
 	void ClaimBelfry(const FDefense& Encounter);
@@ -473,7 +492,7 @@ enum class ERealmAction : uint8
 	Map, Object, OpenCity, Plan, Offer, Stock, Back, Recruit, RecruitUnit, Slider, Order,
 	Tech, Node, School, Build, Districts, District, Exchange, GarrisonCard, ArmySlot, SplitBar, SplitAdjust, SplitCancel, Transfer, Magic, Learn, Next,
 	Assign, Deliver, Count, Reinforce, Assault, ViaBridge, Fight, Position, BeginFight, Cast, Retreat, Organize, Restart,
-	NewRun, Region, Ledger, Title, Settings, Controls, Volume, Resolution, Sensitivity, Quit, Confirm, Cancel, Finish,
+	NewRun, Ledger, Province, Locate, OriginPage, Title, Settings, Controls, Volume, Resolution, Sensitivity, Quit, Confirm, Cancel, Finish,
 	Character, Item, InspectUnit, InspectColumn, Forecast, RaidGoal, Engage, Withdraw, Choose, March, Spell, Front, Origin, Reward, PickVisitor, Tavern, Hire, Settle, Estates, EndDay, Ascend, VisitTown
 };
 struct FRealmHit
@@ -546,6 +565,12 @@ struct FRealmPanel
 	bool FocusTown=false, MarchSelected=false, ViewingColumn=false;
 	ECompany UnitCompany=ECompany::Regular, Recruiting=ECompany::Regular;
 	int District=int(EDistrict::Granary);
+	EProvince LedgerArea=EProvince::March;
+	int SourcePage=0;
+	static constexpr int SupplyPageSize=6;
+	static constexpr int RelicId(int City){return 10+City;}
+	static constexpr int SpellId(int City){return City<3 ? 3+City : 10+WorldCityCount+City;}
+	static constexpr int GearId(EDiscovery Kind){return Kind<EDiscovery::Ferry ? 6+int(Kind) : 10+2*WorldCityCount+int(Kind);}
 	int Item=-1, Spell=0, UnitCity=0, UnitTier=1;
 	bool EditingArmy() const { return Page==ERealmPage::Exchange || Page==ERealmPage::City || Page==ERealmPage::Character || Page==ERealmPage::Assault; }
 	ERealmPage Previous=ERealmPage::Map;

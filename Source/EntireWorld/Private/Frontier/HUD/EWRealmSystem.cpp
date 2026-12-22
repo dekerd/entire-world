@@ -37,7 +37,9 @@ void AEWFrontierHUD::RealmSystem()
 		Label(800,154,TEXT("ENTIRE WORLD"),80,Paper,1);
 		Rect(490,228,620,2,Gold);
 		for (int X:{490,800,1110}) Gem(X,228,8,Gold);
-		AtlasTitle();
+		Fade(0,415,1600,174,Mist,Ink(0x081322,.7f));
+		Label(800,498,TEXT("브랜포드에서 세계 끝까지"),29,Paper,1);
+		Label(800,545,FString::Printf(TEXT("지역 %d곳    ·    성 %d곳    ·    새 게임마다 길과 지형이 달라집니다"),ProvinceCount,WorldCityCount),18,Gold,1);
 		RealmButton(604,578,392,74,TEXT("새 게임"),RA::NewRun,0,0,0,true,true);
 		RealmButton(604,664,190,54,TEXT("설정"),RA::Settings);
 		RealmButton(806,664,190,54,TEXT("종료"),RA::Quit);
@@ -56,8 +58,7 @@ void AEWFrontierHUD::RealmSystem()
 	}
 	Sheet(406,119,788,679,Gold);
 	Label(468,184,TEXT("설정"),31,Gold);
-	if (!M.Title) Label(865,184,FString::Printf(TEXT("%s   ·   지도 시드   %d"),
-		Atlas::RegionTitle(M.Scenario),Board->Session.View().SeedValue()),18,Muted,1);
+	if (!M.Title) Label(865,184,FString::Printf(TEXT("지도 시드   %d"),Board->Session.View().SeedValue()),17,Muted,1);
 	RealmButton(1084,158,54,47,TEXT("×"),RA::Cancel);
 	Rect(466,230,668,1,Rule);
 	for (int I=0;I<2;++I)
@@ -147,9 +148,6 @@ bool AEWFrontierHUD::RealmSystemInput(FKey Key,TOptional<FVector2D> Pointer)
 	}
 	switch (Action)
 	{
-	case RA::Region:
-		if (M.Title && Hit.A>=0 && Hit.A<int(ERealmRegion::Count)) Board->RegionChoice=ERealmRegion(Hit.A);
-		break;
 	case RA::NewRun: RealmNewGame(false); break;
 	case RA::Restart: if (!bRealmSettings) return false; RealmNewGame(false); break;
 	case RA::Title: RealmNewGame(true); break;

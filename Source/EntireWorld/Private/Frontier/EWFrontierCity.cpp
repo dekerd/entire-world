@@ -1,4 +1,5 @@
 #include "EW/Frontier/EWRealmAtlas.h"
+#include "EW/Frontier/EWRealmLineage.h"
 #include "EWFrontierCombatRules.h"
 #include "EW/Production/EWProductionRules.h"
 
@@ -69,9 +70,13 @@ FUnitProfile FCity::Profile(int32 Tier,int32 Doctrine,int32 Rank) const
 	return Result;
 }
 
-FUnitProfile FCity::RealmProfile(int32 Tier) const
+FUnitProfile FCity::RealmProfile(int32 Tier,int32 Branch) const
 {
-	auto Result=Profile(Tier,Tier>=3 ? School : -1,1);
+	const int Path=Lineage::Bound(Tier,Lineage::Valid(Branch) ? Branch : School);
+	auto Result=Profile(Tier,Path,1);
+	Result.School=Path;
+	Result.Family=Family;
+	if (Path==3) Result.Range+=40;
 	if (Atlas::HasArt(Family)) Result.Skill=Atlas::Line(Family).Skill;
 	switch (Family)
 	{

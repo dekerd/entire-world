@@ -5,14 +5,14 @@
 namespace EW::Frontier
 {
 // A family describes a unit line. A city index is a location on one map.
-enum class ERealmRegion : uint8 { West, Crown, Atlas, World, Count };
 
 namespace Atlas
 {
 constexpr int First=FCity::Families; // the seven original world families have their own art
-constexpr int Count=12;
+constexpr int Count=15;
 constexpr int RelicBase=300;
 constexpr int End=First+Count;
+static_assert(End==WorldCityCount);
 constexpr bool HasArt(int Family) { return Family>=First && Family<End; }
 struct FOrigin
 {
@@ -33,22 +33,27 @@ struct FLine
 const FOrigin& Origin(int Family);
 const FLine& Line(int Family);
 const TCHAR* Specialty(ECitySkill Skill);
-const TCHAR* RegionTitle(ERealmRegion Region);
 struct FDomain
 {
 	const TCHAR* Name;
 	const TCHAR* Gift;
 	const TCHAR* Benefit;
-	int Families[3];
+	int Families[KeepsPerProvince];
 };
 const FDomain& Domain(EProvince Province);
 struct FPlan
 {
-	EProvince Left=EProvince::None,Right=EProvince::None;
-	int Size() const { return Left==EProvince::None ? 3 : 7; }
+	// The same plan owns names, roads and province membership. A city id
+	// denotes a slot. Its family survives changes in the order of provinces.
+	TArray<int> Origins;
+	TArray<FVector2D> Places;
+	TArray<FVector2D> Landmarks;
+	TArray<FIntPoint> Routes;
+	int Size() const { return Origins.Num(); }
 	EProvince RegionOf(int City) const;
-	int OriginAt(int City) const;
+	int OriginAt(int City) const { return Origins[City]; }
+	int Slot(EProvince Province,int Depth) const { return Origins.IndexOfByKey(Domain(Province).Families[Depth]); }
 };
-FPlan Choose(ERealmRegion Region,int32 Seed);
+FPlan Generate(TConstArrayView<FCity> Towns,TConstArrayView<FSite> Camps,int32 Seed);
 }
 }

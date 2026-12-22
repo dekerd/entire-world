@@ -1,5 +1,6 @@
 #include "EW/Frontier/EWFrontierBoard.h"
 #include "EWHUDStyle.h"
+#include "EWLineageArt.h"
 #include "Engine/Texture2D.h"
 #include "ImageUtils.h"
 
@@ -20,7 +21,9 @@ constexpr const TCHAR* Maps[]={
 	TEXT("Journeys.png"),
 	TEXT("HavensA.png"),
 	TEXT("HavensB.png"),
-	TEXT("HavensC.png")
+	TEXT("HavensC.png"),
+	TEXT("HavensD.png"),
+	TEXT("Grove.png")
 };
 // Pixel coordinates on the original sheets. The monsters have unequal silhouettes.
 // Keep the actual spacing between wings, claws and neighbouring sprites.
@@ -64,9 +67,12 @@ constexpr HUD::FBodyTile BoundsById[]={
 	{13,627,304,929},{330,645,597,902},{630,646,932,903},{974,628,1244,939},
 	{0,939,317,1233},{355,940,609,1239},{632,952,927,1233},{962,939,1232,1240},
 };
-constexpr int SpeciesCells=Atlas::Count*FCity::Tiers;
-constexpr int KeepCells=Atlas::Count;
-constexpr int RelicCells=Atlas::End-3;
+constexpr int KeepCells=HUD::AtlasOriginal;
+constexpr int SpeciesCells=KeepCells*FCity::Tiers;
+constexpr int RelicCells=HUD::GroveStart-3;
+constexpr int ForestPage=13,BranchPage=UE_ARRAY_COUNT(Maps);
+static_assert(HUD::GroveStart+int(UE_ARRAY_COUNT(HUD::GroveTiles))/4==Atlas::End);
+static_assert(Atlas::RelicBase+Atlas::End-3<=FRealm::JourneyBase);
 static_assert(UE_ARRAY_COUNT(BoundsById)==SpeciesCells+KeepCells+RelicCells+2*FRealm::JourneyCount);
 constexpr int KeepPage=6,RelicPage=7,VisitPage=8,FirstView=9;
 int SheetOf(int Family) { return FirstView+(Family-Atlas::First)/4; }
@@ -84,7 +90,10 @@ constexpr FChronicle Chronicle[]={
 	{TEXT("언젠가 용의 목을 전부 베어 버린 날,"),TEXT("이 골짜기에 처음으로 산맥이 생겼다."),TEXT("여러 부대를 한꺼번에 붙이지 않는다.")},
 	{TEXT("가장 무서운 악몽일수록 비싸게 팔린다."),TEXT("잠에서 깬 맥의 입가에 별가루가 묻었다."),TEXT("약한 선제타로 꿈을 소진시킨다.")},
 	{TEXT("해가 질 때마다 저울 한쪽에 심장이 뜬다."),TEXT("추가 기울면 강에서 발소리가 들린다."),TEXT("부상자 곁에 치유와 호위를 붙인다.")},
-	{TEXT("나무 구멍 속 불빛이 한꺼번에 눈을 감았다."),TEXT("길 하나가 조용히 사라졌다."),TEXT("첫 불길을 피해 다른 길로 진입한다.")}
+	{TEXT("나무 구멍 속 불빛이 한꺼번에 눈을 감았다."),TEXT("길 하나가 조용히 사라졌다."),TEXT("첫 불길을 피해 다른 길로 진입한다.")},
+	{TEXT("발자국을 따라 숲으로 들어갔다가"),TEXT("십 년 전 제 집 현관으로 나왔다."),TEXT("먼 거리에서 쏘거나 먼저 끌어당긴다.")},
+	{TEXT("새가 자리를 뜨자 둥지가 꽃을 피웠다."),TEXT("어제 그곳에 쓰러진 이가 일어났다."),TEXT("씨앗이 떨어진 곳에서 벗어나 싸운다.")},
+	{TEXT("한 입은 이름, 한 입은 열쇠를 삼켰다."),TEXT("세 번째 입은 문 자체를 물고 있었다."),TEXT("작은 세 부대로 입을 먼저 소진시킨다.")}
 };
 static_assert(UE_ARRAY_COUNT(Chronicle)==Atlas::Count);
 
@@ -100,10 +109,10 @@ FString FeatureName(int Family)
 
 UTexture2D* AEWFrontierHUD::AtlasPage(int Id)
 {
-	if (AtlasPages.IsEmpty()) AtlasPages.SetNum(UE_ARRAY_COUNT(Maps));
+	if (AtlasPages.IsEmpty()) AtlasPages.SetNum(BranchPage+UE_ARRAY_COUNT(HUD::BranchSheets));
 	if (!ensure(AtlasPages.IsValidIndex(Id))) return nullptr;
 	if (!AtlasPages[Id])
-		AtlasPages[Id]=FImageUtils::ImportFileAsTexture2D(FPaths::ProjectDir()/TEXT("Resources/Realm/Atlas")/Maps[Id]);
+		AtlasPages[Id]=FImageUtils::ImportFileAsTexture2D(FPaths::ProjectDir()/TEXT("Resources/Realm/Atlas")/(Id<BranchPage ? Maps[Id] : HUD::BranchSheets[Id-BranchPage].File));
 	return AtlasPages[Id].Get();
 }
 
@@ -111,7 +120,40 @@ void AEWFrontierHUD::AtlasSprite(int Id,float X,float Y,float W,float H,bool Fli
 {
 	using namespace EW::Frontier::HUD;
 	int Page=INDEX_NONE,Index=INDEX_NONE;
-	if (LegendaryArt(Id)) { Index=Id-AtlasUnits; Page=Index/(2*FCity::Tiers); }
+	const FBodyTile* Tile=nullptr;
+	if (Id>=BranchArtStart && LegendaryArt(Id))
+	{
+		const int Family=(Id-BranchArtStart)/BranchSize;
+		const int Cell=(Id-BranchArtStart)%BranchSize;
+		const int SheetId=SheetIndex(Family);
+		if (SheetId<0)
+		{
+			const int BaseId=UnitArt(Family,Lineage::FirstTier+Cell/Lineage::Schools);
+			if (!ensure(BaseId<BranchArtStart)) return;
+			if (Grounded) DrawSoldier(BaseId,X,Y,H,Flip,Flash);
+			else DrawSoldier(BaseId,X,Y+H*.46f,FMath::Min(H*.92f,W*.86f),Flip,Flash);
+			return;
+		}
+		Page=BranchPage+SheetId;
+		Tile=&BranchSheets[SheetId].Cells[Cell];
+	}
+	else if (Id>=GroveNatives && LegendaryArt(Id))
+	{
+		Page=ForestPage;
+		const int Cell=Id-GroveNatives;
+		Tile=&GroveTiles[(Cell/2)*4+Cell%2];
+	}
+	else if (Id>=AtlasCastles+KeepCells && Id<AtlasCastles+Atlas::Count)
+	{
+		Page=ForestPage;
+		Tile=&GroveTiles[(Id-AtlasCastles-KeepCells)*4+2];
+	}
+	else if (Id>=Atlas::RelicBase+RelicCells && Id<Atlas::RelicBase+Atlas::End-3)
+	{
+		Page=ForestPage;
+		Tile=&GroveTiles[(Id-Atlas::RelicBase-RelicCells)*4+3];
+	}
+	else if (LegendaryArt(Id)) { Index=Id-AtlasUnits; Page=Index/(2*FCity::Tiers); }
 	else if (Id>=AtlasCastles && Id<AtlasCastles+KeepCells) { Index=SpeciesCells+Id-AtlasCastles; Page=KeepPage; }
 	else if (Id>=Atlas::RelicBase && Id<Atlas::RelicBase+RelicCells)
 	{
@@ -123,10 +165,10 @@ void AEWFrontierHUD::AtlasSprite(int Id,float X,float Y,float W,float H,bool Fli
 		Index=SpeciesCells+KeepCells+RelicCells+Id-FRealm::JourneyBase;
 		Page=VisitPage;
 	}
-	if (!ensure(Index>=0 && Index<int(UE_ARRAY_COUNT(BoundsById)))) return;
+	if (!Tile && !ensure(Index>=0 && Index<int(UE_ARRAY_COUNT(BoundsById)))) return;
 	auto* Texture=AtlasPage(Page);
 	if (!ensure(Texture)) return;
-	const auto& B=BoundsById[Index];
+	const auto& B=Tile ? *Tile : BoundsById[Index];
 	const float BW=B.Right-B.Left,BH=B.Bottom-B.Top;
 	const float Fit=FMath::Min(W/BW,H/BH);
 	const float Wide=BW*Fit,Tall=BH*Fit;
@@ -160,37 +202,6 @@ void AEWFrontierHUD::AtlasView(int Family,float X,float Y,float W,float H)
 	const float U=FMath::Min(1.f,W/(H*Ratio)),V=FMath::Min(1.f,H*Ratio/W);
 	const auto Start=HavenUV(Family,{.5-.5*U,.5-.5*V});
 	DrawTexture(Painting,Left+X*Scale,Top+Y*Scale,W*Scale,H*Scale,Start.X,Start.Y,U*.496f,V*.496f);
-}
-
-void AEWFrontierHUD::AtlasTitle()
-{
-	using namespace EW::Frontier::HUD;
-	const auto Chosen=Board->RegionChoice;
-	constexpr int Count=int(ERealmRegion::Count);
-	constexpr const TCHAR* Lines[]={
-		TEXT("세 성에서 시작하는 첫 원정"),
-		TEXT("두 왕국의 귀환과 재현 전술"),
-		TEXT("네 괴수 지역 중 두 곳을 탐험"),
-		TEXT("왕국 하나와 괴수 지역 하나")
-	};
-	constexpr int Covers[]={0,4,11,9};
-	static_assert(UE_ARRAY_COUNT(Covers)==Count && UE_ARRAY_COUNT(Lines)==Count);
-	for (int I=0;I<Count;++I)
-	{
-		const float X=206+I*300;
-		const bool Selected=ERealmRegion(I)==Chosen;
-		const bool Hover=FBox2D({X,279},{X+288,527}).IsInside(Mouse);
-		const auto Tint=Selected ? Gold : Hover ? Paper : Border;
-		Box(X,279,288,248,Ink(0x081321,.96f),Tint);
-		AtlasView(Covers[I],X+4,283,280,143);
-		Fade(X+4,364,280,62,Mist,Dark);
-		Label(X+144,453,Atlas::RegionTitle(ERealmRegion(I)),25,Selected ? Gold : Paper,1);
-		Label(X+144,496,Lines[I],18,Selected ? Paper : Muted,1);
-		if (Selected) { Rect(X,524,288,3,Gold); Gem(X+144,525,7,Gold); }
-		RealmButton(X,279,288,248,{},ATAction::Region,I);
-	}
-	Label(800,551,Chosen==ERealmRegion::West ? TEXT("본성과 두 성을 지키고 최후 공세를 막으세요") :
-		TEXT("본성 1곳과 두 지역의 6개 성    ·    한 지역의 세 성을 통일하면 전투 혜택이 열립니다"),18,Paper,1);
 }
 
 void AEWFrontierHUD::AtlasTown(int City,float Rail,float Header,float Height)
@@ -253,47 +264,61 @@ void AEWFrontierHUD::AtlasLedger()
 {
 	using namespace EW::Frontier::HUD;
 	const auto& M=Board->Realm.GetValue();
-	Sheet(90,105,1420,748,Gold);
-	Label(145,161,TEXT("지역과 통일"),33,Gold);
-	Label(443,162,TEXT("세 성을 모두 지키는 동안 전투 혜택이 유지됩니다"),18,Paper);
-	RealmButton(1404,134,59,46,TEXT("×"),ATAction::Back);
-	Rect(139,206,1322,1,Rule);
-	Rect(799,234,2,529,Rule);
-	for (int Side=0;Side<2;++Side)
+	const auto Area=RealmUI.LedgerArea;
+	const auto& Region=Atlas::Domain(Area);
+	const int Held=M.Held(Area);
+	Sheet(90,85,1420,770,Gold);
+	Label(145,143,TEXT("지역과 통일"),33,Gold);
+	Label(448,145,Num(M.Owned())+TEXT(" / ")+Num(M.Cities.Num())+TEXT("성 점령    ·    지역의 세 성을 모두 지키면 전투 혜택을 받습니다"),18,Paper);
+	RealmButton(1404,117,59,46,TEXT("×"),ATAction::Back);
+	Rect(139,184,1322,1,Rule);
+	Rect(614,211,1,541,Rule);
+	const float Pitch=536.f/ProvinceCount;
+	for (int I=1;I<=ProvinceCount;++I)
 	{
-		const auto Area=Side ? M.Provinces.Right : M.Provinces.Left;
-		if (Area==EProvince::None) continue;
-		const auto& Domain=Atlas::Domain(Area);
-		const int Held=M.Held(Area);
-		const float X=148+Side*683;
-		Label(X,249,Domain.Name,30,Paper);
-		Label(X+618,249,FString::Printf(TEXT("%d / 3   %s"),Held,Held==3 ? TEXT("통일") : TEXT("점령")),20,Held==3 ? Ally : Gold,2);
-		for (int I=0;I<3;++I)
+		const auto Id=EProvince(I);
+		const auto& Zone=Atlas::Domain(Id);
+		const int Owned=M.Held(Id);
+		const bool Selected=Area==Id;
+		const float Y=211+(I-1)*Pitch;
+		const auto Edge=Selected ? Gold : Owned==KeepsPerProvince ? Ally : Rule;
+		Plate(140,Y,445,Pitch-8,Selected ? Ink(0x223544) : Well,Edge,6);
+		Label(166,Y+Pitch*.31f,Zone.Name,22,Selected ? Gold : Paper);
+		Label(166,Y+Pitch*.67f,Zone.Gift,16,Owned==KeepsPerProvince ? Ally : Muted);
+		for (int K=0;K<KeepsPerProvince;++K)
 		{
-			const auto Family=Domain.Families[I];
-			const auto Slot=M.Cities.IndexOfByPredicate([Family](const auto& City){ return City.Family==Family; });
-			if (!ensure(Slot!=INDEX_NONE)) continue;
-			const auto& C=M.Cities[Slot];
-			const float Y=338+I*123;
-			const bool Known=C.Friendly || M.Territory.Known(C.At);
-			const auto Tint=C.Friendly ? Ally : Known ? Enemy : Muted;
-			const bool Hover=FBox2D({X,Y-54},{X+618,Y+54}).IsInside(Mouse);
-			Plate(X,Y-54,618,108,Hover ? Ink(0x1a3445) : Well,Hover ? Gold : Rule,6);
-			if (Atlas::HasArt(Family)) AtlasSprite(AtlasCastles+Family-Atlas::First,X+61,Y,102,100);
-			else CastleView(Family,X+10,Y-40,105,80);
-			Label(X+132,Y-18,C.Name,23,Paper);
-			Label(X+132,Y+20,FeatureName(Family),18,Gold);
-			UnitCard(UnitArt(Family,5),X+353,Y,88,Tint);
-			Label(X+408,Y-17,C.Unit(5).Name,18,Paper);
-			Label(X+408,Y+20,C.Friendly ? TEXT("점령 중") : Known ? TEXT("적 수비대") : TEXT("미발견"),18,Tint);
-			RealmButton(X,Y-54,618,108,{},ATAction::InspectUnit,Slot,5);
-			if (Hover) RealmTooltip(X,Y-54,618,108,C.Unit(5).Name,C.RealmProfile(5).Specialty(),TEXT("클릭  5단계 유닛 정보"));
+			const int City=M.Provinces.Slot(Id,K);
+			const auto& C=M.Cities[City];
+			Gem(459+K*36,Y+Pitch*.45f,9,C.Friendly ? Ally : M.Territory.Known(C.At) ? Enemy : Rule);
 		}
-		Label(X+8,683,Domain.Gift,23,Held==3 ? Ally : Gold);
-		RealmCopy(X+8,724,606,Domain.Benefit,18,Paper);
+		RealmButton(140,Y,445,Pitch-8,{},ATAction::Province,I);
 	}
-	Rect(139,763,1322,1,Rule);
-	Label(800,802,TEXT("모든 성을 점령한 뒤 최후의 공세를 막으세요"),19,Paper,1);
+	Label(652,238,Region.Name,30,Paper);
+	Label(1440,238,Num(Held)+TEXT(" / 3   ")+(Held==3 ? TEXT("통일") : TEXT("점령")),20,Held==3 ? Ally : Gold,2);
+	for (int I=0;I<KeepsPerProvince;++I)
+	{
+		const int Slot=M.Provinces.Slot(Area,I);
+		const auto& C=M.Cities[Slot];
+		const bool Known=C.Friendly || M.Territory.Known(C.At);
+		const auto Tint=C.Friendly ? Ally : Known ? Enemy : Muted;
+		const float Y=334+I*121;
+		const bool Hover=FBox2D({650,Y-53},{1282,Y+53}).IsInside(Mouse);
+		Plate(650,Y-53,800,106,Hover ? Ink(0x1a3445) : Well,Hover ? Gold : Rule,6);
+		if (Atlas::HasArt(C.Family)) AtlasSprite(AtlasCastles+C.Family-Atlas::First,711,Y,102,100);
+		else CastleView(C.Family,660,Y-40,105,80);
+		Label(782,Y-18,C.Name,22,Paper);
+		Label(782,Y+20,FeatureName(C.Family),17,Gold);
+		UnitCard(UnitArt(C.Family,5),1008,Y,86,Tint);
+		Label(1065,Y-17,C.Unit(5).Name,17,Paper);
+		Label(1065,Y+20,C.Friendly ? TEXT("점령 중") : Known ? TEXT("적 수비대") : TEXT("미발견"),16,Tint);
+		RealmButton(650,Y-53,622,106,{},ATAction::InspectUnit,Slot,5);
+		if (Known) RealmButton(1285,Y-22,142,44,TEXT("위치 보기"),ATAction::Locate,Slot);
+		else Label(1356,Y,TEXT("탐색 필요"),16,Muted,1);
+	}
+	Label(658,677,Region.Gift,23,Held==3 ? Ally : Gold);
+	Label(658,718,Region.Benefit,18,Paper);
+	Rect(139,761,1322,1,Rule);
+	Label(800,801,TEXT("성 이름을 누르면 5단계 병종을 살펴봅니다    ·    모든 성을 점령한 뒤 최후의 공세를 막으세요"),17,Muted,1);
 }
 
 void AEWFrontierHUD::AtlasEffects(const FBattlefront& Battle)

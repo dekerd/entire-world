@@ -38,24 +38,43 @@ void FRealm::BuildBelfry(int32 Seed)
 	// Some towers are a short diversion en route to a siege. Others are a
 	// separate expedition or a prize between the two outer castles.
 	const int Mode=Stream.RandRange(0,2);
-	const bool Beyond=Mode==2 && Roads.Num()>2 && Roads[2].Connects(1,2);
-	const auto& Road=Roads[Beyond ? 2 : Stream.RandRange(0,1)];
+	// On a long campaign the bell can be a reason to finish one
+	// province, even after its first castle has fallen.
+	const bool Deep=Mode==2 && Cities.Num()==WorldCityCount;
+	const bool Beyond=Mode==2 && (Deep || (Roads.Num()>2 && Roads[2].Connects(1,2)));
+	int Route=Beyond ? 2 : Stream.RandRange(0,1);
+	if (Deep)
+	{
+		TArray<int,TInlineAllocator<4>> Interior;
+		for (int I=0;I<Roads.Num();++I)
+		{
+			const auto& R=Roads[I];
+			if (R.A && R.B>=3 && Provinces.RegionOf(R.A)==Provinces.RegionOf(R.B)) Interior.Add(I);
+		}
+		if (!Interior.IsEmpty()) Route=Interior[Stream.RandRange(0,Interior.Num()-1)];
+	}
+	const auto& Road=Roads[Route];
 	const auto Start=Cities[Road.A].At;
 	const auto End=Cities[Road.B].At;
-	const auto Origin=Road.A==0 ? Approach(0,Leaders[0].At) : Start;
+	const auto Origin=Road.A==0 ? Approach(0,Leaders[0].At) : Deep ? Approach(Road.A,End) : Start;
 	const double Direct=TravelCost(Origin,Approach(Road.B,Origin));
 	const double Desired=FCommander::StepDistance*(Mode==0 ? 1. : Beyond ? 3. : 8.);
-	FVector2D Point=FindSite(Stream,Road.A,false);
+	FVector2D Point=FindSite(Stream,Deep ? Road.B : Road.A,false);
 	double Best=-DBL_MAX;
 	auto Consider=[&](FVector2D P)
 	{
-		if (!Terrain.Dry(P,260) || FGlobe::Distance(P,Cities[0].At)<3500.) return;
+		if (!Terrain.Dry(P,260) || FRealmGlobe::Distance(P,Cities[0].At)<3500.) return;
+		if (Deep)
+		{
+			const int Catchment=EstateRegion(P);
+			if (Catchment<3 || (Catchment!=Road.A && Catchment!=Road.B)) return;
+		}
 		const double Space=SiteSpace(P,1340.);
 		if (Space<=900.) return;
 		double Offset=DBL_MAX;
 		for (const auto& Path:Roads)
 			for (const auto Q:Path.Points)
-				Offset=FMath::Min(Offset,(FGlobe::Near(Q,P.X)-P).Size());
+				Offset=FMath::Min(Offset,(FRealmGlobe::Near(Q,P.X)-P).Size());
 		if (Offset<540.) return;
 		const auto Stop=Contact(P,Origin);
 		const double Extra=TravelCost(Origin,Stop)+TravelCost(Stop,Approach(Road.B,Stop))-Direct;
@@ -70,9 +89,9 @@ void FRealm::BuildBelfry(int32 Seed)
 	for (int I=0;I<56;++I)
 	{
 		const auto At=Road.At(Stream.FRandRange(.29f,.76f));
-		const auto D=FGlobe::Heading(At,End);
+		const auto D=FRealmGlobe::Heading(At,End);
 		const double Side=Stream.FRandRange(810.f,Mode==1 ? 3980.f : 2440.f)*(I%2 ? 1. : -1.);
-		Consider(FGlobe::Canonical(At+FVector2D(-D.Y,D.X)*Side));
+		Consider(FRealmGlobe::Canonical(At+FVector2D(-D.Y,D.X)*Side));
 	}
 	auto& Tower=Sites.AddDefaulted_GetRef();
 	Tower.Name=TEXT("검은 종탑");
