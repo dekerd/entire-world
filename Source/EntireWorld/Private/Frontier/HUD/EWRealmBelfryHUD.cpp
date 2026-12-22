@@ -24,7 +24,7 @@ void AEWFrontierHUD::RealmBelfryReport()
 	Portrait(Fight.Leader,919,178,48,Ally);
 	Label(994,158,Hero.Name+TEXT("   병력 ")+Num(Hero.Total()),23,Paper);
 	Label(994,201,TEXT("전사  ")+Num(Fight.Battle.AlliedLosses-Fight.Recovered),18,Muted);
-	if (Fight.Recovered) Label(1128,201,TEXT("치료  ")+Num(Fight.Recovered)+TEXT("명"),17,Ally);
+	if (Fight.Recovered) Label(1128,201,TEXT("치료  ")+Num(Fight.Recovered)+TEXT("명"),18,Ally);
 	if (Fight.Bounty) Label(1193,158,TEXT("+")+GoldAmount(Fight.Bounty),18,Gold);
 	Rect(258,257,1084,1,Rule);
 	if (Choice)
@@ -42,12 +42,12 @@ void AEWFrontierHUD::RealmBelfryReport()
 			if (!Stack.Count) continue;
 			const float X=1010+(Index++-(Enemies.Groups()-1)*.5f)*146;
 			UnitCard(UnitArt(World.Cities[Stack.City].Family,Stack.Tier,Stack.Company),X,413,135,Enemy);
-			Label(X,506,World.UnitName(Stack.City,Stack.Tier,Stack.Company),17,Paper,1);
+			Label(X,506,World.UnitName(Stack.City,Stack.Tier,Stack.Company),18,Paper,1);
 			Label(X,539,Num(Stack.Count)+TEXT("명"),19,Enemy,1);
 		}
 		Label(1010,599,GoldAmount(World.BellGold(Floor+1))+
 			(Floor+1==FRealm::BellTop ? TEXT("   메아리 종") : TEXT("   경험치 +2")),23,Gold,1);
-		Label(1010,639,TEXT("패배 또는 퇴각 시 전리품 상실"),16,Muted,1);
+		Label(1010,639,TEXT("패배하거나 퇴각하면 전리품을 잃습니다"),19,Enemy,1);
 		RealmButton(274,685,384,68,TEXT("전리품 받고 탐험 종료"),RA::Next);
 		RealmButton(700,685,610,68,Num(Floor+1)+TEXT("층 도전"),RA::Ascend,Fight.Leader,Fight.Site,0,Hero.Total()>0,true);
 		return;

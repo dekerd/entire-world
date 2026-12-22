@@ -231,7 +231,7 @@ void AEWFrontierHUD::AtlasTown(int City,float Rail,float Header,float Height)
 	else
 	{
 		Label(L,184,Type.Role,20,Paper);
-		Label(L,215,FString(Type.Relic)+TEXT(" 봉헌 시 전설 병종 해금"),17,Muted);
+		Label(L,215,FString(Type.Relic)+TEXT(" 봉헌 시 전설 유닛 해금"),18,Muted);
 	}
 	const float Pitch=(1576-L)/FCity::Tiers;
 	for (int I=0;I<FCity::Tiers;++I)
@@ -239,19 +239,24 @@ void AEWFrontierHUD::AtlasTown(int City,float Rail,float Header,float Height)
 		const float U=L+(I+.5f)*Pitch;
 		const bool Current=C.Population==I+1;
 		UnitCard(UnitArt(C.Family,I+1),U,302,103,Current ? Gold : Rule);
-		Label(U,375,Num(I+1)+TEXT("단계"),14,Current ? Gold : Muted,1);
+		Label(U,375,Num(I+1)+TEXT("단계"),18,Current ? Gold : Muted,1);
 		RealmButton(U-Pitch*.5f+3,247,Pitch-6,143,{},ATAction::InspectUnit,City,I+1);
+		if (FBox2D({U-Pitch*.5f+3,247},{U+Pitch*.5f-3,390}).IsInsideOrOn(Mouse))
+			RealmTooltip(U-Pitch*.5f+3,247,Pitch-6,143,C.Unit(I+1).Name,
+				C.RealmProfile(I+1).Specialty(),TEXT("클릭  유닛 상세"));
 	}
 	const FString Ability=C.RealmProfile(C.Population).Specialty();
 	FString Name,What;
 	Ability.Split(TEXT("  ·  "),&Name,&What);
 	Label(L,418,C.RecruitName()+TEXT("   ·   ")+Name,21,Ally);
-	Label(L,454,What,17,Paper);
-	if (Atlas::HasArt(C.Family)) Label(L,490,Chronicle[C.Family-Atlas::First].Counter,16,Muted);
+	RealmCopy(L,468,1566-L,What,19,Paper);
+	if (Atlas::HasArt(C.Family))
+		RealmTooltip(L,398,1568-L,115,TEXT("대응 방법"),Chronicle[C.Family-Atlas::First].Counter);
 	Rect(L,523,1570-L,1,Rule);
 	RealmBadge(M.RelicIcon(City),L+36,579,65);
 	Label(L+87,563,Type.Relic,20,Gold);
-	Label(L+87,596,M.Works[City].Offered ? TEXT("봉헌 완료") : FString(Type.Sanctuary)+TEXT("에서 발견"),16,Paper);
+	Label(L+87,596,M.Works[City].Offered ? TEXT("봉헌 완료") : FString(Type.Sanctuary)+TEXT("에서 발견"),18,Paper);
+	RealmTooltip(L,635,1568-L,55,Domain.Gift,Domain.Benefit,TEXT("클릭  지역과 통일"));
 	RealmButton(L,635,1568-L,55,FString(Domain.Gift)+(Count==3 ? TEXT("  ·  발동 중") : TEXT("  ·  지역 보기")),ATAction::Ledger);
 }
 

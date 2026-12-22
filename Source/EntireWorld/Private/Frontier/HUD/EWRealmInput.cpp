@@ -22,6 +22,15 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 		return;
 	}
 	const bool Field=M.Phase==ERoundStage::Manage && RealmUI.Page==RP::Map;
+	if (Field && Key==EKeys::Tab && M.HeroCount>0)
+	{
+		const int Next=(RealmUI.Hero+1)%M.HeroCount;
+		RealmUI.FocusTown=RealmUI.MarchSelected=false;
+		RealmUI.Hero=RealmUI.ActiveHero=Next;
+		RealmUI.Site=INDEX_NONE;
+		if (auto* PC=Cast<AEWFrontierController>(PlayerOwner)) PC->LookAtMap(M.Leaders[Next].At);
+		return;
+	}
 	auto& Split=RealmUI.Split;
 	if (Split.Active() && (Key==EKeys::Escape || (!Split.Picked && Key==EKeys::RightMouseButton)))
 	{
@@ -42,12 +51,9 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 	}
 	if (Key==EKeys::MouseScrollUp || Key==EKeys::MouseScrollDown)
 	{
-		if (Split.Amount && !Split.Preview(M).Swap) Split.Amount=FMath::Clamp(Split.Amount+(Key==EKeys::MouseScrollUp ? 1 : -1),1,FMath::Max(1,Split.Preview(M).Limit));
-		else if (RealmUI.Page==RP::Recruit)
-		{
-			const int Limit=M.MaxOrder(RealmUI.City,RealmUI.RecruitAt,RealmUI.Recruiting);
-			if (Limit>1) RealmUI.Quantity=FMath::Clamp(RealmUI.Quantity+(Key==EKeys::MouseScrollUp ? 1 : -1),1,Limit);
-		}
+		const int Step=Key==EKeys::MouseScrollUp ? 1 : -1;
+		if (RealmUI.Page==RP::Reinforce) RealmUI.Troops=FMath::Clamp(RealmUI.Troops+Step,0,M.Guard(RealmUI.City));
+		else RealmAdjustQuantity(Step);
 		return;
 	}
 	if (Key!=EKeys::LeftMouseButton && Key!=EKeys::RightMouseButton) return;
@@ -55,7 +61,7 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 	if (Pointer) Mouse=*Pointer;
 	else if (PlayerOwner->GetMousePosition(X,Y)) Mouse={(X-Left)/Scale,(Y-Top)/Scale};
 	else return;
-	if (Field && MiniBounds.IsInside(Mouse))
+	if (Field && MiniBounds.IsInsideOrOn(Mouse))
 	{
 		NavigateMinimap(Mouse,M.Cities[0].At.X);
 		bMiniDrag=Key==EKeys::LeftMouseButton;
@@ -99,6 +105,7 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 			break;
 		case Effect::Preview: RealmUI.OpenExchange(RealmUI.Hero,Id); break;
 		case Effect::AssaultPreview:
+			RealmUI.ReturnTo=RP::Map;
 			RealmUI.City=Id;
 			RealmUI.Page=RP::Assault;
 			break;
@@ -111,17 +118,13 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 		}
 		M.Started=true;
 	};
-	const auto Index=RealmUI.Targets.FindLastByPredicate([&](const auto& Target)
-	{
-		if (!Target.Bounds.IsInside(Mouse)) return false;
-		if (Field && Key==EKeys::RightMouseButton && Target.Action==RA::Object &&
-			RealmUI.Hero>=0 && Target.Object==RealmUI.Selected()) return false;
-		return true;
-	});
+	const int Index=RealmUI.HitIndex(Mouse,Field && Key==EKeys::RightMouseButton);
 	if (RealmUI.EditingArmy() && Split.Picked)
 	{
-		if (Index>=0 && (RealmUI.Targets[Index].Action==RA::ArmySlot || RealmUI.Targets[Index].Action==RA::GarrisonCard))
+		if (Index>=0 && (RealmUI.Targets[Index].Action==RA::ArmySlot || RealmUI.Targets[Index].Action==RA::GarrisonCard || RealmUI.Targets[Index].VisitorCard()))
 		{
+			const auto& Slot=RealmUI.Targets[Index];
+			if (Slot.Object==Split.Pair.From && Slot.A==Split.From) { Split={}; return; }
 			Split.Picked=false;
 			RealmRelease(Mouse*Scale+FVector2D(Left,Top));
 			return;
@@ -154,7 +157,7 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 				RealmUI.UnitCity=RealmUI.City;
 				RealmUI.UnitTier=M.Cities[RealmUI.City].Population;
 				RealmUI.UnitCompany=ECompany(Hit.A);
-				RealmUI.Previous=RealmUI.Page;
+				if (RealmUI.Page!=RP::InspectUnit) RealmUI.Previous=RealmUI.Page;
 				RealmUI.Page=RP::InspectUnit;
 				RealmUI.Targets.Reset();
 				return;
@@ -174,7 +177,7 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 					RealmUI.UnitCity=Stack.City;
 					RealmUI.UnitTier=Stack.Tier; RealmUI.UnitCompany=Stack.Company;
 				}
-				RealmUI.Previous=RealmUI.Page;
+				if (RealmUI.Page!=RP::InspectUnit) RealmUI.Previous=RealmUI.Page;
 				RealmUI.Page=RP::InspectUnit;
 				RealmUI.Targets.Reset();
 				return;
@@ -185,7 +188,7 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 			RealmUI.CloseWindow();
 			return;
 		}
-		if (Mouse.X<0 || Mouse.X>1600 || Mouse.Y<78 || Mouse.Y>=692) return;
+		if (!FRealmPanel::OnMap(Mouse)) return;
 		if (Index>=0)
 		{
 			const auto Hit=RealmUI.Targets[Index];
@@ -200,7 +203,7 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 	}
 	if (Index<0)
 	{
-		if (Field && Mouse.Y>=78 && Mouse.Y<692)
+		if (Field && FRealmPanel::OnMap(Mouse))
 		{
 			RealmUI.Hero=RealmUI.Site=-1;
 			RealmUI.FocusTown=RealmUI.MarchSelected=false;
@@ -264,6 +267,10 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 	if (M.Phase!=ERoundStage::Manage) return;
 	switch (Hit.Action)
 	{
+	case RA::VisitTown:
+		if (Field && M.HasHero(RealmUI.Hero) && M.Cities.IsValidIndex(A) && M.Cities[A].Friendly)
+			Interact(Obj::Town(A),A,Intent::Command);
+		break;
 	case RA::Ledger:
 		if (RealmUI.Page==RP::City && M.Provinces.RegionOf(RealmUI.City)!=EProvince::None)
 			RealmUI.LedgerArea=M.Provinces.RegionOf(RealmUI.City);
@@ -314,7 +321,7 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 	case RA::InspectColumn:
 	case RA::InspectUnit:
 		RealmUI.ViewingColumn=Hit.Action==RA::InspectColumn;
-		RealmUI.Previous=RealmUI.Page;
+		if (RealmUI.Page!=RP::InspectUnit) RealmUI.Previous=RealmUI.Page;
 		RealmUI.UnitCity=A;
 		RealmUI.UnitTier=Hit.B; RealmUI.UnitCompany=ECompany(Hit.C);
 		RealmUI.Page=RP::InspectUnit;
@@ -352,6 +359,7 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 			M.Interact({Obj::Actor(M.Defender),Obj::Town(A)},Intent::Command)==Effect::AssaultPreview)
 		{
 			RealmUI.Hero=RealmUI.ActiveHero=M.Defender;
+			RealmUI.ReturnTo=RP::Plan;
 			RealmUI.City=A;
 			RealmUI.Site=-1;
 			RealmUI.FocusTown=RealmUI.MarchSelected=false;
@@ -456,14 +464,14 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 			Split.From=A;
 			Split.Source=Stack;
 		}
-		else if (RealmUI.Page==RP::City)
+		else if (RealmUI.Page==RP::City && M.RecruitSlot(RealmUI.City,A)>=0)
 		{
 			RealmUI.OpenRecruitment(ECompany::Regular,A);
 		}
 		break;
 	}
 	case RA::SplitBar: Split.Adjusting=true; RealmSplitAmount(Mouse.X); break;
-	case RA::SplitAdjust: Split.Amount=FMath::Max(1,Split.Amount+A); break;
+	case RA::SplitAdjust: RealmAdjustQuantity(A,Hit.B!=0); break;
 	case RA::SplitCancel: Split={}; break;
 	case RA::Transfer:
 		if (Split.Amount>0 && Split.Preview(M).Limit>=Split.Amount)
@@ -475,7 +483,9 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 	case RA::Deliver:
 		if (M.Interact(RealmUI.VisitPair(),Intent::Offer)==Effect::Done) RealmUI.Page=RealmUI.ReturnTo;
 		break;
-	case RA::Count: RealmUI.Troops+=A; break;
+	case RA::Count:
+		if (RealmUI.Page==RP::Reinforce) RealmUI.Troops=FMath::Clamp(RealmUI.Troops+A,0,M.Guard(RealmUI.City));
+		break;
 	case RA::ViaBridge:
 		if (RealmUI.Page==RP::Assault)
 			if (const auto Via=M.EarlierCrossing(RealmUI.Hero,RealmUI.City))

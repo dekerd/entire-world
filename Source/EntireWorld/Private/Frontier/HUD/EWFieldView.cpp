@@ -144,6 +144,12 @@ void AEWFrontierHUD::DrawField(const HUD::FFieldView& V)
 		Positions.Add(ScreenAt(V.Units[I].At()));
 	}
 	const FFrontUnit* Hovered=nullptr;
+	int HoverSlot=INDEX_NONE;
+	if (Board->Realm && Mouse.Y>=789 && Mouse.Y<=874)
+	{
+		for (int I=0;I<FBattlefront::Slots;++I)
+			if (V.Roster[I].Initial && FMath::Abs(Mouse.X-(506+84*I))<=39) HoverSlot=I;
+	}
 	if (Board->Realm)
 	{
 		const auto& Battle=Board->Realm->Engagement().Battle;
@@ -183,7 +189,7 @@ void AEWFrontierHUD::DrawField(const HUD::FFieldView& V)
 				Line(Gate.X,Gate.Y,Limit.X,Limit.Y,Tint,3);
 				const float Center=(Gate.Y+Limit.Y)*.5f;
 				Plate(Gate.X-47,Center-14,94,28,Base,Tint,5);
-				Label(Gate.X,Center,Link.Done ? TEXT("길목 차단") : Link.Triggered ? TEXT("돌파") : TEXT("측면 진입"),16,Tint,1);
+				Label(Gate.X,Center,Link.Done ? TEXT("길목 차단") : Link.Triggered ? TEXT("돌파") : TEXT("측면 진입"),18,Tint,1);
 				continue;
 			}
 			if (Gaze && J==INDEX_NONE)
@@ -231,10 +237,10 @@ void AEWFrontierHUD::DrawField(const HUD::FFieldView& V)
 		{
 			const auto& U=V.Units[I];
 			const bool Moon=U.Stats.Skill==ECitySkill::Moonfall;
-			const bool Hover=(Mouse-Positions[I]+FVector2D(0,40)).SizeSquared()<42.*42.;
+			const bool OverCard=U.Friendly() && U.Slot==HoverSlot && HoverSlot>=0;
+			const bool Hover=OverCard || FBox2D(Positions[I]-FVector2D(37,90),Positions[I]+FVector2D(37,26)).IsInsideOrOn(Mouse);
 			const bool Selected=Placing && ((U.Friendly() && RealmUI.DeploySlot==U.Slot) || Hover);
-			if ((U.Stats.Skill!=ECitySkill::None || (U.Company>=ECompany::Ranger && U.Company<=ECompany::MistStag)) &&
-				(Hover || (Selected && !Hovered))) Hovered=&U;
+			if (Hover || (Selected && !Hovered)) Hovered=&U;
 			if (U.Stats.Skill>=ECitySkill::Flank && U.Stats.Skill<=ECitySkill::Sway) continue;
 			if (!Selected && (!Moon || Placing || U.Cooldown>1.8f)) continue;
 			const int J=Battle.TargetFor(U);
@@ -272,6 +278,7 @@ void AEWFrontierHUD::DrawField(const HUD::FFieldView& V)
 			const float Arc=Slam ? 1-Progress*.35f : Progress;
 			Oval(P.X,P.Y,Radius.X*Arc,Radius.Y*Arc,Ink(Slam ? 0xffda91 : 0xff8452,.95f),2+4*Progress);
 		}
+		if (HoverSlot>=0 && U.Friendly() && HoverSlot==U.Slot) Oval(P.X,P.Y,44,20,Gold,3);
 		if (Placing && U.Friendly())
 		{
 			RealmButton(P.X-37,P.Y-90,74,116,{},ERealmAction::Position,U.Slot,1);
@@ -315,12 +322,12 @@ void AEWFrontierHUD::DrawField(const HUD::FFieldView& V)
 		if (U.Company==ECompany::Warlord)
 		{
 			Plate(X-56,Y-11,112,25,Red,Gold,6);
-			Label(X,Y+1,TEXT("잿빛 군주"),15,Gold,1);
+			Label(X,Y+1,TEXT("잿빛 군주"),18,Gold,1);
 			Meter(X-54,Y+15,108,7,float(U.HP)/U.Stats.Health,Enemy);
 			continue;
 		}
-		Plate(X-18,Y-10,36,21,U.Friendly() ? Ink(0x103d43) : Ink(0x541b21),Team,6);
-		Label(X,Y+1,Num(U.Count()),16,Paper,1);
+		Plate(X-20,Y-12,40,24,U.Friendly() ? Ink(0x103d43) : Ink(0x541b21),Team,6);
+		Label(X,Y,Num(U.Count()),18,Paper,1);
 		Rect(X-20,Y+11,40,6,Dark);
 		Rect(X-19,Y+12,38.f*U.HP/(U.Initial*U.Stats.Health),4,Team);
 		if (!Placing && U.Stats.Skill==ECitySkill::Moonfall)
@@ -434,38 +441,58 @@ void AEWFrontierHUD::DrawField(const HUD::FFieldView& V)
 		Label(Anchor.X,Anchor.Y-Hit.Age*46,Hit.Skill==ECitySkill::Rekindle ? Amount+TEXT("명") : Amount,19,Color,1);
 	}
 
-	if (Hovered && Board->Realm && Board->Realm->NoticeTime<=0)
+	if (Hovered && Board->Realm && Board->Realm->NoticeTime<=0 && RealmUI.Hover.Ready)
 	{
 		const auto& U=*Hovered;
-		const int Family=U.Friendly() ? U.Origin : U.EnemyFamily;
+		const int City=U.Friendly() ? U.Origin : U.EnemyFamily;
 		const auto& M=Board->Realm.GetValue();
+		FString Name,Skill;
 		if (U.Company>=ECompany::Ranger && U.Company<=ECompany::MistStag)
 		{
 			const auto& Info=M.CompanyInfo(U.Company);
-			Plate(391,99,818,43,Base,U.Friendly() ? Ally : Enemy,5);
-			Label(800,120,FString(Info.Name)+TEXT("     ")+Info.Skill,17,Paper,1);
+			Name=Info.Name;
+			Skill=Info.Skill;
 		}
-		else if (M.Cities.IsValidIndex(Family))
+		else if (U.Company==ECompany::Wolf) Name=TEXT("잿빛 늑대");
+		else if (U.Company==ECompany::Warlord) { Name=TEXT("잿빛 군주"); Skill=TEXT("붉은 원 안의 부대를 함께 공격"); }
+		else if (M.Cities.IsValidIndex(City))
 		{
-			const auto& Town=M.Cities[Family];
-			const auto Team=U.Friendly() ? Ally : Enemy;
-			Plate(391,99,818,43,Base,Team,5);
-			Label(800,120,Town.Name+TEXT("  ·  ")+Town.Unit(U.Tier).Name+TEXT("     ")+U.Stats.Specialty(),17,Paper,1);
+			Name=M.Cities[City].Name+TEXT("   ·   ")+M.Cities[City].Unit(U.Tier).Name;
+			Skill=U.Stats.Specialty();
 		}
+		else Name=FMatch::UnitName(U.Kind);
+		const auto Team=U.Friendly() ? Ally : Enemy;
+		const FString Detail=Name+TEXT("     ")+Num(U.Count())+TEXT(" / ")+Num(U.Initial);
+		const float W=FMath::Clamp(LabelWidth(Detail,20)+LabelWidth(Skill,18)+98,388.f,1240.f);
+		const float X=800-W*.5f;
+		Plate(X,99,W,48,Base,Team,6);
+		Label(X+25,123,Detail,20,Team);
+		if (!Skill.IsEmpty()) Label(X+W-25,123,Skill,18,Paper,2);
 	}
 	// Fixed slot order survives deaths, just like the draft.
 	Plate(284,780,1032,104,Ink(0x111928,.95f),Border,13);
 	Label(378,817,V.DayBattle ? TEXT("직속 부대") : Board->Realm ? TEXT("방어군") : TEXT("연합군"),20,Ally,1);
-	Label(378,851,Num(V.Allies),24,Paper,1);
+	int Allies=0,Enemies=0;
+	for (const auto& U:V.Units) if (U.Count()>0)
+	{
+		if (U.Friendly()) ++Allies;
+		else ++Enemies;
+	}
+	Label(378,851,Board->Realm ? Num(Allies)+TEXT("부대") : Num(V.Allies),22,Paper,1);
 	const bool Beast=V.Wildlife!=ECompany::Regular;
 	Label(1222,817,V.Wildlife==ECompany::Wolf ? TEXT("잿빛 늑대") : Beast ? FRealm::CompanyInfo(V.Wildlife).Name : V.DayBattle ? TEXT("수비대") : TEXT("외부신 군단"),19,Enemy,1);
-	Label(1222,851,Num(V.Enemies),24,Paper,1);
+	Label(1222,851,Board->Realm ? Num(Enemies)+TEXT("부대") : Num(V.Enemies),22,Paper,1);
 	for (int I=0;I<FBattlefront::Slots;++I)
 	{
 		const auto& Slot=V.Roster[I];
 		const float X=506+84*I;
 		Box(X-39,789,78,85,Well,Slot.Current>0 ? Border : Rule);
-		if (!Slot.Initial) { Label(X,831,Num(I+1),17,Rule,1); continue; }
+		if (!Slot.Initial)
+		{
+			if (!Board->Realm) Label(X,831,Num(I+1),17,Rule,1);
+			continue;
+		}
+		if (HoverSlot==I) Box(X-39,789,78,85,Teal,Gold);
 		if (Placing)
 		{
 			RealmButton(X-39,789,78,85,{},ERealmAction::Position,I);
@@ -474,7 +501,7 @@ void AEWFrontierHUD::DrawField(const HUD::FFieldView& V)
 		}
 		DrawSoldier(Slot.Art,X-5,868,75,false,0);
 		if (Slot.Current==0) Rect(X-38,790,76,83,Ink(0x0c1220,.7f));
-		Plate(X+2,846,35,25,Base,Border,5);
-		Label(X+19,858,Num(Slot.Current),16,Slot.Current ? Gold : Enemy,1);
+		Plate(X-3,841,40,29,Base,Border,5);
+		Label(X+17,855,Num(Slot.Current),19,Slot.Current ? Gold : Enemy,1);
 	}
 }
