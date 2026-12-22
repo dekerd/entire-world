@@ -229,7 +229,7 @@ void AEWFrontierHUD::RealmMap()
 		if (Hover && RealmUI.Hero>=0 && C.Friendly)
 		{
 			Plate(P.X-73,P.Y+48,146,32,Base,Ally,5);
-			Label(P.X,P.Y+64,TEXT("최대 ")+Soldiers(M.MaxPickup(I,RealmUI.Hero)),16,Ally,1);
+			Label(P.X,P.Y+64,TEXT("최대 ")+Num(M.MaxPickup(I,RealmUI.Hero)),16,Ally,1);
 		}
 	}
 	for (int I=0;I<M.Sites.Num();++I)
@@ -418,7 +418,7 @@ void AEWFrontierHUD::RealmMap()
 	Label(676,749,(C.Friendly ? TEXT("아군 도시   ") : TEXT("적 도시   "))+Num(C.Population)+TEXT("단계"),16,C.Friendly ? Ally : Enemy);
 	Label(676,787,C.Name,26,Paper);
 
-	Label(676,831,(C.Friendly ? TEXT("성 병력   ") : TEXT("수비대   "))+Soldiers(M.Guard(Id)),18,C.Friendly ? Gold : Enemy);
+	Label(676,831,(C.Friendly ? TEXT("성 병력   ") : TEXT("수비대   "))+Num(M.Guard(Id)),18,C.Friendly ? Gold : Enemy);
 	RealmRoster(FRealmObject::Town(Id),836,729,C.Friendly ? 574 : 713,118,false,!C.Friendly);
 	if (C.Friendly) RealmButton(1427,757,129,54,TEXT("도시 열기"),RA::OpenCity,0,0,0,true,true);
 }
@@ -493,10 +493,10 @@ void AEWFrontierHUD::RealmPlan()
 	}
 	const FString Support=Early ? TEXT("목표 공개 후 주둔군 확인 가능") :
 		Hero.Remaining || !M.AtCity(L.Gate,Hero.At) ? TEXT("원정 중   ·   직속 부대만 참전") :
-		TEXT("직속 ")+Soldiers(Hero.Total())+TEXT("   +   주둔군 ")+Soldiers(Reinforcements);
+		TEXT("직속 ")+Num(Hero.Total())+TEXT("   +   주둔군 ")+Num(Reinforcements);
 	Label(875,497,Support,18,Reinforcements ? Ally : Muted,1);
 	Label(1140,497,Early ? TEXT("직속 부대") : TEXT("출전 병력"),18,Muted);
-	Label(1285,497,Soldiers(Total),26,Total ? Ally : Enemy,1);
+	Label(1285,497,Num(Total),26,Total ? Ally : Enemy,1);
 	RealmRoster(FRealmObject::Actor(M.Defender),253,555,1094,146,false);
 	Rect(258,725,1084,1,Rule);
 	RealmButton(257,753,216,60,TEXT("돌아가기"),RA::Map);
@@ -577,18 +577,18 @@ void AEWFrontierHUD::RealmDialog()
 	int Index=0;
 	for (int I=0;I<M.Cities.Num();++I)
 		if (I!=Target && M.Cities[I].Friendly && M.Guard(I)>0)
-			RealmButton(738+Index++*225,249,211,46,M.Cities[I].Name+TEXT("   ")+Soldiers(M.Guard(I)),RA::Origin,I,0,0,true,I==From);
+			RealmButton(738+Index++*225,249,211,46,M.Cities[I].Name+TEXT("   ")+Num(M.Guard(I)),RA::Origin,I,0,0,true,I==From);
 	CastleView(From,374,354,215,138);
 	CastleView(Target,1011,354,215,138);
-	Label(481,530,M.Cities[From].Name+TEXT("   ·   잔류 ")+Soldiers(Max-Count),20,Ally,1);
-	Label(1118,530,M.Cities[Target].Name+TEXT("   ·   수비 ")+Soldiers(M.Guard(Target)),20,Ally,1);
+	Label(481,530,M.Cities[From].Name+TEXT("   ·   잔류 ")+Num(Max-Count),20,Ally,1);
+	Label(1118,530,M.Cities[Target].Name+TEXT("   ·   수비 ")+Num(M.Guard(Target)),20,Ally,1);
 	Label(800,360,TEXT("증원군   ·   12초"),19,Gold,1);
 	RealmButton(669,398,49,52,TEXT("−"),RA::Count,-1,0,0,Count>0);
-	Label(800,424,Soldiers(Count),26,Paper,1);
+	Label(800,424,Num(Count),26,Paper,1);
 	RealmButton(882,398,49,52,TEXT("+"),RA::Count,1,0,0,Count<Max);
 	RealmButton(701,467,198,42,TEXT("전원 보내기"),RA::Count,Max-Count);
 	const bool Ready=M.CanReinforce(From,Target,Count);
-	Label(800,573,Ready ? TEXT("도착 후 주둔군  ")+Soldiers(M.Guard(Target)+Count)+TEXT("    ·    높은 단계부터 출발") :
+	Label(800,573,Ready ? TEXT("도착 후 주둔군  ")+Num(M.Guard(Target)+Count)+TEXT("    ·    높은 단계부터 출발") :
 		M.Expedition ? TEXT("증원군 이동 중") : Count ? TEXT("도착할 성에 빈칸이 부족합니다") : TEXT("보낼 병력을 정하세요"),18,Ready ? Ally : Gold,1);
 	RealmButton(394,612,390,59,TEXT("돌아가기"),RA::Map);
 	RealmButton(810,612,390,59,M.Expedition ? TEXT("이동 중   ")+SecondsLeft(M.March) : TEXT("증원 출발"),RA::Reinforce,0,0,0,Ready,true);
@@ -609,12 +609,12 @@ void AEWFrontierHUD::RealmAssault()
 	Rect(172,277,1256,1,Rule);
 	Portrait(I,255,382,64,Ally);
 	Label(354,359,H.Name,30,Paper);
-	Label(354,409,TEXT("직속 부대    ")+Soldiers(H.Total()),21,Ally);
+	Label(354,409,TEXT("직속 부대    ")+Num(H.Total()),21,Ally);
 	CastleView(J,907,316,210,132);
 	Label(1153,359,C.Name,30,Paper);
-	Label(1153,409,TEXT("수비대    ")+Soldiers(M.Guard(J)),21,Enemy);
-	Label(354,445,TEXT("동시 공격  ")+Soldiers(H.Army.Fighters())+TEXT("   ·   빈칸에 끌어 나누기"),16,Muted);
-	Label(1153,445,TEXT("동시 공격  ")+Soldiers(M.Works[J].Garrison.Fighters()),16,Muted);
+	Label(1153,409,TEXT("수비대    ")+Num(M.Guard(J)),21,Enemy);
+	Label(354,445,TEXT("동시 공격  ")+Num(H.Army.Fighters())+TEXT("   ·   빈칸에 끌어 나누기"),16,Muted);
+	Label(1153,445,TEXT("동시 공격  ")+Num(M.Works[J].Garrison.Fighters()),16,Muted);
 	RealmRoster(FRealmObject::Actor(I),171,476,559,112,true);
 	Label(800,445,TEXT("VS"),31,Gold,1);
 	Rect(799,307,1,97,Rule);
@@ -662,7 +662,7 @@ void AEWFrontierHUD::RealmBattle()
 		if (L.Recovered)
 		{
 			PlaceArt(11,456,211,56);
-			Label(494,212,TEXT("치료  ")+Soldiers(L.Recovered),18,Ally);
+			Label(494,212,TEXT("치료  ")+Num(L.Recovered),18,Ally);
 		}
 		if (L.Bounty)
 		{
@@ -677,7 +677,7 @@ void AEWFrontierHUD::RealmBattle()
 			Portrait(L.Leader,800,291,72,L.Won ? Ally : Enemy);
 			const auto Result=L.Retreated ? TEXT(" 퇴각") : !L.Won ? TEXT(" 패배") : Den ? TEXT(" 토벌") : Site.Camp() ? TEXT(" 합류") : TEXT(" 해방");
 			Label(800,411,M.Sites[L.Site].Name+Result,34,L.Won ? Ally : Enemy,1);
-			Label(800,477,H.Name+TEXT("    생존  ")+Soldiers(H.Total())+TEXT("     전사  ")+Soldiers(L.Battle.AlliedLosses-L.Recovered),21,Paper,1);
+			Label(800,477,H.Name+TEXT("    생존  ")+Num(H.Total())+TEXT("     전사  ")+Num(L.Battle.AlliedLosses-L.Recovered),21,Paper,1);
 			const FString Spoils=Site.Shrine() ? M.RelicName(Site.RelicCity)+TEXT("     유물 +1     경험치 +3") : Site.Camp() ? Site.Benefit+TEXT(" 해금     경험치 +2") : Den ? TEXT("늑대 송곳니     부적 +1     경험치 +3") : TEXT("경험치 +1");
 			Label(800,539,L.Won ? FString(Spoils) : TEXT("남은 적  ")+Num(Den ? M.Wolves : Site.Guards)+(Den || M.IsBeast(Site.Habitat()) ? TEXT("마리") : TEXT("명")),20,Gold,1);
 			RealmButton(598,610,404,60,L.Won && Site.Estate() ? TEXT("영지로 돌아가기") : TEXT("세계 지도로"),RA::Next,0,0,0,true,true);
@@ -710,7 +710,7 @@ void AEWFrontierHUD::RealmBattle()
 				RealmButton(598,610,404,60,TEXT("세계 지도로"),RA::Next,0,0,0,true,true);
 			}
 			if (Notable) Label(800,First ? 538 : 576,Highlight,18,Gold,1);
-			Label(800,First ? 571 : 531,Hero.Name+TEXT("   ·   생존 ")+Soldiers(L.Survivors(true)+L.Recovered)+TEXT("    전사 ")+Soldiers(L.Battle.AlliedLosses-L.Recovered)+TEXT("    적 처치 ")+Soldiers(L.Battle.EnemyLosses),First ? 17 : 21,First ? Muted : Paper,1);
+			Label(800,First ? 571 : 531,Hero.Name+TEXT("   ·   생존 ")+Num(L.Survivors(true)+L.Recovered)+TEXT("    전사 ")+Num(L.Battle.AlliedLosses-L.Recovered)+TEXT("    적 처치 ")+Num(L.Battle.EnemyLosses),First ? 17 : 21,First ? Muted : Paper,1);
 			return;
 		}
 		const auto& Target=M.Cities[L.Gate];
@@ -721,7 +721,7 @@ void AEWFrontierHUD::RealmBattle()
 			Target.Name+TEXT(" 방어 성공");
 		Label(800,Notable ? 481 : 504,CityResult,23,L.CityLost ? Enemy : Paper,1);
 		if (Notable) Label(800,524,Highlight,19,Gold,1);
-		Label(800,Notable ? 565 : 557,M.Leaders[L.Leader].Name+TEXT("    참전  ")+Soldiers(L.Sent())+TEXT("      전사  ")+Soldiers(L.Battle.AlliedLosses-L.Recovered)+TEXT("      귀환  ")+Soldiers(L.Survivors(true)+L.Recovered),20,Muted,1);
+		Label(800,Notable ? 565 : 557,M.Leaders[L.Leader].Name+TEXT("    참전  ")+Num(L.Sent())+TEXT("      전사  ")+Num(L.Battle.AlliedLosses-L.Recovered)+TEXT("      귀환  ")+Num(L.Survivors(true)+L.Recovered),20,Muted,1);
 		const bool Over=M.Ending!=ERealmEnding::None;
 		RealmButton(598,610,404,60,Over ? TEXT("최종 결과") : TEXT("다음 날"),Over ? RA::Finish : RA::Next,0,0,0,true,true);
 		return;
@@ -766,10 +766,10 @@ void AEWFrontierHUD::RealmBattle()
 	Plate(408,13,784,78,Base,Gold);
 	RealmMark(434,45,9,true,M.DayBattle ? Enemy : Ally);
 	Label(452,45,M.DayBattle ? L.Name : (M.FinalWave ? TEXT("최후 · ") : TEXT("밤 · "))+L.Name,23,Paper);
-	Label(819,45,Soldiers(L.Survivors(true)+L.Recovered)+TEXT("   VS   ")+Num(L.Survivors(false))+(Field.Wildlife!=ECompany::Regular ? TEXT("마리") : TEXT("명")),22,Paper,1);
+	Label(819,45,Num(L.Survivors(true)+L.Recovered)+TEXT("   VS   ")+Num(L.Survivors(false)),22,Paper,1);
 	Label(1090,45,Placing ? TEXT("부대 배치") : Clock(L.Battle.FightSeconds),21,Gold,1);
 	if (!Placing) Meter(451,72,698,6,L.Battle.Position*.01,Ally);
-	else Label(800,76,FString::Printf(TEXT("부대마다 앞 %d명 공격   ·   부대에 마우스를 올려 표적 확인"),FUnitProfile::FrontRank),15,Muted,1);
+	else Label(800,76,FString::Printf(TEXT("부대별 동시 공격 한도   %d"),FUnitProfile::FrontRank),15,Muted,1);
 	if (L.Leader>=0)
 	{
 		const auto& H=M.Leaders[L.Leader];
