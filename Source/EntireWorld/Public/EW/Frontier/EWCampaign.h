@@ -375,6 +375,12 @@ struct FFrontIntent
 
 enum class ERoundStage : uint8 { Manage, Draft, Fight, Report };
 
+struct FCityFeat
+{
+	ECitySkill Skill=ECitySkill::None;
+	int Targets=0, Value=0;
+};
+
 struct FBattlefront
 {
 	static constexpr float Length=1384.f;
@@ -388,6 +394,9 @@ struct FBattlefront
 	TArray<FFrontUnit> Units;
 	TArray<FFrontStrike> Strikes;
 	TArray<FCityTactic> Tactics;
+	FCityFeat FriendlyFeat, EnemyFeat;
+	FString MonsterHighlight;
+	FString BattleHighlight(bool PreferEnemy) const;
 	TArray<FCityTactic> PlanTactics() const;
 	int UnitAtSlot(bool Allied,int Slot) const;
 	int AlliedLosses=0, EnemyLosses=0;
@@ -411,6 +420,7 @@ struct FBattlefront
 	EPhase Step(float Seconds);
 private:
 	double Pending=0;
+	void RecordFeat(bool Allied,ECitySkill Skill,int Targets,int Value);
 	void ReturnAshes(float Delta);
 	void TacticOrders(TArrayView<FFrontIntent> Orders,float Delta);
 	void TacticStrike(const FFrontUnit& Attacker,const FFrontUnit& Victim,int Power,FFrontIntent& Order);

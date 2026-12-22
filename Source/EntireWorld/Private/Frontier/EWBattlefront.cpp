@@ -308,6 +308,8 @@ void FBattlefront::QueueDamage(TArrayView<FFrontIntent> Orders,const FFrontUnit&
 			Strikes.Add({Hit.At(),Knight.At(),Shared,Allegiance,false,0,Knight.Company,false,0,false,true});
 		}
 	}
+	if (Skill==ECitySkill::Sway)
+		RecordFeat(Allegiance,Skill,1,FMath::Min(Damage,FMath::Max(0,Hit.HP-Orders[J].Damage)));
 	// Only contact damage remaining after protection triggers thorns. Never reflect a reflection.
 	if (!Ranged && Skill!=ECitySkill::Echo && Hit.Company==ECompany::BriarBoar)
 	{
@@ -429,6 +431,7 @@ EPhase FBattlefront::Tick()
 			if (Effect>=ECitySkill::Flank && Effect<=ECitySkill::Sway &&
 				(Effect!=ECitySkill::Flank || Orders[Target].Delay<=0)) Effect=ECitySkill::None;
 			U.HasStruck=true;
+			int Hits=0, DamageDone=0;
 			const int Arc=U.Company==ECompany::StormHawk ? ArcTarget(Units,Target) : INDEX_NONE;
 			for (int J=0;J<Units.Num();++J)
 			{
@@ -441,9 +444,15 @@ EPhase FBattlefront::Tick()
 					if (!Radius || (Hit.At()-(Slam ? U : Victim).At()).SizeSquared()>FMath::Square(Radius)) continue;
 				}
 				const int Raw=J==Arc || (J!=Target && U.Company==ECompany::Alchemist) ? (Power+1)/2 : Power;
+				const int PendingDamage=Orders[J].Damage;
 				QueueDamage(Orders,U,J,Raw,Effect);
+				// Ignore overkill, damage already assigned this tick and a bodyguard's separate share.
+				const int Loss=FMath::Min(Orders[J].Damage,Hit.HP)-FMath::Min(PendingDamage,Hit.HP);
+				if (Loss>0) { ++Hits; DamageDone+=Loss; }
 				if (J==Arc) Strikes.Last().From=Victim.At();
 			}
+			if (Moon || (Effect==ECitySkill::Crush && (Victim.Count()>FUnitProfile::FrontRank || Victim.Company==ECompany::Warlord)))
+				RecordFeat(U.Friendly(),Effect,Hits,DamageDone);
 			continue;
 		}
 		FVector2D Dir=(Intent.Via.Get(Victim.At())-U.At()).GetSafeNormal();
@@ -505,6 +514,8 @@ EPhase FBattlefront::Tick()
 			if (!Tactics.IsEmpty()) TacticLoss(U);
 			continue;
 		}
+		if (Orders[I].Delay>0)
+			RecordFeat(!U.Friendly(),ECitySkill::Flank,1,FMath::RoundToInt(Orders[I].Delay));
 		U.Cooldown+=Orders[I].Delay;
 		if (Orders[I].Damage>0) U.Flash=.16f;
 		const float Travel=float(FVector2D::Distance(U.At(),Orders[I].At));
