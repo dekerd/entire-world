@@ -629,7 +629,14 @@ void AEWFrontierHUD::RealmAssault()
 	const FString Caption=!H.Total() ? TEXT("병력 없음") : M.Contested(J) ? TEXT("공격 진행 중") :
 		Exhausted ? TEXT("이동력 소진") : Distance>H.Reach()+.0001 ? TEXT("오늘 갈 수 있는 곳까지 이동") :
 		Distance<=.0001 ? TEXT("공성 시작") : Cost ? TEXT("공성 출발 (이동력 ")+Num(Cost)+TEXT(")") : TEXT("공성 출발");
-	RealmButton(600,650,400,64,Caption,RA::Assault,0,0,0,!Exhausted && M.CanAssault(I,J),true);
+	if (const auto Via=M.EarlierCrossing(I,J))
+	{
+		RealmButton(174,649,358,63,TEXT("직행   ·   성 도착 ")+Num(M.ArrivalDay(I,J))+TEXT("일차"),RA::Assault,0,0,0,true,true);
+		Label(800,665,TEXT("다리를 거치면 ")+Num(M.ArrivalDay(I,J)-Via->Day)+TEXT("일 단축"),20,Gold,1);
+		Label(800,697,TEXT("다리에 도착하면 성을 다시 우클릭하세요"),16,Muted,1);
+		RealmButton(1068,649,358,63,TEXT("다리 경유   ·   성 도착 ")+Num(Via->Day)+TEXT("일차"),RA::ViaBridge);
+	}
+	else RealmButton(600,650,400,64,Caption,RA::Assault,0,0,0,!Exhausted && M.CanAssault(I,J),true);
 }
 
 UTexture2D* AEWFrontierHUD::RealmFieldArt(int Site) const
