@@ -141,7 +141,7 @@ FString FRealm::BuildingBenefit(int City,int Node) const
 	case 0: return TEXT("도시의 중심 · 주민 10명당 매일 1골드");
 	case 1: return TEXT("기본 인구 증가량 3 → 6명 / 턴");
 	case 2: return TEXT("두 건물을 완성하면 2단계 병력 모집");
-	case 3: return TEXT("3단계 승급에 필요한 교역 시설");
+	case 3: return TEXT("외곽과 영지의 2단계 개발 해금");
 	case 5: return TEXT("4단계 승급에 필요한 생산 시설");
 	case 7: return TEXT("기본 인구 증가량 6 → 12명 / 턴");
 	default: return FString::Printf(TEXT("두 건물을 완성하면 %d단계 병력 모집"),Node/2+1);

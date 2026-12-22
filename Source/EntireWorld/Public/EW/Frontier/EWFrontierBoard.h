@@ -180,6 +180,7 @@ public:
 	void RealmTech();
 	void RealmGuilds();
 	void RealmCityscape();
+	void BlueprintIcon(int Family,int Node,int School,float X,float Bottom,float Width);
 	void RealmSpoils();
 	void RealmGrowthChecks();
 	UTexture2D* CitySheet(int Id);
