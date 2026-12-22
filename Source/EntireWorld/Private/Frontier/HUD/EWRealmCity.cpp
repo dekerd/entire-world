@@ -1,5 +1,6 @@
 #include "EW/Frontier/EWFrontierBoard.h"
 #include "EWHUDStyle.h"
+#include "EWRealmCityLore.h"
 #include "EW/Frontier/EWRealmLineage.h"
 #include "Engine/Texture2D.h"
 
@@ -20,8 +21,10 @@ void AEWFrontierHUD::RealmCity()
 		if (M.Provinces.RegionOf(Id)!=EProvince::None) AtlasTown(Id,0,77,649);
 		else RealmArt(Picture,0,77,1600,649);
 		Rect(0,726,1600,174,Base);
-		Label(83,775,C.Name+TEXT("   ·   ")+C.Role,25,Gold);
-		Label(83,830,C.RealmProfile(C.Population).Specialty(),19,Paper);
+		const auto Tale=Stories::Skyline(C.Family,M.Works[Id].Built,M.Works[Id].Offered);
+		Label(83,762,C.Name+TEXT("   ·   ")+Tale.Title,25,Gold);
+		Label(83,809,Tale.Trace,19,Paper);
+		Label(83,850,Tale.Reply,19,M.Works[Id].Offered ? Ally : Paper);
 		RealmButton(1267,776,265,58,TEXT("도시 전경으로"),RA::Back);
 		return;
 	}

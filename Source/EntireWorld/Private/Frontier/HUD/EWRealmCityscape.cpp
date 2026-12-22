@@ -1,5 +1,6 @@
 #include "EW/Frontier/EWFrontierBoard.h"
 #include "EWHUDStyle.h"
+#include "EWRealmCityLore.h"
 #include "Engine/Texture2D.h"
 #include "Engine/Canvas.h"
 #include "Engine/World.h"
@@ -296,12 +297,20 @@ void AEWFrontierHUD::RealmCityscape()
 	const auto Edge=Complete ? Ally : Gold;
 	const auto ModelId=Model(Town.Family,Detail,School);
 	const FString Benefit=M.BuildingBenefit(Id,Detail);
-	Plate(144,94,562,88,Ink(0x081825,.94f),Edge,9);
+	const bool Witness=W.Has(Detail) && !Complete;
+	const float PanelWidth=Witness ? 756.f : 562.f;
+	const float PanelHeight=Witness ? 119.f : 88.f;
+	Plate(144,94,PanelWidth,PanelHeight,Ink(0x081825,.94f),Edge,9);
 	CitySprite(ModelId.Sheet,ModelId.Tile,193,173,76);
 	Label(248,121,Name,22,Paper);
-	Label(615,121,TopLine,16,Edge,1);
+	Label(144+PanelWidth-91,121,TopLine,16,Edge,1);
 	Label(248,155,Benefit,Benefit.Len()>28 ? 14 : 16,Edge);
-	RealmButton(144,94,562,88,{},Action::Landmark,Detail);
+	if (Witness)
+	{
+		const FString Tale=Stories::BuildingMemory(Town.Family,Detail);
+		Label(169,188,Tale,Tale.Len()>47 ? 14 : 15,Paper);
+	}
+	RealmButton(144,94,PanelWidth,PanelHeight,{},Action::Landmark,Detail);
 }
 
 void AEWFrontierHUD::RealmGuilds()

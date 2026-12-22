@@ -175,9 +175,21 @@ void AEWFrontierHUD::RealmGrowthChecks()
 		ensure(M.Works[0].Outskirts.Level==1 && M.Works[0].Available()>20);
 		Capture(TEXT("Growth20Harvest.png")); Hit(Action::FieldOffice); break;
 	case 96:
-		Capture(TEXT("Growth21Upgrade.png"));
-		break;
+		Capture(TEXT("Growth21Upgrade.png")); Hit(Action::Back); break;
 	case 98:
+		ensure(RealmUI.Page==Page::City);
+		Hit(Action::Skyline); break;
+	case 100:
+		ensure(RealmUI.Page==Page::Skyline);
+		Capture(TEXT("Growth22Story.png")); Hit(Action::Back); break;
+	case 102:
+		ensure(RealmUI.Page==Page::City);
+		Hit(Action::Tech); break;
+	case 104: Hit(Action::School,2); break;
+	case 106:
+		ensure(RealmUI.Node==4 && RealmUI.School==2 && M.Cities[0].School<0);
+		Capture(TEXT("Growth23School.png")); break;
+	case 108:
 		UE_LOG(LogTemp,Display,TEXT("CITY-GROWTH cityscape, guilds, cooperation, outskirts, raid and inherited landmarks passed"));
 		FPlatformMisc::RequestExit(false);
 		break;
