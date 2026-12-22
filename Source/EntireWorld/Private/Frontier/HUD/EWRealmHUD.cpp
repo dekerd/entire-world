@@ -1,5 +1,6 @@
 #include "EW/Frontier/EWFrontierBoard.h"
 #include "EWHUDStyle.h"
+#include "EWRealmStories.h"
 #include "EWHUDViews.h"
 #include "Engine/Texture2D.h"
 #include "ImageUtils.h"
@@ -138,6 +139,7 @@ void AEWFrontierHUD::DrawRealm()
 				else if (RealmUI.Page==RP::Plan) RealmPlan();
 				else if (RealmUI.Page==RP::Assault) RealmAssault();
 				else if (RealmUI.Page==RP::Character) RealmCharacter();
+				else if (RealmUI.Page==RP::Journal) RealmJournal();
 				else if (RealmUI.Page==RP::Encounter) RealmEncounter();
 				else if (RealmUI.Page==RP::InspectUnit) RealmUnitInfo();
 				else if (RealmUI.Page==RP::Exchange) RealmExchange();
@@ -407,7 +409,16 @@ void AEWFrontierHUD::RealmMap()
 			const auto& Info=M.DiscoveryInfo(S.Discovery);
 			AtlasDiscovery(S.Discovery,597,787,136);
 			Label(690,763,S.Name,26,Gold);
-			if (S.Taken) Label(690,812,S.Benefit,20,Ally);
+			if (S.Taken)
+			{
+				Label(690,812,S.Benefit,20,Ally);
+				for (int Reader=0;Reader<M.HeroCount;++Reader)
+				{
+					const auto& Notes=M.Leaders[Reader].Journal;
+					const int N=Notes.IndexOfByPredicate([this](const auto& Entry){ return Entry.Site==RealmUI.Site; });
+					if (N>=0) RealmButton(1240,758,272,56,M.Leaders[Reader].Name+TEXT("의 여행 수첩"),RA::ReadNote,N,Reader);
+				}
+			}
 			else
 			{
 				Label(690,812,Info.Immediate,19,Paper);
@@ -467,6 +478,8 @@ void AEWFrontierHUD::RealmMap()
 	CastleView(M.Cities[Id].Family,520,739,140,101);
 	Label(676,749,(C.Friendly ? TEXT("아군 도시   ") : TEXT("적 도시   "))+Num(C.Population)+TEXT("단계"),16,C.Friendly ? Ally : Enemy);
 	Label(676,787,C.Name,26,Paper);
+	const auto& Tale=Stories::City(C.Family);
+	Label(1189,859,M.Works[Id].Offered ? Tale.Offering : C.Friendly ? Tale.Ally : Tale.Warning,18,Gold,1);
 
 	Label(676,831,(C.Friendly ? TEXT("성 병력   ") : TEXT("수비대   "))+Num(M.Guard(Id)),18,C.Friendly ? Gold : Enemy);
 	RealmRoster(FRealmObject::Town(Id),836,729,C.Friendly ? 574 : 713,118,false,!C.Friendly);
@@ -608,6 +621,7 @@ void AEWFrontierHUD::RealmDialog()
 		const int Id=RealmUI.Visitor;
 		const auto& H=M.Leaders[Id];
 		Label(345,272,TEXT("전설 성물 봉헌"),29,Gold);
+		Label(800,590,Stories::City(M.Cities[RealmUI.City].Family).Finding,18,Paper,1);
 		Portrait(Id,503,433,76,Ally);
 		Label(503,558,H.Name,24,Ally,1);
 		RealmBadge(M.RelicIcon(RealmUI.City),800,415,112);
@@ -658,7 +672,8 @@ void AEWFrontierHUD::RealmAssault()
 	const auto& C=M.Cities[J];
 	if (C.Friendly || I<0 || !M.Territory.Known(C.At)) { RealmUI.Page=RP::Map; return; }
 	const auto& H=M.Leaders[I];
-	Sheet(122,169,1356,577,Gold);
+	Sheet(122,130,1356,616,Gold);
+	Label(800,161,Stories::City(C.Family).Warning,20,Paper,1);
 	Label(179,226,TEXT("공성 준비"),28,Gold);
 	const auto* Prize=M.ProvincePrize(J);
 	Label(827,Prize ? 204 : 226,M.SiegeSpecialty(J),21,Gold,1);
@@ -725,7 +740,7 @@ void AEWFrontierHUD::RealmBattle()
 	{
 		Rect(0,0,1600,900,Ink(0x06121c,.73f));
 		if (L.Site>=0 && M.Sites[L.Site].Belfry()) { RealmBelfryReport(); return; }
-		Sheet(385,166,830,564,Gold);
+		Sheet(385,166,830,600,Gold);
 		if (L.Recovered)
 		{
 			PlaceArt(11,456,211,56);
@@ -747,7 +762,9 @@ void AEWFrontierHUD::RealmBattle()
 			Label(800,477,H.Name+TEXT("    생존  ")+Num(H.Total())+TEXT("     전사  ")+Num(L.Battle.AlliedLosses-L.Recovered),21,Paper,1);
 			const FString Spoils=Site.Shrine() ? M.RelicName(Site.RelicCity)+TEXT("     유물 +1     경험치 +3") : Site.Camp() ? Site.Benefit+TEXT(" 해금     경험치 +2") : Den ? TEXT("늑대 송곳니     부적 +1     경험치 +3") : TEXT("경험치 +1");
 			Label(800,539,L.Won ? FString(Spoils) : TEXT("남은 적  ")+Num(Den ? M.Wolves : Site.Guards)+(Den || M.IsBeast(Site.Habitat()) ? TEXT("마리") : TEXT("명")),20,Gold,1);
-			RealmButton(598,610,404,60,L.Won && Site.Estate() ? TEXT("영지로 돌아가기") : TEXT("세계 지도로"),RA::Next,0,0,0,true,true);
+			if (L.Won && !Site.Estate())
+				Label(800,601,Stories::Outcome(M,L.Leader,L.Site),19,Paper,1);
+			RealmButton(598,649,404,60,L.Won && Site.Estate() ? TEXT("영지로 돌아가기") : TEXT("세계 지도로"),RA::Next,0,0,0,true,true);
 			return;
 		}
 		const bool First=L.Joined+L.Stationed>0;
@@ -759,7 +776,7 @@ void AEWFrontierHUD::RealmBattle()
 			const auto& Town=M.Cities[L.Gate];
 			const auto& Hero=M.Leaders[L.Leader];
 			const auto* Prize=L.Won ? M.ProvincePrize(L.Gate) : nullptr;
-			const FString Conquest=Town.Name+TEXT(" 점령")+(Prize ? FString(TEXT("   ·   "))+Prize->Name+TEXT(" 통일") : FString());
+			const FString Conquest=Town.Name+(First ? TEXT(" 점령") : TEXT(" 탈환"))+(Prize ? FString(TEXT("   ·   "))+Prize->Name+TEXT(" 통일") : FString());
 			if (First)
 			{
 				CastleView(M.Cities[L.Gate].Family,559,231,284,171);
@@ -771,13 +788,18 @@ void AEWFrontierHUD::RealmBattle()
 				const auto Where=L.Stationed ? Town.Name+TEXT(" 주둔 ")+Soldiers(L.Stationed) : FString();
 				const FString Reward=Prize ? FString(TEXT("다음 전투부터 "))+Prize->Gift : Town.Name+TEXT("에서 추가 모집 가능");
 				Label(800,Notable ? 503 : 529,Who+(L.Joined && L.Stationed ? TEXT("   ·   ") : TEXT(""))+Where+TEXT("   ·   ")+Reward,19,Paper,1);
-				RealmButton(482,609,270,61,TEXT("세계 지도로"),RA::Next);
-				RealmButton(773,609,345,61,TEXT("귀순 병력 편성"),RA::Organize,0,0,0,true,true);
+				Label(800,615,Stories::City(Town.Family).Ally,20,Paper,1);
+				RealmButton(482,653,270,61,TEXT("세계 지도로"),RA::Next);
+				RealmButton(773,653,345,61,TEXT("귀순 병력 편성"),RA::Organize,0,0,0,true,true);
 			}
 			else
 			{
 				Label(800,460,L.Won ? Conquest : Town.Name+(L.Retreated ? TEXT(" 퇴각") : TEXT(" 공성 실패")),35,L.Won ? Ally : Enemy,1);
-				RealmButton(598,610,404,60,TEXT("세계 지도로"),RA::Next,0,0,0,true,true);
+				const TCHAR* Report=L.Won ? TEXT("문을 두드리기도 전에 빗장이 들렸다. 안쪽에서 누군가 줄곧 기다리고 있었다.") :
+					L.Retreated ? TEXT("나팔이 짧게 두 번 울렸다. 앞줄부터 천천히 방패를 돌렸다.") :
+					TEXT("고개를 돌려 보니 우리가 세운 사다리부터 성 안으로 거두어 가고 있었다.");
+				Label(800,617,Report,19,Paper,1);
+				RealmButton(598,658,404,60,TEXT("세계 지도로"),RA::Next,0,0,0,true,true);
 			}
 			if (Notable) Label(800,First ? 538 : 576,Highlight,18,Gold,1);
 			Label(800,First ? 571 : 531,Hero.Name+TEXT("   ·   생존 ")+Num(L.Survivors(true)+L.Recovered)+TEXT("    전사 ")+Num(L.Battle.AlliedLosses-L.Recovered)+TEXT("    적 처치 ")+Num(L.Battle.EnemyLosses),First ? 17 : 21,First ? Muted : Paper,1);
@@ -793,7 +815,9 @@ void AEWFrontierHUD::RealmBattle()
 		if (Notable) Label(800,524,Highlight,19,Gold,1);
 		Label(800,Notable ? 565 : 557,M.Leaders[L.Leader].Name+TEXT("    참전  ")+Num(L.Sent())+TEXT("      전사  ")+Num(L.Battle.AlliedLosses-L.Recovered)+TEXT("      귀환  ")+Num(L.Survivors(true)+L.Recovered),20,Muted,1);
 		const bool Over=M.Ending!=ERealmEnding::None;
-		RealmButton(598,610,404,60,Over ? TEXT("최종 결과") : TEXT("다음 날"),Over ? RA::Finish : RA::Next,0,0,0,true,true);
+		const auto* Line=Stories::Defense(L);
+	Label(800,617,Line,19,Paper,1);
+	RealmButton(598,658,404,60,Over ? TEXT("최종 결과") : TEXT("다음 날"),Over ? RA::Finish : RA::Next,0,0,0,true,true);
 		return;
 	}
 	const bool Warning=M.Phase==ERoundStage::Fight && L.Battle.Units.ContainsByPredicate([](const auto& U)

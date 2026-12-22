@@ -83,7 +83,7 @@ bool FRealm::ChooseGift(int Hero,int Site,int Option)
 	S.Taken=true;
 	S.Benefit=RewardText;
 	EncounterSite=EncounterHero=INDEX_NONE;
-	Award(Hero,GiftIcon(S.Discovery,Equip),1,MoveTemp(RewardText));
+	Award(Hero,Site,GiftIcon(S.Discovery,Equip),1,MoveTemp(RewardText));
 	return true;
 }
 

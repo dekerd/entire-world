@@ -1,5 +1,6 @@
 #include "EW/Frontier/EWFrontierBoard.h"
 #include "EWHUDStyle.h"
+#include "EWRealmStories.h"
 #include "Engine/Texture2D.h"
 #include "ImageUtils.h"
 
@@ -166,6 +167,14 @@ void AEWFrontierHUD::AtlasTitle()
 {
 	using namespace EW::Frontier::HUD;
 	const auto Chosen=Board->RegionChoice;
+	constexpr const TCHAR* Prologue[]={
+		TEXT("성문 밖에서 레온의 목소리가 들렸다. “문을 열어라.” 레온은 빗장을 더 깊이 밀어 넣었다."),
+		TEXT("왕은 죽은 지 백 년이 지났다. 어젯밤 여섯 성에 그의 친필 명령서가 도착했다."),
+		TEXT("짐승들이 한날한시에 사람의 말로 울었다. 모두 한 성의 이름을 부르고 있었다."),
+		TEXT("기사가 맹수의 말을 알아들은 것은 그날이 처음이었다. 둘은 같은 명령을 받았다.")
+	};
+	static_assert(UE_ARRAY_COUNT(Prologue)==int(ERealmRegion::Count));
+	Label(800,250,Prologue[int(Chosen)],20,Paper,1);
 	constexpr int Count=int(ERealmRegion::Count);
 	constexpr const TCHAR* Lines[]={
 		TEXT("세 성에서 시작하는 첫 원정"),
@@ -283,8 +292,9 @@ void AEWFrontierHUD::AtlasLedger()
 			Label(X+408,Y+20,C.Friendly ? TEXT("점령 중") : Known ? TEXT("적 수비대") : TEXT("미발견"),16,Tint);
 			RealmButton(X,Y-54,618,108,{},ATAction::InspectUnit,Slot,5);
 		}
-		Label(X+8,683,Domain.Gift,23,Held==3 ? Ally : Gold);
-		Label(X+8,724,Domain.Benefit,17,Paper);
+		Label(X+8,663,Domain.Gift,23,Held==3 ? Ally : Gold);
+		Label(X+8,698,Domain.Benefit,17,Paper);
+		Label(X+8,735,Stories::Region(Area,Held),18,Gold);
 	}
 	Rect(139,763,1322,1,Rule);
 	Label(800,802,TEXT("도시를 선택하면 5단계 병종을 살펴봅니다    ·    모든 성을 점령한 뒤 최후의 공세를 막으세요"),17,Muted,1);

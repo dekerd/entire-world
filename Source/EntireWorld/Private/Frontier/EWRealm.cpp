@@ -254,11 +254,11 @@ void FRealm::UpdateHero(int Hero,float Seconds)
 			EncounterHero=Hero;
 			return;
 		}
-		if (S.Shrine()) TakeRelic(Hero,S);
+		if (S.Shrine()) TakeRelic(Hero,Visited);
 		else
 		{
 			S.Taken=true;
-			Award(Hero,10+Visited,1,S.Name+TEXT("   ·   ")+S.Benefit);
+			Award(Hero,Visited,10+Visited,1,S.Name+TEXT("   ·   ")+S.Benefit);
 		}
 	}
 	if (H.Delivering && Cities.IsValidIndex(DestinationCity))

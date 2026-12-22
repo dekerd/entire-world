@@ -292,6 +292,19 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 		[[fallthrough]];
 	case RA::Character: RealmUI.Item=-1; RealmUI.Page=RP::Character; break;
 	case RA::Item: RealmUI.Item=A; break;
+	case RA::ReadNote:
+		if (M.HasHero(Hit.B) && M.Leaders[Hit.B].Journal.IsValidIndex(A))
+		{
+			if (Field)
+			{
+				RealmUI.Hero=RealmUI.ActiveHero=Hit.B;
+				RealmUI.Item=RealmUI.Site=INDEX_NONE;
+				RealmUI.FocusTown=RealmUI.MarchSelected=false;
+			}
+			RealmUI.Note=A;
+			RealmUI.Page=RP::Journal;
+		}
+		break;
 	case RA::InspectColumn:
 	case RA::InspectUnit:
 		RealmUI.ViewingColumn=Hit.Action==RA::InspectColumn;
@@ -518,6 +531,83 @@ void AEWFrontierHUD::RealmChecks()
 	};
 	auto Release=[&](double X,double Y){ RealmRelease(FVector2D(Left,Top)+FVector2D(X,Y)*Scale); };
 	using Ref=FRealmObject;
+	if (FParse::Param(FCommandLine::Get(),TEXT("EWStoryChecks")))
+	{
+		auto Visit=[&](EDiscovery Kind,int Hero)
+		{
+			const int Index=M.Sites.IndexOfByPredicate([Kind](const auto& S){return S.Discovery==Kind;});
+			if (!ensure(Index>=0)) return;
+			const auto At=M.Sites[Index].At;
+			RealmUI={};
+			M.Leaders[Hero].At=At;
+			M.Territory.Reveal(At,2200);
+			CastChecked<AEWFrontierController>(PlayerOwner)->LookAtMap(At);
+			ensure(M.Explore(Hero,Index));
+			M.Tick(1);
+		};
+		const auto& Notes=M.Leaders[0].Journal;
+		switch (++Frame)
+		{
+		case 3: Visit(EDiscovery::Beacon,0); break;
+		case 6: Capture(TEXT("StoryVisit.png")); Hit(RA::Withdraw); break;
+		case 8: ensure(Notes.IsEmpty() && M.EncounterHero<0); Visit(EDiscovery::Beacon,0); break;
+		case 10: Hit(RA::Choose,1); break;
+		case 12:
+			ensure(Notes.Num()==1 && M.Leaders[0].Equipped(EDiscovery::Beacon));
+			Capture(TEXT("StoryLoot.png")); Hit(RA::ReadNote); break;
+		case 14:
+			ensure(RealmUI.Page==RP::Journal && RealmUI.Note==0);
+			Capture(TEXT("StoryJournal.png")); RealmInput(EKeys::Escape); break;
+		case 16: ensure(RealmUI.Page==RP::Character); Hit(RA::Item,7); break;
+		case 18: Capture(TEXT("StoryInventory.png")); Visit(EDiscovery::Spring,0); break;
+		case 20: Hit(RA::Choose,0); break;
+		case 22: ensure(Notes.Num()==2 && !M.Leaders[0].Equipped(EDiscovery::Spring)); Hit(RA::ReadNote); break;
+		case 24: Capture(TEXT("StorySpring.png")); Hit(RA::ReadNote,0); break;
+		case 26: ensure(RealmUI.Note==0); Hit(RA::ReadNote,1); break;
+		case 28: ensure(RealmUI.Note==1); RealmInput(EKeys::RightMouseButton); break;
+		case 30: ensure(RealmUI.Page==RP::Character); Visit(EDiscovery::Caravan,1); break;
+		case 32: Capture(TEXT("StoryMarket.png")); Hit(RA::Choose,1); break;
+		case 34: ensure(Notes.Num()==2 && M.Leaders[1].Journal.Num()==1); Hit(RA::Reward); break;
+		case 36:
+			ensure(RealmUI.Page==RP::Character && RealmUI.Hero==1);
+			Capture(TEXT("StorySerin.png"));
+			RealmUI={}; RealmUI.Hero=0;
+			M.Leaders[0].At=M.Sites[2].At;
+			M.Territory.Reveal(M.Sites[2].At,1350);
+			ensure(M.Explore(0,2)); M.Tick(1);
+			break;
+		case 38: ensure(Notes.Num()==3 && M.Leaders[0].Carries(0)); Hit(RA::ReadNote); break;
+		case 40:
+			Capture(TEXT("StoryChalice.png")); RealmUI={};
+			M.Leaders[0].At=M.Cities[0].At;
+			ensure(M.Interact({Ref::Actor(0),Ref::Town(0)},ERealmIntent::Offer)==ERealmEffect::Done);
+			RealmUI.Page=RP::Character; RealmUI.Hero=0; break;
+		case 42: Hit(RA::ReadNote); break;
+		case 44:
+			ensure(RealmUI.Note==2 && M.Works[0].Offered && !M.Leaders[0].Carries(0));
+			Capture(TEXT("StoryOffered.png")); RealmUI={}; RealmUI.FocusTown=true; break;
+		case 46:
+			M.RewardTime=M.NoticeTime=0;
+			break;
+		case 47:
+			Capture(TEXT("StoryTown.png"));
+			M.Ending=ERealmEnding::Victory; bRealmFinish=true;
+			break;
+		case 48:
+			Capture(TEXT("StoryEnding.png"));
+			bRealmFinish=false; M.Title=true;
+			break;
+		case 49:
+			Capture(TEXT("StoryOpening.png"));
+			M.Title=false; Hit(RA::Restart);
+			break;
+		case 50:
+			ensure(M.Leaders[0].Journal.IsEmpty() && M.Leaders[1].Journal.IsEmpty());
+			UE_LOG(LogTemp,Display,TEXT("STORY-TEST Choice, reread, paging, heroes, offering and restart verified"));
+			FPlatformMisc::RequestExit(false); break;
+		}
+		return;
+	}
 	const bool WildChecks=FParse::Param(FCommandLine::Get(),TEXT("EWWildsChecks"));
 	if (WildChecks && !Frame) Frame=465;
 	if (FParse::Param(FCommandLine::Get(),TEXT("EWConquestChecks")))

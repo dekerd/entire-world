@@ -102,6 +102,7 @@ void FRealm::ClaimBelfry(const FDefense& Encounter)
 	const int Floor=Tower.BellFloor;
 	Wealth+=BellGold(Floor);
 	auto& H=Leaders[Encounter.Leader];
+	H.Journal.Add({Encounter.Site,Round});
 	H.Gain(Floor);
 	if (Floor==BellTop) H.EchoBell=true;
 	Tower.Benefit=Floor==BellTop ? TEXT("메아리 종 획득") : TEXT("전리품 회수");

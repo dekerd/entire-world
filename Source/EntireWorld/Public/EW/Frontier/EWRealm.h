@@ -55,6 +55,10 @@ struct FJourneyChoice
 	FString Description;
 	int City=INDEX_NONE, Source=INDEX_NONE, Slot=INDEX_NONE, Count=0;
 };
+struct FTravelNote
+{
+	int Site,Day;
+};
 struct FCommander
 {
 	FString Name;
@@ -102,6 +106,7 @@ struct FCommander
 	int Capacity() const { return 22+Level+(Equipped(EDiscovery::Beacon) ? 3 : 0); }
 	FRealmRoute Route;
 	double Spent=0;
+	TArray<FTravelNote> Journal{};
 	void Move(FVector2D Destination,float Seconds,FRealmRoute Path={});
 };
 
@@ -343,7 +348,7 @@ struct FRealm
 	const FRealmRoad* MarchRoad() const;
 	FVector2D MarchPoint(double Ahead=0) const;
 	void Liberate(int City);
-	void Award(int Hero,int Icon,int XP,FString Text);
+	void Award(int Hero,int Site,int Icon,int XP,FString Text);
 	FString SpellName(int Index) const;
 	FString SpellEffect(int Index) const;
 	bool CanStudy(int City,int Hero,int Spell) const;
@@ -432,7 +437,7 @@ private:
 	void SettleBelfry(const FDefense& Encounter);
 	void ClaimBelfry(const FDefense& Encounter);
 	void DeployGuardians(FBattlefront& Battle,const FRealmSite& Site) const;
-	void TakeRelic(int Hero,FRealmSite& Site);
+	void TakeRelic(int Hero,int Index);
 	bool ChooseGift(int Hero,int Site,int Option);
 	void PayBounty(FDefense& Fight);
 	void ReturnCompany(FDefense& Fight);
@@ -465,14 +470,14 @@ private:
 
 namespace HUD
 {
-enum class ERealmPage : uint8 { Map, Ledger, City, Plan, Offer, Reinforce, Assault, Stock, Exchange, Character, Encounter, InspectUnit, Recruit, Tavern, Tech, Magic, Estates, Districts };
+enum class ERealmPage : uint8 { Map, Ledger, City, Plan, Offer, Reinforce, Assault, Stock, Exchange, Character, Encounter, InspectUnit, Recruit, Tavern, Tech, Magic, Estates, Districts, Journal };
 enum class ERealmAction : uint8
 {
 	Map, Object, OpenCity, Plan, Offer, Stock, Back, Recruit, RecruitUnit, Slider, Order,
 	Tech, Node, School, Build, Districts, District, Exchange, GarrisonCard, ArmySlot, SplitBar, SplitAdjust, SplitCancel, Transfer, Magic, Learn, Next,
 	Assign, Deliver, Count, Reinforce, Assault, ViaBridge, Fight, Position, BeginFight, Cast, Retreat, Organize, Restart,
 	NewRun, Region, Ledger, Title, Settings, Controls, Volume, Resolution, Sensitivity, Quit, Confirm, Cancel, Finish,
-	Character, Item, InspectUnit, InspectColumn, Forecast, RaidGoal, Engage, Withdraw, Choose, March, Spell, Front, Origin, Reward, PickVisitor, Tavern, Hire, Settle, Estates, EndDay, Ascend
+	Character, Item, InspectUnit, InspectColumn, Forecast, RaidGoal, Engage, Withdraw, Choose, March, Spell, Front, Origin, Reward, PickVisitor, Tavern, Hire, Settle, Estates, EndDay, Ascend, ReadNote
 };
 struct FRealmHit
 {
@@ -515,6 +520,7 @@ struct FRealmPanel
 	bool FocusTown=false, MarchSelected=false, ViewingColumn=false;
 	ECompany UnitCompany=ECompany::Regular, Recruiting=ECompany::Regular;
 	int District=int(EDistrict::Granary);
+	int Note=INDEX_NONE;
 	int Item=-1, Spell=0, UnitCity=0, UnitTier=1;
 	bool EditingArmy() const { return Page==ERealmPage::Exchange || Page==ERealmPage::City || Page==ERealmPage::Character || Page==ERealmPage::Assault; }
 	ERealmPage Previous=ERealmPage::Map;
@@ -542,6 +548,7 @@ struct FRealmPanel
 		using P=ERealmPage;
 		switch (Window)
 		{
+		case P::Journal: return P::Character;
 		case P::InspectUnit: return Previous;
 		case P::Ledger: return ReturnTo;
 		case P::Exchange:

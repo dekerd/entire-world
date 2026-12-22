@@ -1,5 +1,6 @@
 #include "EW/Frontier/EWFrontierBoard.h"
 #include "EWHUDStyle.h"
+#include "EWRealmStories.h"
 #include "Engine/Texture2D.h"
 
 using namespace EW::Frontier;
@@ -30,6 +31,8 @@ void AEWFrontierHUD::RealmBelfryReport()
 	if (Choice)
 	{
 		Rect(673,284,1,361,Rule);
+		Label(800,271,Floor==1 ? TEXT("우리가 멈추자 머리 위에서 딱 한 걸음이 더 들렸다.") :
+			TEXT("“누구냐?” 위에서 내 목소리가 먼저 물었다."),18,Paper,1);
 		Label(468,309,TEXT("확보한 전리품"),21,Gold,1);
 		RealmTile(BelfryArt,3,468,435,185,2,2);
 		Label(468,554,GoldAmount(World.BellGold(Floor)),35,Gold,1);
@@ -54,7 +57,8 @@ void AEWFrontierHUD::RealmBelfryReport()
 	}
 	if (Fight.Won)
 	{
-		RealmTile(BelfryArt,2,800,384,190,2,2);
+		RealmTile(BelfryArt,2,800,367,157,2,2);
+		Label(800,466,Stories::Outcome(World,Fight.Leader,Fight.Site),19,Paper,1);
 		Label(800,516,TEXT("메아리 종"),30,Gold,1);
 		Label(800,564,TEXT("지휘 기술을 5초 후 한 번 더 시전"),21,Ally,1);
 		Label(800,615,GoldAmount(World.BellGold(Floor))+TEXT("    경험치 +3"),20,Paper,1);

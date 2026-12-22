@@ -34,9 +34,10 @@ void FRealm::JoinHero(int City)
 	RewardTime=3;
 }
 
-void FRealm::Award(int Hero,int Icon,int XP,FString Text)
+void FRealm::Award(int Hero,int Site,int Icon,int XP,FString Text)
 {
 	auto& H=Leaders[Hero];
+	H.Journal.Add({Site,Round});
 	const int Before=H.Level;
 	H.Gain(XP);
 	RewardHero=Hero;
@@ -111,7 +112,7 @@ void FRealm::FinishEncounter(const FDefense& Fight)
 		if (LastStand) Living=Site.Guardians.Pick(1);
 		Site.Guardians=Living;
 		Count=Site.Guardians.Total();
-		if (Fight.Won) TakeRelic(Fight.Leader,Site);
+		if (Fight.Won) TakeRelic(Fight.Leader,Fight.Site);
 		return;
 	}
 	if (!Fight.Won) return;
@@ -124,12 +125,12 @@ void FRealm::FinishEncounter(const FDefense& Fight)
 	if (Site.Camp())
 	{
 		Site.Recruits=CompanyLimit;
-		Award(Fight.Leader,14,2,Site.Benefit+TEXT(" 가능"));
+		Award(Fight.Leader,Fight.Site,14,2,Site.Benefit+TEXT(" 가능"));
 		return;
 	}
 	Leaders[Fight.Leader].Fang=true;
 	++Tokens[2];
-	Award(Fight.Leader,100,3,TEXT("늑대 송곳니   ·   부적 +1"));
+	Award(Fight.Leader,Fight.Site,100,3,TEXT("늑대 송곳니   ·   부적 +1"));
 }
 
 FString FRealm::SpellName(int Index) const

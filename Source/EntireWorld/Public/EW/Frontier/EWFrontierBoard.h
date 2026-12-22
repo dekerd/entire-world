@@ -140,6 +140,7 @@ public:
 	void RealmMap();
 	void RealmRouteGuide();
 	void RealmCharacter();
+	void RealmJournal();
 	void RealmEncounter();
 	void RealmShrine();
 	UTexture2D* RealmFieldArt(int Site) const;
