@@ -54,6 +54,8 @@ void AEWFrontierHUD::RealmSystem()
 	}
 	Sheet(406,119,788,679,Gold);
 	Label(468,184,TEXT("설정"),31,Gold);
+	if (!M.Title) Label(865,184,FString::Printf(TEXT("%s   ·   지도 시드   %d"),
+		Atlas::RegionTitle(M.Scenario),Board->Session.View().SeedValue()),17,Muted,1);
 	RealmButton(1084,158,54,47,TEXT("×"),RA::Cancel);
 	Rect(466,230,668,1,Rule);
 	for (int I=0;I<2;++I)
