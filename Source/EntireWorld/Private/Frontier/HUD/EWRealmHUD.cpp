@@ -506,7 +506,10 @@ void AEWFrontierHUD::RealmMap()
 			for (int J=0;J<M.HeroCount;++J)
 				if (M.Leaders[J].At.Equals(H.At,.01)) { ++Group; Position+=int(J<I); }
 			const int Columns=FMath::Min(4,Group-4*(Position/4));
-			const float X=P.X+48*(Position%4-(Columns-1)*.5f),Y=P.Y-62-46*(Position/4);
+			const float Half=24.f*Columns;
+			const float X=FMath::Clamp(float(P.X),Half,1600.f-Half)+48*(Position%4-(Columns-1)*.5f);
+			const bool Below=Group>1 && P.Y-62-46*((Group-1)/4)<102;
+			const float Y=Below ? P.Y+38+46*(Position/4) : P.Y-62-46*(Position/4);
 			if (RealmUI.Hero==I) SelectionFrame(P,29,15,false);
 			CommanderPortrait(I,X,Y,20,Edge);
 			if (Group>1) RealmObjectHit(X-23,Y-22,46,44,FRealmObject::Actor(I),I);
