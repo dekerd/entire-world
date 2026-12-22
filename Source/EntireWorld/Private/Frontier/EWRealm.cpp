@@ -409,6 +409,7 @@ void FRealm::Settle()
 {
 	auto& L=Defense;
 	auto& H=Leaders[L.Leader];
+	SettleEnvoys();
 	ReturnCompany(L);
 	L.CityLost=!L.Won;
 	if (L.CityLost) MarkLost(L.Gate);

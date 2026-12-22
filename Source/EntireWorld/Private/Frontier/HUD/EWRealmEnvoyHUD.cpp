@@ -58,8 +58,9 @@ void AEWFrontierHUD::RealmEnvoys()
 	Label(510,600,FString(TEXT("방어전 전술   ·   "))+Art.Name,21,Color,1);
 	Label(510,637,Art.Effect,16,Paper,1);
 	Label(510,668,Art.Hint,15,Muted,1);
-	Label(510,715,TEXT("영입 후 이번 주 방어전에 2명 이상 배치하세요."),17,Paper,1);
-	Label(510,745,TEXT("다른 병종까지 거리 240   ·   교관 최대 3명"),16,Muted,1);
+	Label(510,703,TEXT("이번 주 방어전   ·   2명 이상 배치   ·   거리 240   ·   교관 최대 3명"),15,Paper,1);
+	Label(510,735,TEXT("전술 발동 후 승리하면 ")+FMatch::ResourceName(Guest->School)+TEXT(" 1개를 받을 확률 25%"),16,Gold,1);
+	Label(510,764,TEXT("다른 도시 출신과 짝을 맺으면 +25%p   ·   두 부대 생존 시 +25%p"),15,Muted,1);
 	Rect(776,252,1,490,Rule);
 	if (E.Deal!=D::Open)
 	{

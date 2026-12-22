@@ -256,7 +256,7 @@ void AEWFrontierHUD::RealmTech()
 	Label(116,144,TEXT("도시 발전"),27,Gold);
 	const auto Preview=FRealm::Tactic(Path,W.Alternate && C.School==Path);
 	const FString Style=C.School!=Path || C.Population<3 ? TEXT("학파 전술 미리보기") :
-		C.Population==5 ? TEXT("두 전술 동시 적용") : FString(TEXT("학파 전술   ·   "))+M.Teaching(Preview).Name;
+		C.Population==5 && !W.SingleLesson ? TEXT("두 전술 동시 적용") : FString(TEXT("학파 전술   ·   "))+M.Teaching(Preview).Name;
 	RealmButton(758,119,353,48,Style,RA::Doctrine,Path,0,0,true,C.School==Path && C.Population>=3);
 	const int BuiltDistrict=W.District();
 	const FString Feature=BuiltDistrict>=0 ? M.DistrictInfo(BuiltDistrict).Name : TEXT("특화 건물");

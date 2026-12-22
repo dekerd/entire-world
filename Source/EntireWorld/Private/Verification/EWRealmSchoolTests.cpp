@@ -1,7 +1,12 @@
 #if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
 
 #include "Misc/AutomationTest.h"
+#include "Engine/GameInstance.h"
+#include "Engine/Level.h"
+#include "Engine/World.h"
 #include "EW/Frontier/EWFrontierBoard.h"
+#include "EW/Run/EWRunStateSubsystem.h"
+#include "EWFrontier.hpp"
 
 using namespace EW::Frontier;
 
@@ -125,6 +130,7 @@ bool FEWDoctrineTest::RunTest(const FString& Parameters)
 		SchoolDawn(M);
 		const auto Academy=M.Graduate(0);
 		if (!TestTrue(TEXT("Real city reaches tier three"),Academy==M.Academies[Path] && M.Recruit(0,4,1,Academy))) return false;
+		TestFalse(TEXT("No double lesson before the final tier"),M.ChooseDoctrine(0,Path,M.BothLessons));
 		TestTrue(TEXT("Only one switch each day"),M.ChooseDoctrine(0,Path,true) && !M.ChooseDoctrine(0,Path,false));
 		SchoolDawn(M);
 		TestTrue(TEXT("Change at next dawn"),M.ChooseDoctrine(0,Path,false));
@@ -173,6 +179,17 @@ bool FEWDoctrineTest::RunTest(const FString& Parameters)
 		Links=M.SchoolLinks(B);
 		B.BindSchools(Links);
 		TestTrue(TEXT("Legendary city teaches both arts"),B.Arts.Num()==2 && B.Arts[0].Art==ETactic(Path*2) && B.Arts[1].Art==ETactic(Path*2+1));
+		if (!TestTrue(TEXT("Legendary towns can opt out of a dangerous combination"),M.ChooseDoctrine(0,Path,1))) return false;
+		Links=M.SchoolLinks(B);
+		TestTrue(TEXT("Only the chosen lesson fires"),Links.Num()==1 && !Links[0].Legendary && Links[0].Primary==ETactic(Path*2+1));
+		TestFalse(TEXT("Combining lessons still consumes the daily switch"),M.ChooseDoctrine(0,Path,M.BothLessons));
+		SchoolDawn(M);
+		TestTrue(TEXT("Both lessons can be reactivated"),M.ChooseDoctrine(0,Path,M.BothLessons) && M.SchoolLinks(B)[0].Legendary);
+		M.Liberate(1);
+		M.Cities[1].Population=3;
+		M.Cities[1].School=Path;
+		M.Works[1].Built=(1<<5)-1;
+		TestEqual(TEXT("Third academy reduces cost to eight gold"),M.UnitCost(Academy),8);
 	}
 	return true;
 }
@@ -465,6 +482,144 @@ bool FEWSchoolExchangeTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Reflection ignores absorbed damage"),Thorn.Absorbed==10 && Thorn.Units[1].HP==100);
 	Thorn.Step(1.f);
 	TestTrue(TEXT("Only five actual points are reflected at one fifth"),Thorn.Absorbed==15 && Thorn.Units[1].HP==99);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FEWSchoolLettersTest,"EntireWorld.Map.FrontierSchoolLetters",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+// EW: DP-FRONTIERTEST
+bool FEWSchoolLettersTest::RunTest(const FString& Parameters)
+{
+	int Letters[3]={};
+	for (int Seed=0;Seed<24;++Seed)
+	{
+		auto M=SchoolWorld(Seed);
+		SchoolDawn(M); SchoolDawn(M); SchoolDawn(M);
+		M.Liberate(1);
+		M.Works[0].Garrison={};
+		if (!M.HireEnvoy(0,1)) return false;
+		const auto School=M.Envoys.Visitor()->School;
+		M.Leaders[0].Army={};
+		M.Leaders[0].Army.Put(0,M.Works[0].Garrison[0]);
+		M.Leaders[0].Army.Put(1,{1,2,5});
+		M.Works[0].Garrison={};
+		M.Round=7; M.EndDay(); M.Tick(3);
+		if (!M.ConfirmDeployment()) return false;
+		const auto& Arts=M.Defense.Battle.Arts;
+		if (!TestTrue(TEXT("Foreign guest link uses actual origin, not the slot or unit family"),
+			Arts.Num()==1 && Arts[0].Link.Visiting && Arts[0].Link.Foreign)) return false;
+		// First resolve the unmodified battle all the way to settlement.
+		auto Live=M;
+		Live.Tick(61);
+		const auto& B=Live.Defense.Battle;
+		const bool Active=Live.Defense.Won && B.Arts[0].Uses;
+		const int Expected=Active ? (B.InSlot(true,0) && B.InSlot(true,1) ? 75 : 50) : 0;
+		TestTrue(TEXT("Only a successful live lesson pays after a win"),Live.Phase==ERoundStage::Report &&
+			Live.Envoys.ThanksChance==Expected && Live.Tokens[School]==M.Tokens[School]+int(Live.Envoys.ThanksReceived));
+		// Isolate the same final roll for local/foreign pairs and for either survival outcome.
+		auto Finish=[&](bool Both,bool Foreign,bool Used,bool Won)
+		{
+			auto Case=M;
+			auto& Fight=Case.Defense.Battle;
+			Fight.Arts[0].Link.Foreign=Foreign;
+			Fight.Arts[0].Uses=Used ? 1 : 0;
+			Fight.Units.RemoveAll([=](const auto& U){return U.Friendly()==!Won || (U.Friendly() && !Both && U.Slot==1);});
+			Case.Tick(1);
+			const int Odds=Won && Used ? 25+25*int(Both)+25*int(Foreign) : 0;
+			const bool Gift=Case.Envoys.ThanksReceived;
+			TestTrue(TEXT("Post-battle letter is credited exactly once to its advertised school"),
+				Case.Envoys.ThanksChance==Odds && (!Gift || Odds>0) && Case.Tokens[School]==M.Tokens[School]+int(Gift));
+			Case.Tick(1);
+			TestEqual(TEXT("A report cannot pay twice"),Case.Tokens[School],M.Tokens[School]+int(Gift));
+			return int(Gift);
+		};
+		const int Base=Finish(false,false,true,true), One=Finish(true,false,true,true), Two=Finish(true,true,true,true);
+		TestTrue(TEXT("Keeping both alive and bringing a foreign recruit never hurt an existing ticket"),
+			Base<=One && One<=Two && One==Finish(false,true,true,true));
+		TestFalse(TEXT("No letter on defeat"),Finish(true,true,true,false)!=0);
+		TestFalse(TEXT("No letter if guest never activated"),Finish(true,true,false,true)!=0);
+		Letters[0]+=Base; Letters[1]+=One; Letters[2]+=Two;
+	}
+	TestTrue(TEXT("The guest reward has all four distinct outcomes"),Letters[0]>0 && Letters[0]<Letters[1] && Letters[1]<Letters[2] && Letters[2]<24);
+	UE_LOG(LogTemp,Display,TEXT("Guest letters at 25/50/75 percent: %d/%d/%d of 24 seeds"),Letters[0],Letters[1],Letters[2]);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FEWSchoolAtlasTest,"EntireWorld.Map.FrontierSchoolAtlas",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+// EW: DP-FRONTIERTEST
+bool FEWSchoolAtlasTest::RunTest(const FString& Parameters)
+{
+	auto* Level=UWorld::FindWorldInPackage(LoadPackage(nullptr,TEXT("/Game/Levels/Frontier"),LOAD_None));
+	if (!TestNotNull(TEXT("World source for the seven-town exercise"),Level)) return false;
+	AEWFrontierBoard* Board=nullptr;
+	for (auto Actor:Level->PersistentLevel->Actors)
+		if (auto* MatchBoard=Cast<AEWFrontierBoard>(Actor)) Board=MatchBoard;
+	if (!TestNotNull(TEXT("Campaign board"),Board)) return false;
+	auto* Run=NewObject<UEWRunStateSubsystem>(NewObject<UGameInstance>());
+	FSession Session;
+	if (!Session.Start(Run,Board->Places,Board->Sites,310,{},ERules::Legions,ELevelSource::Generated)) return false;
+	for (auto Mode:{ERealmRegion::Crown,ERealmRegion::Atlas,ERealmRegion::World})
+	{
+		FRealm M(Session.View().Towns(),Session.View().Camps(),ERealmStart::NewGame,310,Mode);
+		M.Wealth=850;
+		constexpr int City=6;
+		M.Liberate(City);
+		M.Liberate(1);
+		const int OriginalFamily=M.Cities[City].Family;
+		const int Old=M.Cities[City].School;
+		const int Target=(Old+1)%4;
+		M.Tokens[Target]=1;
+		if (Old>=0)
+		{
+			if (!TestTrue(TEXT("Seventh city inherits an existing academy"),M.Works[City].InheritedSchool && M.Reform(City,Target))) return false;
+		}
+		else
+		{
+			if (!TestTrue(TEXT("A tier-two conquest must build its own academy"),!M.Works[City].InheritedSchool && !M.Reform(City,Target) &&
+				M.Construct(City,3,Target) && M.Construct(City,4,Target))) return false;
+			SchoolDawn(M);
+		}
+		TestTrue(TEXT("Changing an academy preserves the local family and its power"),M.Cities[City].Family==OriginalFamily && M.Graduate(City)==M.Academies[Target] &&
+			M.UnitStats(City,3,true).Skill==M.Cities[City].RealmProfile(3).Skill);
+		if (!TestTrue(TEXT("The seventh city can train its new instructors"),M.Recruit(City,4,INDEX_NONE,M.Academies[Target]))) return false;
+		FBattlefront Formation;
+		auto Add=[&](int Id,int Slot,int X,ECompany Kind)
+		{
+			const auto Tier=M.Cities[Id].Population;
+			const auto Stats=M.UnitStats(Id,Tier,true,Kind);
+			Formation.Units.Add({Id,Tier,Slot,ERaidKind::Unknown,Stats,float(X),4*Stats.Health,0,4});
+			Formation.Units.Last().Company=Kind;
+		};
+		Add(City,7,210,M.Academies[Target]); Add(1,5,418,ECompany::Regular);
+		const auto Pair=M.SchoolLinks(Formation);
+		TestTrue(TEXT("Teaching respects world slot, not atlas family"),Pair.Num()==1 && Pair[0].City==City &&
+			Pair[0].Mentor==7 && Pair[0].Partner==5 && Pair[0].Foreign && Pair[0].School()==Target);
+		for (int I=M.Round;I<4;++I) SchoolDawn(M);
+		TestTrue(TEXT("Visiting companies can be received in a distant town"),M.HireEnvoy(City,1) && M.Envoys.Host==City);
+	}
+	// A barrier cannot consume a second life or cause a copied wound without a health loss.
+	auto Impact=[](int Attack)
+	{
+		FBattlefront B;
+		B.Units.Add({0,1,0,ERaidKind::Unknown,{10,1,80,1000},210,10,0,1,5});
+		B.Units[0].Barrier=15;
+		B.Units.Add({1,1,1,ERaidKind::Unknown,{100,1,80,1000},140,100,200,1,5});
+		B.Units.Add({INDEX_NONE,1,0,ERaidKind::Infantry,{50,Attack,95,1000},300,50,0,1});
+		B.Monsters.SecondLife=true;
+		B.PrepareRanks();
+		B.Monsters.Threads.Add({true,0,1,50});
+		B.Step(.05f);
+		return B;
+	};
+	auto Protected=Impact(15);
+	TestTrue(TEXT("No chain or death when fully covered"),Protected.Monsters.SecondLife && Protected.Absorbed==15 &&
+		Protected.Units[0].HP==10 && Protected.Units[1].HP==100);
+	auto Broken=Impact(30);
+	TestTrue(TEXT("Second life saves exactly one HP, not the barrier amount"),!Broken.Monsters.SecondLife &&
+		Broken.Units[0].HP==1 && Broken.Units[0].Barrier==0 && Broken.Units[1].HP==95);
 	return true;
 }
 #endif

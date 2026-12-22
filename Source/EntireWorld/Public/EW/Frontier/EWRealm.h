@@ -176,7 +176,7 @@ struct FCityWorks
 	int Built=1, Building=-1;
 	int BuildLeft=0;
 	bool Offered=false, EverHeld=false;
-	bool InheritedSchool=false, Alternate=false;
+	bool InheritedSchool=false, Alternate=false, SingleLesson=false;
 	int ChangedOn=0;
 	FRealmArmy Garrison;
 	bool Has(int Node) const { return (Built & (1<<Node))!=0; }
@@ -262,7 +262,7 @@ class FEnvoys
 	FDelegation Routes[2];
 	int Signal=INDEX_NONE, Arrival=INDEX_NONE;
 	int32 Seed=0;
-	int Draw=0;
+	int Draw=0, ThankYou=0;
 	friend struct FRealm;
 	TArray<ECompany,TInlineAllocator<8>> Travellers;
 public:
@@ -270,7 +270,12 @@ public:
 	int Week=0;
 	enum class EDeal : uint8 { Open, Supplies, Enlisted };
 	EDeal Deal=EDeal::Open;
-	int Host=INDEX_NONE;
+	int Host=INDEX_NONE, ThanksChance=INDEX_NONE;
+	bool ThanksReceived=false;
+	static int ThanksRate(bool DifferentCity,bool BothSurvive)
+	{
+		return 25+25*int(DifferentCity)+25*int(BothSurvive);
+	}
 private:
 	void Prepare(int32 WorldSeed,TConstArrayView<ECompany> Absent);
 	void OpenWeek(int NewWeek);
@@ -337,7 +342,8 @@ struct FRealm
 	int AcademiesHeld(ECompany Kind) const;
 	FString ReformBlock(int City,int School) const;
 	bool Reform(int City,int School);
-	bool ChooseDoctrine(int City,int School,bool Alternate);
+	static constexpr int BothLessons=2;
+	bool ChooseDoctrine(int City,int School,int Lesson);
 	TArray<FSchoolLink> SchoolLinks(const FBattlefront& B) const;
 	FString UnitName(int City,int Tier,ECompany Kind) const;
 	const FRealmSite* CampFor(ECompany Kind) const;
@@ -438,6 +444,7 @@ struct FRealm
 private:
 	bool CanAnswerEnvoy(int WeekId) const;
 	void InviteEnvoys(int32 Seed);
+	void SettleEnvoys();
 	void Raise(int City,int Count,int Preferred,ECompany Kind);
 	void PlanRaid(int First);
 	void SendRaid();

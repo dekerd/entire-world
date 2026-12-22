@@ -103,6 +103,8 @@
         "EntireWorld/Private/Verification/EWRealmSchoolTests.cpp#FEWSchoolTrialsTest::RunTest",
         "EntireWorld/Private/Verification/EWRealmSchoolTests.cpp#FEWSchoolGuestTest::RunTest",
         "EntireWorld/Private/Verification/EWRealmSchoolTests.cpp#FEWSchoolExchangeTest::RunTest",
+        "EntireWorld/Private/Verification/EWRealmSchoolTests.cpp#FEWSchoolLettersTest::RunTest",
+        "EntireWorld/Private/Verification/EWRealmSchoolTests.cpp#FEWSchoolAtlasTest::RunTest",
         "EntireWorld/Private/Verification/EWRealmContentTests.cpp#FEWRealmBelfryTest::RunTest",
         "EntireWorld/Private/Verification/EWRealmContentTests.cpp#FEWRealmWildsTest::RunTest",
         "EntireWorld/Private/Verification/EWRealmContentTests.cpp#FEWRealmDiscoveriesTest::RunTest",

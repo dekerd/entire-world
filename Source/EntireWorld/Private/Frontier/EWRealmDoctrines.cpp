@@ -50,6 +50,7 @@ bool FRealm::Reform(int City,int School)
 	if (!ReformBlock(City,School).IsEmpty()) return false;
 	auto& W=Works[City];
 	W.InheritedSchool=false;
+	W.SingleLesson=false;
 	W.Alternate=false;
 	W.ChangedOn=0;
 	Cities[City].School=School;
@@ -59,14 +60,18 @@ bool FRealm::Reform(int City,int School)
 	return true;
 }
 
-bool FRealm::ChooseDoctrine(int City,int School,bool Alternate)
+bool FRealm::ChooseDoctrine(int City,int School,int Lesson)
 {
 	if (Title || Transition.Active() || Phase!=ERoundStage::Manage || EncounterHero>=0 ||
 		!Cities.IsValidIndex(City) || !Cities[City].Friendly || Cities[City].School!=School ||
-		Graduate(City)==ECompany::Regular || Cities[City].Population>=FCity::Tiers) return false;
+		Graduate(City)==ECompany::Regular || Lesson<0 || Lesson>BothLessons) return false;
 	auto& W=Works[City];
-	if (W.Alternate==Alternate || W.ChangedOn==Round) return false;
-	W.Alternate=Alternate;
+	const bool Legend=Cities[City].Population==FCity::Tiers;
+	if (!Legend && Lesson==BothLessons) return false;
+	const int Current=Legend && !W.SingleLesson ? BothLessons : int(W.Alternate);
+	if (Current==Lesson || W.ChangedOn==Round) return false;
+	W.SingleLesson=Legend && Lesson!=BothLessons;
+	W.Alternate=Lesson==1;
 	W.ChangedOn=Round;
 	Started=true;
 	return true;
@@ -103,15 +108,20 @@ TArray<FSchoolLink> FRealm::SchoolLinks(const FBattlefront& B) const
 			Best=Distance;
 		}
 		if (!Student) return;
-		const bool Legend=!Visiting && C.Population==FCity::Tiers;
+		const bool Legend=!Visiting && C.Population==FCity::Tiers && !Works[City].SingleLesson;
 		const int Strength=FMath::Min3(Teacher->Count(),Student->Count(),Visiting ? FEnvoys::PartySize : FUnitProfile::FrontRank)+int(Exchange);
-		Links.Add({City,Teacher->Slot,Student->Slot,Strength,Art,C.Friendly,Legend,Visiting});
+		Links.Add({City,Teacher->Slot,Student->Slot,Strength,Art,C.Friendly,Legend,Visiting,Student->Friendly() ? Student->Origin!=City : Student->EnemyFamily!=City});
 	};
 	for (int City=0;City<Cities.Num();++City)
 	{
 		const auto& C=Cities[City];
 		const auto Kind=Graduate(City);
-		if (Kind!=ECompany::Regular) Pair(City,Kind,Tactic(C.School,C.Population<FCity::Tiers && Works[City].Alternate),false);
+		if (Kind!=ECompany::Regular)
+		{
+			const auto& W=Works[City];
+			const bool Both=C.Population==FCity::Tiers && !W.SingleLesson;
+			Pair(City,Kind,Tactic(C.School,!Both && W.Alternate),false);
+		}
 	}
 	// The guest teaches on the last night only. Survivors remain ordinary companies next week.
 	if (!DayBattle && WaveTonight() && Envoys.Week==Week() && Envoys.Deal==FEnvoys::EDeal::Enlisted &&

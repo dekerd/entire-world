@@ -384,7 +384,7 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 		if (RealmUI.Page==RP::Tech) RealmUI.Page=RP::Doctrine;
 		break;
 	case RA::Teach:
-		if (RealmUI.Page==RP::Doctrine) M.ChooseDoctrine(RealmUI.City,Hit.B,A!=0);
+		if (RealmUI.Page==RP::Doctrine) M.ChooseDoctrine(RealmUI.City,Hit.B,A);
 		break;
 	case RA::Reform:
 		if (RealmUI.Page==RP::Doctrine) M.Reform(RealmUI.City,A);
@@ -568,6 +568,60 @@ void AEWFrontierHUD::RealmChecks()
 		case 37: Capture(TEXT("SchoolBattle.png")); M.Tick(61); break;
 		case 40: ensure(M.Phase==ERoundStage::Report); Capture(TEXT("SchoolReport.png")); break;
 		case 43:
+			M=FRealm(Map.Towns(),Map.Camps(),ERealmStart::Developed,310);
+			RealmUI={}; RealmUI.Page=RP::City;
+			M.Cities[0].Population=5; M.Cities[0].School=3;
+			M.Works[0].Built=(1<<9)-1; M.Works[0].Offered=true;
+			break;
+		case 44: Hit(RA::Tech); break;
+		case 45: Hit(RA::Doctrine); break;
+		case 46: Capture(TEXT("SchoolLegend.png")); Hit(RA::Teach,0); break;
+		case 47:
+			ensure(M.Works[0].SingleLesson && !M.Works[0].Alternate);
+			Capture(TEXT("SchoolSpecialized.png")); M.EndDay(); M.Tick(3);
+			break;
+		case 48: Hit(RA::Teach,FRealm::BothLessons); break;
+		case 49:
+			ensure(!M.Works[0].SingleLesson);
+			M=FRealm(Map.Towns(),Map.Camps(),ERealmStart::NewGame,310);
+			RealmUI={};
+			for (int I=0;I<3;++I) { M.EndDay(); M.Tick(3); }
+			M.Liberate(1);
+			M.Works[0].Garrison={};
+			ensure(M.HireEnvoy(0,1));
+			M.Leaders[0].Army={};
+			M.Leaders[0].Army.Put(0,M.Works[0].Garrison[0]);
+			M.Works[0].Garrison={};
+			M.Leaders[0].Army.Put(1,{1,2,5});
+			M.Leaders[0].Army.Put(2,{0,1,14});
+			M.Round=7;
+			M.NoticeTime=0;
+			M.EndDay();
+			break;
+		case 51:
+			ensure(M.Phase==ERoundStage::Draft && M.SchoolLinks(M.Engagement().Battle).Num()==1);
+			Capture(TEXT("SchoolGuest.png")); Hit(RA::BeginFight);
+			break;
+		case 52: M.Tick(61); break;
+		case 53:
+			ensure(M.Phase==ERoundStage::Report && M.Envoys.ThanksChance>=0);
+			Capture(TEXT("SchoolThanks.png"));
+			break;
+		case 55:
+			if (Map.Towns().Num()>=7)
+			{
+				M=FRealm(Map.Towns(),Map.Camps(),ERealmStart::Developed,310,ERealmRegion::World);
+				for (int I=1;I<M.Cities.Num();++I) if (!M.Cities[I].Friendly) M.Liberate(I);
+				RealmUI={}; RealmUI.Page=RP::Envoys;
+			}
+			break;
+		case 57:
+			if (M.Cities.Num()==7) { Capture(TEXT("SchoolSeven.png")); Hit(RA::HireEnvoy,6); }
+			break;
+		case 58:
+			if (M.Cities.Num()==7) ensure(M.Envoys.Host==6);
+			break;
+		case 61:
 			UE_LOG(LogTemp,Display,TEXT("School HUD verified"));
 			FPlatformMisc::RequestExit(false);
 			break;

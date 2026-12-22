@@ -318,7 +318,7 @@ struct FSchoolLink
 	int City=INDEX_NONE, Mentor=INDEX_NONE, Partner=INDEX_NONE;
 	int Strength=0;
 	ETactic Primary=ETactic::Count;
-	bool Allied=true, Legendary=false, Visiting=false;
+	bool Allied=true, Legendary=false, Visiting=false, Foreign=false;
 	bool Active(ETactic T) const { return Primary==T || (Legendary && int(Primary)/2==int(T)/2); }
 	int School() const { return int(Primary)/2; }
 };

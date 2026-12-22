@@ -15,7 +15,8 @@ void AEWFrontierHUD::RealmDoctrine()
 	const auto& Unit=M.CompanyInfo(Kind);
 	const auto Color=Schools[Path];
 	const bool Current=M.Graduate(City)==Kind;
-	const bool Both=Current && C.Population==FCity::Tiers;
+	const bool Legend=Current && C.Population==FCity::Tiers;
+	const bool Both=Legend && !W.SingleLesson;
 	const bool CanReform=W.InheritedSchool && Path!=C.School;
 	const bool Switched=W.ChangedOn==M.Round;
 	const auto Route=FMatch::SchoolName(Path);
@@ -23,7 +24,9 @@ void AEWFrontierHUD::RealmDoctrine()
 	Icon(4+Path,166,170,52);
 	Label(209,168,C.Name+TEXT("   /   ")+Route+TEXT(" 전술"),28,Color);
 	RealmButton(1397,140,55,48,TEXT("×"),A::Back);
-	Label(960,168,Current ? Both ? TEXT("5단계   ·   두 전술 모두 사용") :
+	if (Legend && !Both)
+		RealmButton(1080,144,279,48,TEXT("두 전술 함께 사용"),A::Teach,M.BothLessons,Path,0,!Switched);
+	Label(853,168,Current ? Both ? TEXT("5단계   ·   두 전술 모두 사용") :
 		Switched ? TEXT("내일 다시 변경할 수 있습니다") : TEXT("하루 한 번 무료 변경") : TEXT("전술 미리보기"),19,Paper,1);
 	Rect(144,215,1312,1,Rule);
 
@@ -40,13 +43,13 @@ void AEWFrontierHUD::RealmDoctrine()
 		Label(592,Y+37,Art.Name,23,Active ? Color : Paper);
 		Label(560,Y+81,Art.Effect,19,Paper);
 		Label(560,Y+119,Art.Hint,17,Muted);
-		if (Active || !Current || Switched)
+		if ((Active && !Both) || !Current || Switched)
 			Label(1324,Y+76,Active ? TEXT("선택 중") : Current ? TEXT("변경 대기") : CanReform ? TEXT("전환 후 사용") : TEXT("3단계 해금"),19,Active ? Color : Muted,1);
-		else RealmButton(1230,Y+49,188,55,TEXT("전술 선택"),A::Teach,I,Path);
+		else RealmButton(1230,Y+49,188,55,Both ? TEXT("이 전술만 사용") : TEXT("전술 선택"),A::Teach,I,Path);
 	}
 	Rect(144,596,1312,1,Rule);
 	Label(161,629,FString(TEXT("3단계    이 도시의 "))+Unit.Name+TEXT(" 부대 중 가장 큰 부대가 거리 240 안의 가장 가까운 다른 병종과 짝을 맺습니다. 최소 2명이 필요합니다."),18,Paper);
-	Label(161,664,TEXT("교관 수는 두 부대 중 적은 쪽으로 최대 6명입니다. 4단계부터 다른 도시 출신과 짝을 맺으면 거리 320, 교관 1명 추가. 5단계에는 두 전술을 함께 씁니다."),16,Muted);
+	Label(161,664,TEXT("교관 수는 두 부대 중 적은 쪽으로 최대 6명입니다. 4단계부터 다른 도시 출신과 짝을 맺으면 거리 320, 교관 1명 추가. 5단계에는 두 전술을 함께 쓸 수 있습니다."),16,Muted);
 	if (CanReform)
 	{
 		const FString Block=M.ReformBlock(City,Path);
@@ -76,14 +79,23 @@ void AEWFrontierHUD::RealmSchoolLinks(bool Summary)
 	if (Placing) Links=M.SchoolLinks(B);
 	else for (const auto& Art:B.Arts)
 		if (Art.Link.Primary==Art.Art) Links.Add(Art.Link);
+	if (Summary && !M.DayBattle && M.Envoys.ThanksChance!=INDEX_NONE)
+	{
+		const auto& E=M.Envoys;
+		const FString Answer=E.ThanksChance<=0 ? TEXT("사절단 답례   ·   방어전 승리와 사절 전술 발동이 필요합니다") :
+			TEXT("사절단 답례  ")+Num(E.ThanksChance)+TEXT("%    ·    ")+(E.ThanksReceived ?
+				FMatch::ResourceName(E.Visitor()->School)+TEXT(" +1") : FString(TEXT("소식 없음")));
+		Label(800,875,Answer,17,E.ThanksReceived ? Ally : Muted,1);
+	}
 	if (Links.IsEmpty())
 	{
 		if (Placing && B.Units.ContainsByPredicate([&](const FFrontUnit& U){
-			return U.Friendly() && M.IsAcademy(U.Company) && M.Graduate(U.Origin)==U.Company;
+			const bool Guest=!M.DayBattle && M.Envoys.Host==U.Origin && M.Envoys.Visitor() && M.Envoys.Visitor()->Company==U.Company;
+			return U.Friendly() && (Guest || (M.IsAcademy(U.Company) && M.Graduate(U.Origin)==U.Company));
 		}))
 		{
 			Plate(521,721,558,44,Base,Border,7);
-			Label(800,743,TEXT("학파 유닛 2명 이상을 다른 병종 가까이 배치하세요"),17,Gold,1);
+			Label(800,743,TEXT("교관 부대 2명 이상을 다른 병종 가까이 배치하세요"),17,Gold,1);
 		}
 		return;
 	}
@@ -104,6 +116,8 @@ void AEWFrontierHUD::RealmSchoolLinks(bool Summary)
 				Label(X,802,Num(Slot+1),13,Paper,1);
 			}
 	const float Width=FMath::Min(518.f,1410.f/Links.Num());
+	const bool Compact=Links.Num()>4;
+	FString Detail;
 	for (int I=0;I<Links.Num();++I)
 	{
 		const auto& L=Links[I];
@@ -127,10 +141,13 @@ void AEWFrontierHUD::RealmSchoolLinks(bool Summary)
 		const float Mid=800+Width*(I-.5f*(Links.Num()-1));
 		const float Y=Summary ? 790 : 741;
 		Plate(Mid-Width*.5f+4,Y-29,Width-8,58,Base,Flash && !Summary ? Color : Border,7);
-		Icon(4+L.School(),Mid-Width*.5f+36,Y,33);
+		if (!Compact) Icon(4+L.School(),Mid-Width*.5f+32,Y,33);
 		const auto Names=Num(L.Mentor+1)+TEXT(" → ")+Num(L.Partner+1)+TEXT("번");
 		const FString Title=M.Cities[L.City].Name+(L.Visiting ? TEXT(" 사절   ") : TEXT("    "))+Names+TEXT("   ·   교관 ")+Num(L.Strength)+TEXT("명");
-		Label(Mid+12,Y-12,Title,15,Team,1);
+		const FString Chance=L.Visiting && !Summary ? TEXT("   ·   답례 최대 ")+Num(M.Envoys.ThanksRate(L.Foreign,true))+TEXT("%") : FString{};
+		const FString Heading=Compact ? (L.Visiting ? TEXT("사절   ")+Names : Names+TEXT("   ·   ")+Num(L.Strength)+TEXT("명")) :
+			Width<450 && L.Visiting ? TEXT("사절   ")+Names+Chance : Title+Chance;
+		Label(Mid+(Compact ? 0 : 12),Y-12,Heading,15,Team,1);
 		if (Placing && Teacher && Partner)
 		{
 			const auto A=FRealmField::Project(Teacher->At()),Z=FRealmField::Project(Partner->At());
@@ -155,7 +172,17 @@ void AEWFrontierHUD::RealmSchoolLinks(bool Summary)
 				else Result+=TEXT("   ·   표적 다름");
 			}
 		}
-		Label(Mid+12,Y+11,Result,16,Color,1);
+		const bool Hover=FMath::Abs(Mouse.X-Mid)<Width*.5f && FMath::Abs(Mouse.Y-Y)<29;
+		FString Caption=Result;
+		if (Compact && (L.Legendary || Result.Len()>10))
+			Caption=L.Legendary ? FMatch::SchoolName(L.School())+TEXT(" 전술 2종") : M.Teaching(L.Primary).Name;
+		if (Hover) Detail=Title+TEXT("      ")+Result+Chance;
+		Label(Mid+(Compact ? 0 : 12),Y+11,Caption,Compact ? 14 : 16,Color,1);
+	}
+	if (!Detail.IsEmpty())
+	{
+		Plate(380,Summary ? 695 : 646,840,48,Base,Gold,8);
+		Label(800,Summary ? 719 : 670,Detail,16,Paper,1);
 	}
 	if (Summary && B.Arts.ContainsByPredicate([](const auto& A){return A.Link.Allied && A.Link.School()==1 && A.Uses;}))
 		Label(800,850,TEXT("아군 보호막으로 막은 피해  ")+Num(B.Absorbed),17,Schools[1],1);

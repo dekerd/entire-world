@@ -16,7 +16,8 @@ void FEnvoys::OpenWeek(int NewWeek)
 	if (NewWeek<=Week) return;
 	const FDelegation Last=Visitor() ? *Visitor() : FDelegation{};
 	Week=NewWeek;
-	Signal=Arrival=Host=INDEX_NONE;
+	Signal=Arrival=Host=ThanksChance=INDEX_NONE;
+	ThanksReceived=false;
 	Deal=EDeal::Open;
 	const uint32 WeekSeed=HashCombine(uint32(Seed),uint32(Week));
 	FRandomStream R(int32(HashCombine(WeekSeed,0x615da825u)));
@@ -36,6 +37,7 @@ void FEnvoys::OpenWeek(int NewWeek)
 	}
 	// One hidden roll. Spending gold moves a threshold and never redraws the event.
 	Draw=FRandomStream(int32(HashCombine(WeekSeed,0x44726177u))).RandRange(0,3);
+	ThankYou=FRandomStream(int32(HashCombine(WeekSeed,0x1642ba89u))).RandRange(0,3);
 }
 
 void FEnvoys::Reveal()
@@ -49,6 +51,26 @@ void FRealm::InviteEnvoys(int32 Seed)
 	for (auto Kind:Companies) if (!CampFor(Kind)) Absent.Add(Kind);
 	Envoys.Prepare(Seed,Absent);
 	if (TargetKnown()) Envoys.Reveal();
+}
+
+// One letter per week. A guest can earn it only through a lesson that actually happened.
+void FRealm::SettleEnvoys()
+{
+	auto& E=Envoys;
+	if (E.Deal!=FEnvoys::EDeal::Enlisted || E.Week!=Week() || E.ThanksChance!=INDEX_NONE) return;
+	E.ThanksChance=0;
+	if (!Defense.Won) return;
+	const auto& Battle=Defense.Battle;
+	for (const auto& Art:Battle.Arts)
+	{
+		const auto& L=Art.Link;
+		if (!L.Visiting || !L.Allied || !Art.Uses) continue;
+		const bool Survived=Battle.InSlot(true,L.Mentor) && Battle.InSlot(true,L.Partner);
+		E.ThanksChance=E.ThanksRate(L.Foreign,Survived);
+		E.ThanksReceived=E.ThankYou<E.ThanksChance/25;
+		if (E.ThanksReceived) ++Tokens[E.Visitor()->School];
+		break;
+	}
 }
 
 bool FRealm::CanAnswerEnvoy(int WeekId) const
