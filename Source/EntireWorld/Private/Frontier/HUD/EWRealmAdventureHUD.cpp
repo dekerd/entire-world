@@ -11,7 +11,7 @@ void AEWFrontierHUD::RealmCharacter()
 	using namespace EW::Frontier::HUD;
 	const auto& M=Board->Realm.GetValue();
 	const auto& H=M.Leaders[RealmUI.Hero];
-	Sheet(174,135,1252,664,Gold);
+	Sheet(174,135,1252,694,Gold);
 	RealmButton(1330,163,54,46,TEXT("×"),RA::Back);
 	CommanderPortrait(RealmUI.Hero,357,312,100,Ally);
 	Label(357,456,H.Name,34,Paper,1);
@@ -21,7 +21,12 @@ void AEWFrontierHUD::RealmCharacter()
 	Label(357,646,TEXT("지도력   ")+Num(H.Total())+TEXT(" / ")+Num(H.Capacity()),20,Ally,1);
 	Label(357,692,H.Profile().Title,20,Gold,1);
 	Label(357,726,H.Profile().Trait,FString(H.Profile().Trait).Len()>23 ? 13 : 15,Paper,1);
-	Rect(528,194,1,537,Rule);
+	Rect(528,194,1,592,Rule);
+	const int Pending=H.Growth.Pending.Num();
+	RealmButton(581,745,230,51,TEXT("장비   ")+Num(H.WornCount())+TEXT(" / 6"),RA::Armory);
+	RealmButton(823,745,235,51,TEXT("특성 · 전투 주문"),RA::HeroBook);
+	RealmButton(1070,745,273,51,Pending ? TEXT("보상 선택   ")+Num(Pending) : FString(TEXT("남은 보상 없음")),
+		RA::HeroGifts,RealmUI.Hero,0,0,Pending && M.CanOutfit(RealmUI.Hero),true);
 	Label(589,192,TEXT("직속 부대"),22,Gold);
 	RealmRoster(FRealmObject::Actor(RealmUI.Hero),582,228,764,118,true);
 	struct FEntry
@@ -30,9 +35,15 @@ void AEWFrontierHUD::RealmCharacter()
 		FString Name,Effect;
 	};
 	TArray<FEntry,TInlineAllocator<21>> Pack,Magic;
-	if (H.Fang) Pack.Add({0,FRealm::TreasureIcon+11,TEXT("늑대 송곳니"),TEXT("장착 중   ·   지휘하는 부대 공격력 +1")});
-	if (H.EchoBell) Pack.Add({1,FRealm::BellIcon,TEXT("메아리 종"),TEXT("첫 시전 5초 후 지휘 기술을 한 번 더 사용")});
-	const auto Power=FString(H.EchoBell ? TEXT("전투당 두 번    ") : TEXT("전투당 한 번    "))+
+	auto AddGear=[&](EHeroGear Item,int Id,int Art)
+	{
+		if (!H.Owns(Item)) return;
+		const auto Card=FHeroCard::Gear(Item);
+		Pack.Add({Id,Art,Card.Title(),(H.Wears(Item) ? TEXT("장착 중   ·   ") : TEXT("배낭   ·   "))+Card.Effect()});
+	};
+	AddGear(EHeroGear::Fang,0,FRealm::TreasureIcon+11);
+	AddGear(EHeroGear::EchoBell,1,FRealm::BellIcon);
+	const auto Power=FString(H.EchoSeconds() ? TEXT("전투당 두 번    ") : TEXT("전투당 한 번    "))+
 		H.Profile().Effect;
 	Magic.Add({2,SpellArt,H.PowerName(),Power});
 	// Keep the original three-city input ids stable. Each added range has its own ids.
@@ -48,15 +59,14 @@ void AEWFrontierHUD::RealmCharacter()
 	for (int I=0;I<int(EDiscovery::None);++I)
 	{
 		const auto Kind=EDiscovery(I);
-		if (!H.Equipped(Kind)) continue;
-		const auto& Info=M.DiscoveryInfo(Kind);
-		Pack.Add({Kind<EDiscovery::Ferry ? 6+I : 30+I,FRealm::GiftIcon(Kind,true),Info.Item,Info.Passive});
+		AddGear(FHeroCard::Find(Kind),Kind<EDiscovery::Ferry ? 6+I : 30+I,FRealm::GiftIcon(Kind,true));
 	}
 	const bool Dense=Pack.Num()>9;
-	Label(589,404,TEXT("소지품"),20,Muted);
+	Label(589,404,TEXT("탐험품"),20,Muted);
 	Label(589,Dense ? 515 : 498,TEXT("마법"),20,Muted);
 	if (!Pack.Num()) Label(741,404,TEXT("—"),18,Muted,1);
 	const FEntry* Selected=nullptr;
+	const FEntry* Preview=nullptr;
 	auto DrawSlots=[&](const auto& List,float TopY,int Cols,float Side,float Gap)
 	{
 		for (int I=0;I<List.Num();++I)
@@ -64,8 +74,10 @@ void AEWFrontierHUD::RealmCharacter()
 			const auto& Entry=List[I];
 			const float X=692+(Side+Gap)*(I%Cols),Y=TopY+(Side+Gap)*(I/Cols);
 			const bool Chosen=RealmUI.Item==Entry.Id;
+			const bool Hover=FBox2D({X,Y},{X+Side,Y+Side}).IsInside(Mouse);
 			if (Chosen) Selected=&Entry;
-			Plate(X,Y,Side,Side,Well,Chosen ? Gold : Border,5);
+			if (Hover) Preview=&Entry;
+			Plate(X,Y,Side,Side,Well,Hover ? Ally : Chosen ? Gold : Border,5);
 			RealmBadge(Entry.Art,X+.5f*Side,Y+.5f*Side,Side-7);
 			RealmButton(X,Y,Side,Side,{},RA::Item,Entry.Id);
 		}
@@ -74,13 +86,25 @@ void AEWFrontierHUD::RealmCharacter()
 	else DrawSlots(Pack,369,9,68,5);
 	DrawSlots(Magic,Dense ? 481 : 464,8,68,10);
 	Rect(589,568,751,1,Rule);
+	if (Preview) Selected=Preview;
 	if (!Selected)
 	{
-		Label(589,647,TEXT("장비나 주문을 선택하면 효과를 볼 수 있습니다"),18,Muted);
+		Label(589,618,TEXT("장착 장비"),19,Gold);
+		int Visible=0;
+		for (int Part=0;Part<int(EKitSlot::Count);++Part)
+		{
+			const auto Item=H.ItemAt(EKitSlot(Part));
+			if (Item==EHeroGear::Count) continue;
+			HeroCardArt(FHeroCard::Gear(Item),744+Visible*76,617,58);
+			++Visible;
+		}
+		if (!Visible) Label(727,619,TEXT("빈 부위에 얻은 장비는 바로 착용합니다"),18,Muted);
+		Label(589,687,H.HasSecondSpell() ? FString(TEXT("준비한 주문   ·   "))+FHeroProfile::Get(H.Growth.Prepared).Spell :
+			FString(TEXT("탐험품이나 주문에 마우스를 올려 보세요. 클릭하면 설명이 고정됩니다.")),17,Muted);
 		return;
 	}
 	Label(589,623,Selected->Name,25,Gold);
-	Label(589,683,Selected->Effect,Selected->Effect.Len()>35 ? 17 : 20,Paper);
+	HeroDetail(962,677,Selected->Effect,37,19,Paper);
 }
 
 void AEWFrontierHUD::RealmDiscovery()
@@ -108,7 +132,9 @@ void AEWFrontierHUD::RealmDiscovery()
 		const FString Benefit=Equip ? FString(Info.Passive) : M.JourneyChoice(M.EncounterHero,M.EncounterSite).Description;
 		Label(X,590,Benefit,Benefit.Len()>24 ? 16 : 19,Tint,1);
 		Plate(X-166,627,332,47,Over ? Tint : Base,Tint,4);
-		Label(X,651,Equip ? TEXT("장착") : TEXT("사용"),20,Over ? Dark : Paper,1);
+		const auto Part=FHeroCard::Slot(FHeroCard::Find(Site.Discovery));
+		const auto EquipText=FString(FHeroCard::SlotName(Part))+(H.ItemAt(Part)==EHeroGear::Count ? TEXT(" 장착") : TEXT("  ·  배낭 보관"));
+		Label(X,651,Equip ? EquipText : FString(TEXT("사용")),20,Over ? Dark : Paper,1);
 		RealmButton(X-248,345,496,350,{},RA::Choose,Choice,M.EncounterSite);
 	}
 }

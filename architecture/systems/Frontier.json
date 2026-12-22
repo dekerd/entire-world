@@ -76,6 +76,7 @@
         "EntireWorld/Private/Frontier/HUD/EWRealmCity.cpp",
         "EntireWorld/Private/Frontier/HUD/EWRealmAdventureHUD.cpp",
         "EntireWorld/Private/Frontier/HUD/EWRealmHeroHUD.cpp",
+        "EntireWorld/Private/Frontier/HUD/EWRealmGrowthHUD.cpp",
         "EntireWorld/Private/Frontier/HUD/EWRealmHeroChecks.cpp",
         "EntireWorld/Private/Frontier/HUD/EWRealmBelfryHUD.cpp",
         "EntireWorld/Private/Frontier/HUD/EWRealmEstateHUD.cpp",

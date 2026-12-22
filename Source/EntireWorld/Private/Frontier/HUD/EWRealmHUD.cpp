@@ -90,6 +90,9 @@ void AEWFrontierHUD::DrawRealm()
 		TreasuresArt=FImageUtils::ImportFileAsTexture2D(Path/TEXT("Treasures.png"));
 		EstatesArt=FImageUtils::ImportFileAsTexture2D(Path/TEXT("Estates.png"));
 		HeroFaces=FImageUtils::ImportFileAsTexture2D(Path/TEXT("Heroes/Champions.png"));
+		ArmoryArt=FImageUtils::ImportFileAsTexture2D(Path/TEXT("Heroes/Armory.png"));
+		HeadwearArt=FImageUtils::ImportFileAsTexture2D(Path/TEXT("Heroes/Headwear.png"));
+		TalentsArt=FImageUtils::ImportFileAsTexture2D(Path/TEXT("Heroes/Talents.png"));
 	}
 	RealmUI.Targets.Reset();
 	if (M.Phase!=ERoundStage::Manage) Rect(0,0,1600,900,Dark);
@@ -140,6 +143,9 @@ void AEWFrontierHUD::DrawRealm()
 				else if (RealmUI.Page==RP::Plan) RealmPlan();
 				else if (RealmUI.Page==RP::Assault) RealmAssault();
 				else if (RealmUI.Page==RP::Character) RealmCharacter();
+				else if (RealmUI.Page==RP::Armory) RealmArmory();
+				else if (RealmUI.Page==RP::HeroBook) RealmHeroBook();
+				else if (RealmUI.Page==RP::HeroGifts) RealmGiftCards();
 				else if (RealmUI.Page==RP::Encounter) RealmEncounter();
 				else if (RealmUI.Page==RP::InspectUnit) RealmUnitInfo();
 				else if (RealmUI.Page==RP::Exchange) RealmExchange();
@@ -178,7 +184,18 @@ void AEWFrontierHUD::DrawRealm()
 			else if (RealmUI.Page!=RP::Encounter && RealmUI.Page!=RP::Plan)
 				RealmButton(1245,14,167,47,TEXT("세계 지도"),RA::Map);
 			RealmButton(InTown ? 1356 : 1424,14,138,47,TEXT("메뉴"),RA::Settings);
-			if (RealmUI.Page==RP::Map && M.RewardTime>0) RealmLoot();
+			if (RealmUI.Page==RP::Map)
+			{
+				if (M.RewardTime>0) RealmLoot();
+				const int Owner=M.NextClaimant(RealmUI.ActiveHero);
+				if (Owner!=INDEX_NONE)
+				{
+					const auto& H=M.Leaders[Owner];
+					const auto& Gifts=H.Growth.Pending;
+					const FString Subject=Gifts[0].Cause==EHeroSource::Level ? TEXT("레벨업") : TEXT("전리품");
+					RealmButton(27,622,367,53,H.Name+TEXT("   ·   ")+Subject+TEXT(" 보상 선택    ")+Num(Gifts.Num()),RA::HeroGifts,Owner,0,0,true,true);
+				}
+			}
 		}
 		if (RealmUI.Split.Amount>0) RealmSplitDialog();
 		else if (RealmUI.Split.Dragging())
@@ -875,11 +892,17 @@ void AEWFrontierHUD::RealmBattle()
 		{
 			const float Wait=L.EchoWait();
 			const auto Text=L.Exhausted() ? FString(TEXT("시전 완료")) : Wait>0 ? TEXT("메아리  ")+SecondsLeft(Wait) : H.PowerName();
-			RealmButton(1333,800,239,64,Text,RA::Cast,0,0,0,!L.Exhausted() && Wait<=0,true);
+			const bool Ready=!L.Exhausted() && Wait<=0 && L.RetreatLeft<=0;
+			RealmButton(1333,800,239,64,Text,RA::Cast,0,0,0,Ready,true);
+			if (H.HasSecondSpell() && !L.Exhausted())
+			{
+				Label(1452,700,TEXT("두 주문은 횟수를 공유합니다"),15,Muted,1);
+				RealmButton(1333,724,239,61,FHeroProfile::Get(H.Growth.Prepared).Spell,RA::Cast,1,0,0,Ready);
+			}
 			if (L.EchoAt>0)
 			{
-				RealmTile(BelfryArt,2,1358,831,37,2,2);
-				Meter(1341,864,223,5,1-Wait/FRealm::EchoDelay,Ally);
+				HeroCardArt(FHeroCard::Gear(H.Wears(EHeroGear::EchoBell) ? EHeroGear::EchoBell : EHeroGear::Watch),1358,831,35);
+				Meter(1341,864,223,5,1-Wait/FMath::Max(1,H.EchoSeconds()),Ally);
 			}
 		}
 	}
