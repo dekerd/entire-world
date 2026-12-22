@@ -40,7 +40,7 @@ struct FStackMove
 	bool Swap=false;
 };
 
-enum class EDiscovery : uint8 { Spring, Beacon, Caravan, Tablet, None };
+enum class EDiscovery : uint8 { Spring, Beacon, Caravan, Tablet, Ferry, Post, Hunt, Shelf, Light, Anvil, Sleep, Orchard, None };
 struct FDiscoveryProfile
 {
 	const TCHAR* Place;
@@ -50,6 +50,11 @@ struct FDiscoveryProfile
 	const TCHAR* Passive;
 };
 
+struct FJourneyChoice
+{
+	FString Description;
+	int City=INDEX_NONE, Source=INDEX_NONE, Slot=INDEX_NONE, Count=0;
+};
 struct FCommander
 {
 	FString Name;
@@ -76,6 +81,14 @@ struct FCommander
 	int Spells=0;
 	int Experience=0;
 	bool Fang=false, EchoBell=false;
+	bool SecondLife=false;
+	int RowedDay=0;
+	int Sight() const { return Equipped(EDiscovery::Light) ? 3300 : 2200; }
+	void RecoverSteps(int Steps)
+	{
+		Movement=FMath::Min(MaxMovement(),Movement+Steps);
+		if (Movement==MaxMovement()) StepProgress=0;
+	}
 	void Gain(int Value)
 	{
 		Experience+=Value;
@@ -125,6 +138,7 @@ struct FRealmSite
 	int RelicCity=INDEX_NONE;
 	FRealmArmy Guardians;
 	int BellFloor=0, Reopens=0;
+	FVector2D Landing=FVector2D::ZeroVector;
 	bool Belfry() const { return BellFloor>0; }
 	bool Shrine() const { return RelicCity!=INDEX_NONE; }
 	bool OffersChoice() const { return Discovery!=EDiscovery::None; }
@@ -238,6 +252,12 @@ struct FRealmTransition
 	float Duration() const { return RevealAt()+(Sunrise ? .39f : Returning ? .44f : .54f); }
 };
 
+struct FRealmCrossing
+{
+	FVector2D At;
+	int Day;
+};
+
 // Samples follow the projected road in travel order. X wraps at the globe seam.
 struct FRealmRoad
 {
@@ -277,6 +297,10 @@ struct FRealm
 	FEstateYield Yield(int City) const;
 	FUnitProfile UnitStats(int City,int Tier,bool Friendly,ECompany Kind=ECompany::Regular) const;
 	static constexpr int TreasureIcon=200, BellIcon=220, BellTop=3;
+	static constexpr int JourneyBase=320;
+	static constexpr int JourneyCount=int(EDiscovery::None)-int(EDiscovery::Ferry);
+	static int GiftIcon(EDiscovery Kind,bool Equipment);
+	FJourneyChoice JourneyChoice(int Hero,int Site) const;
 	static constexpr float EchoDelay=5;
 	static FRealmArmy BellGuard(int Floor);
 	static int BellGold(int Floor);
@@ -375,6 +399,7 @@ struct FRealm
 	FUnitProfile ColumnStats{};
 	int RaidCount() const;
 	int ArrivalDay(int Hero,int City) const;
+	TOptional<FRealmCrossing> EarlierCrossing(int Hero,int City) const;
 	FBattlefront PreviewInvasion() const;
 	FRealmArmy NightFormation(int Hero,int* TownSlots=nullptr) const;
 	void EndDay();
@@ -393,6 +418,10 @@ private:
 	void BuildEstates(int32 Seed,FVector2D Outpost);
 	void BuildCamps(int32 Seed,FVector2D Outpost);
 	void BuildDiscoveries(int32 Seed);
+	void BuildJourneys(int32 Seed);
+	bool JourneyGift(int Hero,int Site,FString& Text);
+	void DeliverMail(FCommander& H);
+	void AdvanceWorks(int City,int Turns);
 	void BuildShrines(int32 Seed);
 	void BuildBelfry(int32 Seed);
 	void PlaceDen(int32 Seed);
@@ -438,7 +467,7 @@ enum class ERealmAction : uint8
 {
 	Map, Object, OpenCity, Plan, Offer, Stock, Back, Recruit, RecruitUnit, Slider, Order,
 	Tech, Node, School, Build, Districts, District, Exchange, GarrisonCard, ArmySlot, SplitBar, SplitAdjust, SplitCancel, Transfer, Magic, Learn, Next,
-	Assign, Deliver, Count, Reinforce, Assault, Fight, Position, BeginFight, Cast, Retreat, Organize, Restart,
+	Assign, Deliver, Count, Reinforce, Assault, ViaBridge, Fight, Position, BeginFight, Cast, Retreat, Organize, Restart,
 	NewRun, Title, Settings, Controls, Volume, Resolution, Sensitivity, Quit, Confirm, Cancel, Finish,
 	Character, Item, InspectUnit, InspectColumn, Forecast, RaidGoal, Engage, Withdraw, Choose, March, Spell, Front, Origin, Reward, PickVisitor, Tavern, Hire, Settle, Estates, EndDay, Ascend
 };

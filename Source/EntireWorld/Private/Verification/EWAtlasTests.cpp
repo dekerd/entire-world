@@ -249,4 +249,114 @@ bool FEWLegendTest::RunTest(const FString& Parameters)
 	}
 	return true;
 }
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FEWJourneyTest,"EntireWorld.Map.LegendJourneys",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+// EW: DP-FRONTIERTEST
+bool FEWJourneyTest::RunTest(const FString& Parameters)
+{
+	using D=EDiscovery;
+	using A=ERealmIntent;
+	using O=FRealmObject;
+	using R=ERealmEffect;
+	auto* Level=UWorld::FindWorldInPackage(LoadPackage(nullptr,TEXT("/Game/Levels/Frontier"),LOAD_None));
+	if (!TestNotNull(TEXT("Frontier"),Level)) return false;
+	AEWFrontierBoard* Board=nullptr;
+	for (auto Actor:Level->PersistentLevel->Actors)
+		if (auto* Found=Cast<AEWFrontierBoard>(Actor)) Board=Found;
+	if (!TestNotNull(TEXT("Map generator"),Board)) return false;
+	auto* Run=NewObject<UEWRunStateSubsystem>(NewObject<UGameInstance>());
+	FSession Session;
+	if (!Session.Start(Run,Board->Places,Board->Sites,310,{},ERules::Legions,ELevelSource::Generated)) return false;
+	TSet<D> Seen;
+	TSet<int> Icons;
+	for (int Seed:{310,7,1948,0,654,33,815,143})
+	{
+		if (!Session.Restart(Seed)) return false;
+		FRealm M(Session.View().Towns(),Session.View().Camps(),ERealmStart::NewGame,Seed,ERealmRegion::Atlas);
+		TSet<D> Here;
+		int Estates[FCity::Families]{};
+		for (int I=0;I<M.Sites.Num();++I)
+		{
+			const auto& S=M.Sites[I];
+			if (S.Estate()) ++Estates[M.EstateRegion(S.At)];
+			const auto Kind=S.Discovery;
+			if (!S.OffersChoice() || Kind<D::Ferry) continue;
+			TestFalse(TEXT("Site is unique in this world"),Here.Contains(Kind));
+			Here.Add(Kind);
+			TestTrue(TEXT("Always on solid ground"),M.Terrain.Dry(S.At,200));
+			if (Kind==D::Post) TestTrue(TEXT("The mail coach follows a road"),M.Terrain.Ground(S.At)==ERealmGround::Road);
+			if (Kind==D::Hunt) TestTrue(TEXT("Hunting in cover"),M.Terrain.Ground(S.At)==ERealmGround::Forest);
+			for (int J=0;J<M.Sites.Num();++J)
+			{
+				if (J==I) continue;
+				TestTrue(TEXT("Keep a usable approach between neighbors"),FGlobe::Distance(S.At,M.Sites[J].At)>=999.9);
+				if (Kind==D::Ferry) TestTrue(TEXT("Exit is also reserved"),FGlobe::Distance(S.Landing,M.Sites[J].At)>=999.9);
+			}
+			if (Seen.Contains(Kind)) continue;
+			Seen.Add(Kind);
+			auto W=M;
+			const FRealmPair Pair{O::Actor(0),O::Site(I)};
+			auto& H=W.Leaders[0];
+			H.At=S.At;
+			H.Movement=4;
+			H.Army.Put(0,{0,1,5});
+			H.Relics=3;
+			W.Works[0].Building=1;
+			W.Works[0].BuildLeft=3;
+			W.Territory.Reveal(S.At,900);
+			TestTrue(TEXT("No remote selection"),W.Interact(Pair,A::Choose,1)==R::None);
+			TestTrue(TEXT("Use the normal visit action"),W.Interact(Pair,A::Command)==R::Moving);
+			W.Tick(1);
+			if (!TestEqual(TEXT("Open two-way visit"),W.EncounterSite,I)) return false;
+			const auto Info=W.JourneyChoice(0,I);
+			TestFalse(TEXT("Player sees consequence"),Info.Description.IsEmpty());
+			auto Alt=W;
+			const int Guard=W.Guard(0);
+			TestTrue(TEXT("Immediate reward"),W.Interact(Pair,A::Choose,0)==R::Done && !W.Available(I));
+			TestTrue(TEXT("No double claim"),W.Interact(Pair,A::Choose,1)==R::None && !H.Equipped(Kind));
+			TestTrue(TEXT("Equipment replaces instant effect"),Alt.Interact(Pair,A::Choose,1)==R::Done && Alt.Leaders[0].Equipped(Kind));
+			TestEqual(TEXT("Equipment icon"),Alt.RewardIcon,FRealm::GiftIcon(Kind,true));
+			Icons.Add(W.RewardIcon);
+			Icons.Add(Alt.RewardIcon);
+			switch (Kind)
+			{
+			case D::Ferry:
+				TestTrue(TEXT("Ferry crosses the river with four extra steps"),H.At.Equals(S.Landing,.01) && H.Movement==8 &&
+					M.Terrain.Dry(S.Landing,200) && FGlobe::Distance(S.Landing,S.At)>1040.);
+				break;
+			case D::Post:
+				TestTrue(TEXT("Mail to friendly keep only"),W.AtCity(0,H.At) && Alt.Works[0].Offered &&
+					!Alt.Leaders[0].Carries(0) && Alt.Leaders[0].Carries(1) && !Alt.Works[1].Offered);
+				Alt.Liberate(1);
+				TestTrue(TEXT("Stamped relic arrives on liberation"),Alt.Works[1].Offered && !Alt.Leaders[0].Carries(1));
+				break;
+			case D::Hunt:
+				TestTrue(TEXT("Four join from forest, preserving their origin"),W.Guard(0)==Guard+4 &&
+					W.Works[0].Garrison[Info.Slot].City==Info.Source && Info.Source!=0 && Alt.Guard(0)==Guard);
+				break;
+			case D::Shelf: TestEqual(TEXT("Book matches the preview"),H.Spells,1<<Info.City); break;
+			case D::Light:
+				for (const auto& Shrine:W.Sites) if (Shrine.Shrine()) TestTrue(TEXT("Lit shrine"),W.Territory.Known(Shrine.At));
+				TestEqual(TEXT("Lantern sight"),Alt.Leaders[0].Sight(),3300);
+				break;
+			case D::Anvil: TestTrue(TEXT("No hidden conversion"),H.Army[0].Tier==2 && H.Army[0].Count==5 && Alt.Leaders[0].Army[0].Tier==1); break;
+			case D::Sleep: TestTrue(TEXT("One night bought"),H.SecondLife && !Alt.Leaders[0].SecondLife); break;
+			case D::Orchard:
+				TestTrue(TEXT("Construction without extra economic turns"),W.Works[0].BuildLeft==1 && Alt.Works[0].BuildLeft==3 && W.Round==Alt.Round);
+				Alt.Leaders[0].At=Alt.Cities[0].At;
+				Alt.Visit(0,0);
+				TestEqual(TEXT("Frost apple ripens at first rest"),Alt.Works[0].BuildLeft,2);
+				break;
+			default: break;
+			}
+		}
+		for (int N:Estates) TestEqual(TEXT("Eight estates around each keep"),N,8);
+		TestTrue(TEXT("Regional and roaming choices"),Here.Num()>=4 && Here.Contains(D::Post));
+	}
+	TestEqual(TEXT("All eight places available across seeds"),Seen.Num(),FRealm::JourneyCount);
+	TestEqual(TEXT("Distinct equipment and site icons"),Icons.Num(),2*FRealm::JourneyCount);
+	return true;
+}
 #endif

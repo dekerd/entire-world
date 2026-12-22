@@ -1116,7 +1116,7 @@ bool FEWCityAcquisitionTest::RunTest(const FString& Parameters)
 	for (int Family=3;Family<=6;++Family)
 	{
 		const int Tier=Family==6 ? 3 : 2;
-		const int Guards=Family==3 ? 15 : 12;
+		const int Guards=Family==3 ? 15 : Family==4 ? 16 : 12;
 		const int Groups=Family==4 ? 4 : 3;
 		const auto Skill=static_cast<ECitySkill>(Family+1);
 		auto Base=RealmFixture();
@@ -1146,8 +1146,14 @@ bool FEWCityAcquisitionTest::RunTest(const FString& Parameters)
 			{
 				auto W=Base;
 				if (!TestTrue(TEXT("Both sides deploy the exact garrison on each side of departure"),Start(W,After,2,23,Ranks))) return false;
+				if (Family==5)
+					TestTrue(TEXT("Three departing defenders leave no unit large enough to carry an ember"),
+						W.Engagement().Battle.Tactics.ContainsByPredicate([](const auto& T)
+							{ return !T.Allied && T.Skill==ECitySkill::Rekindle; })==!After);
 				W.Tick(2.55f); W.Cast(0); W.Tick(60);
 				const auto& L=W.Engagement();
+				if (Family==4 && !After)
+					TestTrue(TEXT("Taking the tower before departure requires splitting the starting militia"),L.Won==(Ranks>1));
 				TestTrue(TEXT("All ash returns are reconciled before counting the two armies"),
 					L.Survivors(true)+L.Battle.AlliedLosses==23 && L.Survivors(false)+L.Battle.EnemyLosses==Guards-(After ? 3 : 0));
 				UE_LOG(LogTemp,Display,TEXT("CITY-CAPITAL family %d after %d ranks %d survived %d enemy %d"),
