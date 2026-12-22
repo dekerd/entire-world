@@ -223,6 +223,7 @@ void FRealm::ResolveDayBattle()
 
 void FRealm::ResumeDayBattle()
 {
+	if (Review.Current()) return;
 	if (!DayBattle || Phase!=ERoundStage::Report || Transition.Active()) return;
 	if (DayBattle->Won && DayBattle->Site>=0 && Sites[DayBattle->Site].Belfry()) ClaimBelfry(DayBattle.GetValue());
 	Transition={DayBattle->Gate,true,!DayBattle->Won,DayBattle->Leader};

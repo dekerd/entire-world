@@ -988,9 +988,11 @@ void AEWFrontierHUD::RealmBattle()
 		Fade(0,0,1600,415,Ink(0x040a27,.64f),Mist);
 	}
 	const auto& L=M.Engagement();
+	if (const auto* Trial=M.Review.Current()) { DrawBattleReview(*Trial); return; }
 	if (M.Phase==ERoundStage::Report)
 	{
 		Rect(0,0,1600,900,Ink(0x06121c,.73f));
+		if (M.CanReview()) RealmButton(645,817,310,54,TEXT("전투 복기   ·   첫 표적 바꾸기"),RA::ReviewBattle);
 		if (L.Site>=0 && M.Sites[L.Site].Belfry()) { RealmBelfryReport(); return; }
 		Sheet(385,166,830,600,Gold);
 		if (L.Recovered)

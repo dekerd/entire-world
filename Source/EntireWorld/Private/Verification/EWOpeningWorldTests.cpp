@@ -47,10 +47,10 @@ bool FEWOpeningWorldTest::RunTest(const FString& Parameters)
 	// a garrison from home, independent of the visible enemy rank or its family.
 	auto& H=M.Leaders[0];
 	H.At=M.Approach(Town,H.At);
-	H.Army.Put(5,{Town,2,5});
+	H.Army.Put(5,M.NativeStack(Town,2,5));
 	M.Works[Town].Garrison={};
-	M.Works[Town].Garrison.Put(1,{Town,2,2});
-	M.Works[Town].Garrison.Put(6,{Town,2,3});
+	M.Works[Town].Garrison.Put(1,M.NativeStack(Town,2,2));
+	M.Works[Town].Garrison.Put(6,M.NativeStack(Town,2,3));
 	M.RevealField();
 	using O=FRealmObject;
 	M.Interact({O::Actor(0),O::Town(Town)},ERealmIntent::Siege);
@@ -67,6 +67,15 @@ bool FEWOpeningWorldTest::RunTest(const FString& Parameters)
 		B.Fallen[Town]==B.AlliedLosses && M.Engagement().Survivors(true)+B.AlliedLosses==5);
 	UE_LOG(LogTemp,Display,TEXT("OPENING-WORLD cities=%d origin=%d family=%d source=%d target=%d hometown=%d damage=%d"),
 		M.Cities.Num(),Town,M.Cities[Town].Family,Order.Source,Order.Target,Order.HomeClashCity,Order.Damage);
+	const int Gold=M.Wealth,Guard=M.Guard(Town),Total=M.Leaders[0].Total();
+	if (!TestTrue(TEXT("Review can retarget around a gap in a distant city's garrison"),
+		M.OpenReview() && !M.Review.Select(5,2) && M.Review.Select(5,1) && M.Review.Play())) return false;
+	M.Tick(61);
+	const auto& Trial=M.Review.Current()->Battle;
+	TestTrue(TEXT("Original hometown evidence and city stocks survive a new first target"),
+		Trial.Stage==ERoundStage::Report && Trial.OpeningOrder().Target==1 && Order.Target==6 &&
+		Order.HomeClashCity==Town && M.Wealth==Gold && M.Guard(Town)==Guard && M.Leaders[0].Total()==Total);
+	M.Review.Close();
 	return true;
 }
 

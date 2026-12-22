@@ -103,6 +103,7 @@ void FRealm::BuildBelfry(int32 Seed)
 
 bool FRealm::Ascend(int Hero,int Site)
 {
+	if (Review.Current()) return false;
 	if (!DayBattle || Phase!=ERoundStage::Report || Transition.Active() || !Sites.IsValidIndex(Site) ||
 		DayBattle->Leader!=Hero || DayBattle->Site!=Site || !DayBattle->Won || !Leaders[Hero].Total()) return false;
 	auto& Tower=Sites[Site];

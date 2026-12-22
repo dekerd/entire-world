@@ -19,7 +19,7 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 	const double PreviousPick=RealmUI.LastPickTime;
 	RealmUI.LastPickTime=-1;
 	if (M.Transition.Active() || RealmSystemInput(Key,Pointer)) return;
-	if (M.Phase==ERoundStage::Draft)
+	if (M.Phase==ERoundStage::Draft || M.Review.Current())
 	{
 		DeploymentInput(Key,Pointer);
 		return;
@@ -237,6 +237,11 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 		if (Hit.Action==RA::Retreat) M.Retreat();
 		if (Hit.Action==RA::Cast && M.Interact({Obj::Actor(M.Engagement().Leader),Obj::Front()},Intent::Invoke,A)!=Effect::Done)
 			M.Notify(TEXT("이 주문을 쓸 수 있는 대상이 없습니다"));
+		return;
+	}
+	if (M.Phase==ERoundStage::Report && Hit.Action==RA::ReviewBattle)
+	{
+		if (M.OpenReview()) RealmUI.OpeningSlot=INDEX_NONE;
 		return;
 	}
 	if (M.Phase==ERoundStage::Report && Hit.Action==RA::Ascend)
