@@ -661,6 +661,7 @@ void AEWFrontierHUD::RealmBattle()
 		Rect(0,0,1600,900,Ink(0x06121c,.73f));
 		if (L.Site>=0 && M.Sites[L.Site].Belfry()) { RealmBelfryReport(); return; }
 		Sheet(385,166,830,564,Gold);
+		RealmSchoolLinks(true);
 		if (L.Recovered)
 		{
 			PlaceArt(11,456,211,56);
@@ -751,6 +752,7 @@ void AEWFrontierHUD::RealmBattle()
 		}
 	}
 	DrawField(Field);
+	RealmSchoolLinks(false);
 	if (Placing && RealmUI.DeploySlot>=0)
 	{
 		const auto P=Mouse+RealmUI.GrabOffset;

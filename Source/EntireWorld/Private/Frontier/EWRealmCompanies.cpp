@@ -61,9 +61,11 @@ bool FRealm::OffersUnit(int City,ECompany Kind) const
 	return Sites.ContainsByPredicate([=](const auto& Site){ return Site.Supplies(City,Kind); });
 }
 
-int FRealm::UnitCost(ECompany Kind)
+int FRealm::UnitCost(ECompany Kind) const
 {
-	return Kind==ECompany::Regular ? FCityWorks::RecruitGold : CompanyInfo(Kind).Cost;
+	if (Kind==ECompany::Regular) return FCityWorks::RecruitGold;
+	const int Discount=IsAcademy(Kind) ? 2*FMath::Clamp(AcademiesHeld(Kind)-1,0,2) : 0;
+	return CompanyInfo(Kind).Cost-Discount;
 }
 
 FString FRealm::UnitName(int City,int Tier,ECompany Kind) const

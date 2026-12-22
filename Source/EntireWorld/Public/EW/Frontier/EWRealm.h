@@ -175,6 +175,8 @@ struct FCityWorks
 	int Built=1, Building=-1;
 	int BuildLeft=0;
 	bool Offered=false, EverHeld=false;
+	bool InheritedSchool=false, Alternate=false;
+	int ChangedOn=0;
 	FRealmArmy Garrison;
 	bool Has(int Node) const { return (Built & (1<<Node))!=0; }
 	bool Has(EDistrict Kind) const { return Has(int(Kind)); }
@@ -250,6 +252,7 @@ struct FDelegation
 {
 	ECompany Company=ECompany::Regular;
 	int School=INDEX_NONE;
+	bool Alternate=false;
 	bool operator==(const FDelegation&) const =default;
 };
 
@@ -321,7 +324,16 @@ struct FRealm
 	ECompany Graduate(int City) const;
 	bool OffersUnit(int City,ECompany Kind) const;
 	static const FCompanyProfile& CompanyInfo(ECompany Kind);
-	static int UnitCost(ECompany Kind);
+	int UnitCost(ECompany Kind) const;
+	static constexpr int ReformGold=30, Teachers=2, LinkRange=240, ExchangeRange=320;
+	struct FTeaching { const TCHAR* Name; const TCHAR* Effect; const TCHAR* Hint; };
+	static const FTeaching& Teaching(ETactic T);
+	static ETactic Tactic(int School,bool Alternate);
+	int AcademiesHeld(ECompany Kind) const;
+	FString ReformBlock(int City,int School) const;
+	bool Reform(int City,int School);
+	bool ChooseDoctrine(int City,int School,bool Alternate);
+	TArray<FSchoolLink> SchoolLinks(const FBattlefront& B) const;
 	FString UnitName(int City,int Tier,ECompany Kind) const;
 	const FRealmSite* CampFor(ECompany Kind) const;
 	bool CanSettle(int Site,int City) const;
@@ -468,11 +480,11 @@ private:
 
 namespace HUD
 {
-enum class ERealmPage : uint8 { Map, City, Plan, Envoys, Offer, Reinforce, Assault, Stock, Exchange, Character, Encounter, InspectUnit, Recruit, Tavern, Tech, Magic, Estates, Districts };
+enum class ERealmPage : uint8 { Map, City, Plan, Envoys, Offer, Reinforce, Assault, Stock, Exchange, Character, Encounter, InspectUnit, Recruit, Tavern, Tech, Doctrine, Magic, Estates, Districts };
 enum class ERealmAction : uint8
 {
 	Map, Object, OpenCity, Envoys, GuideEnvoy, Supplies, HireEnvoy, Plan, Offer, Stock, Back, Recruit, RecruitUnit, Slider, Order,
-	Tech, Node, School, Build, Districts, District, Exchange, GarrisonCard, ArmySlot, SplitBar, SplitAdjust, SplitCancel, Transfer, Magic, Learn, Next,
+	Tech, Doctrine, Teach, Reform, Node, School, Build, Districts, District, Exchange, GarrisonCard, ArmySlot, SplitBar, SplitAdjust, SplitCancel, Transfer, Magic, Learn, Next,
 	Assign, Deliver, Count, Reinforce, Assault, Fight, Position, BeginFight, Cast, Retreat, Organize, Restart,
 	NewRun, Title, Settings, Controls, Volume, Resolution, Sensitivity, Quit, Confirm, Cancel, Finish,
 	Character, Item, InspectUnit, InspectColumn, Forecast, RaidGoal, Engage, Withdraw, Choose, March, Spell, Front, Origin, Reward, PickVisitor, Tavern, Hire, Settle, Estates, EndDay, Ascend
@@ -548,6 +560,7 @@ struct FRealmPanel
 		case P::Exchange:
 		case P::Stock:
 		case P::Offer: return ReturnTo;
+		case P::Doctrine:
 		case P::Districts: return P::Tech;
 		case P::Estates:
 		case P::Tavern:

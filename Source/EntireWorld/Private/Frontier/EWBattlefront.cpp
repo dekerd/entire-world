@@ -5,7 +5,6 @@ namespace EW::Frontier
 {
 namespace
 {
-constexpr float TickTime=.05f;
 constexpr double CombatSpacing=79.;
 
 int OathKeeper(TConstArrayView<FFrontUnit> Army,int Target)
@@ -66,12 +65,17 @@ int ArcTarget(TConstArrayView<FFrontUnit> Army,int Target)
 	return Jump;
 }
 
-TOptional<FVector2D> RiftExit(const FFrontUnit& U,TConstArrayView<FFrontUnit> Army,TConstArrayView<FVector2D> Reserved)
+const FFrontUnit* RiftTarget(const FFrontUnit& U,TConstArrayView<FFrontUnit> Army)
 {
 	const FFrontUnit* Last=nullptr;
 	for (const auto& Other:Army)
 		if (Other.Friendly()!=U.Friendly() && (!Last || (Other.At()-U.At()).SizeSquared()>(Last->At()-U.At()).SizeSquared()))
 			Last=&Other;
+	return Last;
+}
+
+TOptional<FVector2D> RiftExit(const FFrontUnit& U,TConstArrayView<FFrontUnit> Army,TConstArrayView<FVector2D> Reserved,const FFrontUnit* Last)
+{
 	if (!Last) return {};
 	// Prefer a rear flank. Try both wings and the front if the enemy is against a wall.
 	for (double Radius:{92.,130.,177.})
@@ -300,7 +304,7 @@ void FBattlefront::QueueDamage(TArrayView<FFrontIntent> Orders,const FFrontUnit&
 	if (Guard>=0)
 	{
 		const auto& Knight=Units[Guard];
-		const int Shared=FMath::Min(Damage/3,FMath::Max(0,Knight.HP-Orders[Guard].Damage));
+		const int Shared=FMath::Min(Damage/3,FMath::Max(0,Knight.HP+Knight.Barrier-Orders[Guard].Damage));
 		if (Shared)
 		{
 			Damage-=Shared;
@@ -311,7 +315,8 @@ void FBattlefront::QueueDamage(TArrayView<FFrontIntent> Orders,const FFrontUnit&
 	// Only contact damage remaining after protection triggers thorns. Never reflect a reflection.
 	if (!Ranged && Skill!=ECitySkill::Echo && Hit.Company==ECompany::BriarBoar)
 	{
-		const int Contact=FMath::Min(Damage,FMath::Max(0,Hit.HP-Orders[J].Damage));
+		const int Covered=FMath::Clamp(Hit.Barrier-Orders[J].Damage,0,Damage);
+		const int Contact=FMath::Min(Damage-Covered,FMath::Max(0,Hit.HP+Hit.Barrier-Orders[J].Damage));
 		const int Thorns=(Contact+2)/5;
 		const int Source=UnitAtSlot(U.Friendly(),U.Slot);
 		if (Thorns>0 && Source!=INDEX_NONE)
@@ -336,8 +341,64 @@ EPhase FBattlefront::Tick()
 	if (!Tactics.IsEmpty()) ReturnAshes(TickTime);
 	TArray<FFrontIntent,TInlineAllocator<2*Slots>> Orders;
 	Orders.SetNum(Units.Num());
+	if (FightSeconds==TickTime && !Arts.IsEmpty()) ApplyOpening(Orders);
 	if (!Tactics.IsEmpty()) TacticOrders(Orders,TickTime);
 	TArray<FVector2D,TInlineAllocator<Slots>> Landings;
+	ApplyPossession();
+	for (int I=0;I<Units.Num();++I) Orders[I].At=Units[I].At();
+	// Reserve both endpoints before any participant chooses movement or attacks.
+	for (int I=0;I<Units.Num() && FightSeconds>=FFrontUnit::RiftDelay;++I)
+	{
+		auto& Blade=Units[I];
+		if (Blade.Shifted || Orders[I].Waiting || Orders[I].Betray) continue;
+		// Only a riftblade or this week's ancient instructor can initiate a gate.
+		if (Blade.Company!=ECompany::Riftblade && !Arts.ContainsByPredicate([&](const auto& Art){
+			return Art.Link.Visiting && Art.Link.School()==3 && Art.Link.Allied==Blade.Friendly() && Art.Link.Mentor==Blade.Slot;
+		})) continue;
+		FSchoolAction *Passage=nullptr,*Ambush=nullptr;
+		const FFrontUnit* Partner=nullptr;
+		for (auto& Art:Arts)
+		{
+			const auto& Link=Art.Link;
+			if (Link.Allied!=Blade.Friendly() || Link.Mentor!=Blade.Slot) continue;
+			Partner=InSlot(Link.Allied,Link.Partner);
+			if (Art.Art==ETactic::Passage) Passage=&Art;
+			if (Art.Art==ETactic::Ambush) Ambush=&Art;
+		}
+		const int P=Partner ? int(Partner-Units.GetData()) : INDEX_NONE;
+		const bool Ready=P!=INDEX_NONE && !Orders[P].Waiting && !Orders[P].Betray;
+		Blade.Shifted=true;
+		if (!Ready && Blade.Company!=ECompany::Riftblade) continue;
+		const int Flank=Ambush && Ready ? (Orders[P].Focus==INDEX_NONE ? TargetFor(*Partner) : Orders[P].Focus) : INDEX_NONE;
+		const auto* Target=Flank>=0 ? &Units[Flank] : RiftTarget(Blade,Units);
+		auto Jump=[&](int Index)
+		{
+			auto& Order=Orders[Index];
+			if (Order.Warped) return false;
+			const auto& U=Units[Index];
+			const auto Exit=RiftExit(U,Units,Landings,Target);
+			if (!Exit) return false;
+			Order.At=Exit.GetValue();
+			Order.Warped=true;
+			Landings.Add(Order.At);
+			Strikes.Add({U.At(),Order.At,0,U.Friendly(),false,0,ECompany::Riftblade,false,0,true});
+			return true;
+		};
+		if (!Jump(I)) continue;
+		if (Flank>=0)
+		{
+			Orders[Flank].Delay+=.2f*Ambush->Link.Strength;
+			Ambush->Amount=200*Ambush->Link.Strength;
+			Ambush->Uses=1;
+			Ambush->Flash=.85f;
+		}
+		if (Passage && Ready && Jump(P))
+		{
+			Passage->Amount=Partner->Count();
+			Passage->Uses=1;
+			Passage->Flash=.85f;
+		}
+	}
 	for (int I=0;I<Units.Num();++I)
 	{
 		auto& U=Units[I];
@@ -346,18 +407,17 @@ EPhase FBattlefront::Tick()
 		U.Chilled=FMath::Max(0.f,U.Chilled-TickTime);
 		U.Cooldown=FMath::Max(0.f,U.Cooldown-TickTime);
 		auto& Intent=Orders[I];
-		Intent.At=U.At();
-		if (Intent.Waiting && !Intent.Betray) continue;
+		if (Intent.Warped || (Intent.Waiting && !Intent.Betray)) continue;
 		const int Target=Intent.Focus==INDEX_NONE ? TargetFor(U) : Intent.Focus;
 		if (Target==INDEX_NONE) continue;
 		const auto& Victim=Units[Target];
 		const double NearestSquared=(U.At()-Victim.At()).SizeSquared();
 		U.Turned=(Victim.X<U.X)==U.Friendly();
 		const bool Evade=U.Company==ECompany::MistStag && NearestSquared<=FMath::Square(132.);
-		if (!Intent.Betray && !U.Shifted && (Evade || (U.Company==ECompany::Riftblade && FightSeconds>=FFrontUnit::RiftDelay)))
+		if (!Intent.Betray && !U.Shifted && Evade)
 		{
 			U.Shifted=true;
-			if (auto Exit=Evade ? MistExit(U,Units,Landings) : RiftExit(U,Units,Landings))
+			if (auto Exit=MistExit(U,Units,Landings))
 			{
 				Orders[I].At=Exit.GetValue();
 				Landings.Add(Orders[I].At);
@@ -428,6 +488,7 @@ EPhase FBattlefront::Tick()
 			auto Effect=U.Stats.Skill;
 			if (Effect>=ECitySkill::Flank && Effect<=ECitySkill::Sway &&
 				(Effect!=ECitySkill::Flank || Orders[Target].Delay<=0)) Effect=ECitySkill::None;
+			const int Extra=Arts.IsEmpty() ? 0 : SupportAttack(U,Target,Power,Orders);
 			U.HasStruck=true;
 			const int Arc=U.Company==ECompany::StormHawk ? ArcTarget(Units,Target) : INDEX_NONE;
 			for (int J=0;J<Units.Num();++J)
@@ -441,7 +502,7 @@ EPhase FBattlefront::Tick()
 					if (!Radius || (Hit.At()-(Slam ? U : Victim).At()).SizeSquared()>FMath::Square(Radius)) continue;
 				}
 				const int Raw=J==Arc || (J!=Target && U.Company==ECompany::Alchemist) ? (Power+1)/2 : Power;
-				QueueDamage(Orders,U,J,Raw,Effect);
+				QueueDamage(Orders,U,J,Raw+(J==Target ? Extra : 0),Effect);
 				if (J==Arc) Strikes.Last().From=Victim.At();
 			}
 			continue;
@@ -495,7 +556,10 @@ EPhase FBattlefront::Tick()
 	{
 		auto& U=Units[I];
 		const int Before=U.Count();
-		U.HP=FMath::Max(0,U.HP+Orders[I].Healing-Orders[I].Damage);
+		const int Saved=FMath::Min(U.Barrier,Orders[I].Damage);
+		U.Barrier-=Saved;
+		if (U.Friendly()) Absorbed+=Saved;
+		U.HP=FMath::Max(0,U.HP+Orders[I].Healing-Orders[I].Damage+Saved);
 		if (Orders[I].Frost) U.Chilled=2;
 		const int Loss=Before-U.Count();
 		if (U.Friendly()) { AlliedLosses+=Loss; Fallen[U.Origin]+=Loss; }
@@ -506,10 +570,11 @@ EPhase FBattlefront::Tick()
 			continue;
 		}
 		U.Cooldown+=Orders[I].Delay;
+		U.Barrier+=Orders[I].Barrier;
 		if (Orders[I].Damage>0) U.Flash=.16f;
 		const float Travel=float(FVector2D::Distance(U.At(),Orders[I].At));
 		U.Moving=Travel>.25f;
-		U.Distance+=Travel;
+		if (!Orders[I].Warped) U.Distance+=Travel;
 		U.X=Orders[I].At.X;
 		U.Y=Orders[I].At.Y;
 		if (U.Friendly()) { HaveAllies=true; Left=FMath::Max(Left,double(U.X)); }

@@ -20,6 +20,7 @@ void FEnvoys::OpenWeek(int NewWeek)
 	Deal=EDeal::Open;
 	const uint32 WeekSeed=HashCombine(uint32(Seed),uint32(Week));
 	FRandomStream R(int32(HashCombine(WeekSeed,0x615da825u)));
+	FRandomStream Lessons(int32(HashCombine(WeekSeed,0x3581b0a6u)));
 	TArray<ECompany,TInlineAllocator<4>> Teams[2];
 	for (auto Unit:Travellers)
 		if (Unit!=Last.Company) Teams[FRealm::CompanyInfo(Unit).Grades[0].Range>150].Add(Unit);
@@ -30,7 +31,7 @@ void FEnvoys::OpenWeek(int NewWeek)
 		const auto& Pool=Teams[I];
 		check(!Pool.IsEmpty());
 		const int Unit=R.RandRange(0,Pool.Num()-1), School=R.RandRange(0,Schools.Num()-1);
-		Routes[I]={Pool[Unit],Schools[School]};
+		Routes[I]={Pool[Unit],Schools[School],Lessons.RandRange(0,1)!=0};
 		Schools.RemoveAt(School);
 	}
 	// One hidden roll. Spending gold moves a threshold and never redraws the event.

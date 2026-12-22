@@ -336,6 +336,8 @@ bool FRealm::ConfirmDeployment()
 	if (Phase!=ERoundStage::Draft || Transition.Active()) return false;
 	auto& B=Engagement().Battle;
 	B.PrepareRanks();
+	const auto Links=SchoolLinks(B);
+	B.BindSchools(Links);
 	B.Stage=Phase=ERoundStage::Fight;
 	return true;
 }

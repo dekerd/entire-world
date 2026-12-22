@@ -166,6 +166,8 @@ public:
 	void RealmSplitDialog();
 	void RealmTech();
 	void RealmEnvoys();
+	void RealmDoctrine();
+	void RealmSchoolLinks(bool Summary);
 	void RealmDistricts();
 	void RealmRecruit();
 	void RealmMenu();

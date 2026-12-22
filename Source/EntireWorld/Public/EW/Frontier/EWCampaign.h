@@ -306,6 +306,26 @@ public:
 // Specialty travels with a stack. Origin identifies only the town that trained it.
 enum class ECompany : uint8 { Regular, Ranger, Warden, Alchemist, Shade, Priest, Lancer, Frost, Hunter, Astronomer, Vowguard, Medium, Riftblade, BriarBoar, QuartzGolem, StormHawk, MistStag, Wolf, Warlord };
 
+// Link endpoints are original formation slots, never transient unit array indices.
+enum class ETactic : uint8 { Refraction, Focus, Aegis, Chorus, Offering, Possession, Passage, Ambush, Count };
+struct FSchoolLink
+{
+	int City=INDEX_NONE, Mentor=INDEX_NONE, Partner=INDEX_NONE;
+	int Strength=0;
+	ETactic Primary=ETactic::Count;
+	bool Allied=true, Legendary=false, Visiting=false;
+	bool Active(ETactic T) const { return Primary==T || (Legendary && int(Primary)/2==int(T)/2); }
+	int School() const { return int(Primary)/2; }
+};
+
+struct FSchoolAction
+{
+	FSchoolLink Link;
+	ETactic Art;
+	int Uses=0, Amount=0, Spent=0;
+	float Flash=0;
+};
+
 struct FFrontUnit
 {
 	// A spawned recruit keeps its original stats even if the city upgrades mid-fight.
@@ -323,6 +343,7 @@ struct FFrontUnit
 	bool HasStruck=false;
 	float Chilled=0;
 	bool Shifted=false, Turned=false;
+	int Barrier=0;
 	static constexpr float RiftDelay=.8f;
 	static constexpr float FarShot=300.f, OathRadius=190.f;
 	static constexpr float SlamRadius=189.f, Windup=1.5f;
@@ -370,7 +391,8 @@ struct FFrontIntent
 	int Focus=INDEX_NONE;
 	TOptional<FVector2D> Via;
 	float Delay=0;
-	bool Waiting=false, Betray=false;
+	bool Waiting=false, Betray=false, Warped=false;
+	int Barrier=0;
 };
 
 enum class ERoundStage : uint8 { Manage, Draft, Fight, Report };
@@ -387,6 +409,10 @@ struct FBattlefront
 	ERoundStage Stage=ERoundStage::Manage;
 	TArray<FFrontUnit> Units;
 	TArray<FFrontStrike> Strikes;
+	TArray<FSchoolAction> Arts;
+	int Absorbed=0;
+	const FFrontUnit* InSlot(bool Allied,int Slot) const;
+	void BindSchools(TConstArrayView<FSchoolLink> Links);
 	TArray<FCityTactic> Tactics;
 	TArray<FCityTactic> PlanTactics() const;
 	int UnitAtSlot(bool Allied,int Slot) const;
@@ -411,6 +437,11 @@ struct FBattlefront
 	EPhase Step(float Seconds);
 private:
 	double Pending=0;
+	static constexpr float TickTime=.05f;
+	void ApplyOpening(TArrayView<FFrontIntent> Orders);
+	void ApplyPossession();
+	void ApplyChorus(const FFrontUnit& Singer,FSchoolAction& Art,TArrayView<FFrontIntent> Orders);
+	int SupportAttack(const FFrontUnit& Attacker,int Target,int Power,TArrayView<FFrontIntent> Orders);
 	void ReturnAshes(float Delta);
 	void TacticOrders(TArrayView<FFrontIntent> Orders,float Delta);
 	void TacticStrike(const FFrontUnit& Attacker,const FFrontUnit& Victim,int Power,FFrontIntent& Order);

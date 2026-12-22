@@ -380,6 +380,15 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 		RealmUI.Page=RP::Tech;
 		break;
 	}
+	case RA::Doctrine:
+		if (RealmUI.Page==RP::Tech) RealmUI.Page=RP::Doctrine;
+		break;
+	case RA::Teach:
+		if (RealmUI.Page==RP::Doctrine) M.ChooseDoctrine(RealmUI.City,Hit.B,A!=0);
+		break;
+	case RA::Reform:
+		if (RealmUI.Page==RP::Doctrine) M.Reform(RealmUI.City,A);
+		break;
 	case RA::Node: RealmUI.Node=A; break;
 	case RA::School:
 		RealmUI.School=A;
@@ -492,6 +501,79 @@ void AEWFrontierHUD::RealmChecks()
 	};
 	auto Release=[&](double X,double Y){ RealmRelease(FVector2D(Left,Top)+FVector2D(X,Y)*Scale); };
 	using Ref=FRealmObject;
+	if (FParse::Param(FCommandLine::Get(),TEXT("EWDoctrineChecks")))
+	{
+		if (M.Transition.Active()) { M.Tick(3); return; }
+		const auto& Map=Board->Session.View();
+		switch (++Frame)
+		{
+		case 2:
+			M=FRealm(Map.Towns(),Map.Camps(),ERealmStart::NewGame,310);
+			RealmUI={}; FogRevision=0;
+			break;
+		case 4: Capture(TEXT("SchoolMap.png")); Hit(RA::Envoys); break;
+		case 6: Capture(TEXT("SchoolVisitors.png")); Hit(RA::GuideEnvoy,0); break;
+		case 8:
+			ensure(M.Envoys.Guided());
+			Capture(TEXT("SchoolGuided.png"));
+			for (int I=0;I<3;++I) { M.EndDay(); M.Tick(2); }
+			break;
+		case 10: ensure(M.Envoys.Visitor()); Capture(TEXT("SchoolArrival.png")); Hit(RA::HireEnvoy,0); break;
+		case 12: ensure(M.Envoys.Host==0); Capture(TEXT("SchoolHired.png")); Hit(RA::Map); break;
+		case 14:
+			M.Liberate(2); M.Tokens[2]=3; M.Wealth=400; M.NoticeTime=0;
+			RealmUI.Page=RP::City; RealmUI.City=2;
+			break;
+		case 16: Hit(RA::Tech); break;
+		case 17: Hit(RA::School,2); break;
+		case 18: Hit(RA::Doctrine); break;
+		case 20: Capture(TEXT("SchoolReform.png")); Hit(RA::Reform,2); break;
+		case 22: ensure(M.Graduate(2)==ECompany::Medium); Hit(RA::Back); break;
+		case 23: ensure(RealmUI.Page==RP::Tech); Capture(TEXT("SchoolTech.png")); Hit(RA::Doctrine); break;
+		case 25: Hit(RA::Teach,1); break;
+		case 27:
+			ensure(M.Works[2].Alternate);
+			Capture(TEXT("SchoolChosen.png"));
+			M=FRealm(Map.Towns(),Map.Camps(),ERealmStart::Developed,310);
+			RealmUI={}; RealmUI.Page=RP::City;
+			break;
+		case 29: Hit(RA::Tech); break;
+		case 30: Hit(RA::Doctrine); break;
+		case 32:
+			Capture(TEXT("SchoolFaith.png"));
+			RealmUI={};
+			M.Round=7;
+			M.Works[0].Garrison={};
+			M.Works[2].Garrison={};
+			M.Leaders[0].Army={};
+			M.Leaders[0].Army.Put(0,{0,4,4,ECompany::Vowguard});
+			M.Leaders[0].Army.Put(1,{2,3,6});
+			M.Leaders[0].Army.Put(2,{2,3,5,ECompany::Astronomer});
+			M.Leaders[0].Army.Put(3,{0,4,4,ECompany::Ranger});
+			M.EndDay();
+			break;
+		case 34:
+			ensure(M.Phase==ERoundStage::Draft);
+			ensure(M.SchoolLinks(M.Engagement().Battle).Num()==2);
+			Capture(TEXT("SchoolDeployBefore.png"));
+			ensure(M.PlaceUnit(0,{324,-262}) && M.PlaceUnit(1,{401,-136}) &&
+				M.PlaceUnit(2,{211,-29}) && M.PlaceUnit(3,{262,82}));
+			break;
+		case 35:
+			Capture(TEXT("SchoolDeploy.png")); Hit(RA::BeginFight);
+			break;
+		case 36:
+			ensure(M.Phase==ERoundStage::Fight && M.Engagement().Battle.Arts.Num()==2);
+			M.Tick(3.0f); break;
+		case 37: Capture(TEXT("SchoolBattle.png")); M.Tick(61); break;
+		case 40: ensure(M.Phase==ERoundStage::Report); Capture(TEXT("SchoolReport.png")); break;
+		case 43:
+			UE_LOG(LogTemp,Display,TEXT("School HUD verified"));
+			FPlatformMisc::RequestExit(false);
+			break;
+		}
+		return;
+	}
 	const bool WildChecks=FParse::Param(FCommandLine::Get(),TEXT("EWWildsChecks"));
 	if (WildChecks && !Frame) Frame=465;
 	if (FParse::Param(FCommandLine::Get(),TEXT("EWConquestChecks")))

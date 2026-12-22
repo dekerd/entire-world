@@ -5,6 +5,7 @@ namespace EW::Frontier
 void FRealm::Liberate(int City)
 {
 	auto& Town=Cities[City];
+	if (!Works[City].EverHeld && Graduate(City)!=ECompany::Regular) Works[City].InheritedSchool=true;
 	Town.Friendly=true;
 	Works[City].EverHeld=true;
 	Territory.Reveal(Town.At,3300);

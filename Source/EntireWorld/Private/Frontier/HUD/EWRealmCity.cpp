@@ -24,6 +24,7 @@ void AEWFrontierHUD::RealmCity()
 		else if (View==RP::Offer || View==RP::Stock) RealmDialog();
 		else if (View==RP::Recruit) RealmRecruit();
 		else if (View==RP::Tech) RealmTech();
+		else if (View==RP::Doctrine) RealmDoctrine();
 		else if (View==RP::Estates) RealmEstates();
 		else if (View==RP::Districts) RealmDistricts();
 		else RealmTownPage();
@@ -253,6 +254,10 @@ void AEWFrontierHUD::RealmTech()
 	const auto& W=M.Works[Id];
 	Sheet(68,101,1464,720,Gold);
 	Label(116,144,TEXT("도시 발전"),27,Gold);
+	const auto Preview=FRealm::Tactic(Path,W.Alternate && C.School==Path);
+	const FString Style=C.School!=Path || C.Population<3 ? TEXT("학파 전술 미리보기") :
+		C.Population==5 ? TEXT("두 전술 동시 적용") : FString(TEXT("학파 전술   ·   "))+M.Teaching(Preview).Name;
+	RealmButton(758,119,353,48,Style,RA::Doctrine,Path,0,0,true,C.School==Path && C.Population>=3);
 	const int BuiltDistrict=W.District();
 	const FString Feature=BuiltDistrict>=0 ? M.DistrictInfo(BuiltDistrict).Name : TEXT("특화 건물");
 	RealmButton(1139,119,240,48,Feature,RA::Districts,0,0,0,true,BuiltDistrict<0 && C.Population>=2);
@@ -325,6 +330,8 @@ void AEWFrontierHUD::RealmTech()
 	const int Guest=M.Visitor(Id,RealmUI.ActiveHero);
 	if (!Built && Selected==8 && Guest>=0 && M.CanOffer(Guest,Id))
 		RealmButton(1107,667,339,72,TEXT("성물 봉헌"),RA::Offer,0,0,0,true,true);
+	else if (P.School>=0 && W.InheritedSchool && Path!=C.School)
+		RealmButton(1107,667,339,72,TEXT("학파 전환 살펴보기"),RA::Doctrine,Path);
 	else RealmButton(1107,667,339,72,Block.IsEmpty() ? TEXT("건설 시작 ")+GoldCost(P.Gold) : Block,RA::Build,Selected,Path,0,Block.IsEmpty(),true);
 }
 
