@@ -47,7 +47,7 @@ void AEWFrontierHUD::RealmCity()
 	Rect(0,Dock,1600,2,Border);
 	Rect(211,Dock+18,1,138,Rule);
 	Label(106,Dock+(C.Friendly ? 36 : 59),C.Friendly ? TEXT("성 병력") : TEXT("적 수비대"),19,Accent,1);
-	Label(106,Dock+(C.Friendly ? 78 : 106),Num(M.Guard(Id))+TEXT("명"),31,Paper,1);
+	Label(106,Dock+(C.Friendly ? 78 : 106),Num(M.Guard(Id)),31,Paper,1);
 	if (C.Friendly) RealmButton(26,Dock+111,160,40,TEXT("영지   ")+Num(M.Yield(Id).Total),RA::Estates);
 	RealmRoster(FRealmObject::Town(Id),226,Dock+15,1360,144,C.Friendly,!C.Friendly);
 	if (C.Friendly && Work.Building>=0)
@@ -418,13 +418,13 @@ void AEWFrontierHUD::RealmTownPage()
 	{
 		const int Spell=(Id+J)%M.Cities.Num();
 		const bool Known=H.Spells & (1<<Spell);
-		const auto Caption=FRealm::SpellName(Spell)+(Known ? TEXT("   ·   습득") : J && C.Population<4 ? TEXT("   ·   4단계") : TEXT(""));
+		const auto Caption=M.SpellName(Spell)+(Known ? TEXT("   ·   습득") : J && C.Population<4 ? TEXT("   ·   4단계") : TEXT(""));
 		RealmButton(390,468+J*70,314,56,Caption,RA::Spell,Spell,0,0,true,Picked==Spell);
 	}
 	Rect(750,359,1,248,Rule);
 	Icon(4+Picked,836,407,67);
-	Label(900,407,FRealm::SpellName(Picked),25,Paper);
-	Label(979,482,FRealm::SpellEffect(Picked),18,Muted,1);
+	Label(900,407,M.SpellName(Picked),25,Paper);
+	Label(979,482,M.SpellEffect(Picked),18,Muted,1);
 	const bool Known=H.Spells & (1<<Picked);
 	const bool Allowed=M.CanStudy(Id,V,Picked);
 	RealmButton(801,533,362,56,Known ? TEXT("습득함") : Allowed ? TEXT("배우기 ")+GoldCost(FCityWorks::SpellGold) : TEXT("도시 4단계 필요"),RA::Learn,0,0,0,Allowed && M.Wealth>=FCityWorks::SpellGold,true);

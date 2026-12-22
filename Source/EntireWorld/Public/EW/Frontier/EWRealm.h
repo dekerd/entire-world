@@ -1,6 +1,7 @@
 #pragma once
 
 #include "EW/Frontier/EWCampaign.h"
+#include "EW/Frontier/EWRealmAtlas.h"
 #include "EW/Frontier/EWRealmTerrain.h"
 
 namespace EW::Frontier
@@ -254,7 +255,11 @@ struct FRealmRoad
 
 struct FRealm
 {
-	FRealm(TConstArrayView<FCity> Towns,TConstArrayView<FSite> Camps,ERealmStart Start=ERealmStart::NewGame,int32 Seed=0);
+	FRealm(TConstArrayView<FCity> Towns,TConstArrayView<FSite> Camps,ERealmStart Start=ERealmStart::NewGame,int32 Seed=0,ERealmRegion Scenario=ERealmRegion::West);
+	ERealmRegion Scenario=ERealmRegion::West;
+	Atlas::FPlan Provinces;
+	int Held(EProvince Province) const;
+	int UnionMask() const;
 	FExploration Territory;
 	static constexpr double CityReach=610.;
 	bool AtCity(int City,FVector2D Point) const;
@@ -300,7 +305,7 @@ struct FRealm
 	FDefense Defense;
 	FRealmTransition Transition;
 	TOptional<FDefense> DayBattle;
-	FCityWorks Works[3];
+	FCityWorks Works[FCity::Families];
 	int Round=1, HeroCount=1;
 	static constexpr int HireGold=60;
 	int Candidate() const { return HeroCount < int(UE_ARRAY_COUNT(Leaders)) ? HeroCount : INDEX_NONE; }
@@ -320,8 +325,8 @@ struct FRealm
 	FVector2D MarchPoint(double Ahead=0) const;
 	void Liberate(int City);
 	void Award(int Hero,int Icon,int XP,FString Text);
-	static FString SpellName(int Index);
-	static FString SpellEffect(int Index);
+	FString SpellName(int Index) const;
+	FString SpellEffect(int Index) const;
 	bool CanStudy(int City,int Hero,int Spell) const;
 
 	int Wealth=162, Tokens[4]={2,1,0,3};
@@ -357,7 +362,8 @@ struct FRealm
 	bool CanEndTurn() const;
 	bool Visit(int Hero,int City);
 	bool Available(int Site) const;
-	static FString RelicName(int City);
+	FString RelicName(int City) const;
+	int RelicIcon(int City) const;
 	const FRealmSite* ShrineFor(int City) const;
 	bool CanOffer(int Hero,int City=0) const;
 
@@ -396,6 +402,7 @@ private:
 	void BuildDiscoveries(int32 Seed);
 	void BuildShrines(int32 Seed);
 	void BuildBelfry(int32 Seed);
+	void PlaceDen(int32 Seed);
 	bool Ascend(int Hero,int Site);
 	void SettleBelfry(const FDefense& Encounter);
 	void ClaimBelfry(const FDefense& Encounter);

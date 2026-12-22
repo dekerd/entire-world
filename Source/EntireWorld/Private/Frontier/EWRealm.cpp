@@ -2,31 +2,34 @@
 
 namespace EW::Frontier
 {
-FRealm::FRealm(TConstArrayView<FCity> Towns,TConstArrayView<FSite> Camps,ERealmStart Start,int32 Seed)
+FRealm::FRealm(TConstArrayView<FCity> Towns,TConstArrayView<FSite> Camps,ERealmStart Start,int32 Seed,ERealmRegion Choice)
+	: Scenario(Choice), Provinces(Atlas::Choose(Choice,Seed))
 {
-	check(Towns.Num()>=3 && Camps.Num()>=4);
+	check(Towns.Num()>=Provinces.Size() && Camps.Num()>=4);
 	const bool Developed=Start==ERealmStart::Developed;
-	auto Add=[this,Towns](FString Name,int Tier,int Guard,bool Friendly,int Groups)
+	for (int I=0;I<Provinces.Size();++I)
 	{
-		FCity City;
-		City.Name=Name;
-		City.Family=Cities.Num();
-		City.At=Towns[City.Family].At;
+		auto& City=Cities.AddDefaulted_GetRef();
+		City.Family=Provinces.OriginAt(I);
+		const auto& Type=Atlas::Origin(City.Family);
+		const bool Home=I==0;
+		City.Name=Type.Name;
+		City.Role=Type.Role;
+		City.At=Towns[I].At;
+		const int Tier=Developed && Home ? 4 : Type.Tier;
+		const int Soldiers=Developed && Home ? 46 : Developed && I==2 ? 32 : Type.Soldiers;
+		const int Groups=Developed ? 1 : Type.Groups;
 		City.Population=Tier;
-		auto& Work=Works[City.Family];
-		Work.Built=(1<<(Tier*2-1))-1;
-		Work.EverHeld=Friendly;
-		for (int I=0;I<Groups;++I)
-			Work.Garrison.Put(I,{City.Family,Tier,Guard/Groups+int(I<Guard%Groups)});
-		City.School=Tier<3 ? -1 : City.Family==0 ? 1 : 0;
-		City.Friendly=Friendly;
+		City.Friendly=Home || (Developed && I==2);
+		City.School=Developed && Home ? 1 : Type.School;
 		City.Fort=0;
 		City.Health=City.MaxHealth();
-		Cities.Add(City);
-	};
-	Add(TEXT("브랜포드"),Developed ? 4 : 1,Developed ? 46 : 23,true,1);
-	Add(TEXT("달샘"),2,14,false,Developed ? 1 : 4);
-	Add(TEXT("돌마루"),3,Developed ? 32 : 15,Developed,Developed ? 1 : 3);
+		auto& Work=Works[I];
+		Work.Built=(1<<(Tier*2-1))-1;
+		Work.EverHeld=City.Friendly;
+		for (int J=0;J<Groups;++J)
+			Work.Garrison.Put(J,{I,Tier,Soldiers/Groups+int(J<Soldiers%Groups)});
+	}
 	HeroCount=Developed ? 2 : 1;
 	Round=Developed ? 4 : 1;
 	Leaders[0]={TEXT("레온"),FGlobe::Canonical(Cities[0].At+FVector2D(FMatch::HeroOffset,0)),{},{},8};
@@ -36,7 +39,7 @@ FRealm::FRealm(TConstArrayView<FCity> Towns,TConstArrayView<FSite> Camps,ERealmS
 	Sites.SetNum(Landmarks);
 	Sites[0]={TEXT("제재소"),TEXT("건설 비용 20% 감소"),Camps[1].At};
 	Sites[1]={TEXT("채석장"),TEXT("2턴 공사 −6골드  ·  3턴 공사 −1턴"),Camps[2].At};
-	Sites[2]={TEXT("별빛 성소"),TEXT("태양의 성배  ·  유물 +1"),Camps[0].At};
+	Sites[2]={Atlas::Origin(0).Sanctuary,RelicName(0)+TEXT("  ·  유물 +1"),Camps[0].At};
 	Sites[3]={TEXT("늑대 소굴"),TEXT("중립 몬스터"),Camps[3].At};
 	BuildRoads(Seed);
 	FRandomStream Opening(Seed^0x542bad);
@@ -46,6 +49,7 @@ FRealm::FRealm(TConstArrayView<FCity> Towns,TConstArrayView<FSite> Camps,ERealmS
 	BuildDiscoveries(Seed);
 	BuildShrines(Seed);
 	BuildBelfry(Seed);
+	PlaceDen(Seed);
 	Defense.Name=Cities[0].Name+TEXT(" 방어전");
 	PlanRaid(1+(Seed&1));
 	RevealField();
@@ -334,6 +338,7 @@ bool FRealm::ConfirmDeployment()
 {
 	if (Phase!=ERoundStage::Draft || Transition.Active()) return false;
 	auto& B=Engagement().Battle;
+	B.Monsters.Boons=UnionMask();
 	B.PrepareRanks();
 	B.Stage=Phase=ERoundStage::Fight;
 	return true;
@@ -343,16 +348,17 @@ void FRealm::ApplyCommander(FDefense& Encounter)
 {
 	if (Encounter.Leader<0) return;
 	const auto& Leader=Leaders[Encounter.Leader];
+	int KnownFamilies=0;
+	for (int I=0;I<Cities.Num();++I)
+		if (Leader.Spells & (1<<I)) KnownFamilies|=1<<Cities[I].Family;
 	for (auto& U:Encounter.Battle.Units)
 	{
 		if (!U.Friendly()) continue;
 		U.Stats.Attack+=Leader.Level/3+(Leader.Fang ? 1 : 0);
-		U.Stats.Empowered=(U.Stats.Skill==ECitySkill::Hold && (Leader.Spells&1)) ||
-			(U.Stats.Skill==ECitySkill::Moonfall && (Leader.Spells&2)) ||
-			(U.Stats.Skill==ECitySkill::Crush && (Leader.Spells&4));
-		if (Leader.Spells & 2) U.Stats.Attack+=2;
-		if (Leader.Spells & 4) U.Stats.ScaleInterval(90);
-		if (Leader.Spells & 1)
+		U.Stats.Empowered=U.Stats.Skill!=ECitySkill::None && Cities.IsValidIndex(U.Origin) && (Leader.Spells & (1<<U.Origin));
+		if (KnownFamilies & (1<<1)) U.Stats.Attack+=2;
+		if (KnownFamilies & (1<<2)) U.Stats.ScaleInterval(90);
+		if (KnownFamilies & (1<<0))
 		{
 			U.Stats.Health+=FMath::Max(1,U.Stats.Health/10);
 			U.HP=U.Initial*U.Stats.Health;

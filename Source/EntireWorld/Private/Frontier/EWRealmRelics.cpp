@@ -2,10 +2,15 @@
 
 namespace EW::Frontier
 {
-FString FRealm::RelicName(int City)
+FString FRealm::RelicName(int City) const
 {
-	static const TCHAR* const Names[]={TEXT("태양의 성배"),TEXT("초승달의 눈물"),TEXT("산의 심장")};
-	return City>=0 && City<int(UE_ARRAY_COUNT(Names)) ? Names[City] : TEXT("성물");
+	return Cities.IsValidIndex(City) ? Atlas::Origin(Cities[City].Family).Relic : TEXT("성물");
+}
+
+int FRealm::RelicIcon(int City) const
+{
+	const int Family=Cities[City].Family;
+	return Family<3 ? TreasureIcon+8+Family : Atlas::RelicBase+Family-3;
 }
 
 const FRealmSite* FRealm::ShrineFor(int City) const
@@ -19,15 +24,28 @@ void FRealm::BuildShrines(int32 Seed)
 	// The starting chalice stays at the original star sanctuary.
 	Sites[2].RelicCity=0;
 	FRandomStream R(Seed ^ 0x136a25);
-	for (int City:{1,2})
+	for (int City=1;City<Cities.Num();++City)
 	{
 		const auto Point=FindSite(R,City,false);
 		auto& S=Sites.AddDefaulted_GetRef();
-		S.Name=City==1 ? TEXT("월식의 정원") : TEXT("심층의 전당");
+		const int Family=Cities[City].Family;
+		S.Name=Atlas::Origin(Family).Sanctuary;
 		S.At=Point;
 		S.RelicCity=City;
 		S.Benefit=RelicName(City);
-		if (City==1)
+		if (Family>=3)
+		{
+			// A shrine previews the native guard with a second creature from its own province.
+			const auto Province=Provinces.RegionOf(City);
+			const auto& Domain=Atlas::Domain(Province);
+			const int Partner=Domain.Families[0]==Family ? Domain.Families[1] : Domain.Families[0];
+			const int Ally=Cities.IndexOfByPredicate([Partner](const FCity& C){ return C.Family==Partner; });
+			check(Ally!=INDEX_NONE);
+			S.Guardians.Put(0,{City,4,4});
+			S.Guardians.Put(1,{Ally,3,5});
+			S.Guardians.Put(2,{City,3,4,Domain.Families[2]==Family ? ECompany::Warden : ECompany::Ranger});
+		}
+		else if (Family==1)
 		{
 			S.Guardians.Put(0,{City,3,5,ECompany::Warden});
 			S.Guardians.Put(1,{City,3,4});
@@ -65,7 +83,7 @@ void FRealm::TakeRelic(int Hero,FRealmSite& Site)
 	Leaders[Hero].Relics|=1u<<Site.RelicCity;
 	Site.Taken=true;
 	++Tokens[3];
-	Award(Hero,TreasureIcon+8+Site.RelicCity,Site.RelicCity==0 ? 1 : 3,RelicName(Site.RelicCity)+TEXT("    유물 +1"));
+	Award(Hero,RelicIcon(Site.RelicCity),Site.RelicCity==0 ? 1 : 3,RelicName(Site.RelicCity)+TEXT("    유물 +1"));
 }
 
 bool FRealm::CanOffer(int Hero,int City) const

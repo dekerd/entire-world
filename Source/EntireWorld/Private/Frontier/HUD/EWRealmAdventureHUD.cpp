@@ -37,7 +37,7 @@ void AEWFrontierHUD::RealmCharacter()
 	if (H.Fang) Slot(0,FRealm::TreasureIcon+11,false);
 	if (H.EchoBell) Slot(1,FRealm::BellIcon,false);
 	for (int City=0;City<M.Cities.Num();++City)
-		if (H.Carries(City)) Slot(10+City,FRealm::TreasureIcon+8+City,false);
+		if (H.Carries(City)) Slot(10+City,M.RelicIcon(City),false);
 	for (int I=0;I<int(EDiscovery::None);++I)
 		if (H.Equipped(EDiscovery(I))) Slot(6+I,FRealm::TreasureIcon+I,false);
 	if (!Items) Label(741,404,TEXT("—"),18,Muted,1);
@@ -68,10 +68,10 @@ void AEWFrontierHUD::RealmCharacter()
 		Label(589,694,Info.Passive,20,Paper);
 		return;
 	}
-	const FString Name=Item==0 ? TEXT("늑대 송곳니") : Item==2 ? H.PowerName() : FRealm::SpellName(Item-3);
+	const FString Name=Item==0 ? TEXT("늑대 송곳니") : Item==2 ? H.PowerName() : M.SpellName(Item-3);
 	const FString Effect=Item==0 ? TEXT("장착 중   ·   지휘하는 부대 공격력 +1") :
 		Item==2 ? FString(H.EchoBell ? TEXT("전투당 두 번    ") : TEXT("전투당 한 번    "))+
-			(H.Power==FCommander::EPower::Delay ? TEXT("적 공격 3초 지연") : TEXT("공격 간격 35% 감소")) : FRealm::SpellEffect(Item-3);
+			(H.Power==FCommander::EPower::Delay ? TEXT("적 공격 3초 지연") : TEXT("공격 간격 35% 감소")) : M.SpellEffect(Item-3);
 	Label(589,629,Name,25,Gold);
 	Label(589,694,Effect,20,Paper);
 }
@@ -115,7 +115,7 @@ void AEWFrontierHUD::RealmShrine()
 	Label(800,201,Site.Belfry() ? Site.Name+TEXT("   1층") : Site.Name,31,Gold,1);
 	Rect(185,248,1230,1,Rule);
 	Portrait(M.EncounterHero,414,392,80,Ally);
-	Label(414,522,H.Name+TEXT("   ")+Num(H.Total())+TEXT("명"),25,Ally,1);
+	Label(414,522,H.Name+TEXT("   ")+TEXT("병력 ")+Num(H.Total()),25,Ally,1);
 	Label(689,417,TEXT("VS"),29,Gold,1);
 	int Order=0;
 	const int N=Site.Guardians.Groups();
@@ -136,7 +136,7 @@ void AEWFrontierHUD::RealmShrine()
 	}
 	else
 	{
-		RealmBadge(FRealm::TreasureIcon+8+Site.RelicCity,239,656,90);
+		RealmBadge(M.RelicIcon(Site.RelicCity),239,656,90);
 		Label(310,635,TEXT("승리 보상"),16,Muted);
 		Label(310,671,M.RelicName(Site.RelicCity),22,Gold);
 	}
@@ -159,7 +159,7 @@ void AEWFrontierHUD::RealmEncounter()
 	Rect(212,295,1176,1,Rule);
 	Portrait(Id,385,432,79,Ally);
 	Label(562,405,H.Name,26,Paper,1);
-	Label(562,456,Num(H.Total())+TEXT("명"),28,Ally,1);
+	Label(562,456,TEXT("병력 ")+Num(H.Total()),28,Ally,1);
 	Label(800,431,TEXT("VS"),30,Gold,1);
 	const auto Kind=Site.Camp() ? Site.Company : Site.Habitat();
 	const bool Wild=M.IsBeast(Kind);
@@ -190,7 +190,7 @@ void AEWFrontierHUD::RealmLoot()
 	if (T<1)
 	{
 		RealmBadge(M.RewardIcon,At.X,At.Y-180*T*(1-T),46);
-		const int Token=M.RewardIcon==100 ? 6 : M.RewardIcon>=FRealm::TreasureIcon+8 && M.RewardIcon<=FRealm::TreasureIcon+10 ? 7 : -1;
+		const int Token=M.RewardIcon==100 ? 6 : (M.RewardIcon>=FRealm::TreasureIcon+8 && M.RewardIcon<=FRealm::TreasureIcon+10) || (M.RewardIcon>=Atlas::RelicBase && M.RewardIcon<Atlas::RelicBase+Atlas::End-3) ? 7 : -1;
 		if (Token>=0) Icon(Token,FMath::Lerp(P.X,253.+97*(Token-4),double(T)),FMath::Lerp(P.Y,37.,double(T)),32);
 	}
 	Plate(479,570,642,73,Base,Gold,8);

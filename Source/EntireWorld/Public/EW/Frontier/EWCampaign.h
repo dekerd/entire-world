@@ -36,7 +36,12 @@ struct FRepeatOrder
 {
 	int32 Destination, Count;
 };
-enum class ECitySkill : uint8 { None, Hold, Moonfall, Crush, Flank, Echo, Rekindle, Sway };
+enum class EProvince : uint8 { None, Peaks, Ocean, Foundry, Night, March, Crown, Count };
+enum class ECitySkill : uint8
+{
+	None, Hold, Moonfall, Crush, Flank, Echo, Rekindle, Sway,
+	Fold=32, Story, Stilt, Hook, Maw, Horizon, Iron, Thorn, Hydra, Dream, Judgement, Ember
+};
 
 struct FUnitProfile
 {
@@ -323,6 +328,10 @@ struct FFrontUnit
 	bool HasStruck=false;
 	float Chilled=0;
 	bool Shifted=false, Turned=false;
+	int Teeth=0, StoredDream=0;
+	bool UsedTrait=false, PaperGuard=false, Hesitate=false;
+	FVector2D AimAt(const FFrontUnit& Other) const;
+	double PriorityOf(const FFrontUnit& Other) const;
 	static constexpr float RiftDelay=.8f;
 	static constexpr float FarShot=300.f, OathRadius=190.f;
 	static constexpr float SlamRadius=189.f, Windup=1.5f;
@@ -362,6 +371,25 @@ struct FCityTactic
 	static constexpr float RideTime=1.5f, EchoWait=2.f, TurnTime=2.f;
 };
 
+struct FMonsterBattle
+{
+	// All links outlive array compaction, so they store side + formation slot.
+	struct FThread { bool Allied; int A,B,Percent; };
+	struct FFlame { FVector2D Center; bool Allied; int Power,Radius; float Next; int Pulses=3; };
+	struct FSignal { FVector2D From,To; const TCHAR* Text; bool Allied; float Time=.82f; };
+	TArray<FThread> Threads;
+	TArray<FFlame> Flames;
+	TArray<FSignal> Signals;
+	int Peak=0, SharedWounds=0, ExtraHits=0;
+	int Boons=0, Triggered=0;
+	int Spent[2]={};
+	bool Enabled=false, Whistle=false, Magnet=false, SecondLife=false;
+	bool United(EProvince Province) const { return (Boons & (1<<int(Province)))!=0; }
+	bool Ready(EProvince Province) const { return United(Province) && !(Triggered & (1<<int(Province))); }
+	void Gift(EProvince Province,FVector2D At);
+	void Signal(FVector2D From,FVector2D To,const TCHAR* Text,bool Allied);
+};
+
 struct FFrontIntent
 {
 	FVector2D At=FVector2D::ZeroVector;
@@ -371,6 +399,8 @@ struct FFrontIntent
 	TOptional<FVector2D> Via;
 	float Delay=0;
 	bool Waiting=false, Betray=false;
+	int StrikeAt=INDEX_NONE, Strength=0, Teeth=0, Dream=0;
+	bool Opening=false, Displaced=false;
 };
 
 enum class ERoundStage : uint8 { Manage, Draft, Fight, Report };
@@ -394,6 +424,7 @@ struct FBattlefront
 	TArray<FFrontUnit> Units;
 	TArray<FFrontStrike> Strikes;
 	TArray<FCityTactic> Tactics;
+	FMonsterBattle Monsters;
 	FCityFeat FriendlyFeat, EnemyFeat;
 	FString MonsterHighlight;
 	FString BattleHighlight(bool PreferEnemy) const;
@@ -420,6 +451,12 @@ struct FBattlefront
 	EPhase Step(float Seconds);
 private:
 	double Pending=0;
+	void RecordMonster(const TCHAR* Caption,int Value,int Score);
+	void BeginMonsters();
+	int MonsterPower(FFrontUnit& U,const FFrontUnit& Target,int Power);
+	void MonsterGuard(TArrayView<FFrontIntent> Orders,int Target,const FFrontUnit& Source,int& Damage,bool Contact);
+	void MonsterOrders(TArrayView<FFrontIntent> Orders,float Delta);
+	void MonsterBoon(TArrayView<FFrontIntent> Orders);
 	void RecordFeat(bool Allied,ECitySkill Skill,int Targets,int Value);
 	void ReturnAshes(float Delta);
 	void TacticOrders(TArrayView<FFrontIntent> Orders,float Delta);
