@@ -7,15 +7,27 @@ void FRealm::Liberate(int City)
 	auto& Town=Cities[City];
 	Town.Friendly=true;
 	Territory.Reveal(Town.At,3300);
-	if (HeroCount==1)
-	{
-		auto& Newcomer=Leaders[HeroCount++];
-		Newcomer.At=FGlobe::Canonical(Town.At+FVector2D(-550,0));
-		RewardHero=1;
-		RewardIcon=14;
-		Reward=Newcomer.Name+TEXT(" 합류");
-		RewardTime=3;
-	}
+	if (Candidate()!=INDEX_NONE) JoinHero(City);
+}
+
+bool FRealm::CanHire(int City,int Hero) const
+{
+	return !Title && Phase==ERoundStage::Manage && !Transition.Active() && EncounterHero<0 &&
+		Cities.IsValidIndex(City) && Cities[City].Friendly && Hero>=0 && Hero==Candidate() && Wealth>=HireGold;
+}
+
+void FRealm::JoinHero(int City)
+{
+	const int Hero=Candidate();
+	auto& Newcomer=Leaders[Hero];
+	const auto Center=Cities[City].At;
+	const auto Side=FGlobe::Near(Leaders[0].At,Center.X).X<Center.X ? 550. : -550.;
+	Newcomer.At=FGlobe::Canonical(Center+FVector2D(Side,0));
+	++HeroCount;
+	RewardHero=Hero;
+	RewardIcon=14;
+	Reward=Newcomer.Name+TEXT(" 합류");
+	RewardTime=3;
 }
 
 void FRealm::Award(int Hero,int Icon,int XP,FString Text)

@@ -326,7 +326,7 @@ void AEWFrontierHUD::RealmPlan()
 	const auto& L=M.Defense;
 	const auto& Hero=M.Leaders[M.Defender];
 	const auto Invasion=M.PreviewInvasion();
-	const auto& Enemies=Invasion.Force.Units;
+	const auto& Enemies=Invasion.Units;
 	Sheet(211,108,1178,738,Gold);
 	Disc(277,163,19,Gold);
 	Disc(285,156,17,Base);
@@ -336,16 +336,15 @@ void AEWFrontierHUD::RealmPlan()
 	Label(1233,178,M.Cities[L.Gate].Name,22,Gold,1);
 	Rect(258,207,1084,1,Rule);
 	Label(258,239,M.Owned()==M.Cities.Num() ? TEXT("외부신 군단   ·   최후의 공세") : TEXT("외부신 군단"),22,Enemy);
-	Label(1285,239,Soldiers(L.Threat),25,Enemy,1);
+	Label(1285,239,Soldiers(Invasion.EnemyTotal),25,Enemy,1);
 	const float Pitch=1094.f/FRealmArmy::Size;
 	for (int I=0;I<Enemies.Num();++I)
 	{
 		const auto& U=Enemies[I];
-		const int Family=U.EnemyFamily;
 		const float X=800+(I-(Enemies.Num()-1)*.5f)*Pitch;
 		Plate(X-Pitch*.5f+4,267,Pitch-8,146,Ink(0x21151e),Ink(0x89433b),5);
-		UnitCard(Family>=0 ? UnitArt(Family,U.Tier) : RaidArt(U.Kind),X,319,84,Enemy);
-		Label(X,372,Family>=0 ? M.Cities[Family].Unit(U.Tier).Name : FMatch::UnitName(U.Kind),16,Paper,1);
+		UnitCard(RaidArt(U.Kind),X,319,84,Enemy);
+		Label(X,372,FMatch::UnitName(U.Kind),16,Paper,1);
 		Label(X,396,Soldiers(U.Initial),20,Enemy,1);
 	}
 	Rect(258,436,1084,1,Rule);

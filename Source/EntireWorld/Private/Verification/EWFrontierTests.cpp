@@ -863,6 +863,21 @@ bool FEWFrontierRealmTest::RunTest(const FString& Parameters)
 	AcrossSeam[1].At={-13800,300};
 	const FRealm Seam(AcrossSeam,Camps);
 	TestTrue(TEXT("Opening road takes the short arc across longitude 180"),FMath::Abs(Seam.Roads[0].At(.5).X)>15000);
+	const FRealmPair Hire{Home,Deputy};
+	TestTrue(TEXT("Only our town can hire an available hero"),M.Interact({Keep,Deputy},Intent::Hire)==Effect::None &&
+		M.Interact({Home,Leon},Intent::Hire)==Effect::None && M.Interact({Home,Obj::Actor(88)},Intent::Hire)==Effect::None);
+	M.Wealth=FRealm::HireGold-1;
+	TestTrue(TEXT("Insufficient gold keeps the candidate"),M.Interact(Hire,Intent::Hire)==Effect::None &&
+		M.Wealth==FRealm::HireGold-1 && M.Candidate()==1);
+	M.Wealth=2*FRealm::HireGold;
+	TestTrue(TEXT("Recruit at town and equip in the same turn"),M.Interact(Hire,Intent::Hire)==Effect::Done &&
+		M.HeroCount==2 && M.Visitor(0,1)==1 && M.Leaders[1].Total()==0 && Move(Home,0,Deputy,4,10) && M.Assign(1,0));
+	const auto RecruitedAt=M.Leaders[1].At;
+	M.Liberate(1);
+	TestTrue(TEXT("No second payment or duplicate join on conquest"),M.Interact(Hire,Intent::Hire)==Effect::None &&
+		M.Candidate()==INDEX_NONE && M.Wealth==FRealm::HireGold && M.HeroCount==2 &&
+		M.Leaders[1].At==RecruitedAt && M.Leaders[1].Army[4].Count==10);
+	M=FRealm(Cities,Camps);
 	M.Sites[3].At={4000,1000};
 	TestTrue(TEXT("Only the capital and one hero explore on a new map"),M.Round==1 && M.Owned()==1 &&
 		M.HeroCount==1 && !M.Territory.Known(Cities[2].At) && !M.Travel(1,{0,0}) && !M.Assign(1,0));
@@ -902,22 +917,64 @@ bool FEWFrontierRealmTest::RunTest(const FString& Parameters)
 	auto& Hero=M.Leaders[0];
 	Hero.At={0,0};
 	TestTrue(TEXT("First day orders"),M.Construct(0,1,0) && Move(Home,0,Leon,7,23) && M.Travel(0,{9000,0}) && !M.CanEndTurn());
-	M.Tick(1200);
+	TestTrue(TEXT("A full day of movement takes three seconds"),FMath::IsNearlyEqual(Hero.Duration,3.f));
+	M.Tick(3);
 	TestTrue(TEXT("Movement exhausted, construction waits for dawn"),!Hero.Movement && !M.Visit(0,0) && M.Works[0].Building==1 &&
 		FMath::IsNearlyEqual(FGlobe::Distance(Hero.At,Cities[0].At),FCommander::StepDistance*FCommander::DailyMove,.05));
+	for (int Day=1;Day<=12;++Day)
+	{
+		FRealm Sample(Cities,Camps);
+		Sample.Round=Day;
+		const auto Wave=Sample.PreviewInvasion();
+		Sample.Cities[1].Friendly=true;
+		Sample.Cities[2].Population=5;
+		Sample.Works[2].Garrison[0]={2,5,120};
+		const auto Changed=Sample.PreviewInvasion();
+		int Count=0;
+		if (!TestEqual(TEXT("Cities never change wave size"),Changed.Units.Num(),Wave.Units.Num())) return false;
+		for (int K=0;K<Wave.Units.Num();++K)
+		{
+			const auto& U=Wave.Units[K];
+			const auto& Other=Changed.Units[K];
+			const bool Heavy=U.Kind==ERaidKind::Breakers;
+			Count+=U.Initial;
+			TestTrue(TEXT("Night troops keep their base stats"),U.EnemyFamily<0 && Other.EnemyFamily<0 &&
+				U.Kind==Other.Kind && U.Initial==Other.Initial && U.HP==Other.HP &&
+				U.Stats.Health==(Heavy ? 32 : 22) && U.Stats.Attack==(Heavy ? 6 : 3));
+		}
+		TestTrue(TEXT("Linear nightly headcount"),Count==6+2*(Day-1) && Count==Wave.EnemyTotal && Wave.Breakers==Count/10);
+	}
+	// Measure the same starting militia against successive nights without spells or reinforcements.
+	FRealm Opening(Cities,Camps);
+	Opening.Leaders[0].At=Cities[0].At;
+	if (!TestTrue(TEXT("Opening party"),Opening.Interact({Home,Leon},Intent::MoveStack,23,0,0)==Effect::Done)) return false;
+	for (int Night=1;Night<=5;++Night)
+	{
+		Opening.StartBattle();
+		Opening.Tick(3);
+		Opening.ConfirmDeployment();
+		Opening.Tick(61);
+		const auto& Defense=Opening.Defense;
+		UE_LOG(LogTemp,Display,TEXT("Realm opening day %d sent %d vs %d returned %d"),Night,Defense.Sent(),
+			Defense.Battle.EnemyTotal,Defense.Survivors(true));
+		if (Night<=3) TestTrue(TEXT("Starting militia can defend the first three nights unaided"),Defense.Won);
+		if (!Defense.Won) break;
+		Opening.NextWave();
+		Opening.Tick(2);
+	}
 	const int GuardBefore=M.Guard(1);
 	const auto Preview=M.PreviewInvasion();
-	TestTrue(TEXT("Reading the roster is free"),Preview.Force.EnemyTotal==10 && M.PreviewInvasion().Drafts.Num()>0 && M.Guard(1)==GuardBefore);
+	TestTrue(TEXT("Reading the roster is free"),Preview.EnemyTotal==6 && M.PreviewInvasion().Units.Num()==2 && M.Guard(1)==GuardBefore);
 	M.StartBattle();
 	M.Tick(3);
 	M.Tick(120);
 	const auto& Deployed=M.Defense.Battle;
 	TestTrue(TEXT("Deployment waits for explicit confirmation"),M.Phase==ERoundStage::Draft &&
-		!Deployed.FightSeconds && !M.Cast(0) && M.Guard(1)<GuardBefore && !M.CanEndTurn());
-	if (!TestEqual(TEXT("One party plus previewed invaders"),Deployed.Units.Num(),1+Preview.Force.Units.Num())) return false;
-	for (int K=0;K<Preview.Force.Units.Num();++K)
+		!Deployed.FightSeconds && !M.Cast(0) && M.Guard(1)==GuardBefore && M.Guard(2)==18 && !M.CanEndTurn());
+	if (!TestEqual(TEXT("One party plus previewed invaders"),Deployed.Units.Num(),1+Preview.Units.Num())) return false;
+	for (int K=0;K<Preview.Units.Num();++K)
 	{
-		const auto& Expected=Preview.Force.Units[K];
+		const auto& Expected=Preview.Units[K];
 		const auto& Actual=Deployed.Units[K+1];
 		TestTrue(TEXT("Preview matches actual enemy"),!Actual.Friendly() && Expected.Kind==Actual.Kind &&
 			Expected.EnemyFamily==Actual.EnemyFamily && Expected.Tier==Actual.Tier && Expected.Initial==Actual.Initial && Expected.HP==Actual.HP);
@@ -947,7 +1004,6 @@ bool FEWFrontierRealmTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Begin multi-day project"),M.Construct(0,7,1) && Move(Home,0,Leon,2,29));
 	for (int Day=0;Day<2;++Day)
 	{
-		M.Defense.Threat=10;
 		M.StartBattle(); M.Tick(3); M.ConfirmDeployment(); M.Cast(0); M.Tick(61);
 		M.NextWave(); M.Tick(2);
 		TestTrue(TEXT("One turn of construction per dawn"),M.Works[0].BuildLeft==1-Day);
@@ -957,7 +1013,6 @@ bool FEWFrontierRealmTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Legend requires offering and scheduled work"),M.Construct(0,8,1) && !M.Recruit(0,1));
 	for (int Day=0;Day<3;++Day)
 	{
-		M.Defense.Threat=10;
 		M.StartBattle(); M.Tick(3); M.ConfirmDeployment(); M.Cast(0); M.Tick(61);
 		M.NextWave(); M.Tick(2);
 	}
@@ -1097,7 +1152,8 @@ bool FEWFrontierRealmTest::RunTest(const FString& Parameters)
 	M=FRealm(Cities,Camps,ERealmStart::Developed);
 	const auto Start=M.Leaders[0].At;
 	TestTrue(TEXT("Free movement begins"),M.Travel(0,{3500,0}));
-	M.Tick(1);
+	M.Tick(.25f);
+	TestTrue(TEXT("One movement point in a quarter second"),FMath::IsNearlyEqual(M.Leaders[0].Movement,11.,.001));
 	TestTrue(TEXT("Continuous progress without moving other leader"),M.Leaders[0].At.X>Start.X &&
 		M.Leaders[0].At.X<3500 && M.Leaders[1].Remaining==0);
 	TestTrue(TEXT("Redirect in flight"),M.Travel(0,{-1200,1000}));

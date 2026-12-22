@@ -53,25 +53,27 @@ void AEWFrontierHUD::RealmMenu()
 	auto& M=Board->Realm.GetValue();
 	const int Guest=M.Visitor(RealmUI.City,RealmUI.ActiveHero);
 	const bool Offering=Guest>=0 && RealmUI.City==0 && M.CanOffer(Guest);
-	const int N=Guest<0 ? 3 : Offering ? 6 : 5;
+	constexpr int CityActions=4;
+	const int N=CityActions+(Guest<0 ? 0 : Offering ? 3 : 2);
 	const float Start=800-(N-1)*54-(Guest>=0 ? 46 : 0);
-	const RA Actions[]={RA::Status,RA::Recruit,RA::Tech,RA::Exchange,RA::Magic,RA::Offer};
-	const TCHAR* const Titles[]={TEXT("도시 상태"),TEXT("병력 모집"),TEXT("테크트리"),TEXT("병력 교환"),TEXT("마법 학습"),TEXT("성물 봉헌")};
+	const RA Actions[]={RA::Status,RA::Recruit,RA::Tech,RA::Tavern,RA::Exchange,RA::Magic,RA::Offer};
+	const TCHAR* const Titles[]={TEXT("도시 상태"),TEXT("병력 모집"),TEXT("테크트리"),TEXT("영웅 모집"),TEXT("병력 교환"),TEXT("마법 학습"),TEXT("성물 봉헌")};
 	if (Guest>=0)
 	{
-		Portrait(Guest,Start+316,817,31,Ally);
+		const float GuestX=Start+CityActions*108-8;
+		Portrait(Guest,GuestX,817,31,Ally);
 		const int Other=1-Guest;
 		if (M.HasHero(Other) && M.Visitor(RealmUI.City,Other)==Other)
 		{
-			Portrait(Other,Start+336,842,16,Border);
-			RealmButton(Start+276,779,84,80,{},RA::PickVisitor,Other);
+			Portrait(Other,GuestX+20,842,16,Border);
+			RealmButton(GuestX-40,779,84,80,{},RA::PickVisitor,Other);
 		}
 	}
 	for (int I=0;I<N;++I)
 	{
-		const float X=Start+108*I+(I>=3 ? 92 : 0), Y=817;
+		const float X=Start+108*I+(I>=CityActions ? 92 : 0), Y=817;
 		const bool Hover=FVector2D::Distance(Mouse,{X,Y})<=45;
-		const auto Edge=Hover ? Paper : I>=3 ? Ally : Gold;
+		const auto Edge=Hover ? Paper : I>=CityActions ? Ally : Gold;
 		Disc(X,Y,47,Dark);
 		Disc(X,Y,44,Edge);
 		Disc(X,Y,41,Hover ? Teal : Base);
@@ -90,6 +92,21 @@ void AEWFrontierHUD::RealmMenu()
 				Line(X-22,Y-9*D,X+22,Y-9*D,Edge,3);
 				for (int J:{-1,1}) Line(X+22*D,Y-9*D,X+12*D,Y-9*D+9*J,Edge,3);
 			}
+		}
+		else if (Actions[I]==RA::Tavern)
+		{
+			// A plumed helm and a plus remain independent of the available candidate.
+			Disc(X-5,Y-5,18,Edge);
+			Rect(X-23,Y-4,36,14,Edge);
+			Rect(X-23,Y-7,36,4,Base);
+			Rect(X-7,Y-8,4,20,Edge);
+			Rect(X-15,Y+1,5,16,Base);
+			Rect(X,Y+1,5,16,Base);
+			Gem(X-5,Y-22,7,Ally);
+			Disc(X+20,Y+16,15,Dark);
+			Disc(X+20,Y+16,12,Ally);
+			Rect(X+13,Y+14,14,4,Dark);
+			Rect(X+18,Y+9,4,14,Dark);
 		}
 		else if (Actions[I]==RA::Recruit)
 		{
@@ -228,9 +245,37 @@ void AEWFrontierHUD::RealmTownPage()
 	Sheet(335,222,930,440,Gold);
 	RealmButton(1171,246,54,47,TEXT("×"),RA::Back);
 	const auto Page=RealmUI.Page;
-	const auto Title=Page==RP::Status ? TEXT("도시 상태") : TEXT("마법 학습");
+	const auto Title=Page==RP::Tavern ? TEXT("주점") : Page==RP::Status ? TEXT("도시 상태") : TEXT("마법 학습");
 	Label(385,275,C.Name+TEXT("   /   ")+Title,27,Gold);
 	Rect(376,325,848,1,Rule);
+	if (Page==RP::Tavern)
+	{
+		const int Candidate=M.Candidate();
+		if (Candidate==INDEX_NONE)
+		{
+			for (int I=0;I<M.HeroCount;++I)
+			{
+				const float X=800+190*(I-(M.HeroCount-1)*.5f);
+				Portrait(I,X,433,65,Ally);
+				Label(X,534,M.Leaders[I].Name,21,Paper,1);
+			}
+			Label(800,590,TEXT("모든 영웅 모집 완료"),20,Ally,1);
+			return;
+		}
+		const auto& Guest=M.Leaders[Candidate];
+		Portrait(Candidate,521,478,105,Gold);
+		Label(696,394,Guest.Name,33,Paper);
+		Label(913,397,TEXT("Lv. ")+Num(Guest.Level),21,Gold);
+		Label(696,471,TEXT("지도력"),18,Muted);
+		Label(784,471,Num(Guest.Capacity()),22,Paper);
+		Label(913,471,TEXT("마법"),18,Muted);
+		Label(982,471,Guest.PowerName(),22,Ally);
+		const bool Ready=M.CanHire(Id,Candidate);
+		const FString Cost=Num(FRealm::HireGold)+TEXT(" G");
+		RealmButton(695,537,485,68,Ready ? TEXT("영웅 모집    ·    ")+Cost : Cost+TEXT(" 필요"),
+			RA::Hire,Candidate,Id,0,Ready,true);
+		return;
+	}
 	if (Page==RP::Status)
 	{
 		CastleView(Id,397,388,270,184);

@@ -41,6 +41,7 @@ struct FCommander
 	FVector2D At, From, To;
 	int Level=1, Site=-1, Assault=-1;
 	static constexpr double DailyMove=12., StepDistance=480.;
+	static constexpr double MovePerSecond=4.;
 	double Movement=DailyMove;
 	uint32 Rested=0;
 	int Visiting=INDEX_NONE;
@@ -75,7 +76,7 @@ struct FRealmSite
 struct FDefense
 {
 	FString Name;
-	int Gate=0, Threat=0;
+	int Gate=0;
 	FBattlefront Battle;
 	int Leader=-1;
 	bool Won=false, CityLost=false, SpellUsed=false;
@@ -103,7 +104,7 @@ struct FProject
 	int Gold, Turns, School;
 };
 
-enum class ERealmIntent : uint8 { Select, Command, Exchange, Learn, Offer, Appoint, Invoke, Siege, MoveStack, Engage, Withdraw };
+enum class ERealmIntent : uint8 { Select, Command, Exchange, Learn, Offer, Appoint, Invoke, Siege, MoveStack, Engage, Withdraw, Hire };
 enum class ERealmEffect : uint8 { None, Focus, Inspect, SelectTown, Enter, Scout, Preview, AssaultPreview, Moving, Visiting, Done };
 
 class FRealmObject
@@ -155,13 +156,6 @@ struct FRealmRoad
 	bool Connects(int From,int To) const { return (From==A && To==B) || (From==B && To==A); }
 };
 
-struct FInvasion
-{
-	struct FDraft { int City, Slot, Count; };
-	FBattlefront Force;
-	TArray<FDraft,TInlineAllocator<FBattlefront::Slots>> Drafts;
-};
-
 struct FRealm
 {
 	FRealm(TConstArrayView<FCity> Towns,TConstArrayView<FSite> Camps,ERealmStart Start=ERealmStart::NewGame,int32 Seed=0);
@@ -184,6 +178,9 @@ struct FRealm
 	TOptional<FDefense> Siege;
 	FCityWorks Works[3];
 	int Round=1, HeroCount=1;
+	static constexpr int HireGold=60;
+	int Candidate() const { return HeroCount < int(UE_ARRAY_COUNT(Leaders)) ? HeroCount : INDEX_NONE; }
+	bool CanHire(int City,int Hero) const;
 	bool HasHero(int I) const { return I>=0 && I<HeroCount; }
 	bool Title=false, FinalWave=false;
 	ERealmEnding Ending=ERealmEnding::None;
@@ -238,7 +235,7 @@ struct FRealm
 	bool Offer(int Hero);
 	bool Attack(int From,int Target,int Count);
 	bool Cast(int Front);
-	FInvasion PreviewInvasion() const;
+	FBattlefront PreviewInvasion() const;
 	void StartBattle();
 	static FBox2D DeploymentArea() { return {{75,-FBattlefront::HalfDepth},{600,FBattlefront::HalfDepth}}; }
 	bool CanPlace(int Slot,FVector2D At) const;
@@ -247,6 +244,7 @@ struct FRealm
 	void Tick(float Seconds);
 	void Notify(FString Text);
 private:
+	void JoinHero(int City);
 	void BuildRoads(int32 Seed);
 	void DeployDefense();
 	void ResumeManagement();
@@ -269,14 +267,14 @@ private:
 
 namespace HUD
 {
-enum class ERealmPage : uint8 { Map, City, Plan, Offer, Siege, Assault, Stock, Exchange, Character, Encounter, InspectUnit, Recruit, Tech, Status, Magic };
+enum class ERealmPage : uint8 { Map, City, Plan, Offer, Siege, Assault, Stock, Exchange, Character, Encounter, InspectUnit, Recruit, Tavern, Tech, Status, Magic };
 enum class ERealmAction : uint8
 {
 	Map, Object, OpenCity, Plan, Offer, Stock, Back, Recruit, Quantity, Slider, Order,
 	Tech, Node, School, Build, Status, Exchange, GarrisonCard, ArmySlot, SplitBar, SplitAdjust, SplitCancel, Transfer, Magic, Learn, Next,
 	Assign, Deliver, Count, Attack, Assault, Fight, Position, BeginFight, Cast, Restart,
 	NewRun, Title, Settings, Controls, Volume, Resolution, Sensitivity, Quit, Confirm, Cancel, Finish,
-	Character, Item, InspectUnit, Engage, Withdraw, March, Spell, Front, Origin, Reward, PickVisitor
+	Character, Item, InspectUnit, Engage, Withdraw, March, Spell, Front, Origin, Reward, PickVisitor, Tavern, Hire
 };
 struct FRealmHit
 {
@@ -345,6 +343,7 @@ struct FRealmPanel
 		case P::Exchange:
 		case P::Stock:
 		case P::Offer: return ReturnTo;
+		case P::Tavern:
 		case P::Recruit:
 		case P::Tech:
 		case P::Status:

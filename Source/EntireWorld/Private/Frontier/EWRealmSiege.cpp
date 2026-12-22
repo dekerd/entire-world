@@ -43,9 +43,8 @@ void FRealm::DeploySiege(int Hero,int City)
 	L.Gate=City;
 	L.Leader=Hero;
 	L.Name=C.Name+TEXT(" 공성전");
-	L.Threat=Guard(City);
 	auto& B=L.Battle;
-	B.EnemyTotal=L.Threat;
+	B.EnemyTotal=Guard(City);
 	B.Stage=Phase=ERoundStage::Draft;
 	NoticeTime=0;
 

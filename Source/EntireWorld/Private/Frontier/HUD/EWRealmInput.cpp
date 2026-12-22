@@ -267,6 +267,15 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 		break;
 	case RA::Stock: RealmUI.ReturnTo=RealmUI.Page; RealmUI.Page=RP::Stock; break;
 	case RA::Back: RealmUI.CloseWindow(); break;
+	case RA::Tavern: RealmUI.Page=RP::Tavern; break;
+	case RA::Hire:
+		if (RealmUI.Page==RP::Tavern && Hit.B==RealmUI.City &&
+			M.Interact({Obj::Town(Hit.B),Obj::Actor(A)},Intent::Hire)==Effect::Done)
+		{
+			RealmUI.ActiveHero=A;
+			RealmUI.Page=RP::City;
+		}
+		break;
 	case RA::Recruit: RealmUI.RecruitAt=INDEX_NONE; RealmUI.Sliding=false; RealmUI.Page=RP::Recruit; RealmUI.Quantity=1; break;
 	case RA::Quantity: RealmUI.Quantity=A ? RealmUI.Quantity+A : M.MaxOrder(RealmUI.City,RealmUI.RecruitAt); break;
 	case RA::Slider: RealmUI.Sliding=true; RealmUI.Quantity=FRealmPanel::SliderCount(Mouse.X,M.MaxOrder(RealmUI.City,RealmUI.RecruitAt)); break;
@@ -678,11 +687,28 @@ void AEWFrontierHUD::RealmChecks()
 		break;
 	case 245:
 		ensure(RealmUI.Page==RP::Map);
+		Object(Ref::Town(0),EKeys::RightMouseButton);
+		break;
+	case 246: Hit(RA::Tavern); break;
+	case 247:
+		ensure(RealmUI.InCity() && RealmUI.Page==RP::Tavern && M.HeroCount==1);
+		Capture(TEXT("RealmTavern.png"));
+		Hit(RA::Hire);
+		break;
+	case 248:
+		ensure(RealmUI.Page==RP::City && RealmUI.ActiveHero==1 && M.HeroCount==2 &&
+			M.Visitor(0,1)==1 && M.Wealth==162-FCityWorks::RecruitGold-FRealm::HireGold);
+		Capture(TEXT("RealmHeroHired.png"));
+		Hit(RA::Exchange);
+		break;
+	case 249:
+		ensure(RealmUI.Page==RP::Exchange && RealmUI.Visitor==1);
+		RealmUI.CloseWindow(true);
 		M.Liberate(1); M.Liberate(2);
 		M.Leaders[0].At=M.Cities[0].At;
 		M.Interact({Ref::Town(0),Ref::Actor(0)},ERealmIntent::MoveStack,23,0,0);
 		M.StartBattle(); M.Tick(3); M.ConfirmDeployment(); M.Cast(0); M.Tick(61); break;
-	case 248: ensure(M.Ending==ERealmEnding::Victory && M.Defense.Won); Hit(RA::Finish); break;
+	case 250: ensure(M.Ending==ERealmEnding::Victory && M.Defense.Won); Hit(RA::Finish); break;
 	case 251: ensure(bRealmFinish); Capture(TEXT("RealmVictory.png")); Hit(RA::Title); break;
 	case 254: Hit(RA::NewRun); break;
 	case 257:

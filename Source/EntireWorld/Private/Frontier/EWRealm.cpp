@@ -37,7 +37,6 @@ FRealm::FRealm(TConstArrayView<FCity> Towns,TConstArrayView<FSite> Camps,ERealmS
 	Sites[3]={TEXT("늑대 소굴"),TEXT("중립 몬스터"),Camps[3].At};
 	BuildRoads(Seed);
 	Defense.Name=Cities[0].Name+TEXT(" 방어전");
-	Defense.Threat=FBattlefront::Threat(Round);
 	RevealField();
 }
 
@@ -105,11 +104,6 @@ void FCommander::Move(FVector2D Destination,float Seconds)
 	Duration=Remaining=Seconds;
 }
 
-static int TravelTime(FVector2D A,FVector2D B)
-{
-	return FMath::Max(1,FMath::CeilToInt(FGlobe::Distance(A,B)/FCommander::StepDistance));
-}
-
 bool FRealm::AtCity(int City,FVector2D Point) const
 {
 	return Cities.IsValidIndex(City) && FGlobe::Distance(Cities[City].At,Point)<=CityReach+.01;
@@ -138,7 +132,8 @@ bool FRealm::Travel(int Hero,FVector2D Point)
 	if (Cost>H.Movement && Cost>.00001) Point=FGlobe::Along(H.At,Point,H.Movement/Cost);
 	H.Site=H.Assault=H.Visiting=-1;
 	H.Delivering=false;
-	H.Move(Point,Cost<=.00001 ? 0 : TravelTime(H.At,Point));
+		const double Spent=FMath::Min(Cost,H.Movement);
+	H.Move(Point,Spent<=.00001 ? 0.f : FMath::Max(.15f,float(Spent/FCommander::MovePerSecond)));
 	Started=true;
 	return true;
 }
@@ -274,63 +269,28 @@ void FRealm::StartBattle()
 	Transition={Defense.Gate};
 }
 
-FInvasion FRealm::PreviewInvasion() const
+FBattlefront FRealm::PreviewInvasion() const
 {
-	FInvasion Plan;
-	auto& B=Plan.Force;
-	B.EnemyTotal=Defense.Threat;
-	B.Breakers=FMath::Min(Round,4);
-	B.SpawnEnemies();
-	// Each hostile city can replace one stack without increasing wave size.
-	for (const auto& EnemyCity:Cities)
-	{
-		if (EnemyCity.Friendly) continue;
-		for (auto& U:B.Units)
-		{
-			if (U.Friendly() || U.EnemyFamily>=0 || U.Kind!=ERaidKind::Infantry) continue;
-			const auto& Army=Works[EnemyCity.Family].Garrison;
-			int Slot=INDEX_NONE;
-			for (int K=0;K<FRealmArmy::Size;++K)
-				if (Army[K].Count>=U.Initial && (Slot<0 || Army[K].Tier>Army[Slot].Tier)) Slot=K;
-			if (Slot<0) continue;
-			const auto& Group=Army[Slot];
-			Plan.Drafts.Add({EnemyCity.Family,Slot,U.Initial});
-			const auto& Origin=Cities[Group.City];
-			U.EnemyFamily=Group.City;
-			U.Tier=Group.Tier;
-			U.Stats=Origin.Profile(U.Tier,U.Tier>=3 ? Origin.School : -1,1);
-			U.HP=U.Stats.Health*U.Initial;
-			U.X+=120;
-			break;
-		}
-	}
-	for (auto& U : B.Units)
-	{
-		if (!U.Friendly() && U.EnemyFamily<0)
-		{
-			// The night army is now limited to one hero's leadership.
-			const float Strength=1.f+.1f*FMath::Min(10,Round-1);
-			U.Stats.Health=FMath::RoundToInt(U.Stats.Health*Strength);
-			U.Stats.Attack=FMath::RoundToInt(U.Stats.Attack*Strength);
-			U.HP=U.Stats.Health*U.Initial;
-		}
-	}
-	B.Stage=ERoundStage::Draft;
-	return Plan;
+	// Only the day advances the night army. Siege defenders remain local to the town.
+	FBattlefront Wave;
+	Wave.EnemyTotal=6+2*(Round-1);
+	Wave.Breakers=Wave.EnemyTotal/10;
+	Wave.SpawnEnemies();
+	Wave.Stage=ERoundStage::Draft;
+	return Wave;
 }
 
 void FRealm::DeployDefense()
 {
 	FinalWave=Owned()==Cities.Num();
 	NoticeTime=0;
-	auto Plan=PreviewInvasion();
-	for (const auto& D:Plan.Drafts) Works[D.City].Garrison.Take(D.Slot,D.Count);
 	auto& B=Defense.Battle;
-	B.Stage=Phase=ERoundStage::Draft;
-	B.EnemyTotal=Plan.Force.EnemyTotal;
-	B.Breakers=Plan.Force.Breakers;
+	auto Wave=PreviewInvasion();
+	B.Stage=Phase=Wave.Stage;
+	B.EnemyTotal=Wave.EnemyTotal;
+	B.Breakers=Wave.Breakers;
 	DeployParty(Defense);
-	B.Units.Append(MoveTemp(Plan.Force.Units));
+	B.Units.Append(MoveTemp(Wave.Units));
 	ApplyCommander(Defense);
 }
 
@@ -446,7 +406,7 @@ void FRealm::ResumeManagement()
 		if (Cities[Id].Friendly) { Defense.Gate=Id; break; }
 	}
 	Defense.Name=Cities[Defense.Gate].Name+TEXT(" 방어전");
-	Defense.Threat=FBattlefront::Threat(++Round);
+	++Round;
 	Phase=ERoundStage::Manage;
 	for (int I=0;I<HeroCount;++I)
 	{

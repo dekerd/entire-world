@@ -17,6 +17,14 @@ ERealmEffect FRealm::Interact(FRealmPair Pair,ERealmIntent Intent,int Amount,int
 	auto Apply=[](bool Ok){return Ok ? Result::Done : Result::None;};
 	if (Intent==Action::Invoke && Actor && B.Kind==Kind::Front && Engagement().Leader==I) return Apply(Cast(J));
 	if (Phase!=ERoundStage::Manage) return Result::None;
+	if (Intent==Action::Hire)
+	{
+		if (A.Kind!=Kind::Town || B.Kind!=Kind::Actor || !CanHire(I,J)) return Result::None;
+		Wealth-=HireGold;
+		JoinHero(I);
+		Started=true;
+		return Result::Done;
+	}
 	if (Intent==Action::MoveStack) return Apply(MoveStack(Pair,Index,Slot,Amount));
 	if (B.Kind==Kind::Front && Actor && Intent==Action::Appoint) return Apply(Assign(I,J));
 	if (B.Kind==Kind::Actor && Click && J>=0 && J<HeroCount) return Result::Focus;
