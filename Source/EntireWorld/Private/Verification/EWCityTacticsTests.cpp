@@ -107,7 +107,10 @@ bool FEWCityTacticsTest::RunTest(const FString& Parameters)
 	Add(Twins,true,1,4,2,335,-130);
 	Add(Twins,true,3,1,5,335,0);
 	Add(Twins,true,5,4,2,335,130);
-	TestTrue(TEXT("Multiple scribes cannot record the same shot"),Twins.PlanTactics().Num()==1);
+	const auto Pairs=Twins.PlanTactics();
+	TestTrue(TEXT("Multiple scribes cannot record the same shot"),Pairs.Num()==1 && Pairs[0].Target==3);
+	Twins.Units.RemoveAt(1);
+	TestTrue(TEXT("A pure tower garrison can still record ordinary bolts"),Twins.PlanTactics().Num()==2);
 
 	auto Raise=[&](bool Allied,int Count,bool Empower,bool Interrupted)
 	{
