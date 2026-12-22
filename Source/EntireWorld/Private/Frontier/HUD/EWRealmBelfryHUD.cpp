@@ -58,7 +58,7 @@ void AEWFrontierHUD::RealmBelfryReport()
 	if (Fight.Won)
 	{
 		RealmTile(BelfryArt,2,800,367,157,2,2);
-		Label(800,466,Stories::Outcome(World,Fight.Leader,Fight.Site),19,Paper,1);
+		Label(800,466,Stories::Outcome(World,Fight.Site),19,Paper,1);
 		Label(800,516,TEXT("메아리 종"),30,Gold,1);
 		Label(800,564,TEXT("지휘 기술을 5초 후 한 번 더 시전"),21,Ally,1);
 		Label(800,615,GoldAmount(World.BellGold(Floor))+TEXT("    경험치 +3"),20,Paper,1);

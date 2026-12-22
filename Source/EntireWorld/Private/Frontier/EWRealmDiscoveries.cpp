@@ -80,6 +80,7 @@ bool FRealm::ChooseGift(int Hero,int Site,int Option)
 		default: if (!JourneyGift(Hero,Site,RewardText)) return false; break;
 		}
 	}
+	S.ChoseItem=Equip;
 	S.Taken=true;
 	S.Benefit=RewardText;
 	EncounterSite=EncounterHero=INDEX_NONE;

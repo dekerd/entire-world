@@ -763,7 +763,7 @@ void AEWFrontierHUD::RealmBattle()
 			const FString Spoils=Site.Shrine() ? M.RelicName(Site.RelicCity)+TEXT("     유물 +1     경험치 +3") : Site.Camp() ? Site.Benefit+TEXT(" 해금     경험치 +2") : Den ? TEXT("늑대 송곳니     부적 +1     경험치 +3") : TEXT("경험치 +1");
 			Label(800,539,L.Won ? FString(Spoils) : TEXT("남은 적  ")+Num(Den ? M.Wolves : Site.Guards)+(Den || M.IsBeast(Site.Habitat()) ? TEXT("마리") : TEXT("명")),20,Gold,1);
 			if (L.Won && !Site.Estate())
-				Label(800,601,Stories::Outcome(M,L.Leader,L.Site),19,Paper,1);
+				Label(800,601,Stories::Outcome(M,L.Site),19,Paper,1);
 			RealmButton(598,649,404,60,L.Won && Site.Estate() ? TEXT("영지로 돌아가기") : TEXT("세계 지도로"),RA::Next,0,0,0,true,true);
 			return;
 		}

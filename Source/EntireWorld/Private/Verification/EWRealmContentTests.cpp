@@ -2,6 +2,7 @@
 
 #include "Misc/AutomationTest.h"
 #include "../Frontier/HUD/EWRealmStories.h"
+#include "../Frontier/HUD/EWRealmCityLore.h"
 #include "EW/Frontier/EWFrontierBoard.h"
 
 using namespace EW::Frontier;
@@ -512,6 +513,25 @@ bool FEWRealmStoryTest::RunTest(const FString& Parameters)
 	auto W=RealmFixture();
 	using D=EDiscovery;
 	W.Liberate(1);
+	static_assert(UE_ARRAY_COUNT(Stories::CityMemories)>=Atlas::End);
+	TSet<FString> Records;
+	for (int Family=0;Family<int(UE_ARRAY_COUNT(Stories::CityMemories));++Family)
+	{
+		const auto& Memory=Stories::CityMemories[Family];
+		const auto Base=Stories::Skyline(Family,1,false);
+		TestTrue(TEXT("A first visit starts a town mystery"),Base.Title==Memory.Mystery && Base.Reply==Memory.Rumour);
+		for (int Node=0;Node<int(UE_ARRAY_COUNT(Memory.Buildings));++Node)
+		{
+			const auto Built=1|(1<<Node);
+			const auto Line=Stories::BuildingMemory(Family,Node);
+			const auto Before=Stories::Skyline(Family,Built,false);
+			const auto After=Stories::Skyline(Family,Built,true);
+			TestTrue(TEXT("The building can be inspected before and after the offering"),
+				(Node ? Before.Reply : Before.Trace)==Line && After.Trace==Line && After.Reply==Memory.Consecrated);
+			TestFalse(TEXT("Different buildings never share the same witness"),Records.Contains(FString(Line)));
+			Records.Add(FString(Line));
+		}
+	}
 	TSet<FString> Writers;
 	auto ReadSignature=[&](const FRealmSite& Site,int Index)
 	{
@@ -604,11 +624,18 @@ bool FEWRealmDiscoveriesTest::RunTest(const FString& Parameters)
 			const auto& Notes=World->Leaders[0].Journal;
 			if (!TestTrue(TEXT("Exactly one travel note for the actual visitor"),Notes.Num()==1 &&
 				Notes[0].Site==Id && Notes[0].Day==World->Round && World->Leaders[1].Journal.IsEmpty())) return false;
-			const FString Ending=Stories::Outcome(*World,0,Id);
+			const FString Ending=Stories::Outcome(*World,Id);
 			TestFalse(TEXT("The chosen ending is readable"),Ending.IsEmpty());
 			TestTrue(TEXT("The note preserves the selected branch"),Ending==(World==&W ? Stories::Visit(Kind).Used : Stories::Visit(Kind).Kept));
 		}
-		TestNotEqual(TEXT("Using and keeping tell different stories"),FString(Stories::Outcome(W,0,Id)),FString(Stories::Outcome(Alt,0,Id)));
+		TestNotEqual(TEXT("Using and keeping tell different stories"),FString(Stories::Outcome(W,Id)),FString(Stories::Outcome(Alt,Id)));
+		{
+			auto Changed=Alt;
+			Changed.Leaders[0].Equipment=0;
+			TestTrue(TEXT("Putting away an item preserves the story and image in the notebook"),
+				Changed.Sites[Id].ChoseItem && !W.Sites[Id].ChoseItem &&
+				FString(Stories::Outcome(Changed,Id))==Stories::Visit(Kind).Kept);
+		}
 		if (Kind==D::Spring)
 		{
 			Alt.EndDay(); Alt.Tick(2);
@@ -744,7 +771,7 @@ bool FEWRealmRelicsTest::RunTest(const FString& Parameters)
 			TestEqual(TEXT("Only victory leaves a shrine note"),H.Journal.Num(),Retry ? 1 : 0);
 			M.ResumeDayBattle(); M.Tick(3);
 		}
-		const FString BeforeOffering=Stories::Outcome(M,0,Id);
+		const FString BeforeOffering=Stories::Outcome(M,Id);
 		TestTrue(TEXT("No repeat or substitution"),!M.Available(Id) && !M.Offer(1,City) && !M.Offer(0,0));
 		M.Wealth=600;
 		M.Tokens[0]=3;
@@ -758,8 +785,8 @@ bool FEWRealmRelicsTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("Visiting hero offers once"),M.CanOffer(0,City) && M.Interact({O::Actor(0),O::Town(City)},ERealmIntent::Offer)==ERealmEffect::Done &&
 			!M.Offer(0,City) && !H.Carries(City) && M.Works[City].Offered && !M.Works[0].Offered);
 		TestTrue(TEXT("The same shrine note now records the offering"),H.Journal.Num()==1 &&
-			H.Journal[0].Site==Id && BeforeOffering!=Stories::Outcome(M,0,Id) &&
-			FString(Stories::Outcome(M,0,Id))==Stories::City(M.Cities[City].Family).Offering);
+			H.Journal[0].Site==Id && BeforeOffering!=Stories::Outcome(M,Id) &&
+			FString(Stories::Outcome(M,Id))==Stories::City(M.Cities[City].Family).Offering);
 		TestTrue(TEXT("Start first tier 5 project"),M.Construct(City,7,0));
 		M.EndDay(); M.Tick(2);
 		TestTrue(TEXT("Start legendary project"),M.Construct(City,8,0));

@@ -96,7 +96,7 @@ void AEWFrontierHUD::RealmJournal()
 	const auto& Entry=H.Journal[N];
 	const auto& S=M.Sites[Entry.Site];
 	const auto* Tale=S.OffersChoice() ? &Stories::Visit(S.Discovery) : nullptr;
-	const bool Kept=Tale && H.Equipped(S.Discovery);
+	const bool Kept=Tale && S.ChoseItem;
 	Sheet(289,133,1022,663,Gold);
 	Portrait(Id,374,205,36,Ally);
 	Label(432,205,H.Name+TEXT("의 여행 수첩"),24,Gold);
@@ -106,7 +106,7 @@ void AEWFrontierHUD::RealmJournal()
 	Label(800,305,S.Name,30,Paper,1);
 	Label(800,Tale ? 350 : 375,Stories::Site(M,Entry.Site),21,Paper,1);
 	if (Tale) Label(800,385,Tale->Turn,21,Paper,1);
-	Label(800,426,Stories::Outcome(M,Id,Entry.Site),21,Gold,1);
+	Label(800,426,Stories::Outcome(M,Entry.Site),21,Gold,1);
 	if (const auto* Note=Stories::Margin(S,Entry.Site)) Label(800,468,Note,18,Muted,1);
 	FString Caption=S.Benefit;
 	if (Tale) RealmBadge(FRealm::GiftIcon(S.Discovery,Kept),800,555,115);
@@ -115,7 +115,7 @@ void AEWFrontierHUD::RealmJournal()
 		RealmBadge(M.RelicIcon(S.RelicCity),800,555,115);
 		Caption=M.RelicName(S.RelicCity)+(M.Works[S.RelicCity].Offered ? TEXT("   ·   봉헌 완료") : TEXT("   ·   소지 중"));
 	}
-	else if (S.Belfry()) RealmTile(BelfryArt,H.EchoBell ? 2 : 3,800,555,115,2,2);
+	else if (S.Belfry()) RealmTile(BelfryArt,S.BellFloor==FRealm::BellTop ? 2 : 3,800,555,115,2,2);
 	else if (S.Camp()) UnitCard(CompanyArt(S.Company),800,555,106,Ally);
 	else if (Entry.Site==FRealm::Den)
 	{
@@ -260,7 +260,7 @@ void AEWFrontierHUD::RealmLoot()
 	if (Recorded)
 	{
 		Plate(393,515,814,133,Base,Gold,8);
-		Label(800,550,Stories::Outcome(M,M.RewardHero,Notes.Last().Site),19,Paper,1);
+		Label(800,550,Stories::Outcome(M,Notes.Last().Site),19,Paper,1);
 	}
 	else Plate(393,570,814,78,Base,Gold,8);
 	RealmBadge(M.RewardIcon,444,607,52);

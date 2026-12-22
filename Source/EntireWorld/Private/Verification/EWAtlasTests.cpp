@@ -323,11 +323,11 @@ bool FEWJourneyTest::RunTest(const FString& Parameters)
 				const auto& Notes=World->Leaders[0].Journal;
 				if (!TestTrue(TEXT("Exactly one travel note for the actual visitor"),Notes.Num()==1 &&
 					Notes[0].Site==I && Notes[0].Day==World->Round && World->Leaders[1].Journal.IsEmpty())) return false;
-				const FString Ending=Stories::Outcome(*World,0,I);
+				const FString Ending=Stories::Outcome(*World,I);
 				TestFalse(TEXT("The chosen ending is readable"),Ending.IsEmpty());
 				TestTrue(TEXT("The note preserves the selected branch"),Ending==(World==&W ? Stories::Visit(Kind).Used : Stories::Visit(Kind).Kept));
 			}
-			TestNotEqual(TEXT("Using and keeping tell different stories"),FString(Stories::Outcome(W,0,I)),FString(Stories::Outcome(Alt,0,I)));
+			TestNotEqual(TEXT("Using and keeping tell different stories"),FString(Stories::Outcome(W,I)),FString(Stories::Outcome(Alt,I)));
 			TestEqual(TEXT("Equipment icon"),Alt.RewardIcon,FRealm::GiftIcon(Kind,true));
 			Icons.Add(W.RewardIcon);
 			Icons.Add(Alt.RewardIcon);

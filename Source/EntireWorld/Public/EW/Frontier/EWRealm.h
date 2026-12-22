@@ -144,6 +144,7 @@ struct FRealmSite
 	FRealmArmy Guardians;
 	int BellFloor=0, Reopens=0;
 	FVector2D Landing=FVector2D::ZeroVector;
+	bool ChoseItem=false; // A site is resolved once. Equipping another item never rewrites this choice.
 	bool Belfry() const { return BellFloor>0; }
 	bool Shrine() const { return RelicCity!=INDEX_NONE; }
 	bool OffersChoice() const { return Discovery!=EDiscovery::None; }

@@ -380,14 +380,13 @@ const TCHAR* Margin(const FRealmSite& Place,int Index)
 	return nullptr;
 }
 
-const TCHAR* Outcome(const FRealm& World,int Leader,int Index)
+const TCHAR* Outcome(const FRealm& World,int Index)
 {
 	const auto& S=World.Sites[Index];
-	const auto& H=World.Leaders[Leader];
 	if (S.OffersChoice())
 	{
 		const auto& Story=Visit(S.Discovery);
-		return H.Equipped(S.Discovery) ? Story.Kept : Story.Used;
+		return S.ChoseItem ? Story.Kept : Story.Used;
 	}
 	if (S.Shrine())
 	{
