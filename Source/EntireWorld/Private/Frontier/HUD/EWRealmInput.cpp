@@ -250,7 +250,8 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 			RealmUI.ActiveHero=Battle.Leader;
 			if (Settle) RealmUI.Site=Battle.Site;
 			else RealmUI.Hero=Battle.Leader;
-			if (Hit.Action==RA::Organize && Battle.Joined+Battle.Stationed>0) RealmUI.OpenExchange(Battle.Leader,Battle.Gate);
+			if (Hit.Action==RA::Organize && Battle.Won && Battle.Joined+Battle.Stationed+Battle.StoodDown.Total()>0)
+				RealmUI.OpenExchange(Battle.Leader,Battle.Gate);
 			M.ResumeDayBattle();
 			if (auto* PC=Cast<AEWFrontierController>(PlayerOwner))
 				PC->LookAtMap(Settle ? M.Sites[Battle.Site].At : M.Leaders[Battle.Leader].At);
@@ -518,6 +519,64 @@ void AEWFrontierHUD::RealmChecks()
 	};
 	auto Release=[&](double X,double Y){ RealmRelease(FVector2D(Left,Top)+FVector2D(X,Y)*Scale); };
 	using Ref=FRealmObject;
+	if (FParse::Param(FCommandLine::Get(),TEXT("EWReclaimChecks")))
+	{
+		if (M.Transition.Active()) { M.Tick(3); return; }
+		switch (++Frame)
+		{
+		case 2:
+		{
+			const auto& Map=Board->Session.View();
+			M=FRealm(Map.Towns(),Map.Camps(),ERealmStart::NewGame,311);
+			RealmUI={};
+			FogRevision=0;
+			M.Liberate(1);
+			M.Works[1].Garrison={};
+			M.Leaders[0].At=M.Cities[1].At;
+			M.Leaders[0].Army.Put(0,{0,2,12});
+			M.Leaders[0].Army.Put(1,{1,2,3});
+			M.Leaders[1].At=M.Cities[0].At;
+			M.Defense.Gate=1;
+			M.Defense.Name=M.Cities[1].Name+TEXT(" 방어전");
+			M.Round=7;
+			M.Started=true;
+			M.Assign(1,0);
+			M.EndDay();
+			break;
+		}
+		case 4: ensure(M.ConfirmDeployment()); M.Tick(61); break;
+		case 6:
+			ensure(M.Defense.CityLost && M.Defense.Conscripted==5);
+			Capture(TEXT("ReclaimLoss.png")); Hit(RA::Next); break;
+		case 8:
+			ensure(M.Round==8 && M.RaidCity==1);
+			Hit(RA::Forecast); break;
+		case 10:
+			Capture(TEXT("ReclaimForecast.png")); Hit(RA::RaidGoal); break;
+		case 12:
+			ensure(RealmUI.Page==RP::Assault && !M.SiegePlan(1,1).StoodDown.Total());
+			Capture(TEXT("ReclaimAway.png")); Hit(RA::Map); break;
+		case 14: Hit(RA::Forecast); break;
+		case 15: Hit(RA::Assign,0); break;
+		case 16: Hit(RA::RaidGoal); break;
+		case 18:
+			ensure(RealmUI.Page==RP::Assault && M.SiegePlan(0,1).StoodDown.Total()==3);
+			Capture(TEXT("ReclaimPlan.png")); Hit(RA::Assault); break;
+		case 20:
+			ensure(M.DayBattle && M.Engagement().Battle.EnemyTotal==3);
+			Capture(TEXT("ReclaimDraft.png")); Hit(RA::BeginFight); M.Tick(61); break;
+		case 22:
+			ensure(M.Phase==ERoundStage::Report && M.Cities[1].Friendly && M.Guard(1)==3);
+			Capture(TEXT("ReclaimVictory.png")); Hit(RA::Organize); break;
+		case 24:
+			ensure(RealmUI.Page==RP::Exchange && RealmUI.City==1 && RealmUI.Visitor==0);
+			Capture(TEXT("ReclaimExchange.png"));
+			UE_LOG(LogTemp,Display,TEXT("RECLAIM-UI: loss, forecast, siege, rescue, exchange"));
+			break;
+		case 28: FPlatformMisc::RequestExit(false); break;
+		}
+		return;
+	}
 	const bool WildChecks=FParse::Param(FCommandLine::Get(),TEXT("EWWildsChecks"));
 	if (WildChecks && !Frame) Frame=465;
 	if (FParse::Param(FCommandLine::Get(),TEXT("EWConquestChecks")))

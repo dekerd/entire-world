@@ -25,6 +25,12 @@ void AEWFrontierHUD::RealmRoster(FRealmObject Holder,float X,float Y,float Width
 	}
 	const auto& D=RealmUI.Split;
 	const bool City=Holder==FRealmObject::Town(RealmUI.City);
+	FRealmArmy Besieged;
+	if (City && Hostile && RealmUI.Page==RP::Assault)
+	{
+		Besieged=M.SiegePlan(RealmUI.Hero,RealmUI.City).Defenders;
+		Army=&Besieged;
+	}
 	const bool Detail=Height>=130;
 	const float Pitch=Width/FRealmArmy::Size;
 	for (int I=0;I<FRealmArmy::Size;++I)

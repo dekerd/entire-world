@@ -11,6 +11,7 @@ struct FRealmStack
 {
 	int City=INDEX_NONE, Tier=0, Count=0;
 	ECompany Company=ECompany::Regular;
+	bool RegularFrom(int Origin) const { return Count>0 && City==Origin && Company==ECompany::Regular; }
 	bool Fits(int Origin,int Rank,ECompany Kind=ECompany::Regular) const { return !Count || (City==Origin && Tier==Rank && Company==Kind); }
 	bool operator==(const FRealmStack&) const =default;
 };
@@ -25,6 +26,7 @@ struct FRealmArmy
 	int Total() const;
 	int Fighters() const;
 	int Groups() const;
+	int RegularsFrom(int City) const;
 	bool Accepts(int Slot,int Origin,int Tier,ECompany Kind=ECompany::Regular) const;
 	int FindSlot(int Origin,int Tier,ECompany Kind=ECompany::Regular) const;
 	void Put(int Slot,FRealmStack Stack);
@@ -162,6 +164,8 @@ struct FDefense
 	bool Exhausted() const { return SpellUsed && !EchoAt; }
 	float EchoWait() const { return FMath::Max(0.f,EchoAt-Battle.FightSeconds); }
 	int Joined=0, Stationed=0;
+	FRealmArmy StoodDown;
+	int Conscripted=0;
 	// Each reinforcing battle slot remembers its original garrison slot plus one.
 	int TownSlots[FRealmArmy::Size]{};
 	int Sent() const;
@@ -185,6 +189,7 @@ struct FCityWorks
 	static constexpr int RecruitGold=6, SpellGold=30;
 	int Income() const { return Residents/10; }
 	int Residents=120;
+	int Available() const { return FMath::Max(0,Residents-CivilianFloor); }
 	float Flash=0;
 	int FlashSlot=INDEX_NONE;
 	int Built=1, Building=-1;
@@ -400,10 +405,16 @@ struct FRealm
 	FRealmStack Column;
 	FUnitProfile ColumnStats{};
 	int RaidCount() const;
-	const TCHAR* SiegeSpecialty(int City) const;
+	const TCHAR* SiegeSpecialty(int City,int Hero=INDEX_NONE) const;
 	int ArrivalDay(int Hero,int City) const;
 	TOptional<FRealmCrossing> EarlierCrossing(int Hero,int City) const;
 	FBattlefront PreviewInvasion() const;
+	struct FSiegePlan
+	{
+		FRealmArmy Defenders, StoodDown;
+		int CanSave=0;
+	};
+	FSiegePlan SiegePlan(int Hero,int City,bool AfterDispatch=false) const;
 	FRealmArmy NightFormation(int Hero,int* TownSlots=nullptr) const;
 	void EndDay();
 	static FBox2D DeploymentArea() { return {{75,-FBattlefront::HalfDepth},{600,FBattlefront::HalfDepth}}; }
@@ -413,6 +424,8 @@ struct FRealm
 	void Tick(float Seconds);
 	void Notify(FString Text);
 private:
+	void Occupy(FDefense& Loss);
+	FRealmArmy SiegeGuard(int City,bool AfterDispatch) const;
 	void PlanRaid(int First);
 	void SendRaid();
 	void ResupplyRaid();
@@ -443,7 +456,7 @@ private:
 	void DeployDefense();
 	void SpawnVanguard(FBattlefront& Wave,int Reserved) const;
 	void ResumeManagement();
-	void Dawn();
+	void Dawn(int Fallen=INDEX_NONE);
 	void AdvanceCity(int City);
 	void Rest(int Hero);
 	bool MoveStack(FRealmPair Pair,int From,int To,int Count);

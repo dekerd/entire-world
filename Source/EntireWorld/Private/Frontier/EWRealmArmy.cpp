@@ -23,6 +23,13 @@ int FRealmArmy::Groups() const
 	return N;
 }
 
+int FRealmArmy::RegularsFrom(int City) const
+{
+	int N=0;
+	for (const auto& S:Stacks) if (S.RegularFrom(City)) N+=S.Count;
+	return N;
+}
+
 bool FRealmArmy::Accepts(int Slot,int Origin,int Tier,ECompany Kind) const
 {
 	return Valid(Slot) && Stacks[Slot].Fits(Origin,Tier,Kind);
