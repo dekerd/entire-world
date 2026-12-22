@@ -221,6 +221,12 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 		if (Hit.Action==RA::Cast) M.Interact({Obj::Actor(M.Engagement().Leader),Obj::Front()},Intent::Invoke);
 		return;
 	}
+	if (M.Phase==ERoundStage::Report && Hit.Action==RA::Ascend)
+	{
+		if (M.DayBattle && M.Interact({Obj::Actor(Hit.A),Obj::Site(Hit.B)},Intent::Ascend)==Effect::Done)
+			RealmUI.DeploySlot=INDEX_NONE;
+		return;
+	}
 	if (M.Phase==ERoundStage::Report && (Hit.Action==RA::Next || Hit.Action==RA::Organize))
 	{
 		if (M.DayBattle)
@@ -611,7 +617,11 @@ void AEWFrontierHUD::RealmChecks()
 		if (!Record && !T.Offensive() && T.Elapsed>=.8f && T.Elapsed<1.0f && !T.Returning) Capture(TEXT("RealmInvasion.png"));
 		if (!Record && !T.Offensive() && T.Elapsed>T.RevealAt()+.16f && T.Elapsed<T.RevealAt()+.24f)
 			Capture(T.Returning ? TEXT("RealmReturn.png") : TEXT("RealmReveal.png"));
-		ensure(!M.Engagement().Battle.FightSeconds || (T.Returning && M.Phase==ERoundStage::Report));
+		// The previous room stays on screen until the curtain covers the ascent.
+		const bool BetweenFloors=T.Offensive() && !T.Returning && T.Elapsed<EW::Frontier::FRealmTransition::Cover &&
+			M.DayBattle && M.DayBattle->Won && M.DayBattle->Site==T.Site && M.Sites.IsValidIndex(T.Site) &&
+			M.Sites[T.Site].Belfry() && M.Sites[T.Site].BellFloor<M.BellTop;
+		ensure(!M.Engagement().Battle.FightSeconds || ((T.Returning || BetweenFloors) && M.Phase==ERoundStage::Report));
 		ensure(RealmUI.Targets.IsEmpty());
 		return;
 	}
@@ -1479,6 +1489,71 @@ void AEWFrontierHUD::RealmChecks()
 	case 433:
 		Capture(TEXT("RealmSchoolsBattle.png"));
 		UE_LOG(LogTemp,Display,TEXT("Realm schools preview, exclusive local recruitment and rift strike verified"));
+		break;
+	case 434: Hit(RA::Restart); break;
+	case 435:
+	{
+		ensure(BellChamberArt && BelfryArt);
+		M.Title=false;
+		M.Started=true;
+		M.Round=12;
+		const int Tower=M.Sites.IndexOfByPredicate([](const auto& S){return S.Belfry();});
+		RealmUI={};
+		RealmUI.Site=Tower;
+		auto& H=M.Leaders[0];
+		H.At=FGlobe::Canonical(M.Sites[Tower].At+FVector2D(1350,0));
+		H.Remaining=0;
+		H.RefreshMovement();
+		H.Army={};
+		H.Army.Put(0,{0,4,6}); H.Army.Put(1,{0,4,6});
+		H.Army.Put(2,{1,4,6}); H.Army.Put(3,{0,4,5,ECompany::Ranger});
+		M.RevealField();
+		CastChecked<AEWFrontierController>(PlayerOwner)->LookAtMap(M.Sites[Tower].At);
+		break;
+	}
+	case 438:
+	{
+		Capture(TEXT("RealmBelfryMap.png"));
+		const int Tower=RealmUI.Site;
+		RealmUI.Hero=0; RealmUI.Site=-1;
+		Object(Ref::Site(Tower),EKeys::RightMouseButton); M.Tick(3); break;
+	}
+	case 440:
+		ensure(M.EncounterHero==0 && M.Sites[M.EncounterSite].Belfry());
+		Capture(TEXT("RealmBelfryEnter.png")); Hit(RA::Engage); break;
+	case 441: case 447: case 453: M.Tick(2); break;
+	case 442: case 448: case 454:
+		ensure(M.DayBattle && M.Phase==ERoundStage::Draft && !M.Engagement().Battle.FightSeconds);
+		if (Frame==454) Capture(TEXT("RealmBelfryTop.png"));
+		Hit(RA::BeginFight); break;
+	case 443: case 449: case 455:
+		M.Tick(2.2f); Hit(RA::Cast); M.Tick(.18f); break;
+	case 444: case 450: case 456:
+		if (Frame==450) Capture(TEXT("RealmBelfryFight.png"));
+		M.Tick(61); M.Tick(1); break;
+	case 446: case 452:
+		ensure(M.Phase==ERoundStage::Report && M.Engagement().Won && !M.Leaders[0].EchoBell);
+		Capture(Frame==446 ? TEXT("RealmBelfryChoice.png") : TEXT("RealmBelfryGamble.png"));
+		Hit(RA::Ascend); break;
+	case 458:
+		ensure(M.Engagement().Won && M.Leaders[0].EchoBell);
+		Capture(TEXT("RealmBelfryPrize.png")); Hit(RA::Next); break;
+	case 459: M.Tick(2); break;
+	case 460:
+		ensure(M.Phase==ERoundStage::Manage && M.Round==12 && !M.DayBattle);
+		Capture(TEXT("RealmBelfryCleared.png"));
+		RealmUI={}; RealmUI.Page=RP::Character; RealmUI.Hero=0; RealmUI.Item=1;
+		break;
+	case 462:
+		Capture(TEXT("RealmEchoBell.png"));
+		RealmUI={}; M.Round=35; M.Defender=0; M.EndDay();
+		break;
+	case 463: ensure(M.Phase==ERoundStage::Draft); Hit(RA::BeginFight); break;
+	case 464: Hit(RA::Cast); break;
+	case 465:
+		ensure(M.Engagement().EchoAt>0 && !M.Cast(0));
+		Capture(TEXT("RealmEchoCast.png"));
+		UE_LOG(LogTemp,Display,TEXT("Realm belfry visit, three deployments, prize and echo spell verified"));
 		break;
 	case 185:
 		ensure(!M.DayBattle && M.Phase==ERoundStage::Manage && M.Round==4 && M.Visitor(1,0)==0 && RealmUI.Hero==0);
