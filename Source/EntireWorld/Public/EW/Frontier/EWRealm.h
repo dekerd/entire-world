@@ -115,12 +115,41 @@ struct FEstateYield
 {
 	int Counts[int(EEstate::Count)]={};
 	int Total=0, Growth=0, Gold=0;
+	int Bastions=0, Protection=0, Harvest=0;
 	int Count(EEstate Kind) const { return Counts[int(Kind)]; }
 	bool Granary() const { return Count(EEstate::Wheat) && Count(EEstate::Mill); }
 	bool Arsenal() const { return Count(EEstate::Iron) && Count(EEstate::Forge); }
 	bool Cavalry() const { return Count(EEstate::Pasture) && Count(EEstate::Order); }
 };
 
+enum class EDevelopment : uint8 { None, Produce, Watch };
+struct FDevelopment
+{
+	EDevelopment Use=EDevelopment::None;
+	int Level=0;
+};
+struct FFieldCrew
+{
+	int Site=INDEX_NONE;
+	EDevelopment Use=EDevelopment::None;
+	int Days=0, People=0;
+	bool Active() const { return Days>0; }
+};
+struct FImprovement
+{
+	FString Name;
+	int Level=0, Gold=0, Workers=0, Days=0;
+	int Growth=0, Income=0, Protection=0;
+	FString Effect() const;
+};
+enum class EOutskirtsResult : uint8 { None, Protected, Delayed, Grain, Cargo, Conquered };
+struct FOutskirtsRaid
+{
+	EOutskirtsResult Result=EOutskirtsResult::None;
+	int City=INDEX_NONE, Strength=0, Defenders=0, Lost=0;
+	bool WatchReady=false;
+	FString Outcome() const;
+};
 struct FCompanyProfile
 {
 	const TCHAR* Name;
@@ -145,6 +174,7 @@ struct FRealmSite
 	int BellFloor=0, Reopens=0;
 	FVector2D Landing=FVector2D::ZeroVector;
 	bool ChoseItem=false; // A site is resolved once. Equipping another item never rewrites this choice.
+	FDevelopment Development;
 	bool Belfry() const { return BellFloor>0; }
 	bool Shrine() const { return RelicCity!=INDEX_NONE; }
 	bool OffersChoice() const { return Discovery!=EDiscovery::None; }
@@ -184,6 +214,26 @@ struct FDistrictDefinition
 	int Gold, Turns;
 };
 
+// The nine rank buildings, four districts and two local guilds share the same queue.
+enum class EGuild : uint8 { None, Settlers, Militia, Exchange, Focus, Armor, Alloy, Relay, Caravan, Scholars, Recovery, Hunt, Wild, Scouts, Runes };
+struct FGuildSite
+{
+	const TCHAR* Name;
+	int Prerequisite;
+	EGuild Craft;
+};
+struct FCityBlueprint
+{
+	static constexpr int Core=int(EDistrict::Granary), Guild=int(EDistrict::End), End=Guild+2;
+	static bool IsGuild(int Node) { return Node>=Guild && Node<End; }
+	static bool IsDistrict(int Node) { return Node>=Core && Node<Guild; }
+	const TCHAR* Buildings[Core];
+	FGuildSite Choices[2];
+	static const FCityBlueprint& For(int Family);
+	static const TCHAR* Benefit(EGuild Craft);
+};
+static_assert(FCityBlueprint::End<32);
+
 struct FCityWorks
 {
 	static constexpr const TCHAR* BuiltText=TEXT("건설했음");
@@ -191,13 +241,31 @@ struct FCityWorks
 	static constexpr int RecruitGold=6, SpellGold=30;
 	int Income() const { return Residents/10; }
 	int Residents=120;
+	FDevelopment Outskirts;
+	FFieldCrew Crew;
+	int Available() const { return FMath::Max(0,Residents-CivilianFloor-Crew.People); }
 	float Flash=0;
 	int FlashSlot=INDEX_NONE;
 	int Built=1, Building=-1;
+	int Inherited=1, Unseen=0, TradeFromDay=1;
+	int RevealBuilding()
+	{
+		if (!Unseen) return INDEX_NONE;
+		const int Node=FMath::CountTrailingZeros(uint32(Unseen));
+		Unseen&=~(1<<Node);
+		return Node;
+	}
+	int GuildNode() const
+	{
+		for (int Node=FCityBlueprint::Guild;Node<FCityBlueprint::End;++Node)
+			if (Has(Node) || Building==Node) return Node;
+		return INDEX_NONE;
+	}
 	int BuildLeft=0;
 	bool Offered=false, EverHeld=false;
 	FRealmArmy Garrison;
-	bool Has(int Node) const { return (Built & (1<<Node))!=0; }
+	bool Has(int Node) const { return Node>=0 && Node<FCityBlueprint::End && (Built & (1<<Node))!=0; }
+	bool Original(int Node) const { return Has(Node) && (Inherited & (1<<Node))!=0; }
 	bool Has(EDistrict Kind) const { return Has(int(Kind)); }
 	int District() const
 	{
@@ -302,6 +370,14 @@ struct FRealm
 	TArray<FRealmSite> Sites;
 	int EstateRegion(FVector2D At) const;
 	FEstateYield Yield(int City) const;
+	const FDevelopment* Land(int City,int Site) const;
+	FImprovement Improvement(int City,int Site,EDevelopment Use,int Level) const;
+	FString DevelopBlock(int City,int Site,EDevelopment Use) const;
+	bool Develop(int City,int Site,EDevelopment Use);
+	FOutskirtsRaid RaidPreview() const;
+	FOutskirtsRaid LastOutskirts;
+	static constexpr int RaidNight=3;
+	static constexpr int MaxBastions=2;
 	FUnitProfile UnitStats(int City,int Tier,bool Friendly,ECompany Kind=ECompany::Regular) const;
 	static constexpr int TreasureIcon=200, BellIcon=220, BellTop=3;
 	static constexpr int JourneyBase=320;
@@ -370,6 +446,14 @@ struct FRealm
 	int MaxOrder(int City,int Preferred=INDEX_NONE,ECompany Kind=ECompany::Regular) const;
 	bool Recruit(int City,int Count,int Preferred=INDEX_NONE,ECompany Kind=ECompany::Regular);
 	static const FDistrictDefinition& DistrictInfo(int Node);
+	const FCityBlueprint& Blueprint(int City) const { return FCityBlueprint::For(Cities[City].Family); }
+	EGuild GuildCraft(int City) const;
+	bool UsesCraft(int City,EGuild Craft) const;
+	int Partner(int City) const;
+	FString PactBlock(int City,int Other) const;
+	bool SignPact(int City,int Other);
+	bool EndPact(int City);
+	FString BuildingBenefit(int City,int Node) const;
 	FProject Project(int City,int Node,int School) const;
 	FString BuildBlock(int City,int Node,int School) const;
 	bool Construct(int City,int Node,int School);
@@ -419,6 +503,12 @@ struct FRealm
 	void Tick(float Seconds);
 	void Notify(FString Text);
 private:
+	struct FTradePact
+	{
+		int A,B;
+		int Other(int City) const { return City==A ? B : City==B ? A : INDEX_NONE; }
+	};
+	TArray<FTradePact> Pacts;
 	void PlanRaid(int First);
 	void SendRaid();
 	void ResupplyRaid();
@@ -451,6 +541,9 @@ private:
 	void ResumeManagement();
 	void Dawn();
 	void AdvanceCity(int City);
+	void AdvanceField(int City);
+	void CollectFields(int City,FEstateYield& Yield) const;
+	void ResolveOutskirts();
 	void Rest(int Hero);
 	bool MoveStack(FRealmPair Pair,int From,int To,int Count);
 	void FlashSlot(int City,int Slot);
@@ -471,14 +564,15 @@ private:
 
 namespace HUD
 {
-enum class ERealmPage : uint8 { Map, Ledger, City, Plan, Offer, Reinforce, Assault, Stock, Exchange, Character, Encounter, InspectUnit, Recruit, Tavern, Tech, Magic, Estates, Districts, Journal };
+enum class ERealmPage : uint8 { Map, Ledger, City, Plan, Offer, Reinforce, Assault, Stock, Exchange, Character, Encounter, InspectUnit, Recruit, Tavern, Tech, Magic, Estates, Districts, Guilds, Skyline, FieldOffice, Journal };
 enum class ERealmAction : uint8
 {
 	Map, Object, OpenCity, Plan, Offer, Stock, Back, Recruit, RecruitUnit, Slider, Order,
 	Tech, Node, School, Build, Districts, District, Exchange, GarrisonCard, ArmySlot, SplitBar, SplitAdjust, SplitCancel, Transfer, Magic, Learn, Next,
 	Assign, Deliver, Count, Reinforce, Assault, ViaBridge, Fight, Position, BeginFight, Cast, Retreat, Organize, Restart,
 	NewRun, Region, Ledger, Title, Settings, Controls, Volume, Resolution, Sensitivity, Quit, Confirm, Cancel, Finish,
-	Character, Item, InspectUnit, InspectColumn, Forecast, RaidGoal, Engage, Withdraw, Choose, March, Spell, Front, Origin, Reward, PickVisitor, Tavern, Hire, Settle, Estates, EndDay, Ascend, ReadNote
+	Character, Item, InspectUnit, InspectColumn, Forecast, RaidGoal, Engage, Withdraw, Choose, March, Spell, Front, Origin, Reward, PickVisitor, Tavern, Hire, Settle, Estates, EndDay, Ascend,
+	Lots, Landmark, Guilds, TradePage, Pact, Dissolve, Skyline, FieldSite, Develop, FieldOffice, RaidWatch, ReadNote
 };
 struct FRealmHit
 {
@@ -522,10 +616,15 @@ struct FRealmPanel
 	ECompany UnitCompany=ECompany::Regular, Recruiting=ECompany::Regular;
 	int District=int(EDistrict::Granary);
 	int Note=INDEX_NONE;
+	bool ShowLots=false;
+	int TradePage=0, FieldSite=INDEX_NONE;
+	int RevealCity=INDEX_NONE, RevealNode=INDEX_NONE;
+	double RevealStart=0;
 	int Item=-1, Spell=0, UnitCity=0, UnitTier=1;
 	bool EditingArmy() const { return Page==ERealmPage::Exchange || Page==ERealmPage::City || Page==ERealmPage::Character || Page==ERealmPage::Assault; }
 	ERealmPage Previous=ERealmPage::Map;
 	ERealmPage RecruitParent=ERealmPage::City;
+	ERealmPage FieldParent=ERealmPage::City;
 	int ExpeditionTarget=INDEX_NONE;
 	int VisitCity=INDEX_NONE, VisitHero=INDEX_NONE;
 	FSlotTransfer Split;
@@ -555,7 +654,10 @@ struct FRealmPanel
 		case P::Exchange:
 		case P::Stock:
 		case P::Offer: return ReturnTo;
+		case P::Guilds:
 		case P::Districts: return P::Tech;
+		case P::Skyline: return P::City;
+		case P::FieldOffice: return FieldParent;
 		case P::Recruit: return RecruitParent;
 		case P::Estates:
 		case P::Tavern:

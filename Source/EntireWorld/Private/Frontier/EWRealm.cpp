@@ -25,7 +25,7 @@ FRealm::FRealm(TConstArrayView<FCity> Towns,TConstArrayView<FSite> Camps,ERealmS
 		City.Fort=0;
 		City.Health=City.MaxHealth();
 		auto& Work=Works[I];
-		Work.Built=(1<<(Tier*2-1))-1;
+		Work.Inherited=Work.Built=(1<<(Tier*2-1))-1;
 		Work.EverHeld=City.Friendly;
 		for (int J=0;J<Groups;++J)
 			Work.Garrison.Put(J,{I,Tier,Soldiers/Groups+int(J<Soldiers%Groups)});
@@ -162,13 +162,13 @@ void FRealm::Rest(int Hero)
 	const int City=H.Visiting;
 	H.Visiting=INDEX_NONE;
 	if (!Cities.IsValidIndex(City) || !Cities[City].Friendly || !AtCity(City,H.At)) return;
-	const bool Saddle=Works[City].Has(EDistrict::Stables) && !H.Riding;
-	if (!Saddle && H.Reach()>=H.MaxMovement()*FCommander::StepDistance) return;
+	const int Riding=(Works[City].Has(EDistrict::Stables) ? 3 : 0)+(UsesCraft(City,EGuild::Relay) ? 2 : 0);
+	if (Riding<=H.Riding && H.Reach()>=H.MaxMovement()*FCommander::StepDistance) return;
 	const uint32 Bit=1u<<City;
 	if (H.Rested & Bit) return;
 	H.Rested|=Bit;
 	if (H.Equipped(EDiscovery::Orchard)) AdvanceWorks(City,1);
-	if (Saddle) H.Riding=3;
+	H.Riding=FMath::Max(H.Riding,Riding);
 	H.RefreshMovement();
 	Notify(H.Name+TEXT("   ·   이동력 회복"));
 }
@@ -414,6 +414,8 @@ void FRealm::MarkLost(int City)
 	W.BuildLeft=0;
 	W.Building=-1;
 	W.Flash=0;
+	W.Unseen=0;
+	Pacts.RemoveAll([City](const auto& Pact){ return Pact.Other(City)!=INDEX_NONE; });
 	Cities[City].Friendly=false;
 }
 
@@ -452,6 +454,7 @@ void FRealm::ResumeManagement()
 
 void FRealm::Dawn()
 {
+	if (Round==RaidNight) ResolveOutskirts();
 	if (TurnsToWave()==4) SendRaid();
 	++Round;
 	if ((Round-1)%DaysPerWeek==0)
@@ -472,6 +475,12 @@ void FRealm::Dawn()
 	}
 	Wealth+=Income();
 	for (int I=0;I<Cities.Num();++I) if (Cities[I].Friendly) AdvanceCity(I);
+	if (Round==RaidNight+1 && LastOutskirts.Result!=EOutskirtsResult::None)
+	{
+		if (LastOutskirts.Result==EOutskirtsResult::Grain) Works[0].Residents-=LastOutskirts.Lost;
+		if (LastOutskirts.Result==EOutskirtsResult::Cargo) Wealth-=LastOutskirts.Lost;
+		Notify(Cities[LastOutskirts.City].Name+TEXT(" 정찰대   ·   ")+LastOutskirts.Outcome());
+	}
 }
 
 void FRealm::Tick(float Seconds)

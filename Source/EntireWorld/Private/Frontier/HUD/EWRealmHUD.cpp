@@ -129,7 +129,11 @@ void AEWFrontierHUD::DrawRealm()
 		if (!Managing) RealmBattle();
 		else
 		{
-			if (RealmUI.Page==RP::Map) RealmMap();
+			if (RealmUI.Page==RP::Map)
+			{
+				RealmMap();
+				RealmOutskirtsAlert();
+			}
 			else if (InTown) RealmCity();
 			else
 			{
@@ -205,7 +209,8 @@ void AEWFrontierHUD::DrawRealm()
 	PlayerOwner->CurrentMouseCursor=RealmUI.DeploySlot>=0 ? EMouseCursor::GrabHandClosed : RealmUI.Targets.ContainsByPredicate([this](const auto& T){return T.Bounds.IsInside(Mouse);}) ?
 		EMouseCursor::Hand : EMouseCursor::Default;
 #if !UE_BUILD_SHIPPING
-	if (FParse::Param(FCommandLine::Get(),TEXT("EWAtlasChecks"))) AtlasChecks();
+	if (FParse::Param(FCommandLine::Get(),TEXT("EWGrowthChecks"))) RealmGrowthChecks();
+	else if (FParse::Param(FCommandLine::Get(),TEXT("EWAtlasChecks"))) AtlasChecks();
 	else if (FParse::Param(FCommandLine::Get(),TEXT("EWRealmChecks"))) RealmChecks();
 #endif
 }
@@ -291,6 +296,13 @@ void AEWFrontierHUD::RealmMap()
 		Gem(P.X-57,Y,4,Edge);
 		Gem(P.X+57,Y,4,Edge);
 		Label(P.X,Y,C.Name,19,Paper,1);
+		const auto& Project=M.Works[I];
+		if (C.Friendly && Project.Unseen)
+		{
+			Plate(P.X+64,Y-18,60,36,Base,Gold,7);
+			Label(P.X+94,Y,TEXT("완공"),16,Gold,1);
+			RealmObjectHit(P.X+64,Y-18,60,36,FRealmObject::Town(I),I);
+		}
 		if (Hover && RealmUI.Hero>=0 && C.Friendly)
 		{
 			Plate(P.X-73,P.Y+48,146,32,Base,Ally,5);

@@ -106,7 +106,8 @@ void FRealm::DeployFormation(FDefense& Encounter,const FRealmArmy& Formation) co
 	{
 		const auto& Stack=Formation[Slot];
 		if (!Stack.Count) continue;
-		const auto Stats=UnitStats(Stack.City,Stack.Tier,true,Stack.Company);
+		auto Stats=UnitStats(Stack.City,Stack.Tier,true,Stack.Company);
+		if (&Encounter==&Defense) Stats.Health+=Yield(Encounter.Gate).Protection;
 		const auto P=FBattlefront::Formation(Rank++,Allies,true,Stats.Range>150);
 		B.SlotOrigin[Slot]=Stack.City;
 		B.SlotTier[Slot]=Stack.Tier;
@@ -131,10 +132,13 @@ void FRealm::ReturnCompany(FDefense& Fight)
 	{
 		if (!B.SlotSize[I]) continue;
 		const int City=B.SlotOrigin[I];
-		if (!Cities[City].Friendly || !Works[City].Has(EDistrict::Infirmary)) continue;
+		if (!Cities[City].Friendly) continue;
+		const bool Infirmary=Works[City].Has(EDistrict::Infirmary),Recovery=UsesCraft(City,EGuild::Recovery);
+		if (!Infirmary && !Recovery) continue;
+		const int PerPatient=Infirmary ? (Recovery ? 3 : 4) : 6;
 		Lost[City]+=B.SlotSize[I]-Party[I].Count;
-		const int Returned=Lost[City]/4;
-		Lost[City]%=4;
+		const int Returned=Lost[City]/PerPatient;
+		Lost[City]%=PerPatient;
 		if (!Returned) continue;
 		Party.Put(I,{City,B.SlotTier[I],Returned,B.SlotCompany[I]});
 		Fight.Recovered+=Returned;

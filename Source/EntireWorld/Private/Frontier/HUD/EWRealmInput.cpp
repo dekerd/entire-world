@@ -314,6 +314,23 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 		RealmUI.Page=RP::InspectUnit;
 		break;
 	case RA::Estates: RealmUI.Page=RP::Estates; break;
+	case RA::FieldOffice:
+	case RA::RaidWatch:
+		if (M.Land(A,Hit.B) && M.Cities[A].Friendly)
+		{
+			RealmUI.City=A;
+			RealmUI.FieldSite=Hit.B;
+			RealmUI.FieldParent=RealmUI.Page;
+			RealmUI.Page=RP::FieldOffice;
+		}
+		break;
+	case RA::FieldSite:
+		if (RealmUI.Page==RP::FieldOffice && M.Land(RealmUI.City,A)) RealmUI.FieldSite=A;
+		break;
+	case RA::Develop:
+		if (RealmUI.Page==RP::FieldOffice && Hit.B==RealmUI.FieldSite && Hit.C==RealmUI.City)
+			M.Develop(RealmUI.City,Hit.B,EDevelopment(A));
+		break;
 	case RA::Settle:
 		if (RealmUI.Site==Hit.B) M.Interact({RealmUI.Selected(),Obj::Town(A)},Intent::Settle);
 		break;
@@ -392,6 +409,36 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 			RealmUI.Page=RP::City;
 		}
 		break;
+	case RA::Lots: RealmUI.ShowLots=!RealmUI.ShowLots; break;
+	case RA::Skyline: RealmUI.Page=RP::Skyline; break;
+	case RA::Guilds:
+	case RA::Landmark:
+	{
+		const int City=RealmUI.City;
+		if (!M.Cities.IsValidIndex(City) || !M.Cities[City].Friendly || A<0 || A>=FCityBlueprint::End) break;
+		RealmUI.School=FMath::Max(0,M.Cities[City].School);
+		RealmUI.Node=FMath::Min(A,FCityBlueprint::Core-1);
+		if (Hit.Action==RA::Guilds || FCityBlueprint::IsGuild(A))
+		{
+			RealmUI.TradePage=0;
+			RealmUI.Page=RP::Guilds;
+		}
+		else if (FCityBlueprint::IsDistrict(A))
+		{
+			const int Current=M.Works[City].District();
+			RealmUI.District=Current>=0 ? Current : A;
+			RealmUI.Page=RP::Districts;
+		}
+		else RealmUI.Page=RP::Tech;
+		break;
+	}
+	case RA::TradePage: RealmUI.TradePage=A; break;
+	case RA::Pact:
+		if (RealmUI.Page==RP::Guilds && M.SignPact(RealmUI.City,A)) RealmUI.TradePage=0;
+		break;
+	case RA::Dissolve:
+		if (RealmUI.Page==RP::Guilds) M.EndPact(RealmUI.City);
+		break;
 	case RA::Districts:
 	{
 		const int Current=M.Works[RealmUI.City].District();
@@ -420,7 +467,12 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 		if (RealmUI.Node<4 || RealmUI.Node%2) RealmUI.Node=4;
 		break;
 	case RA::Build:
-		if (M.Construct(RealmUI.City,A,Hit.B)) RealmUI.Page=RP::City;
+		if (M.Construct(RealmUI.City,A,Hit.B))
+		{
+			RealmUI.Page=RP::City;
+			RealmUI.RevealCity=INDEX_NONE;
+			RealmUI.ShowLots=false;
+		}
 		break;
 	case RA::Offer:
 	case RA::Magic:
