@@ -776,10 +776,12 @@ void AEWFrontierHUD::RealmChecks()
 			Capture(TEXT("HomecomingMeeting.png"));
 			Click(317,378); Release(455,683); break;
 		case 13:
-			ensure(RealmUI.Split.Amount==5);
+			ensure(RealmUI.Split.Amount==5 && RealmUI.Split.Pair.From.ActorId()==1 && RealmUI.Split.Pair.To.ActorId()==0 &&
+				M.SiegePlan(1,0).StoodDown.Total()==5 && !M.SiegePlan(0,0).StoodDown.Total());
 			Capture(TEXT("HomecomingGive.png")); Hit(RA::Transfer); break;
 		case 15:
-			ensure(M.Leaders[0].Total()==15 && !M.Leaders[1].Total());
+			ensure(M.Leaders[0].Total()==15 && !M.Leaders[1].Total() &&
+				M.SiegePlan(0,0).StoodDown.Total()==5 && !M.SiegePlan(1,0).StoodDown.Total());
 			RealmInput(EKeys::Escape); break;
 		case 17: Object(Ref::Town(0),EKeys::RightMouseButton); break;
 		case 19:

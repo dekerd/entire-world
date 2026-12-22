@@ -342,6 +342,8 @@ public:
 	static FRealmObject Site(int I) { return {EKind::Site,I}; }
 	static FRealmObject Field(FVector2D P) { FRealmObject O(EKind::Field,0); O.At=P; return O; }
 	static FRealmObject Front() { return {EKind::Front,0}; }
+	int ActorId() const { return Kind==EKind::Actor ? Id : INDEX_NONE; }
+	int TownId() const { return Kind==EKind::Town ? Id : INDEX_NONE; }
 	bool operator==(const FRealmObject&) const =default;
 };
 
