@@ -170,6 +170,7 @@ public:
 	void RealmMenu();
 	void RealmPlan();
 	void RealmBattle();
+	void RealmBelfryReport();
 	void DrawRealmTransition();
 	void DrawSiegeTransition(const FTexture* Panorama);
 	int RealmCueStage=0;
@@ -190,6 +191,8 @@ public:
 	UPROPERTY(Transient) TObjectPtr<UTexture2D> CompaniesArt;
 	UPROPERTY(Transient) TObjectPtr<UTexture2D> FellowshipArt;
 	UPROPERTY(Transient) TObjectPtr<UTexture2D> SchoolsArt;
+	UPROPERTY(Transient) TObjectPtr<UTexture2D> BelfryArt;
+	UPROPERTY(Transient) TObjectPtr<UTexture2D> BellChamberArt;
 	UPROPERTY(Transient) TObjectPtr<UTexture2D> SanctuariesArt;
 	UPROPERTY(Transient) TObjectPtr<UTexture2D> PlacesArt;
 	UPROPERTY(Transient) TObjectPtr<UTexture2D> TreasuresArt;

@@ -265,6 +265,118 @@ bool FEWRealmSchoolsTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FEWRealmBelfryTest,"EntireWorld.Map.FrontierBelfry",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+// EW: DP-FRONTIERTEST
+bool FEWRealmBelfryTest::RunTest(const FString& Parameters)
+{
+	using Obj=FRealmObject;
+	using Intent=ERealmIntent;
+	using Effect=ERealmEffect;
+	for (int Seed=0;Seed<32;++Seed)
+	{
+		const auto A=RealmFixture(Seed);
+		const auto I=A.Sites.IndexOfByPredicate([](const auto& S){return S.Belfry();});
+		if (!TestTrue(TEXT("Tower exists"),I>=0)) return false;
+		const auto& Tower=A.Sites[I];
+		TestTrue(TEXT("One tower outside the estate deck"),Tower.At==RealmFixture(Seed).Sites[I].At &&
+			!Tower.Camp() && !Tower.Shrine() && !Tower.Estate() && Tower.Guards==8 && Tower.Guardians.Total()==8);
+		for (const auto& S:A.Sites) if (&S!=&Tower) TestTrue(TEXT("Tower clear of other sites"),FGlobe::Distance(S.At,Tower.At)>800.);
+	}
+	auto Initial=RealmFixture();
+	Initial.Liberate(1);
+	Initial.Started=true;
+	const auto Id=Initial.Sites.IndexOfByPredicate([](const auto& S){return S.Belfry();});
+	const auto At=Initial.Sites[Id].At;
+	const FRealmPair Visit{Obj::Actor(0),Obj::Site(Id)};
+	auto& Leader=Initial.Leaders[0];
+	Leader.At=At;
+	Leader.Army={};
+	Leader.Army.Put(0,{0,4,6});
+	Leader.Army.Put(1,{0,4,6});
+	Leader.Army.Put(2,{1,4,6});
+	Leader.Army.Put(3,{0,4,5,ECompany::Ranger});
+	Initial.Territory.Reveal(At,900);
+	auto Enter=[&](FRealm& W)
+	{
+		if (W.Interact(Visit,Intent::Command)!=Effect::Moving) return false;
+		W.Tick(2);
+		return W.EncounterSite==Id && W.Interact(Visit,Intent::Engage)==Effect::Done;
+	};
+	const int Gold=Initial.Wealth;
+	{
+		auto W=Initial;
+		W.Leaders[0].Army={};
+		W.Explore(0,Id); W.Tick(2);
+		TestTrue(TEXT("Scout without commitment"),W.EncounterSite==Id && !W.ResolveEncounter(0,true) &&
+			W.ResolveEncounter(0,false) && W.Available(Id));
+	}
+	for (int Exit=1;Exit<=3;++Exit)
+	{
+		auto W=Initial;
+		if (!TestTrue(TEXT("Enter the tower"),Enter(W))) return false;
+		for (int Floor=1;Floor<=Exit;++Floor)
+		{
+			const auto Party=W.Leaders[0].Army;
+			W.Tick(2);
+			if (!TestTrue(TEXT("Every floor starts in deployment"),W.DayBattle.IsSet() && W.Phase==ERoundStage::Draft &&
+				W.Sites[Id].BellFloor==Floor && W.DayBattle->Battle.EnemyTotal==W.BellGuard(Floor).Total() &&
+				W.DayBattle->Sent()==Party.Total() && !W.CanEndTurn() && W.ConfirmDeployment())) return false;
+			W.Tick(2.3f); W.Cast(0); W.Tick(61); W.Tick(1);
+			UE_LOG(LogTemp,Display,TEXT("Realm tower stage %d survived %d won %d"),Floor,W.Leaders[0].Total(),W.DayBattle->Won);
+			if (!TestTrue(TEXT("Floor cleared"),W.DayBattle->Won && W.Phase==ERoundStage::Report)) return false;
+			TestTrue(TEXT("No replacement or unrelated interaction"),
+				W.Interact({Obj::Actor(1),Visit.To},Intent::Ascend)==Effect::None &&
+				W.Interact({Visit.From,Obj::Site(0)},Intent::Ascend)==Effect::None);
+			if (Floor<3) TestTrue(TEXT("No premature loot"),W.Wealth==Gold && !W.Sites[Id].Taken && !W.Leaders[0].EchoBell);
+			if (Floor<Exit)
+			{
+				if (!TestTrue(TEXT("Ascend once"),W.Interact(Visit,Intent::Ascend)==Effect::Done &&
+					W.Interact(Visit,Intent::Ascend)==Effect::None)) return false;
+				W.ResumeDayBattle();
+				TestEqual(TEXT("Cannot also cash out"),W.Wealth,Gold);
+			}
+		}
+		if (Exit==3) TestTrue(TEXT("No fourth floor"),W.Interact(Visit,Intent::Ascend)==Effect::None);
+		W.ResumeDayBattle(); W.ResumeDayBattle(); W.Tick(2);
+		TestTrue(TEXT("Pay once and seal tower"),W.Wealth==Gold+W.BellGold(Exit) &&
+			!W.Available(Id) && W.Sites[Id].Taken && W.Phase==ERoundStage::Manage && W.Round==Initial.Round &&
+			W.Leaders[0].EchoBell==(Exit==3) && !W.Leaders[1].EchoBell);
+		W.Phase=ERoundStage::Fight;
+		W.Defense.Leader=0;
+		W.Defense.Battle.Stage=ERoundStage::Fight;
+		TestTrue(TEXT("No instant duplicate cast"),W.Cast(0) && !W.Cast(0));
+		W.Defense.Battle.FightSeconds=4.99f;
+		TestFalse(TEXT("Echo not yet ready"),W.Cast(0));
+		W.Defense.Battle.FightSeconds=5;
+		TestTrue(TEXT("Only the bell owner receives one echo"),W.Cast(0)==(Exit==3) && !W.Cast(0));
+		W.Defense.Battle.FightSeconds=30;
+		TestFalse(TEXT("No third cast"),W.Cast(0));
+	}
+	for (bool FallBack:{false,true})
+	{
+		auto W=Initial;
+		if (!TestTrue(TEXT("Second floor attempt"),Enter(W))) return false;
+		PlayBattle(W);
+		if (!TestTrue(TEXT("Stake floor one"),W.Interact(Visit,Intent::Ascend)==Effect::Done)) return false;
+		W.Tick(2);
+		if (!FallBack)
+			for (auto& U:W.DayBattle->Battle.Units) if (U.Friendly()) { U.HP=1; U.Stats.Attack=1; U.Cooldown=45; }
+		if (!W.ConfirmDeployment()) return false;
+		if (FallBack) TestTrue(TEXT("Retreat from second floor"),W.Retreat());
+		W.Tick(60); W.Tick(1);
+		TestTrue(TEXT("Losing forfeits pending gold"),!W.DayBattle->Won && W.DayBattle->Retreated==FallBack &&
+			W.Wealth==Gold && !W.Leaders[0].EchoBell && W.Interact(Visit,Intent::Ascend)==Effect::None);
+		W.ResumeDayBattle(); W.Tick(2);
+		TestTrue(TEXT("Lost tower seals until next week"),W.Sites[Id].Reopens==8 && !W.Available(Id) && !W.Explore(0,Id));
+		W.Round=8;
+		TestTrue(TEXT("Tower resets without another payment"),W.Available(Id) && W.Sites[Id].BellFloor==1 &&
+			W.Sites[Id].Guardians.Total()==8 && W.Wealth==Gold);
+	}
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FEWRealmDiscoveriesTest,"EntireWorld.Map.FrontierDiscoveries",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
