@@ -6,6 +6,8 @@ namespace EW::Frontier
 {
 struct FCity;
 struct FRealmRoad;
+enum class EProvince : uint8;
+namespace Atlas { struct FPlan; }
 
 enum class ERealmGround : uint8 { Plain, Forest, Ridge, River, Road, Bridge };
 
@@ -22,10 +24,11 @@ class FRealmTerrain
 public:
 	struct FSurface
 	{
-		float Cover=0, Water=-320;
+		float Cover=0, Water=-320, Tone=0;
 	};
 	static FRealmTerrain Build(int32 Seed,TConstArrayView<FCity> Towns,
-		TConstArrayView<FVector2D> Landmarks,TConstArrayView<FRealmRoad> Roads);
+		TConstArrayView<FVector2D> Landmarks,TConstArrayView<FRealmRoad> Roads,
+		const Atlas::FPlan* Regions=nullptr);
 	FSurface Surface(FVector2D At) const;
 	ERealmGround Ground(FVector2D At) const;
 	static double Resistance(ERealmGround Kind);
@@ -40,6 +43,8 @@ private:
 	TArray<FCell> Cells;
 	TArray<FVector2D> Channel;
 	static int Index(int X,int Y);
+	void ShapeRegion(int32 Seed,EProvince Region,const FRealmRoad& Road,
+		TConstArrayView<FCity> Towns,TConstArrayView<FVector2D> Landmarks);
 	template<class F> void Brush(FVector2D Center,double Radius,F Apply);
 };
 }
