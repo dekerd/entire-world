@@ -1158,7 +1158,7 @@ void AEWFrontierHUD::RealmBattle()
 		CommanderPortrait(L.Leader,89,828,43,Ally);
 		Label(153,821,H.Name,22,Paper);
 		Label(153,850,H.PowerName(),18,Ally);
-		if (!Placing && L.PowerFlash>0)
+		if (!Placing && L.PowerFlash>0 && M.NoticeTime<=0)
 		{
 			Plate(556,103,488,43,Base,Gold,6);
 			Label(800,124,H.Name+TEXT("    ·    ")+L.LastPower,20,Gold,1);

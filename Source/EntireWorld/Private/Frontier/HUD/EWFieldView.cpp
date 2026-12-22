@@ -456,7 +456,7 @@ void AEWFrontierHUD::DrawField(const HUD::FFieldView& V)
 		}
 	}
 
-	if (Hovered && Board->Realm && Board->Realm->NoticeTime<=0 && RealmUI.Hover.Ready)
+	if (Hovered && Board->Realm && Board->Realm->NoticeTime<=0 && Board->Realm->Engagement().PowerFlash<=0 && RealmUI.Hover.Ready)
 	{
 		const auto& U=*Hovered;
 		const int City=U.Friendly() ? U.Origin : U.EnemyFamily;

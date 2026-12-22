@@ -56,7 +56,9 @@ void AEWFrontierHUD::RealmHeroChecks()
 		M.Wealth=2500;
 		for (int I=M.HeroCount;I<FHeroProfile::Count;++I)
 		{
-			const int Candidate=M.Taverns[0].Seats[0];
+			// The last candidates can occupy any seat after the first one empties.
+			int Candidate=INDEX_NONE;
+			for (int Id:M.Taverns[0].Seats) if (M.CanHire(0,Id)) { Candidate=Id; break; }
 			ensure(M.Interact({Obj::Town(0),Obj::Actor(I)},ERealmIntent::Hire,M.Week(),Candidate)==ERealmEffect::Done);
 		}
 		Hit(A::Map);

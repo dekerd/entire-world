@@ -52,16 +52,20 @@ void AEWFrontierHUD::RealmLineage()
 		const FString Title=Lineage::Name(Family,Rank,Path);
 		if (Path<0)
 		{
-			Label(TextX,Y+30,Num(Rank)+TEXT("단계   ·   무속성"),16,Muted);
+			Label(TextX,Y+30,Num(Rank)+TEXT("단계   ·   무속성"),18,Muted);
 			RealmCopy(TextX,Y+62,Width-ArtSize-25,Title,22,Selected ? Tone : Paper);
 		}
 		else
 		{
-			const float Space=Width-ArtSize-19;
-			const float Size=FMath::Clamp(17.f*Space/FMath::Max(1.f,LabelWidth(Title,17)),14.f,17.f);
-			RealmCopy(TextX,Y+38,Space,Title,Size,Selected ? Tone : Paper);
-			const auto* Data=Lineage::Path(Family,Path);
-			Label(TextX,Y+73,Lineage::ActionName(Data->Actions[Rank-Lineage::FirstTier]),15,Open ? Tone : Muted);
+			RealmCopy(TextX,Y+48,Width-ArtSize-20,Title,19,Selected ? Tone : Paper);
+			if (Over)
+			{
+				const auto* Data=Lineage::Path(Family,Path);
+				const auto Effect=Data->Actions[Rank-Lineage::FirstTier];
+				RealmTooltip(X,Y,Width,97,Title+TEXT("   ·   ")+Lineage::ActionName(Effect),
+					FString(Lineage::Condition(Data->When))+TEXT("\n")+Lineage::Description(Effect),
+					Open && C.Friendly ? TEXT("해금됨   ·   클릭  상세 보기") : TEXT("클릭  병종 미리보기"));
+			}
 		}
 		if (Original) Gem(X+Width-14,Y+14,5,Gold);
 		if (Open && C.Friendly) Rect(X+10,Y+93,Width-20,2,Ally);
@@ -79,15 +83,15 @@ void AEWFrontierHUD::RealmLineage()
 		const float Y=331+103*Row;
 		const auto Tone=Colors[Path];
 		Label(113,Y+38,FMatch::SchoolName(Path),20,Tone,1);
-		if (C.School==Path) Label(113,Y+68,TEXT("선택됨"),14,Ally,1);
-		else if (Source.School==Path && OldSchool) Label(113,Y+68,TEXT("기존"),14,Gold,1);
+		if (C.School==Path) Label(113,Y+68,TEXT("선택"),18,Ally,1);
+		else if (Source.School==Path && OldSchool) Label(113,Y+68,TEXT("기존"),18,Gold,1);
 		for (int J=0;J<Lineage::Steps;++J) Card(170+215*J,Y,205,Lineage::FirstTier+J,Path);
 	}
 	Gem(91,765,5,Gold);
-	Label(108,765,View.ViewingColumn ? TEXT("적 출병 부대") : AtHome ? TEXT("선택한 주둔군") : TEXT("처음 본 병종"),16,Muted);
+	Label(108,765,View.ViewingColumn ? TEXT("적 출병 부대") : AtHome ? TEXT("선택한 주둔군") : TEXT("처음 본 병종"),18,Muted);
 	Rect(277,764,26,3,Ally);
-	Label(318,765,TEXT("현재 도시에서 해금"),16,Muted);
-	Label(804,765,TEXT("병종을 눌러 기술과 성궤 비교"),16,Muted,2);
+	Label(318,765,TEXT("해금됨"),18,Muted);
+	Label(804,765,TEXT("클릭  병종 비교"),18,Muted,2);
 
 	RealmCopy(864,137,584,Lineage::Question(Family),19,Paper);
 	Plate(862,187,191,183,Well,Accent,9);
@@ -96,14 +100,14 @@ void AEWFrontierHUD::RealmLineage()
 	const FString Status=ViewingSource && View.ViewingColumn ? TEXT("적 출병 부대") :
 		ViewingSource && OldSchool ? TEXT("기존 학파") : !C.Friendly ? TEXT("점령 전") : Ready ? TEXT("해금") : TEXT("미리보기");
 	Label(1080,205,RankName,19,Accent);
-	Label(1520,205,Status,17,Ready && C.Friendly ? Ally : Muted,2);
+	Label(1520,205,Status,18,Ready && C.Friendly ? Ally : Muted,2);
 	RealmCopy(1080,249,442,FormName,30,Paper);
 	const int Values[]={Stats.Attack,Stats.Health,Stats.Range};
 	const TCHAR* const Headings[]={TEXT("공격"),TEXT("체력"),TEXT("사거리"),TEXT("공격 간격")};
 	for (int K=0;K<4;++K)
 	{
 		const int X=1080+109*K;
-		Label(X,302,Headings[K],16,Muted);
+		Label(X,302,Headings[K],18,Muted);
 		Label(X,340,K<3 ? Num(Values[K]) : FString::Printf(TEXT("%.2f초"),Stats.AttackSeconds()),22,Paper);
 	}
 	RealmCopy(863,398,661,Stats.Specialty(),18,Paper);
@@ -111,29 +115,29 @@ void AEWFrontierHUD::RealmLineage()
 	if (Branch)
 	{
 		Label(864,456,Branch->Ability,23,Accent);
-		RealmCopy(1520,456,387,Lineage::Condition(Branch->When),17,Paper,2);
-		RealmCopy(864,495,658,Branch->Story,17,Muted);
+		RealmCopy(1520,456,387,Lineage::Condition(Branch->When),18,Paper,2);
+		RealmCopy(864,496,658,Branch->Story,18,Muted);
 		for (int K=0;K<Lineage::Steps;++K)
 		{
 			const int Rank=Lineage::FirstTier+K;
 			const auto Effect=Branch->Actions[K];
-			const int Y=543+43*K;
-			Label(864,Y,Num(Rank)+TEXT("단계"),16,Rank<=Tier ? Accent : Muted);
+			const int Y=545+43*K;
+			Label(864,Y,Num(Rank)+TEXT("단계"),18,Rank<=Tier ? Accent : Muted);
 			Label(936,Y,Lineage::ActionName(Effect),18,Rank<=Tier ? Paper : Muted);
-			RealmCopy(1040,Y,482,Lineage::Description(Effect),17,Rank<=Tier ? Paper : Muted);
+			RealmCopy(1040,Y,482,Lineage::Description(Effect),18,Rank<=Tier ? Paper : Muted);
 		}
 		Rect(863,659,661,1,Rule);
-		Label(864,689,TEXT("전설 성궤"),16,Gold);
+		Label(864,689,TEXT("전설 성궤"),18,Gold);
 		RealmCopy(978,689,421,Branch->Ark,20,Paper);
-		Label(1520,689,C.School==School && W.Has(8) ? TEXT("완공") : TEXT("건설 필요"),16,Gold,2);
+		Label(1520,689,C.School==School && W.Has(8) ? TEXT("완공") : TEXT("건설 필요"),18,Gold,2);
 		const auto& Origin=Atlas::Origin(Family);
-		RealmCopy(864,723,658,FString(Origin.Relic)+TEXT(" 봉헌   ·   5단계 건물 두 곳 완공   ·   학파 유지"),16,Muted);
-		RealmCopy(864,765,658,TEXT("동일 진영의 같은 도시·학파는 전투당 1회 발동합니다. 이전 단계 효과도 함께 발동합니다."),16,Muted);
+		RealmCopy(864,723,658,FString(Origin.Relic)+TEXT(" 봉헌   ·   5단계 건물 두 곳 완공   ·   학파 유지"),18,Muted);
+		RealmCopy(864,765,658,TEXT("진영별로 같은 도시·학파는 전투당 한 번, 이전 단계 효과까지 발동합니다."),18,Muted);
 	}
 	else
 	{
 		Label(864,458,TEXT("이 도시의 두 무속성 병종"),22,Gold);
-		RealmCopy(864,497,655,TEXT("3단계에 학파를 정해도 1·2단계 병사는 무속성으로 남습니다. 출신 도시에 주둔시켜 한 단계씩 승급하세요."),17,Paper);
+		RealmCopy(864,497,655,TEXT("1·2단계는 무속성입니다. 출신 도시에 주둔시키면 한 단계씩 승급할 수 있습니다."),18,Paper);
 		for (int K=0;K<Lineage::Schools;++K)
 		{
 			const int Path=Lineage::DisplayOrder[K];
@@ -141,10 +145,12 @@ void AEWFrontierHUD::RealmLineage()
 			const float Y=559+45*K;
 			Label(864,Y,FMatch::SchoolName(Path),18,Colors[Path]);
 			Label(947,Y,Future->Ability,18,Paper);
-			RealmCopy(1520,Y,340,Lineage::Condition(Future->When),16,Muted,2);
+			RealmCopy(1520,Y,340,Lineage::Condition(Future->When),18,Muted,2);
+			RealmTooltip(860,Y-19,666,39,FString(FMatch::SchoolName(Path))+TEXT("   ·   ")+Future->Ability,
+				Future->Story,TEXT("클릭  3단계 병종 보기"));
 			RealmButton(860,Y-19,666,39,{},Action::ShowForm,3,Path);
 		}
-		RealmCopy(864,755,658,TEXT("학파를 택한 뒤에도 고유 기술을 유지합니다. 5단계는 이 도시의 성물을 봉헌하고 성궤를 지어야 열립니다."),17,Muted);
+		RealmCopy(864,755,658,TEXT("학파를 정해도 고유 기술은 유지됩니다. 5단계가 되려면 성물을 봉헌하고 성궤를 지으세요."),18,Muted);
 	}
 	Rect(75,792,1450,1,Rule);
 	const int Cost=AtHome ? M.PromotionCost(Id,View.UnitSlot) : 0;
