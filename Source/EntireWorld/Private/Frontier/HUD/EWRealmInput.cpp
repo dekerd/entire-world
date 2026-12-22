@@ -605,6 +605,53 @@ void AEWFrontierHUD::RealmChecks()
 		}
 		return;
 	}
+	if (FParse::Param(FCommandLine::Get(),TEXT("EWProvinceChecks")))
+	{
+		// Compare the same gate before and after three guards leave, then fight for the regional bonus.
+		if (M.Transition.Active()) { M.Tick(3); return; }
+		switch (++Frame)
+		{
+		case 2:
+		{
+			const auto& Map=Board->Session.View();
+			M=FRealm(Map.Towns(),Map.Camps(),ERealmStart::NewGame,310,ERealmRegion::Crown);
+			RealmUI={};
+			FogRevision=0;
+			M.Round=4;
+			M.RaidCity=4;
+			for (const int I:{1,3}) { M.Works[I].Garrison={}; M.Liberate(I); }
+			auto& H=M.Leaders[0];
+			H.At=M.Approach(4,H.At);
+			H.Army.Put(0,{0,2,12});
+			H.Army.Put(1,{0,2,11});
+			M.RevealField();
+			RealmUI.Hero=0;
+			RealmUI.City=4;
+			RealmUI.Page=RP::Assault;
+			CastChecked<AEWFrontierController>(PlayerOwner)->LookAtMap(M.Cities[4].At);
+			break;
+		}
+		case 4:
+			ensure(!M.UnionMask() && M.ProvincePrize(4) && M.Guard(4)==12 && M.RaidCount()==3);
+			Capture(TEXT("CrownBefore.png")); M.EndDay(); M.Tick(1); break;
+		case 6:
+			ensure(M.Guard(4)==9 && M.Round==5 && M.ProvincePrize(4));
+			Capture(TEXT("CrownAfter.png")); Hit(RA::Assault); M.Tick(4); break;
+		case 8:
+			ensure(M.DayBattle && M.Phase==ERoundStage::Draft);
+			Hit(RA::BeginFight); M.Tick(61); break;
+		case 10:
+			if (!ensure(M.DayBattle && M.Phase==ERoundStage::Report && M.Cities[4].Friendly &&
+				M.UnionMask()==(1<<int(EProvince::March)) && M.Engagement().Joined==3))
+				{ FPlatformMisc::RequestExit(false); break; }
+			ensure(!M.Engagement().Battle.Monsters.United(EProvince::March));
+			Capture(TEXT("CrownUnited.png"));
+			UE_LOG(LogTemp,Display,TEXT("CITY-TEST Region preview, dormant ember and union verified"));
+			break;
+		case 13: FPlatformMisc::RequestExit(false); break;
+		}
+		return;
+	}
 	if (FParse::Param(FCommandLine::Get(),TEXT("EWBridgeChecks")))
 	{
 		switch (++Frame)

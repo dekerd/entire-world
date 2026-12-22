@@ -40,6 +40,7 @@ UE 5.9와 Frontier 로컬 콘텐츠가 필요하다. 프로젝트 루트에서 P
 `-EWRealm -EWRealmChecks -EWConquestChecks -EWSeed=310`으로 개발 빌드를 시작하면 첫 공성부터 달빛 술사 귀순, 양쪽 술사가 맞붙는 방어전까지 재현한다. 공성 직후 `Saved/ConquestReward.png`와 방어 직후 `Saved/ConquestDefended.png`에서 같은 기술의 주인이 바뀌는 순간을 확인한다. 배치와 적중 장면은 `Saved/ConquestBoth.png`, `Saved/ConquestImpact.png`에 남는다.
 
 - `-EWRealm -EWRealmChecks -EWBridgeChecks -EWSeed=11`은 성문과 다리를 정찰한 상태에서 직행과 다리 경유의 성 도착일을 비교한다. `Saved/ConquestBridge.png`에 두 경로가 남는다. 버튼을 눌러도 공성은 자동으로 시작되지 않는다.
+- `-EWRealm -EWRealmChecks -EWProvinceChecks -EWSeed=310`은 옛 변경의 두 성을 확보하고 잿빛 성소가 출병하는 조건에서 시작한다. `Saved/CrownBefore.png`, `Saved/CrownAfter.png`, `Saved/CrownUnited.png`에 불씨의 상태, 지역 보상 예고와 점령 결과가 남는다.
 - `-EWRealm -EWRealmChecks -EWCitySkillChecks -EWSeed=310`은 위치와 조합을 정한 전투에서 왕의 관문·별의 첨탑·잿빛 성소·심연의 눈을 차례로 시험한다. `Saved/Tactic*.png` 아홉 장은 각 전술의 예고와 발동을 보여 준다.
 
 화면 설계서는 Windows에서 reportlab과 pypdf를 설치한 뒤 `python Tools/RealmWireframes.py`로 생성한다. `output/pdf`에 PDF와 화면 목록이 저장된다. 첫 다섯 쪽은 선택과 대상에 따른 상호작용 지도다. 색이 있는 칸을 누르면 해당 장면으로 이동한다. 장면 29는 방문 전 미리보기, 10과 30은 병력 교체와 수량 조절, 31~33은 영웅의 공성, 34는 시설 선택, 36~37은 영지 이주와 도시별 효과다. 기본 37개 장면과 구현 모듈은 아래에서 대조할 수 있다.

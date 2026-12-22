@@ -226,7 +226,13 @@ bool FEWRealmCrownTest::RunTest(const FString& Parameters)
 			{
 				for (int City:Path[Order])
 				{
+					const auto Province=W.Provinces.RegionOf(City);
+					const auto* Prize=W.ProvincePrize(City);
+					TestTrue(TEXT("Only the final keep previews the union"),
+						Prize==(W.Held(Province)==2 ? &Atlas::Domain(Province) : nullptr));
 					const bool Taken=Route.Conquer(City);
+					if (Taken) TestTrue(TEXT("Award matches the original preview"),
+						W.ProvincePrize(City)==Prize && !!(W.UnionMask() & (1<<int(Province)))==!!Prize);
 					UE_LOG(LogTemp,Display,TEXT("CITY-CROWN seed %d order %d city %d day %d taken %d troops %d garrison %d mask %d"),
 						Seed,Order,City,W.Round,Taken,H.Total(),W.Guard(City),W.UnionMask());
 					if (!Taken || !Route.Visit(City) || !W.Learn(City,0)) return false;
@@ -270,6 +276,7 @@ bool FEWRealmCampaignTest::RunTest(const FString& Parameters)
 	{
 		using O=FRealmObject;
 		FRealm Start(Session.View().Towns(),Session.View().Camps(),ERealmStart::NewGame,11);
+		TestTrue(TEXT("No province claims on a three-city game"),!Start.ProvincePrize(1) && !Start.ProvincePrize(0));
 		if (!Start.Visit(0,0)) return false;
 		Start.Tick(4);
 		if (Start.Interact({O::Town(0),O::Actor(0)},ERealmIntent::MoveStack,23,0,0)!=ERealmEffect::Done) return false;
