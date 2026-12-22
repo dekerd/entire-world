@@ -124,4 +124,47 @@ void FRealm::BuildRoads(int32 Seed)
 	for (const auto& Site:Sites) Land.Add(Site.At);
 	Terrain=FRealmTerrain::Build(Seed,Cities,Land,Roads);
 }
+
+// Let a player discover the den by following a road or by scouting the
+// tower. Some maps offer both rewards on one outing, others split them.
+void FRealm::PlaceDen(int32 Seed)
+{
+	const auto* Tower=Sites.FindByPredicate([](const auto& S){ return S.Belfry(); });
+	if (!Tower) return;
+	FRandomStream Track(Seed^0x186fd23);
+	const bool Together=Track.RandRange(0,2)==0;
+	const int Close=FGlobe::Distance(Tower->At,Roads[0].At(.5))<FGlobe::Distance(Tower->At,Roads[1].At(.5)) ? 0 : 1;
+	const int Route=Roads.Num()>2 && Track.RandRange(0,2)==0 ? Track.RandRange(2,Roads.Num()-1) : 1-Close;
+	const double Rotation=Track.FRandRange(0.f,6.28f);
+	auto Choice=Sites[Den].At;
+	double Best=-DBL_MAX;
+	auto Consider=[&](FVector2D Center,int I,bool Link)
+	{
+		const double A=Rotation+I*2.39996323;
+		const double D=Track.FRandRange(980.f,Link ? 1620.f : 2050.f);
+		const auto P=FGlobe::Canonical(Center+FVector2D(FMath::Cos(A),FMath::Sin(A))*D);
+		if (!Terrain.Dry(P,255) || FGlobe::Distance(P,Cities[0].At)<3450.) return;
+		const auto Ground=Terrain.Ground(P);
+		if (Ground==ERealmGround::Road) return;
+		for (const auto& Road:Roads)
+			for (const auto Q:Road.Points)
+				if ((FGlobe::Near(Q,P.X)-P).SizeSquared()<FMath::Square(540.)) return;
+		const auto Room=SiteSpace(P,1170.);
+		if (Room<=910.) return;
+		const double Gap=FGlobe::Distance(P,Tower->At);
+		const double Cover=Ground==ERealmGround::Forest ? 680. : Ground==ERealmGround::Ridge ? 430. : 0.;
+		const double Score=FMath::Min(Room,1450.)+Cover+(Link ? 1800. : FMath::Min(Gap,7300.)*.12);
+		if (Score>Best) { Best=Score; Choice=P; }
+	};
+	if (Together)
+		for (int I=0;I<32;++I) Consider(Tower->At,I,true);
+	for (int Pass=0;Pass<Roads.Num();++Pass)
+	{
+		const auto& Path=Roads[(Route+Pass)%Roads.Num()].Points;
+		for (int I=0;I<48;++I)
+			Consider(Path[Track.RandRange(Path.Num()/3,Path.Num()*3/4)],I,false);
+		if (Best>-DBL_MAX) break;
+	}
+	Sites[Den].At=Choice;
+}
 }

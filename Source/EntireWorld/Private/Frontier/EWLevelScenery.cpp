@@ -107,7 +107,8 @@ bool OnRoad(FVector2D Point,TConstArrayView<FRealmRoad> Roads)
 	return false;
 }
 
-UTexture2D* PaintGround(const FMatch& Game, const FRealmTerrain& Terrain,TConstArrayView<FRealmRoad> Roads,int TownCount)
+UTexture2D* PaintGround(const FMatch& Game, const FRealmTerrain& Terrain,TConstArrayView<FRealmRoad> Roads,
+	int TownCount,TConstArrayView<FRealmSite> Sites)
 {
 	constexpr int W=2048, H=1152;
 	auto* Texture=UTexture2D::CreateTransient(W,H,PF_B8G8R8A8);
@@ -174,9 +175,9 @@ UTexture2D* PaintGround(const FMatch& Game, const FRealmTerrain& Terrain,TConstA
 				uint8(FMath::Lerp(float(Pixel.G),146.f+GrainValue,A)),uint8(FMath::Lerp(float(Pixel.B),79.f+GrainValue,A)));
 		}
 	};
-	const int SiteCount=Roads.IsEmpty() ? Game.Camps().Num() : FRealm::Landmarks;
+	const int SiteCount=Sites.IsEmpty() ? Game.Camps().Num() : FRealm::Landmarks;
 	for (int I=0;I<TownCount;++I) Clear(Game.Towns()[I].At,28);
-	for (int I=0;I<SiteCount;++I) Clear(Game.Camps()[I].At,12);
+	for (int I=0;I<SiteCount;++I) Clear(Sites.IsEmpty() ? Game.Camps()[I].At : Sites[I].At,12);
 	Bulk.Unlock();
 	Texture->UpdateResource();
 	return Texture;
@@ -216,7 +217,7 @@ void AEWFrontierBoard::ApplyLayout()
 	}
 	else
 	{
-		Atlas=PaintGround(Game,Terrain,Roads,Realm ? Realm->Cities.Num() : Game.Towns().Num());
+		Atlas=PaintGround(Game,Terrain,Roads,Realm ? Realm->Cities.Num() : Game.Towns().Num(),Estates);
 		auto* Material=UMaterialInstanceDynamic::Create(AtlasMaterial,this);
 		Material->SetTextureParameterValue(TEXT("Atlas"),Atlas);
 		for (UStaticMeshComponent* Tile : TerrainTiles) Tile->SetMaterial(0,Material);
@@ -240,7 +241,8 @@ void AEWFrontierBoard::ApplyLayout()
 		else if (Prop.Camp!=INDEX_NONE)
 		{
 			if (Realm && Prop.Camp>=FRealm::Landmarks) Visible=false;
-			Point=FGlobe::Canonical(Game.Camps()[Prop.Camp].At+(Rest-Sites[Prop.Camp]));
+			const auto P=Realm && Visible ? Estates[Prop.Camp].At : Game.Camps()[Prop.Camp].At;
+			Point=FGlobe::Canonical(P+(Rest-Sites[Prop.Camp]));
 			++Stones;
 		}
 		else
@@ -261,9 +263,9 @@ void AEWFrontierBoard::ApplyLayout()
 			}
 			Visible=Best>0.f && Terrain.Dry(Point,190) &&
 				!Game.Towns().ContainsByPredicate([&](const FCity& C){return FGlobe::Distance(Point,C.At)<700;}) &&
-				!Game.Camps().ContainsByPredicate([&](const FSite& S){return FGlobe::Distance(Point,S.At)<460;}) &&
+				(Realm || !Game.Camps().ContainsByPredicate([&](const FSite& S){return FGlobe::Distance(Point,S.At)<460;})) &&
 				FGlobe::Distance(Point,Game.Leader().At)>380 && !OnRoad(Point,Roads) &&
-				!Estates.ContainsByPredicate([&](const FRealmSite& S){return FGlobe::Distance(Point,S.At)<(S.Kind==EEstate::Wheat ? 565 : 310);});
+				!Estates.ContainsByPredicate([&](const FRealmSite& S){return FGlobe::Distance(Point,S.At)<(S.Kind==EEstate::Wheat ? 565 : S.Estate() ? 310 : 460);});
 		}
 		Original->SetVisibility(Visible);
 		Twin->SetVisibility(Visible);
