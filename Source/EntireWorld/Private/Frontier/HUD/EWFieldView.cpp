@@ -336,8 +336,13 @@ void AEWFrontierHUD::DrawField(const HUD::FFieldView& V)
 			Meter(X-22,Y+20,44,5,Charge,Ink(0xcbb7ff));
 		}
 	}
-	TArray<FVector2D,TInlineAllocator<48>> Labels;
-	for (const auto& P : Positions) Labels.Add(P+FVector2D(0,11));
+	TArray<FBox2D,TInlineAllocator<48>> Labels;
+	for (int I : Order)
+	{
+		const auto P=Positions[I];
+		const double HalfWidth=V.Units[I].Company==ECompany::Warlord ? 56. : 20.;
+		Labels.Emplace(P-FVector2D(HalfWidth,4),P+FVector2D(HalfWidth,27));
+	}
 	for (const auto& Hit : V.Strikes)
 	{
 		const auto A=ScreenAt(Hit.From)-FVector2D(0,59);
@@ -425,20 +430,25 @@ void AEWFrontierHUD::DrawField(const HUD::FFieldView& V)
 				Line(Start.X,Start.Y,End.X,End.Y,Gold,2);
 			}
 		}
-		// Reserve the entire upward path, so numbers cannot cross a count badge.
+		// Reserve the entire ascent, including wide healing numbers. The top of
+		// the battlefield belongs to the score and the command / spell message.
+		FString Amount=Hit.Restored ? TEXT("+")+Num(Hit.Restored) : TEXT("-")+Num(Hit.Damage);
+		if (Hit.Skill==ECitySkill::Rekindle) Amount+=TEXT("명");
+		const double Half=LabelWidth(Amount,19)*.5+3;
 		const double Side=Hit.Allied ? 1. : -1.;
-		FVector2D Anchor(B.X,B.Y-42);
-		for (int K=0;K<14;++K)
+		const double Baseline=FMath::Max(B.Y-42.,Board->Realm ? 212. : 40.);
+		for (int K=0;K<22;++K)
 		{
-			const double Offset=K%2 ? (K+1)/2 : -K/2;
-			Anchor.X=B.X+Side*Offset*45;
-			if (!Labels.ContainsByPredicate([&](FVector2D Other){
-				return FMath::Abs(Other.X-Anchor.X)<42 && Other.Y>Anchor.Y-52 && Other.Y<Anchor.Y+28;
-			})) break;
+			const int Step=K%11;
+			const double Offset=Step%2 ? (Step+1)/2 : -Step/2;
+			const FVector2D Anchor(B.X+Side*Offset*(Half+23),Baseline+56*(K/11));
+			if (Anchor.X<Half || Anchor.X>1600-Half || Anchor.Y>757) continue;
+			const FBox2D Area(Anchor-FVector2D(Half,37),Anchor+FVector2D(Half,11));
+			if (Labels.ContainsByPredicate([&](const FBox2D& Other){ return Area.Intersect(Other); })) continue;
+			Labels.Add(Area);
+			Label(Anchor.X,Anchor.Y-Hit.Age*46,Amount,19,Color,1);
+			break;
 		}
-		Labels.Add(Anchor);
-		const FString Amount=Hit.Restored ? TEXT("+")+Num(Hit.Restored) : TEXT("-")+Num(Hit.Damage);
-		Label(Anchor.X,Anchor.Y-Hit.Age*46,Hit.Skill==ECitySkill::Rekindle ? Amount+TEXT("명") : Amount,19,Color,1);
 	}
 
 	if (Hovered && Board->Realm && Board->Realm->NoticeTime<=0 && RealmUI.Hover.Ready)
