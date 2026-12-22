@@ -3,7 +3,7 @@
 namespace EW::Frontier
 {
 FRealm::FRealm(TConstArrayView<FCity> Towns,TConstArrayView<FSite> Camps,ERealmStart Start,int32 Seed,ERealmRegion Choice)
-	: Region(Choice), Provinces(Atlas::Choose(Choice,Seed))
+	: Scenario(Choice), Provinces(Atlas::Choose(Choice,Seed))
 {
 	check(Towns.Num()>=Provinces.Size() && Camps.Num()>=4);
 	const bool Developed=Start==ERealmStart::Developed;

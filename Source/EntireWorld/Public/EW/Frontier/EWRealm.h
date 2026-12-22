@@ -244,8 +244,8 @@ struct FRealmRoad
 
 struct FRealm
 {
-	FRealm(TConstArrayView<FCity> Towns,TConstArrayView<FSite> Camps,ERealmStart Start=ERealmStart::NewGame,int32 Seed=0,ERealmRegion Region=ERealmRegion::West);
-	ERealmRegion Region=ERealmRegion::West;
+	FRealm(TConstArrayView<FCity> Towns,TConstArrayView<FSite> Camps,ERealmStart Start=ERealmStart::NewGame,int32 Seed=0,ERealmRegion Scenario=ERealmRegion::West);
+	ERealmRegion Scenario=ERealmRegion::West;
 	Atlas::FPlan Provinces;
 	int Held(EProvince Province) const;
 	int UnionMask() const;
