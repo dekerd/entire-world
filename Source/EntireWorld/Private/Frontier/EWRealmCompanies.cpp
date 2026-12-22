@@ -30,11 +30,19 @@ const FCompanyProfile& FRealm::CompanyInfo(ECompany Kind)
 		{TEXT("혼불 무당"),TEXT("제단"),TEXT("양쪽 전사자 한 명당 피해 +5% (최대 +100%)"),12,
 			{{},{},{42,8,316,1100},{60,12,328,1050},{82,16,340,1000}}},
 		{TEXT("균열 검사"),TEXT("공방"),TEXT("전투 시작 직후 가장 먼 적 곁으로 순간이동"),12,
-			{{},{},{53,10,95,850},{76,14,99,820},{105,19,102,790}}}
+			{{},{},{53,10,95,850},{76,14,99,820},{105,19,102,790}}},
+		{TEXT("가시멧돼지"),TEXT("밀밭"),TEXT("근접 공격으로 잃은 체력의 20%를 반사"),9,
+			{{19,3,85,1200},{31,5,87,1160},{48,7,89,1120},{72,10,91,1080},{99,14,93,1040}}},
+		{TEXT("수정 골렘"),TEXT("광산과 발굴지"),TEXT("체력이 절반을 넘으면 원거리 피해 절반"),11,
+			{{30,3,96,1400},{51,5,98,1370},{85,7,100,1340},{125,10,102,1310},{172,14,104,1280}}},
+		{TEXT("벼락매"),TEXT("풍차와 연구소"),TEXT("표적 바로 옆 한 부대에 번개가 튀어 피해 50%"),11,
+			{{15,3,317,1460},{24,5,329,1420},{37,7,341,1380},{49,10,353,1340},{67,14,365,1300}}},
+		{TEXT("안개사슴"),TEXT("목장과 성소"),TEXT("적이 접근하면 한 번 안개 속으로 물러남"),10,
+			{{14,3,243,1450},{23,5,255,1410},{35,8,267,1370},{48,11,279,1330},{68,16,291,1290}}}
 	};
-	static_assert(UE_ARRAY_COUNT(Profiles)==UE_ARRAY_COUNT(Companies)+UE_ARRAY_COUNT(Academies));
-	static_assert(UE_ARRAY_COUNT(Profiles)==int(ECompany::Riftblade));
-	check(Kind>=ECompany::Ranger && Kind<=ECompany::Riftblade);
+	static_assert(UE_ARRAY_COUNT(Profiles)==UE_ARRAY_COUNT(Companies)+UE_ARRAY_COUNT(Academies)+UE_ARRAY_COUNT(Beasts));
+	static_assert(UE_ARRAY_COUNT(Profiles)==int(ECompany::MistStag));
+	check(Kind>=ECompany::Ranger && Kind<=ECompany::MistStag);
 	return Profiles[int(Kind)-1];
 }
 
@@ -50,8 +58,7 @@ bool FRealm::OffersUnit(int City,ECompany Kind) const
 {
 	if (!Cities.IsValidIndex(City) || !Cities[City].Friendly) return false;
 	if (Kind==ECompany::Regular || Kind==Graduate(City)) return true;
-	const auto* Camp=CampFor(Kind);
-	return Camp && Camp->Taken;
+	return Sites.ContainsByPredicate([=](const auto& Site){ return Site.Supplies(City,Kind); });
 }
 
 int FRealm::UnitCost(ECompany Kind)
@@ -148,7 +155,7 @@ void FRealm::SpawnVanguard(FBattlefront& Wave,int Reserved) const
 	Wave.EnemyTotal+=int(Last);
 	if (Last)
 	{
-		const FUnitProfile Lord{650,45,110,2900};
+		const FUnitProfile Lord{1200,65,110,2900};
 		Wave.Units.Add({INDEX_NONE,1,Wave.Units.Num(),ERaidKind::Raiders,Lord,0,Lord.Health,0,1});
 		Wave.Units.Last().Company=ECompany::Warlord;
 	}

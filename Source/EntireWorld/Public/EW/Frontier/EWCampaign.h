@@ -36,7 +36,7 @@ struct FRepeatOrder
 {
 	int32 Destination, Count;
 };
-enum class ECitySkill : uint8 { None, Hold, Moonfall, Crush };
+enum class ECitySkill : uint8 { None, Hold, Moonfall, Crush, Flank, Echo, Rekindle, Sway };
 
 struct FUnitProfile
 {
@@ -48,6 +48,10 @@ struct FUnitProfile
 	double CoverReach() const { return Empowered ? 280. : 200.; }
 	float ChargeTime() const { return AttackSeconds()*(Empowered ? .75f : 1.f); }
 	static constexpr int FrontRank=6;
+	float Interruption() const { return Empowered ? 2.f : 1.f; }
+	int EchoPercent() const { return Empowered ? 75 : 50; }
+	float AshDelay() const { return Empowered ? 2.f : 3.f; }
+	float GazeDuration() const { return Empowered ? 1.5f : 2.f; }
 	const TCHAR* Specialty() const;
 	float AttackSeconds() const { return IntervalMs/1000.f; }
 	void ScaleInterval(int32 Percent) { IntervalMs=(IntervalMs*Percent+50)/100; }
@@ -300,7 +304,7 @@ public:
 };
 
 // Specialty travels with a stack. Origin identifies only the town that trained it.
-enum class ECompany : uint8 { Regular, Ranger, Warden, Alchemist, Shade, Priest, Lancer, Frost, Hunter, Astronomer, Vowguard, Medium, Riftblade, Wolf, Warlord };
+enum class ECompany : uint8 { Regular, Ranger, Warden, Alchemist, Shade, Priest, Lancer, Frost, Hunter, Astronomer, Vowguard, Medium, Riftblade, BriarBoar, QuartzGolem, StormHawk, MistStag, Wolf, Warlord };
 
 struct FFrontUnit
 {
@@ -339,6 +343,34 @@ struct FFrontStrike
 	int Restored=0;
 	bool Warp=false, Shared=false;
 	ECitySkill Skill=ECitySkill::None;
+	bool Thorns=false;
+};
+
+// One entry per deployed tactic. Slots survive compaction of the unit array on a kill.
+struct FCityTactic
+{
+	ECitySkill Skill=ECitySkill::None;
+	bool Allied=false;
+	int Source=INDEX_NONE, Target=INDEX_NONE;
+	int Wing=0, Power=0;
+	bool Triggered=false, Done=false;
+	float Remaining=0;
+	FVector2D Point=FVector2D::ZeroVector;
+	double Radius=0;
+	TOptional<FFrontUnit> Ash;
+	static constexpr double LinkReach=260., LaneWidth=180., GazeReach=520., EchoReach=90.;
+	static constexpr float RideTime=1.5f, EchoWait=2.f, TurnTime=2.f;
+};
+
+struct FFrontIntent
+{
+	FVector2D At=FVector2D::ZeroVector;
+	int Damage=0, Healing=0;
+	bool Frost=false;
+	int Focus=INDEX_NONE;
+	TOptional<FVector2D> Via;
+	float Delay=0;
+	bool Waiting=false, Betray=false;
 };
 
 enum class ERoundStage : uint8 { Manage, Draft, Fight, Report };
@@ -355,6 +387,9 @@ struct FBattlefront
 	ERoundStage Stage=ERoundStage::Manage;
 	TArray<FFrontUnit> Units;
 	TArray<FFrontStrike> Strikes;
+	TArray<FCityTactic> Tactics;
+	TArray<FCityTactic> PlanTactics() const;
+	int UnitAtSlot(bool Allied,int Slot) const;
 	int AlliedLosses=0, EnemyLosses=0;
 	int Levy[FCity::Families]{}, Ranks[FCity::Families]{}, Fallen[FCity::Families]{};
 	int EnemyTotal=0, Breakers=0;
@@ -376,6 +411,11 @@ struct FBattlefront
 	EPhase Step(float Seconds);
 private:
 	double Pending=0;
+	void ReturnAshes(float Delta);
+	void TacticOrders(TArrayView<FFrontIntent> Orders,float Delta);
+	void TacticStrike(const FFrontUnit& Attacker,const FFrontUnit& Victim,int Power,FFrontIntent& Order);
+	void TacticLoss(const FFrontUnit& FallenUnit);
+	void QueueDamage(TArrayView<FFrontIntent> Orders,const FFrontUnit& Attacker,int Target,int Power,ECitySkill Skill);
 	EPhase Tick();
 };
 

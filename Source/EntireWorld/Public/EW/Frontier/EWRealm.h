@@ -129,6 +129,8 @@ struct FRealmSite
 	bool OffersChoice() const { return Discovery!=EDiscovery::None; }
 	bool Camp() const { return Company!=ECompany::Regular; }
 	bool Estate() const { return Kind!=EEstate::None; }
+	ECompany Habitat() const;
+	bool Supplies(int Town,ECompany Unit) const;
 };
 
 struct FDefense
@@ -273,7 +275,10 @@ struct FRealm
 	static constexpr float EchoDelay=5;
 	static FRealmArmy BellGuard(int Floor);
 	static int BellGold(int Floor);
-	static constexpr int CompanyLimit=6;
+	static constexpr int CompanyLimit=6, HabitatLimit=3;
+	static constexpr ECompany Beasts[]={ECompany::BriarBoar,ECompany::QuartzGolem,ECompany::StormHawk,ECompany::MistStag};
+	static bool IsBeast(ECompany Kind) { return Kind>=ECompany::BriarBoar && Kind<=ECompany::MistStag; }
+	int WeeklyStock(int City,ECompany Kind) const;
 	static const FDiscoveryProfile& DiscoveryInfo(EDiscovery Kind);
 	static constexpr ECompany Companies[]={ECompany::Ranger,ECompany::Warden,ECompany::Alchemist,ECompany::Shade,
 		ECompany::Priest,ECompany::Lancer,ECompany::Frost,ECompany::Hunter};

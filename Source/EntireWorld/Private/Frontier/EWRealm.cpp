@@ -437,7 +437,11 @@ void FRealm::Dawn()
 	{
 		ResupplyRaid();
 		PlanRaid(RaidCity+1);
-		for (auto& S:Sites) if (S.Camp() && S.Taken) S.Recruits=CompanyLimit;
+		for (auto& S:Sites)
+		{
+			if (S.Camp() && S.Taken) S.Recruits=CompanyLimit;
+			if (S.City>=0 && IsBeast(S.Habitat())) S.Recruits=HabitatLimit;
+		}
 	}
 	for (int I=0;I<HeroCount;++I)
 	{

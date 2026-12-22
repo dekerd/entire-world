@@ -40,7 +40,7 @@ UE 5.9와 Frontier 로컬 콘텐츠가 필요하다. 프로젝트 루트에서 P
 
 화면 설계서는 Windows에서 reportlab과 pypdf를 설치한 뒤 `python Tools/RealmWireframes.py`로 생성한다. `output/pdf`에 PDF와 화면 목록이 저장된다. 첫 다섯 쪽은 선택과 대상에 따른 상호작용 지도다. 색이 있는 칸을 누르면 해당 장면으로 이동한다. 장면 29는 방문 전 미리보기, 10과 30은 병력 교체와 수량 조절, 31~33은 영웅의 공성, 34는 시설 선택, 36~37은 영지 이주와 도시별 효과다. 기본 37개 장면과 구현 모듈은 아래에서 대조할 수 있다.
 
-`-EWRealmChecks`로 검증한 뒤 `python Tools/RealmWireframes.py --captures Saved`를 실행하면 실제 화면 12개가 붙는다. 아래의 **새 콘텐츠**를 누르면 독립 거점 모집, 장비, 도시 특화와 학파, 성물, 최종전으로 이동한다. 검증용 편성에는 한 판에 모을 수 없는 조합도 있으며 각 장면에 그 조건을 명시했다.
+개발 빌드에서 `-EWRealm -EWRealmChecks -EWSeed=310`을 실행한 다음 위의 `-EWConquestChecks`를 포함한 명령으로 한 번 더 실행한다. `python Tools/RealmWireframes.py --captures Saved --conquest Saved --belfry Saved`로 실제 화면을 묶을 수 있다. 세 인자는 독립적이다. `--captures`는 모집과 전투 12장, `--conquest`는 달샘 원정과 귀순 9장, `--belfry`는 검은 종탑과 메아리 종 4장을 붙인다. 아래의 **새 콘텐츠**를 누르면 독립 거점 모집, 장비, 도시 특화와 학파, 성물, 최종전으로 이동한다. 검증용 편성에는 한 판에 모을 수 없는 조합도 있으며 각 장면에 그 조건을 명시했다.
 
 | 장면 | 구현 | 주요 조작 |
 |---|---|---|

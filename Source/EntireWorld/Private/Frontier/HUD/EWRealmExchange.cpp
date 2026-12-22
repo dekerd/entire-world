@@ -49,7 +49,7 @@ void AEWFrontierHUD::RealmRoster(FRealmObject Holder,float X,float Y,float Width
 				Label(L+8,Y+14,TEXT("T")+Num(S.Tier),13,Gold);
 				if (Reserves[I]) Label(L+W-8,Y+14,TEXT("주둔"),14,Ally,2);
 			}
-			Label(CX,Y+Height-17,Num(S.Count)+TEXT("명"),Detail ? 20 : 17,Hostile ? Enemy : Ally,1);
+			Label(CX,Y+Height-17,Num(S.Count)+(M.IsBeast(S.Company) ? TEXT("마리") : TEXT("명")),Detail ? 20 : 17,Hostile ? Enemy : Ally,1);
 		}
 		else
 		{
@@ -152,12 +152,13 @@ void AEWFrontierHUD::RealmSplitDialog()
 	UnitCard(UnitArt(D.Source.City,D.Source.Tier,D.Source.Company),500,340,100,Border);
 	Label(570,318,M.UnitName(D.Source.City,D.Source.Tier,D.Source.Company),24,Paper);
 	Label(570,364,OwnerName(D.Pair.From)+TEXT("  ")+Num(D.From+1)+TEXT("번   →   ")+OwnerName(D.Pair.To)+TEXT("  ")+Num(D.To+1)+TEXT("번"),18,Muted);
-	Label(1022,340,Num(D.Amount)+TEXT(" / ")+Num(Max)+TEXT("명"),29,Ally,1);
+	const auto* Counter=M.IsBeast(D.Source.Company) ? TEXT("마리") : TEXT("명");
+	Label(1022,340,Num(D.Amount)+TEXT(" / ")+Num(Max)+Counter,29,Ally,1);
 	RealmButton(459,559,203,57,TEXT("취소"),RA::SplitCancel);
 	if (Move.Swap)
 	{
 		UnitCard(UnitArt(D.Target.City,D.Target.Tier,D.Target.Company),500,459,100,Border);
-		Label(570,459,M.UnitName(D.Target.City,D.Target.Tier,D.Target.Company)+TEXT("   ")+Num(D.Target.Count)+TEXT("명"),23,Gold);
+		Label(570,459,M.UnitName(D.Target.City,D.Target.Tier,D.Target.Company)+TEXT("   ")+Num(D.Target.Count)+(M.IsBeast(D.Target.Company) ? TEXT("마리") : TEXT("명")),23,Gold);
 		RealmButton(680,559,461,57,TEXT("두 부대 맞바꾸기"),RA::Transfer,0,0,0,true,true);
 		return;
 	}
@@ -168,7 +169,7 @@ void AEWFrontierHUD::RealmSplitDialog()
 	Disc(BarLeft+BarWidth*Ratio,446,13,Gold);
 	RealmButton(BarLeft-13,418,BarWidth+26,56,{},RA::SplitBar);
 	const int Remaining=D.Source.Count-D.Amount, Combined=D.Target.Count+D.Amount;
-	Label(800,495,Num(Remaining)+TEXT("명 남음     →     ")+Num(Combined)+TEXT("명"),20,Paper,1);
+	Label(800,495,Num(Remaining)+Counter+TEXT(" 남음     →     ")+Num(Combined)+Counter,20,Paper,1);
 	if (D.Pair.From==D.Pair.To)
 	{
 		const int Rank=FUnitProfile::FrontRank;
@@ -176,5 +177,5 @@ void AEWFrontierHUD::RealmSplitDialog()
 		const int After=FMath::Min(Rank,Remaining)+FMath::Min(Rank,Combined);
 		Label(800,530,TEXT("두 칸의 동시 공격 인원    ")+Num(Before)+TEXT("명   →   ")+Num(After)+TEXT("명"),17,After>=Before ? Ally : Gold,1);
 	}
-	RealmButton(680,559,461,57,Num(D.Amount)+TEXT("명 이동"),RA::Transfer,0,0,0,true,true);
+	RealmButton(680,559,461,57,Num(D.Amount)+Counter+TEXT(" 이동"),RA::Transfer,0,0,0,true,true);
 }
