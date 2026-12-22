@@ -33,7 +33,7 @@ FRealm::FRealm(Atlas::FPlan Plan,ERealmStart Start,int32 Seed)
 		Work.Inherited=Work.Built=(1<<(Tier*2-1))-1;
 		Work.EverHeld=City.Friendly;
 		for (int J=0;J<Groups;++J)
-			Work.Garrison.Put(J,{I,Tier,Soldiers/Groups+int(J<Soldiers%Groups)});
+			Work.Garrison.Put(J,NativeStack(I,Tier,Soldiers/Groups+int(J<Soldiers%Groups)));
 	}
 	HeroSeed=Seed;
 	Leaders.SetNum(2);
@@ -346,6 +346,11 @@ bool FRealm::PlaceUnit(int Slot,FVector2D At)
 	return false;
 }
 
+bool FRealm::OrderOpening(int SourceSlot,int TargetSlot)
+{
+	return Phase==ERoundStage::Draft && !Transition.Active() && Engagement().Battle.ToggleOpening(SourceSlot,TargetSlot);
+}
+
 bool FRealm::ConfirmDeployment()
 {
 	if (Phase!=ERoundStage::Draft || Transition.Active()) return false;
@@ -420,6 +425,7 @@ void FRealm::Settle()
 	L.CityLost=!L.Won;
 	if (L.CityLost) MarkLost(L.Gate);
 	if (!Owned()) Ending=ERealmEnding::Defeat;
+	else if (L.CityLost) Occupy(L);
 	else if (FinalWave && L.Won && Owned()==Cities.Num()) Ending=ERealmEnding::Victory;
 	if (HasHero(L.Leader) && L.Won)
 	{
@@ -438,6 +444,7 @@ void FRealm::NextWave()
 void FRealm::ResumeManagement()
 {
 	const int Old=Defense.Gate;
+	const int Fallen=Defense.CityLost ? Old : INDEX_NONE;
 	Defense=FDefense{};
 	for (int I=1;I<=Cities.Num();++I)
 	{
@@ -446,10 +453,10 @@ void FRealm::ResumeManagement()
 	}
 	Defense.Name=Cities[Defense.Gate].Name+TEXT(" 방어전");
 	Phase=ERoundStage::Manage;
-	Dawn();
+	Dawn(Fallen);
 }
 
-void FRealm::Dawn()
+void FRealm::Dawn(int Fallen)
 {
 	if (Round==RaidNight) ResolveOutskirts();
 	if (TurnsToWave()==4) SendRaid();
@@ -458,7 +465,8 @@ void FRealm::Dawn()
 	{
 		RefreshTaverns();
 		ResupplyRaid();
-		PlanRaid(RaidCity+1);
+		PlanRaid(Fallen!=INDEX_NONE ? Fallen : RaidCity+1);
+		if (Fallen!=INDEX_NONE && !RaidCount()) PlanRaid(Fallen+1);
 		for (auto& S:Sites)
 		{
 			if (S.Camp() && S.Taken) S.Recruits=CompanyLimit;

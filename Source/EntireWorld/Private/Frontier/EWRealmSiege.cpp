@@ -42,21 +42,23 @@ void FRealm::DeploySiege(int Hero,int City)
 	auto& L=DayBattle.Emplace();
 	L.Gate=City;
 	L.Leader=Hero;
-	L.Name=C.Name+TEXT(" 공성전");
+	L.Name=C.Name+(Works[City].EverHeld ? TEXT(" 탈환전") : TEXT(" 공성전"));
+	const auto Plan=SiegePlan(Hero,City);
+	L.StoodDown=Plan.StoodDown;
 	auto& B=L.Battle;
-	B.EnemyTotal=Guard(City);
+	B.EnemyTotal=Plan.Defenders.Total();
 	B.Stage=Phase=ERoundStage::Draft;
 	NoticeTime=0;
 
 	DeployParty(L);
-	const auto& Army=Works[City].Garrison;
+	const auto& Army=Plan.Defenders;
 	const int Enemies=Army.Groups();
 	int Rank=0;
 	for (int Slot=0;Slot<FRealmArmy::Size;++Slot)
 	{
 		const auto& U=Army[Slot];
 		if (!U.Count) continue;
-		const auto Stats=UnitStats(U.City,U.Tier,false,U.Company);
+		const auto Stats=UnitStats(U.City,U.Tier,false,U.Company,U.School);
 		const auto P=FBattlefront::Formation(Rank++,Enemies,false,Stats.Range>150);
 		B.Units.Add({INDEX_NONE,U.Tier,Slot,ERaidKind::Infantry,Stats,float(P.X),U.Count*Stats.Health,float(P.Y),U.Count});
 		B.Units.Last().EnemyFamily=U.City;
@@ -106,12 +108,13 @@ void FRealm::DeployFormation(FDefense& Encounter,const FRealmArmy& Formation) co
 	{
 		const auto& Stack=Formation[Slot];
 		if (!Stack.Count) continue;
-		auto Stats=UnitStats(Stack.City,Stack.Tier,true,Stack.Company);
+		auto Stats=UnitStats(Stack.City,Stack.Tier,true,Stack.Company,Stack.School);
 		if (&Encounter==&Defense) Stats.Health+=Yield(Encounter.Gate).Protection;
 		const auto P=FBattlefront::Formation(Rank++,Allies,true,Stats.Range>150);
 		B.SlotOrigin[Slot]=Stack.City;
 		B.SlotTier[Slot]=Stack.Tier;
 		B.SlotCompany[Slot]=Stack.Company;
+		B.SlotSchool[Slot]=Stats.School;
 		B.SlotSize[Slot]=Stack.Count;
 		B.Units.Add({Stack.City,Stack.Tier,Slot,ERaidKind::Unknown,Stats,float(P.X),Stack.Count*Stats.Health,float(P.Y),Stack.Count});
 		B.Units.Last().Company=Stack.Company;
@@ -124,7 +127,7 @@ void FRealm::ReturnCompany(FDefense& Fight)
 	FRealmArmy Party;
 	const auto& B=Fight.Battle;
 	for (const auto& U:B.Units)
-		if (U.Friendly()) Party.Put(U.Slot,{U.Origin,U.Tier,U.Count(),U.Company});
+		if (U.Friendly()) Party.Put(U.Slot,{U.Origin,U.Tier,U.Count(),U.Company,U.Stats.School});
 	// Pool casualties by training town, so splitting one unit across slots
 	// neither increases nor suppresses the number saved by its infirmary.
 	int Lost[WorldCityCount]={};
@@ -140,7 +143,7 @@ void FRealm::ReturnCompany(FDefense& Fight)
 		const int Returned=Lost[City]/PerPatient;
 		Lost[City]%=PerPatient;
 		if (!Returned) continue;
-		Party.Put(I,{City,B.SlotTier[I],Returned,B.SlotCompany[I]});
+		Party.Put(I,{City,B.SlotTier[I],Returned,B.SlotCompany[I],B.SlotSchool[I]});
 		Fight.Recovered+=Returned;
 	}
 	if (Fight.Won)
@@ -179,9 +182,9 @@ void FRealm::ResolveDayBattle()
 		return;
 	}
 	auto& Army=Works[L.Gate].Garrison;
-	Army={};
+	Army=L.StoodDown;
 	for (const auto& U:L.Battle.Units)
-		if (!U.Friendly()) Army.Put(U.Slot,{U.EnemyFamily,U.Tier,U.Count(),U.Company});
+		if (!U.Friendly()) Army.Put(U.Slot,{U.EnemyFamily,U.Tier,U.Count(),U.Company,U.Stats.School});
 	if (L.Won)
 	{
 		const bool First=!Works[L.Gate].EverHeld;
@@ -192,11 +195,12 @@ void FRealm::ResolveDayBattle()
 		{
 			H.Growth.Add(EHeroSource::Keep,H.Level);
 			const int Tier=Cities[L.Gate].Population;
-			const int Slot=H.Army.FindSlot(L.Gate,Tier);
+			const auto VolunteersHere=NativeStack(L.Gate,Tier,Volunteers);
+			const int Slot=H.Army.FindSlot(VolunteersHere);
 			L.Joined=Slot==INDEX_NONE ? 0 : FMath::Clamp(H.Capacity()-H.Total(),0,Volunteers);
 			L.Stationed=Volunteers-L.Joined;
-			if (L.Joined) H.Army.Put(Slot,{L.Gate,Tier,L.Joined});
-			if (L.Stationed) Army.Put(0,{L.Gate,Tier,L.Stationed});
+			if (L.Joined) H.Army.Put(Slot,VolunteersHere.WithCount(L.Joined));
+			if (L.Stationed) Army.Put(0,VolunteersHere.WithCount(L.Stationed));
 		}
 	}
 }

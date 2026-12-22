@@ -472,6 +472,9 @@ bool FEWRealmBelfryTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("Pay once and seal tower"),W.Wealth==Gold+W.BellGold(Exit) &&
 			!W.Available(Id) && W.Sites[Id].Taken && W.Phase==ERoundStage::Manage && W.Round==Initial.Round &&
 			W.Leaders[0].EchoBell==(Exit==3) && !W.Leaders[1].EchoBell);
+		const auto& Claims=W.Leaders[0].Growth.Pending;
+		TestEqual(TEXT("Exactly one gear choice for cashing out on floors two and three"),
+			Claims.FilterByPredicate([](const FHeroClaim& C){return C.Cause==EHeroSource::Belfry;}).Num(),int(Exit>=2));
 		W.Phase=ERoundStage::Fight;
 		W.Defense.Leader=0;
 		W.Defense.Battle.Stage=ERoundStage::Fight;
@@ -1252,7 +1255,7 @@ bool FEWCityAcquisitionTest::RunTest(const FString& Parameters)
 		auto& Work=Base.Works[1];
 		Work.Garrison={};
 		Work.Built=(1<<(Tier*2-1))-1;
-		for (int I=0;I<Groups;++I) Work.Garrison.Put(I,{1,Tier,Guards/Groups});
+		for (int I=0;I<Groups;++I) Work.Garrison.Put(I,Base.NativeStack(1,Tier,Guards/Groups));
 		Base.Round=4;
 		Base.Leaders[0].At=City.At;
 		Base.RevealField();

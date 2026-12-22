@@ -9,7 +9,7 @@ namespace EW::Frontier
 namespace Atlas
 {
 constexpr int First=FCity::Families; // the seven original world families have their own art
-constexpr int Count=12;
+constexpr int Count=15;
 constexpr int RelicBase=300;
 constexpr int End=First+Count;
 static_assert(End==WorldCityCount);

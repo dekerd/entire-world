@@ -132,12 +132,12 @@ FJourneyChoice FRealm::JourneyChoice(int Hero,int Site) const
 	{
 		C.Source=ChooseTown([&](int I){return !Cities[I].Friendly;});
 		if (C.Source<0) C.Source=EstateRegion(S.At);
-		const int Tier=Cities[C.Source].Population;
-		C.City=ChooseTown([&](int I){return Cities[I].Friendly && Works[I].Garrison.FindSlot(C.Source,Tier)>=0;});
+		const auto Native=NativeStack(C.Source,Cities[C.Source].Population,1);
+		C.City=ChooseTown([&](int I){return Cities[I].Friendly && Works[I].Garrison.FindSlot(Native)>=0;});
 		if (C.City<0) { C.Description=TEXT("주둔군 만원 · 훈련비 60골드 수령"); break; }
-		C.Slot=Works[C.City].Garrison.FindSlot(C.Source,Tier);
+		C.Slot=Works[C.City].Garrison.FindSlot(Native);
 		C.Count=Terrain.Ground(H.At)==ERealmGround::Forest ? 4 : 3;
-		C.Description=FString::Printf(TEXT("%s에 %s %d 합류"),*Cities[C.City].Name,*Cities[C.Source].RecruitName(),C.Count);
+		C.Description=FString::Printf(TEXT("%s에 %s %d 합류"),*Cities[C.City].Name,*UnitName(Native.City,Native.Tier,Native.Company,Native.School),C.Count);
 		break;
 	}
 	case D::Shelf:
@@ -148,11 +148,13 @@ FJourneyChoice FRealm::JourneyChoice(int Hero,int Site) const
 		for (int I=0;I<FRealmArmy::Size;++I)
 		{
 			const auto& Stack=H.Army[I];
-			if (Stack.Company!=ECompany::Regular || Stack.Tier>=FCity::Tiers || Stack.Count<=C.Count) continue;
+			if (Stack.Count<=C.Count) continue;
+			const auto Next=NextTier(Stack,true);
+			if (!Next.Count) continue;
 			C.Count=Stack.Count;
 			C.Slot=I;
-			C.Description=FString::Printf(TEXT("%s %d → %s"),*Cities[Stack.City].Unit(Stack.Tier).Name,C.Count,
-				*Cities[Stack.City].Unit(Stack.Tier+1).Name);
+			C.Description=FString::Printf(TEXT("%s %d → %s"),*UnitName(Stack.City,Stack.Tier,Stack.Company,Stack.School),C.Count,
+				*UnitName(Next.City,Next.Tier,Next.Company,Next.School));
 		}
 		if (C.Slot<0) C.Description=TEXT("승급할 정규병 없음 · 60골드 수령");
 		break;
@@ -188,7 +190,7 @@ bool FRealm::JourneyGift(int Hero,int Site,FString& Text)
 		break;
 	case D::Hunt:
 		if (C.Slot<0) Wealth+=60;
-		else Works[C.City].Garrison.Put(C.Slot,{C.Source,Cities[C.Source].Population,C.Count});
+		else Works[C.City].Garrison.Put(C.Slot,NativeStack(C.Source,Cities[C.Source].Population,C.Count));
 		break;
 	case D::Shelf:
 		if (C.City<0) H.Gain(2);
@@ -200,7 +202,7 @@ bool FRealm::JourneyGift(int Hero,int Site,FString& Text)
 		break;
 	case D::Anvil:
 		if (C.Slot<0) Wealth+=60;
-		else ++H.Army[C.Slot].Tier;
+		else H.Army[C.Slot]=NextTier(H.Army[C.Slot],true);
 		break;
 	case D::Sleep: H.SecondLife=true; break;
 	case D::Orchard:

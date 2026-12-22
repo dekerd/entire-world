@@ -38,6 +38,7 @@ struct FPath
 };
 
 const FPath* Path(int Family,int School);
+int GuardianSchool(int Family);
 const TCHAR* Question(int Family);
 const TCHAR* Condition(ETrigger When);
 const TCHAR* ActionName(EAction Action);
@@ -48,4 +49,43 @@ FString Name(int Family,int Tier,int School);
 FString Skill(int Family,int Tier,int School);
 FString Effect(int Family,int Tier,int School);
 FString Landmark(int Family,int School);
+
+// A unit carries transient effects, while an activation belongs to a whole
+// army. Splitting the same branch across slots does not duplicate it.
+struct FUnitState
+{
+	FVector2D Start=FVector2D::ZeroVector;
+	int Attacks=0, Shield=0, Blessing=0;
+	bool Reflect=false, Marked=false, Cursed=false, Reload=false;
+};
+struct FEvent
+{
+	int Family, School, Tier, Slot;
+	bool Allied;
+	float Time;
+};
+struct FTimer
+{
+	EAction Kind;
+	bool Allied;
+	int Source, Target, Damage, Remaining;
+	float Next;
+	FVector2D Point;
+};
+struct FBond
+{
+	bool Allied;
+	int First, Second;
+	float Until;
+};
+struct FBattle
+{
+	TArray<FEvent> Events;
+	TArray<FTimer> Timers;
+	TArray<FBond> Bonds;
+	int Pledges[2]={};
+	bool Active=false;
+	bool Fired(int Family,int School,bool Allied) const;
+	const FEvent* Best(bool Allied) const;
+};
 }

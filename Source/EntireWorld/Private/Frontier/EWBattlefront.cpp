@@ -53,19 +53,6 @@ TOptional<FVector2D> MistExit(const FFrontUnit& U,TConstArrayView<FFrontUnit> Ar
 	return Best;
 }
 
-int ArcTarget(TConstArrayView<FFrontUnit> Army,int Target)
-{
-	int Jump=INDEX_NONE;
-	double Best=FMath::Square(190.);
-	for (int I=0;I<Army.Num();++I)
-	{
-		if (I==Target || Army[I].Friendly()!=Army[Target].Friendly()) continue;
-		const auto D=(Army[Target].At()-Army[I].At()).SizeSquared();
-		if (D<=Best) { Jump=I; Best=D; }
-	}
-	return Jump;
-}
-
 TOptional<FVector2D> RiftExit(const FFrontUnit& U,TConstArrayView<FFrontUnit> Army,TConstArrayView<FVector2D> Reserved)
 {
 	const FFrontUnit* Last=nullptr;
@@ -243,9 +230,28 @@ void FMatch::FightRound(float Seconds)
 	if (Outcome==EPhase::Lost) State=EPhase::Lost;
 }
 
+int FBattlefront::ArcTarget(int Target) const
+{
+	if (!Units.IsValidIndex(Target)) return INDEX_NONE;
+	int Jump=INDEX_NONE;
+	double Best=FMath::Square(190.);
+	for (int I=0;I<Units.Num();++I)
+	{
+		if (I==Target || Units[I].Friendly()!=Units[Target].Friendly()) continue;
+		const auto D=(Units[Target].At()-Units[I].At()).SizeSquared();
+		if (D<=Best) { Jump=I; Best=D; }
+	}
+	return Jump;
+}
+
 // During deployment and combat use the same target selection, including bodyguards.
 int FBattlefront::TargetFor(const FFrontUnit& U) const
 {
+	if (Opening.Commands(U))
+	{
+		const int Directed=OpeningTarget(U,Opening.Target);
+		if (Directed!=INDEX_NONE) return Directed;
+	}
 	double Best=TNumericLimits<double>::Max();
 	int Target=INDEX_NONE;
 	for (int J=0;J<Units.Num();++J)
@@ -257,6 +263,11 @@ int FBattlefront::TargetFor(const FFrontUnit& U) const
 			(Other.Stats.Range>150)!=(Units[Target].Stats.Range>150);
 		if (Priority ? Other.Stats.Range>150 : Gap<Best) { Target=J; Best=Gap; }
 	}
+	return GuardedTarget(U,Target);
+}
+
+int FBattlefront::GuardedTarget(const FFrontUnit& U,int Target) const
+{
 	if (Target==INDEX_NONE || U.Stats.Range>150 || Units[Target].Stats.Skill==ECitySkill::Hold) return Target;
 	const auto& Protected=Units[Target];
 	double Distance=TNumericLimits<double>::Max();
@@ -297,6 +308,35 @@ void FBattlefront::QueueDamage(TArrayView<FFrontIntent> Orders,const FFrontUnit&
 		Shielded=true;
 	}
 	if (Monsters.Enabled) MonsterGuard(Orders,J,U,Damage,!Ranged && Skill!=ECitySkill::Echo);
+	if (Lineages.Active && Damage>0)
+	{
+		auto& State=Units[J].Branch;
+		const int Source=UnitAtSlot(U.Friendly(),U.Slot);
+		if (State.Marked)
+		{
+			State.Marked=false;
+			Damage=(Damage*14+5)/10;
+		}
+		if (State.Shield>0)
+		{
+			const int Absorbed=FMath::Min(Damage,State.Shield);
+			Damage-=Absorbed;
+			State.Shield-=Absorbed;
+			Shielded=true;
+		}
+		if (Damage && Source>=0 && U.Friendly()!=Hit.Friendly())
+		{
+			Orders[J].StruckBy=Source;
+			if (State.Reflect)
+			{
+				const int Pain=FMath::Min(Damage,FMath::Max(0,Hit.HP-Orders[J].Damage));
+				State.Reflect=false;
+				Orders[Source].Damage+=(Pain+1)/2;
+				Strikes.Add({Hit.At(),U.At(),(Pain+1)/2,Hit.Friendly(),false});
+				Strikes.Last().Thorns=true;
+			}
+		}
+	}
 	// A single living guard takes a share. No recursion, immunity or extra HP.
 	const int Guard=Damage>=3 ? OathKeeper(Units,J) : INDEX_NONE;
 	if (Guard>=0)
@@ -371,7 +411,7 @@ EPhase FBattlefront::Tick()
 				continue;
 			}
 		}
-		if (NearestSquared<=FMath::Square(U.Stats.Range+.01))
+		if (NearestSquared<=U.ReachSquared())
 		{
 			if (U.Cooldown>1.e-5f) continue;
 			if (U.Hesitate && !Intent.Betray)
@@ -396,6 +436,7 @@ EPhase FBattlefront::Tick()
 			{
 				// A redirected blow is a single ordinary attack, with neither a spell nor a second trigger.
 				QueueDamage(Orders,U,Target,Power,ECitySkill::Sway);
+				if (Opening.Commands(U)) ResolveOpening(Victim,true,0,0);
 				U.HasStruck=true;
 				continue;
 			}
@@ -439,6 +480,15 @@ EPhase FBattlefront::Tick()
 			if (Monsters.Enabled)
 			{
 				Power=MonsterPower(U,Victim,Power);
+				if (Lineages.Active)
+				{
+					auto& State=U.Branch;
+					++State.Attacks;
+					Power+=State.Blessing;
+					State.Blessing=0;
+					if (State.Cursed) { Power=(Power+1)/2; State.Cursed=false; }
+					if (State.Reload) { U.Cooldown=0; State.Reload=false; }
+				}
 				Intent.StrikeAt=Target;
 				Intent.Opening=!U.HasStruck;
 				Intent.Strength=Power;
@@ -450,7 +500,7 @@ EPhase FBattlefront::Tick()
 				(Effect!=ECitySkill::Flank || Orders[Target].Delay<=0)) Effect=ECitySkill::None;
 			U.HasStruck=true;
 			int Hits=0, DamageDone=0;
-			const int Arc=U.Company==ECompany::StormHawk ? ArcTarget(Units,Target) : INDEX_NONE;
+			const int Arc=U.Company==ECompany::StormHawk ? ArcTarget(Target) : INDEX_NONE;
 			for (int J=0;J<Units.Num();++J)
 			{
 				const auto& Hit=Units[J];
@@ -458,7 +508,7 @@ EPhase FBattlefront::Tick()
 				if (J!=Target && J!=Arc)
 				{
 					const bool Slam=U.Company==ECompany::Warlord;
-					const double Radius=Slam ? FFrontUnit::SlamRadius : Moon ? FUnitProfile::MoonRadius : U.Company==ECompany::Alchemist ? 145. : 0.;
+					const double Radius=U.BlastRadius();
 					if (!Radius || (Hit.At()-(Slam ? U : Victim).At()).SizeSquared()>FMath::Square(Radius)) continue;
 				}
 				const int Raw=J==Arc || (J!=Target && U.Company==ECompany::Alchemist) ? (Power+1)/2 : Power;
@@ -467,8 +517,12 @@ EPhase FBattlefront::Tick()
 				// Ignore overkill, damage already assigned this tick and a bodyguard's separate share.
 				const int Loss=FMath::Min(Orders[J].Damage,Hit.HP)-FMath::Min(PendingDamage,Hit.HP);
 				if (Loss>0) { ++Hits; DamageDone+=Loss; }
+				if (J==Target && Loss>0 && Opening.Commands(U) && Hit.Slot==Opening.Target &&
+					U.Company==ECompany::Regular && Hit.Company==ECompany::Regular && Hit.EnemyFamily==U.Origin)
+					Opening.HomeClashCity=U.Origin;
 				if (J==Arc) Strikes.Last().From=Victim.At();
 			}
+			if (Opening.Commands(U)) ResolveOpening(Victim,Intent.Focus!=INDEX_NONE,Hits,DamageDone);
 			if (Moon || (Effect==ECitySkill::Crush && (Victim.Count()>FUnitProfile::FrontRank || Victim.Company==ECompany::Warlord)))
 				RecordFeat(U.Friendly(),Effect,Hits,DamageDone);
 			continue;
@@ -494,6 +548,7 @@ EPhase FBattlefront::Tick()
 	if (Monsters.Enabled)
 	{
 		MonsterOrders(Orders,TickTime);
+		if (Lineages.Active) ResolveLineages(Orders);
 		MonsterBoon(Orders);
 	}
 	for (int Pass=0;Pass<3;++Pass)
@@ -534,6 +589,7 @@ EPhase FBattlefront::Tick()
 		else EnemyLosses+=Loss;
 		if (!U.HP)
 		{
+			if (Opening.Active()) OpeningLoss(U);
 			if (!Tactics.IsEmpty()) TacticLoss(U);
 			continue;
 		}

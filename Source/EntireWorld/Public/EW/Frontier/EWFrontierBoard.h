@@ -190,6 +190,7 @@ public:
 	void RealmTech();
 	void RealmGuilds();
 	void RealmCityscape();
+	void BlueprintIcon(int Family,int Node,int School,float X,float Bottom,float Width);
 	void RealmSpoils();
 	void RealmGrowthChecks();
 	UTexture2D* CitySheet(int Id);
@@ -200,6 +201,8 @@ public:
 	void RealmMenu();
 	void RealmPlan();
 	void RealmBattle();
+	void DeploymentInput(FKey Key,TOptional<FVector2D> Pointer);
+	void DrawOpening(const EW::Frontier::FBattlefront& Battle);
 	void RealmBelfryReport();
 	void DrawRealmTransition();
 	void DrawSiegeTransition(const FTexture* Panorama,int Family=INDEX_NONE);
@@ -210,6 +213,7 @@ public:
 	void RealmDialog();
 	void RealmChecks();
 	void RealmHeroChecks();
+	void OpeningChecks();
 	void AtlasChecks();
 	void RealmArt(UTexture2D* Art,float X=0,float Y=0,float W=1600,float H=900);
 	void RealmButton(float X,float Y,float W,float H,FString Text,EW::Frontier::HUD::ERealmAction Action,

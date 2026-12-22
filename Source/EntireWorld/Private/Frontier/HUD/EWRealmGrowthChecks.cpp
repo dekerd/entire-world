@@ -30,8 +30,6 @@ void AEWFrontierHUD::RealmGrowthChecks()
 	{
 		const auto& Map=Board->Session.View();
 		M=FRealm(Map.Towns(),Map.Camps(),ERealmStart::NewGame,310);
-		M.Wealth=1200;
-		M.Tokens[0]=4;
 		FogRevision=0;
 		RealmUI={};
 		RealmUI.FocusTown=true;
@@ -83,6 +81,9 @@ void AEWFrontierHUD::RealmGrowthChecks()
 	case 41:
 		Capture(TEXT("Growth07Observatory.png")); Hit(Action::Map); break;
 	case 43:
+		// Use the normal first-day budget through the academy. Later poses isolate the late game.
+		M.Wealth=1000;
+		M.Tokens[0]=4;
 		M.Works[1].Garrison={};
 		M.Liberate(1); M.RewardTime=0;
 		RealmUI={}; RealmUI.City=1; RealmUI.Page=Page::City;
@@ -202,6 +203,24 @@ void AEWFrontierHUD::RealmGrowthChecks()
 		}));
 		Capture(TEXT("Growth24BeforeConquest.png")); break;
 	case 112:
+	{
+		const auto& Map=Board->Session.View();
+		M=FRealm(Map.Towns(),Map.Camps(),ERealmStart::NewGame,310);
+		RealmUI={};
+		M.Works[0].Garrison={};
+		M.EndDay(); M.Tick(1);
+		M.EndDay(); M.Tick(1);
+		break;
+	}
+	case 114: Hit(Action::RaidWatch); break;
+	case 116:
+		ensure(RealmUI.Page==Page::FieldOffice && M.RaidPreview().Shortfall()==3);
+		Capture(TEXT("Growth25UnderAttack.png")); Hit(Action::MusterWatch,3); break;
+	case 118:
+		ensure(M.Guard(0)==3 && !M.RaidPreview().Shortfall() && M.RaidPreview().Result==EOutskirtsResult::Protected);
+		Capture(TEXT("Growth26Guarded.png")); Hit(Action::Back); break;
+	case 120:
+		ensure(RealmUI.Page==Page::Map);
 		UE_LOG(LogTemp,Display,TEXT("CITY-GROWTH cityscape, guilds, cooperation, outskirts, raid and inherited landmarks passed"));
 		FPlatformMisc::RequestExit(false);
 		break;

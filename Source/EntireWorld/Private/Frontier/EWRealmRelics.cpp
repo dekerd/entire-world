@@ -41,19 +41,19 @@ void FRealm::BuildShrines(int32 Seed)
 			const int Partner=Domain.Families[0]==Family ? Domain.Families[1] : Domain.Families[0];
 			const int Ally=Cities.IndexOfByPredicate([Partner](const FCity& C){ return C.Family==Partner; });
 			check(Ally!=INDEX_NONE);
-			S.Guardians.Put(0,{City,4,4});
-			S.Guardians.Put(1,{Ally,3,5});
+			S.Guardians.Put(0,NativeStack(City,4,4));
+			S.Guardians.Put(1,NativeStack(Ally,3,5));
 			S.Guardians.Put(2,{City,3,4,Domain.Families[2]==Family ? ECompany::Warden : ECompany::Ranger});
 		}
 		else if (Family==1)
 		{
 			S.Guardians.Put(0,{City,3,5,ECompany::Warden});
-			S.Guardians.Put(1,{City,3,4});
+			S.Guardians.Put(1,NativeStack(City,3,4));
 			S.Guardians.Put(2,{City,3,4,ECompany::Ranger});
 		}
 		else
 		{
-			S.Guardians.Put(0,{City,3,6});
+			S.Guardians.Put(0,NativeStack(City,3,6));
 			S.Guardians.Put(1,{City,3,4,ECompany::Alchemist});
 			S.Guardians.Put(2,{City,2,6,ECompany::Shade});
 		}
@@ -68,7 +68,7 @@ void FRealm::DeployGuardians(FBattlefront& Battle,const FRealmSite& Site) const
 	{
 		const auto& U=Site.Guardians[Slot];
 		if (!U.Count) continue;
-		const auto Profile=U.Company==ECompany::Regular ? Cities[U.City].RealmProfile(U.Tier) : CompanyInfo(U.Company).Grades[U.Tier-1];
+		const auto Profile=U.Company==ECompany::Regular ? Cities[U.City].RealmProfile(U.Tier,U.School) : CompanyInfo(U.Company).Grades[U.Tier-1];
 		const auto P=FBattlefront::Formation(Order++,Site.Guardians.Groups(),false,Profile.Range>150);
 		Battle.Units.Add({INDEX_NONE,U.Tier,Slot,ERaidKind::Raiders,Profile,float(P.X),U.Count*Profile.Health,float(P.Y),U.Count});
 		auto& Guard=Battle.Units.Last();

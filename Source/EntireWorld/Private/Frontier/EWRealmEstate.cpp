@@ -220,12 +220,10 @@ FEstateYield FRealm::Yield(int City) const
 	return Y;
 }
 
-FUnitProfile FRealm::UnitStats(int City,int Tier,bool Friendly,ECompany Kind) const
+FUnitProfile FRealm::UnitStats(int City,int Tier,bool Friendly,ECompany Kind,int School) const
 {
 	const auto& C=Cities[City];
-	auto Stats=Kind==ECompany::Regular ? C.RealmProfile(Tier) : CompanyInfo(Kind).Grades[Tier-1];
-	// Fold space without changing melee/ranged classification.
-	if (Kind==ECompany::Regular && Tier>=3 && C.School==3) Stats.Range+=40;
+	auto Stats=Kind==ECompany::Regular ? C.RealmProfile(Tier,School) : CompanyInfo(Kind).Grades[Tier-1];
 	if (C.Friendly!=Friendly) return Stats;
 	const auto Y=Yield(City);
 	Stats.Attack+=Y.Count(EEstate::Forge);

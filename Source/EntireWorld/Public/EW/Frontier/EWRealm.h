@@ -2,6 +2,7 @@
 
 #include "EW/Frontier/EWCampaign.h"
 #include "EW/Frontier/EWRealmAtlas.h"
+#include "EW/Frontier/EWRealmLineage.h"
 #include "EW/Frontier/EWRealmTerrain.h"
 #include "EW/Frontier/EWRealmGrowth.h"
 
@@ -12,7 +13,16 @@ struct FRealmStack
 {
 	int City=INDEX_NONE, Tier=0, Count=0;
 	ECompany Company=ECompany::Regular;
-	bool Fits(int Origin,int Rank,ECompany Kind=ECompany::Regular) const { return !Count || (City==Origin && Tier==Rank && Company==Kind); }
+	// Only regulars of rank three or higher carry a school. This is a birth record.
+	int School=INDEX_NONE;
+	bool RegularFrom(int Origin) const { return Count>0 && City==Origin && Company==ECompany::Regular; }
+	bool Fits(int Origin,int Rank,ECompany Kind=ECompany::Regular,int Branch=INDEX_NONE) const
+	{
+		return !Count || (City==Origin && Tier==Rank && Company==Kind &&
+			(Kind!=ECompany::Regular || Rank<Lineage::FirstTier || School==Branch));
+	}
+	bool Fits(const FRealmStack& Other) const { return Fits(Other.City,Other.Tier,Other.Company,Other.School); }
+	FRealmStack WithCount(int Number) const { auto Copy=*this; Copy.Count=Number; return Copy; }
 	bool operator==(const FRealmStack&) const =default;
 };
 
@@ -26,8 +36,10 @@ struct FRealmArmy
 	int Total() const;
 	int Fighters() const;
 	int Groups() const;
-	bool Accepts(int Slot,int Origin,int Tier,ECompany Kind=ECompany::Regular) const;
-	int FindSlot(int Origin,int Tier,ECompany Kind=ECompany::Regular) const;
+	int RegularsFrom(int City) const;
+	bool Accepts(int Slot,int Origin,int Tier,ECompany Kind=ECompany::Regular,int Branch=INDEX_NONE) const;
+	int FindSlot(int Origin,int Tier,ECompany Kind=ECompany::Regular,int Branch=INDEX_NONE) const;
+	int FindSlot(const FRealmStack& Key) const { return FindSlot(Key.City,Key.Tier,Key.Company,Key.School); }
 	void Put(int Slot,FRealmStack Stack);
 	FRealmStack Take(int Slot,int Count);
 	FRealmArmy Pick(int Count) const;
@@ -171,6 +183,7 @@ struct FOutskirtsRaid
 	EOutskirtsResult Result=EOutskirtsResult::None;
 	int City=INDEX_NONE, Strength=0, Defenders=0, Lost=0;
 	bool WatchReady=false;
+	int Shortfall() const { return WatchReady ? 0 : FMath::Max(0,Strength-Defenders); }
 	FString Outcome() const;
 };
 struct FCompanyProfile
@@ -225,6 +238,8 @@ struct FDefense
 	bool Exhausted() const { return SpellUsed && !EchoAt; }
 	float EchoWait() const { return FMath::Max(0.f,EchoAt-Battle.FightSeconds); }
 	int Joined=0, Stationed=0;
+	FRealmArmy StoodDown;
+	int Conscripted=0;
 	// Each reinforcing battle slot remembers its original garrison slot plus one.
 	int TownSlots[FRealmArmy::Size]{};
 	int Sent() const;
@@ -290,6 +305,7 @@ struct FCityWorks
 	}
 	int BuildLeft=0;
 	bool Offered=false, EverHeld=false;
+	bool InheritedSchool=false;
 	FRealmArmy Garrison;
 	bool Has(int Node) const { return Node>=0 && Node<FCityBlueprint::End && (Built & (1<<Node))!=0; }
 	bool Original(int Node) const { return Has(Node) && (Inherited & (1<<Node))!=0; }
@@ -309,7 +325,7 @@ struct FProject
 };
 
 enum class ERealmIntent : uint8 { Select, Command, Exchange, Learn, Offer, Appoint, Invoke, Siege, Reinforce, MoveStack, Engage, Withdraw, Choose, Hire, Settle, Ascend };
-enum class ERealmEffect : uint8 { None, Focus, Inspect, SelectTown, Enter, Reinforce, Preview, AssaultPreview, Moving, Visiting, Done };
+enum class ERealmEffect : uint8 { None, Focus, Inspect, SelectTown, Enter, Reinforce, Preview, AssaultPreview, Moving, Visiting, Done, Meeting };
 
 class FRealmObject
 {
@@ -403,10 +419,12 @@ struct FRealm
 	FString DevelopBlock(int City,int Site,EDevelopment Use) const;
 	bool Develop(int City,int Site,EDevelopment Use);
 	FOutskirtsRaid RaidPreview() const;
+	bool MusterWatch(int Expected);
 	FOutskirtsRaid LastOutskirts;
 	static constexpr int RaidNight=3;
 	static constexpr int MaxBastions=2;
-	FUnitProfile UnitStats(int City,int Tier,bool Friendly,ECompany Kind=ECompany::Regular) const;
+	FRealmStack NativeStack(int City,int Tier,int Count,ECompany Kind=ECompany::Regular) const;
+	FUnitProfile UnitStats(int City,int Tier,bool Friendly,ECompany Kind=ECompany::Regular,int School=INDEX_NONE) const;
 	static constexpr int TreasureIcon=200, BellIcon=220, BellTop=3;
 	static constexpr int JourneyBase=320;
 	static constexpr int JourneyCount=int(EDiscovery::None)-int(EDiscovery::Ferry);
@@ -428,7 +446,7 @@ struct FRealm
 	bool OffersUnit(int City,ECompany Kind) const;
 	static const FCompanyProfile& CompanyInfo(ECompany Kind);
 	static int UnitCost(ECompany Kind);
-	FString UnitName(int City,int Tier,ECompany Kind) const;
+	FString UnitName(int City,int Tier,ECompany Kind,int School=INDEX_NONE) const;
 	const FRealmSite* CampFor(ECompany Kind) const;
 	bool CanSettle(int Site,int City) const;
 	FDefense Defense;
@@ -487,6 +505,12 @@ struct FRealm
 	int RecruitSlot(int City,int Preferred=INDEX_NONE,ECompany Kind=ECompany::Regular) const;
 	int MaxOrder(int City,int Preferred=INDEX_NONE,ECompany Kind=ECompany::Regular) const;
 	bool Recruit(int City,int Count,int Preferred=INDEX_NONE,ECompany Kind=ECompany::Regular);
+	bool TierOpen(int City,int Tier) const;
+	FRealmStack NextTier(const FRealmStack& Unit,bool AtAnvil=false) const;
+	int PromotionCost(int City,int Slot) const;
+	bool Promote(int City,int Slot,const FRealmStack& Expected);
+	bool CanAdopt(int City,int School) const;
+	bool Adopt(int City,int School);
 	static const FDistrictDefinition& DistrictInfo(int Node);
 	const FCityBlueprint& Blueprint(int City) const { return FCityBlueprint::For(Cities[City].Family); }
 	EGuild GuildCraft(int City) const;
@@ -504,6 +528,9 @@ struct FRealm
 	int MaxPickup(int City,int Hero) const;
 	const FRealmArmy* Roster(FRealmObject Owner) const;
 	FStackMove PreviewMove(FRealmPair Pair,int From,int To) const;
+	bool CanMeet(int From,int To) const;
+	bool MeetingPlanned(int From,int To) const;
+	bool Together(int From,int To) const;
 	bool Learn(int City,int Hero,int Spell=-1);
 	static constexpr int DaysPerWeek=7;
 	int Week() const { return 1+(Round-1)/DaysPerWeek; }
@@ -532,15 +559,22 @@ struct FRealm
 	FRealmStack Column;
 	FUnitProfile ColumnStats{};
 	int RaidCount() const;
-	const TCHAR* SiegeSpecialty(int City) const;
+	const TCHAR* SiegeSpecialty(int City,int Hero=INDEX_NONE) const;
 	int ArrivalDay(int Hero,int City) const;
 	TOptional<FRealmCrossing> EarlierCrossing(int Hero,int City) const;
 	FBattlefront PreviewInvasion() const;
+	struct FSiegePlan
+	{
+		FRealmArmy Defenders, StoodDown;
+		int CanSave=0;
+	};
+	FSiegePlan SiegePlan(int Hero,int City,bool AfterDispatch=false) const;
 	FRealmArmy NightFormation(int Hero,int* TownSlots=nullptr) const;
 	void EndDay();
 	static FBox2D DeploymentArea() { return {{75,-FBattlefront::HalfDepth},{600,FBattlefront::HalfDepth}}; }
 	bool CanPlace(int Slot,FVector2D At) const;
 	bool PlaceUnit(int Slot,FVector2D At);
+	bool OrderOpening(int SourceSlot,int TargetSlot);
 	bool ConfirmDeployment();
 	void Tick(float Seconds);
 	void Notify(FString Text);
@@ -551,6 +585,8 @@ private:
 		int Other(int City) const { return City==A ? B : City==B ? A : INDEX_NONE; }
 	};
 	TArray<FTradePact> Pacts;
+	void Occupy(FDefense& Loss);
+	FRealmArmy SiegeGuard(int City,bool AfterDispatch) const;
 	void PlanRaid(int First);
 	void SendRaid();
 	void ResupplyRaid();
@@ -585,7 +621,7 @@ private:
 	void DeployDefense();
 	void SpawnVanguard(FBattlefront& Wave,int Reserved) const;
 	void ResumeManagement();
-	void Dawn();
+	void Dawn(int Fallen=INDEX_NONE);
 	void AdvanceCity(int City);
 	void AdvanceField(int City);
 	void CollectFields(int City,FEstateYield& Yield) const;
@@ -610,15 +646,15 @@ private:
 
 namespace HUD
 {
-enum class ERealmPage : uint8 { Map, Ledger, HeroList, City, Plan, Offer, Reinforce, Assault, Stock, Exchange, Character, Encounter, InspectUnit, Recruit, Tavern, Tech, Magic, Estates, Districts, Guilds, Skyline, FieldOffice, Journal, Armory, HeroBook, HeroGifts };
+enum class ERealmPage : uint8 { Map, Ledger, HeroList, City, Plan, Offer, Reinforce, Assault, Stock, Exchange, Character, Encounter, InspectUnit, Recruit, Tavern, Tech, Magic, Estates, Districts, Guilds, Skyline, FieldOffice, Journal, Armory, HeroBook, HeroGifts, Meeting };
 enum class ERealmAction : uint8
 {
 	Map, Object, OpenCity, Plan, Offer, Stock, Back, Recruit, RecruitUnit, Slider, Order,
 	Tech, Node, School, Build, Districts, District, Exchange, GarrisonCard, ArmySlot, SplitBar, SplitAdjust, SplitCancel, Transfer, Magic, Learn, Next,
-	Assign, Deliver, Count, Reinforce, Assault, ViaBridge, Fight, Position, BeginFight, Cast, Retreat, Organize, Restart,
+	Assign, Deliver, Count, Reinforce, Assault, ViaBridge, Fight, Position, FirstTarget, BeginFight, Cast, Retreat, Organize, Restart,
 	NewRun, Ledger, Province, Locate, OriginPage, Title, Settings, Controls, Volume, Resolution, Sensitivity, Quit, Confirm, Cancel, Finish,
 	Character, Item, InspectUnit, InspectColumn, Forecast, RaidGoal, Engage, Withdraw, Choose, March, Spell, Front, Origin, Reward, PickVisitor, HeroList, FocusHero, Tavern, Hire, Settle, Estates, EndDay, Ascend,
-	Lots, Landmark, Guilds, TradePage, Pact, Dissolve, Skyline, FieldSite, Develop, FieldOffice, RaidWatch, ReadNote,
+	Lots, Landmark, Guilds, TradePage, Pact, Dissolve, Skyline, FieldSite, Develop, FieldOffice, RaidWatch, MusterWatch, ReadNote,
 	Armory, HeroBook, HeroGifts, PickGear, WearGear, PickLesson, PrepareSpell, ChooseGift
 };
 struct FRealmHit
@@ -656,6 +692,14 @@ struct FRealmPanel
 	FVector2D LastPickPoint=FVector2D::ZeroVector;
 	int DeploySlot=INDEX_NONE;
 	FVector2D GrabOffset=FVector2D::ZeroVector;
+	int OpeningSlot=INDEX_NONE;
+	FVector2D DeployPress=FVector2D::ZeroVector;
+	bool MovingStack(FVector2D P) const { return DeploySlot>=0 && (P-DeployPress).SizeSquared()>=25.; }
+	int OpeningMarkAt(FVector2D P) const
+	{
+		const int I=Targets.FindLastByPredicate([P](const auto& Hit){return Hit.Bounds.IsInside(P);});
+		return I>=0 && Targets[I].Action==ERealmAction::FirstTarget ? Targets[I].A : INDEX_NONE;
+	}
 	ERealmPage Page=ERealmPage::Map;
 	int City=0, Hero=-1, ActiveHero=0, Site=-1, Troops=12;
 	int Quantity=1, RecruitAt=INDEX_NONE, Node=7, School=1, Visitor=-1;
@@ -676,12 +720,12 @@ struct FRealmPanel
 	int Item=-1, Spell=0, UnitCity=0, UnitTier=1;
 	int GearPick=INDEX_NONE, Lesson=INDEX_NONE, PrizeHero=INDEX_NONE;
 	ERealmPage GiftParent=ERealmPage::Map;
-	bool EditingArmy() const { return Page==ERealmPage::Exchange || Page==ERealmPage::City || Page==ERealmPage::Character || Page==ERealmPage::Assault; }
+	bool EditingArmy() const { return Page==ERealmPage::Exchange || Page==ERealmPage::Meeting || Page==ERealmPage::City || Page==ERealmPage::Character || Page==ERealmPage::Assault; }
 	ERealmPage Previous=ERealmPage::Map;
 	ERealmPage RecruitParent=ERealmPage::City;
 	ERealmPage FieldParent=ERealmPage::City, BranchParent=ERealmPage::Tech;
 	int ExpeditionTarget=INDEX_NONE;
-	int VisitCity=INDEX_NONE, VisitHero=INDEX_NONE;
+	int VisitCity=INDEX_NONE, VisitHero=INDEX_NONE, MeetHero=INDEX_NONE;
 	FSlotTransfer Split;
 	FRealmObject Selected() const
 	{
@@ -739,7 +783,7 @@ struct FRealmPanel
 		Split={};
 		if (Page==ERealmPage::Map)
 		{
-			Visitor=VisitHero=VisitCity=RecruitAt=INDEX_NONE;
+			Visitor=VisitHero=VisitCity=MeetHero=RecruitAt=INDEX_NONE;
 			Previous=ReturnTo=ERealmPage::Map;
 		}
 	}
@@ -758,7 +802,7 @@ struct FRealmPanel
 	}
 	void OpenExchange(int SelectedHero,int SelectedCity)
 	{
-		VisitCity=VisitHero=INDEX_NONE;
+		VisitCity=VisitHero=MeetHero=INDEX_NONE;
 		Split={};
 		ReturnTo=Page;
 		City=SelectedCity;
