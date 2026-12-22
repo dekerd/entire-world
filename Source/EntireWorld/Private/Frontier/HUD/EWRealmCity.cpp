@@ -30,6 +30,14 @@ void AEWFrontierHUD::RealmCity()
 	Label(70,143,C.Name,38,Paper);
 	Label(73,189,Num(C.Population)+TEXT("단계"),18,Gold);
 	Fade(0,477,1600,423,Mist,Dark);
+	if (!C.Friendly)
+	{
+		Sheet(198,615,1204,201,Enemy);
+		Label(242,644,TEXT("적 수비대"),21,Enemy);
+		Label(357,644,Num(M.Guard(Id))+TEXT("명"),24,Paper);
+		RealmRoster(FRealmObject::Town(Id),220,670,1160,133,false,true);
+		return;
+	}
 	const bool Building=Work.Building>=0;
 	if (Building)
 	{
@@ -144,6 +152,8 @@ void AEWFrontierHUD::RealmRecruit()
 	Sheet(256,189,1088,522,Gold);
 	Label(314,243,C.Name+TEXT("   /   병력 모집"),28,Gold);
 	RealmButton(1246,219,54,47,TEXT("×"),RA::Back);
+	Icon(10,792,243,31);
+	Label(819,243,TEXT("현재 인구 ")+Num(W.Residents)+TEXT("명"),20,Paper);
 	if (Slot>=0) Label(1176,243,Num(Slot+1)+TEXT("번 칸"),19,Ally,2);
 	Rect(308,294,984,1,Rule);
 	Rect(651,325,1,339,Rule);
@@ -166,10 +176,11 @@ void AEWFrontierHUD::RealmRecruit()
 	if (Limit)
 	{
 		const int Y=Limit>1 ? 519 : 482;
-		Icon(10,730,Y,34);
-		Label(760,Y,Num(W.Residents)+TEXT("  →  ")+Num(W.Residents-Q),21,Muted);
-		Icon(8,1018,Y,34);
-		Label(1049,Y,Num(M.Wealth)+TEXT("  →  ")+Num(M.Wealth-Cost),21,Muted);
+		Label(710,Y,TEXT("모집 비용"),21,Muted);
+		Icon(10,880,Y,34);
+		Label(907,Y,TEXT("인구 ")+Num(Q)+TEXT("명"),21,Paper);
+		Icon(8,1110,Y,34);
+		Label(1137,Y,GoldAmount(Cost),21,Gold);
 	}
 	else
 	{
@@ -177,7 +188,7 @@ void AEWFrontierHUD::RealmRecruit()
 			W.Residents<=FCityWorks::CivilianFloor ? TEXT("주민 ")+Num(FCityWorks::CivilianFloor)+TEXT("명 유지") : TEXT("골드 부족");
 		Label(990,482,Why,21,Enemy,1);
 	}
-	RealmButton(705,587,567,73,Q ? Num(Q)+TEXT("명 모집 ")+GoldCost(Cost) : TEXT("모집 불가"),RA::Order,0,0,0,Q>0,true);
+	RealmButton(705,587,567,73,Q ? Num(Q)+TEXT("명 모집") : TEXT("모집 불가"),RA::Order,0,0,0,Q>0,true);
 }
 
 void AEWFrontierHUD::RealmTech()
@@ -240,7 +251,7 @@ void AEWFrontierHUD::RealmTech()
 	const TCHAR* const Effects[]={TEXT("도시 설립"),TEXT("인구 증가"),TEXT("경비병 훈련"),TEXT("시장 개설"),TEXT("사상 채택"),TEXT("상단 설립"),TEXT("4단계 유닛 해금"),TEXT("인구 증가량   +6 → +12명 / 턴"),TEXT("전설 유닛 해금")};
 	Label(133,737,Effects[Selected],19,Ally);
 	if (!Built && W.Building>=0) Label(609,736,TEXT("완공까지   ")+Num(W.BuildLeft)+TEXT("턴"),18,Gold);
-	else if (Block.IsEmpty()) Label(609,736,TEXT("건설 중 모집 불가"),18,Muted);
+	else if (Block.IsEmpty()) Label(609,736,P.Turns==1 ? TEXT("즉시 완공") : TEXT("건설 중 모집 불가"),18,Muted);
 	const int Guest=M.Visitor(Id,RealmUI.ActiveHero);
 	if (!Built && Selected==8 && Id==0 && Guest>=0 && M.CanOffer(Guest))
 		RealmButton(1107,667,339,72,TEXT("성물 봉헌"),RA::Offer,0,0,0,true,true);

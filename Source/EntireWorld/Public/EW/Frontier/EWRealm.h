@@ -318,6 +318,8 @@ struct FRealmField
 };
 struct FRealmPanel
 {
+	double LastPickTime=-1;
+	FVector2D LastPickPoint=FVector2D::ZeroVector;
 	int DeploySlot=INDEX_NONE;
 	FVector2D GrabOffset=FVector2D::ZeroVector;
 	ERealmPage Page=ERealmPage::Map;

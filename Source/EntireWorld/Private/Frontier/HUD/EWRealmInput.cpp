@@ -13,6 +13,8 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 	if (!Board.IsValid() || !Board->Realm) return;
 	auto& M=Board->Realm.GetValue();
 	using namespace EW::Frontier::HUD;
+	const double PreviousPick=RealmUI.LastPickTime;
+	RealmUI.LastPickTime=-1;
 	if (M.Transition.Active() || RealmSystemInput(Key,Pointer)) return;
 	if (M.Phase==ERoundStage::Draft && Key!=EKeys::LeftMouseButton)
 	{
@@ -62,7 +64,7 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 	using Obj=FRealmObject;
 	using Intent=ERealmIntent;
 	using Effect=ERealmEffect;
-	auto Interact=[&](Obj Target,int Id,Intent Gesture)
+	auto Interact=[&](Obj Target,int Id,Intent Gesture,bool Open=false)
 	{
 		const auto Result=M.Interact({RealmUI.Selected(),Target},Gesture);
 		switch (Result)
@@ -71,7 +73,16 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 			RealmUI.FocusTown=RealmUI.MarchSelected=false;
 			RealmUI.ActiveHero=RealmUI.Hero=Id;
 			RealmUI.Site=-1;
-			if (Field) if (auto* PC=Cast<AEWFrontierController>(PlayerOwner)) PC->LookAtMap(M.Leaders[Id].At);
+			if (Open)
+			{
+				RealmUI.Page=RP::Character;
+				RealmUI.Item=-1;
+			}
+			// Recenter from the roster only. A field pick must stay under the pointer.
+			else if (Field && Mouse.Y>=692)
+			{
+				if (auto* PC=Cast<AEWFrontierController>(PlayerOwner)) PC->LookAtMap(M.Leaders[Id].At);
+			}
 			break;
 		case Effect::Inspect: RealmUI.FocusTown=RealmUI.MarchSelected=false; RealmUI.Site=Id; RealmUI.Hero=-1; break;
 		case Effect::SelectTown:
@@ -80,7 +91,7 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 			RealmUI.MarchSelected=false;
 			RealmUI.City=Id;
 			RealmUI.Site=RealmUI.Hero=-1;
-			if (Result==Effect::Enter) RealmUI.Page=RP::City;
+			if (Open || Result==Effect::Enter) RealmUI.Page=RP::City;
 			break;
 		case Effect::Scout:
 			RealmUI.ExpeditionTarget=Id;
@@ -230,13 +241,18 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 	{
 	case RA::Map: RealmUI.CloseWindow(true); break;
 	case RA::Object:
-		if (Field && RealmUI.Hero>=0 && Hit.Object==RealmUI.Selected() && Mouse.Y>692)
+	{
+		const double Now=FPlatformTime::Seconds();
+		const bool Open=Field && PreviousPick>=0 && Now-PreviousPick<=.45 &&
+			Hit.Object==RealmUI.Selected() && FVector2D::DistSquared(Mouse,RealmUI.LastPickPoint)<=FMath::Square(12.);
+		Interact(Hit.Object,A,Intent::Select,Open);
+		if (Field && !Open && Hit.Object==RealmUI.Selected())
 		{
-			RealmUI.Page=RP::Character;
-			RealmUI.Item=-1;
+			RealmUI.LastPickTime=Now;
+			RealmUI.LastPickPoint=Mouse;
 		}
-		else Interact(Hit.Object,A,Intent::Select);
 		break;
+	}
 	case RA::March:
 		RealmUI.MarchSelected=true;
 		RealmUI.FocusTown=false;
@@ -446,7 +462,8 @@ void AEWFrontierHUD::RealmChecks()
 	case 7: Object(Ref::Town(0)); break;
 	case 8:
 		BeforeDrag=Board->Meridian;
-		Hit(RA::OpenCity); break;
+		ensure(RealmUI.Page==RP::Map && RealmUI.Selected()==Ref::Town(0));
+		Object(Ref::Town(0)); break;
 	case 9:
 		ensure(RealmUI.InCity());
 		Click(1537,38);
@@ -495,7 +512,7 @@ void AEWFrontierHUD::RealmChecks()
 	case 27: ensure(RealmUI.Node==0); Capture(TEXT("RealmBuilt.png")); Hit(RA::Node,7); break;
 	case 28: Capture(TEXT("RealmTech.png")); Hit(RA::Build); break;
 	case 30: M.Tick(12); break;
-	case 32: ensure(M.Works[0].Building==7 && M.Guard(0)==52); Capture(TEXT("RealmBuilding.png")); Hit(RA::Tech); break;
+	case 32: ensure(M.Works[0].Building==7 && M.Works[0].BuildLeft==1 && M.Guard(0)==52); Capture(TEXT("RealmBuilding.png")); Hit(RA::Tech); break;
 	case 34: ensure(RealmUI.Page==RP::Tech && RealmUI.Node==7); Capture(TEXT("RealmCityProgress.png")); Hit(RA::Back); break;
 	case 35: ensure(RealmUI.Page==RP::City); Hit(RA::Recruit); break;
 	case 36:
@@ -544,7 +561,20 @@ void AEWFrontierHUD::RealmChecks()
 		if (!Record) Capture(TEXT("RealmReport.png"));
 		Hit(RA::Next); break;
 	case 55: ensure(M.Round==8 && M.TurnsToWave()==7); Hit(RA::Restart); break;
-	case 57: ensure(!M.Started && M.Round==4 && M.Wealth==162); Object(Ref::Actor(0)); break;
+	case 56:
+	case 57:
+	{
+		ensure(RealmUI.Page==RP::Map && M.Round==4 && M.Wealth==162);
+		const auto Pixel=(Screen(M.Leaders[0].At)-FVector2D(0,22))*Scale+FVector2D(Left,Top);
+		ensure(BeginMapPress(Pixel));
+		TrackMapPress(Pixel,true);
+		break;
+	}
+	case 58:
+		ensure(RealmUI.Page==RP::Character && RealmUI.Hero==0);
+		Capture(TEXT("RealmDoubleHero.png"));
+		RealmInput(EKeys::Escape);
+		break;
 	case 59: ensure(RealmUI.Hero==0); Capture(TEXT("RealmHero.png")); M.Sites[2].At=M.Cities[0].At+FVector2D(1600,0); M.Explore(0,2); M.Tick(18); break;
 	case 60: ensure(M.Offer(0)); break;
 	case 61: ensure(M.Leaders[0].Delivering); M.Tick(20); RealmUI.Hero=-1; RealmUI.Page=RP::City; break;
@@ -663,8 +693,19 @@ void AEWFrontierHUD::RealmChecks()
 		ensure(!RealmUI.Targets.ContainsByPredicate([](const auto& T){return T.Bounds.Min.Y>=692 && T.Bounds.Min.X>=500;}));
 		M.Territory.Reveal(M.Cities[1].At,1400);
 		M.Leaders[0].At=FGlobe::Canonical(M.Cities[1].At+FVector2D(1700,0));
+		CastChecked<AEWFrontierController>(PlayerOwner)->LookAtMap(M.Cities[1].At);
 		break;
-	case 163: Object(Ref::Actor(0)); break;
+	case 162:
+	case 163:
+		Click(Screen(M.Cities[1].At).X,Screen(M.Cities[1].At).Y-116);
+		break;
+	case 164:
+		ensure(RealmUI.Page==RP::City && RealmUI.City==1 && !M.Cities[1].Friendly);
+		ensure(!RealmUI.Targets.ContainsByPredicate([](const auto& T){return T.Action==RA::Recruit || T.Action==RA::Tech || T.Action==RA::GarrisonCard;}));
+		Capture(TEXT("RealmEnemyInterior.png"));
+		RealmInput(EKeys::Escape);
+		break;
+	case 165: Object(Ref::Actor(0)); break;
 	case 167: Object(Ref::Town(1),EKeys::RightMouseButton); break;
 	case 170:
 		ensure(RealmUI.Page==RP::Assault && RealmUI.Hero==0 && RealmUI.City==1);

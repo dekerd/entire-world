@@ -50,6 +50,7 @@ void AEWFrontierHUD::TrackMapPress(FVector2D Pixel,bool Released)
 	if ((Pixel-Start).Size()>6*Scale) bPanning=true;
 	if (bPanning)
 	{
+		RealmUI.LastPickTime=-1;
 		PanPixels+=PanLast-Pixel;
 		PanLast=Pixel;
 	}

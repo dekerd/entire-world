@@ -166,19 +166,20 @@ void AEWFrontierHUD::RealmMap()
 		if (!C.Friendly && !M.Territory.Known(C.At)) continue;
 		const auto P=Screen(C.At);
 		const bool Chosen=RealmUI.FocusTown && RealmUI.City==I && RealmUI.Hero<0 && RealmUI.Site<0;
-		RealmObjectHit(P.X-78,P.Y-122,156,180,FRealmObject::Town(I),I);
-		const bool Hover=FMath::Abs(Mouse.X-P.X)<78 && FMath::Abs(Mouse.Y-P.Y+32)<90;
+		const FBox2D Bounds({P.X-78,P.Y-136},{P.X+78,P.Y+58});
+		RealmObjectHit(Bounds.Min.X,Bounds.Min.Y,156,194,FRealmObject::Town(I),I);
+		const bool Hover=Bounds.IsInside(Mouse);
 		if (Chosen || Hover) SelectionFrame(P+FVector2D(0,15),76,43,Hover);
-		RealmMark(P.X,P.Y-116,15,false,C.Friendly ? Ally : Enemy);
-		if (Hover)
+		const auto Edge=Chosen || Hover ? Gold : C.Friendly ? Ally : Enemy;
+		const float Y=P.Y-116;
+		Plate(P.X-71,Y-18,142,36,C.Friendly ? Teal : Red,Edge,13);
+		Gem(P.X-57,Y,4,Edge);
+		Gem(P.X+57,Y,4,Edge);
+		Label(P.X,Y,C.Name,19,Paper,1);
+		if (Hover && RealmUI.Hero>=0 && C.Friendly)
 		{
-			Plate(P.X-73,P.Y+48,146,32,Base,C.Friendly ? Ally : Enemy,5);
-			Label(P.X,P.Y+64,C.Name,16,Paper,1);
-			if (RealmUI.Hero>=0 && C.Friendly)
-			{
-				Plate(P.X-73,P.Y+80,146,32,Base,Ally,5);
-				Label(P.X,P.Y+96,TEXT("최대 ")+Soldiers(M.MaxPickup(I,RealmUI.Hero)),16,Ally,1);
-			}
+			Plate(P.X-73,P.Y+48,146,32,Base,Ally,5);
+			Label(P.X,P.Y+64,TEXT("최대 ")+Soldiers(M.MaxPickup(I,RealmUI.Hero)),16,Ally,1);
 		}
 	}
 	for (int I=0;I<4;++I)
