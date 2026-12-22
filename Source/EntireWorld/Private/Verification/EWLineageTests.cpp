@@ -381,19 +381,24 @@ bool FEWLineageTimingTest::RunTest(const FString& Parameters)
 	for (const bool Allied:{true,false})
 	{
 		const auto X=[Allied](float Value){return Allied ? Value : FBattlefront::Length-Value;};
-		FLineageScene Reunion(Allied);
-		Reunion.Spawn(true,11,1,4,3,350);
-		Reunion.Spawn(true,11,2,3,3,468);
-		Reunion.Spawn(false,-1,-1,1,1,550);
-		Reunion.Spawn(false,-1,-1,1,1,570,126);
-		const int Full=Reunion[1].HP;
-		Reunion[2].Cooldown=0;
-		Reunion.Begin();
-		TestTrue(TEXT("A veteran whale protects the anchorfish while the other path closes the trap"),
-			Reunion.Fight.Lineages.Fired(11,1,Allied) && Reunion.Fight.Lineages.Fired(11,2,Allied) &&
-			Reunion.Fight.Lineages.Events.Num()==2 && Reunion[1].Branch.Shield>0 && Reunion[2].Chilled>0);
-		TestTrue(TEXT("Healing and a shield on the same blow cannot create additional soldiers"),
-			Reunion[1].HP==Full && Reunion[1].Count()==3 && Reunion.Fight.AlliedLosses==0 && Reunion.Fight.EnemyLosses==0);
+		for (int Grade:{3,4})
+		{
+			FLineageScene Reunion(Allied);
+			Reunion.Spawn(true,11,1,Grade,3,350);
+			Reunion.Spawn(true,11,2,Grade,3,468);
+			Reunion.Spawn(false,-1,-1,1,1,550);
+			Reunion.Spawn(false,-1,-1,1,1,570,126);
+			const int Full=Reunion[1].HP;
+			Reunion[2].Cooldown=0;
+			Reunion.Begin();
+			TestTrue(TEXT("A veteran whale protects the anchorfish while the other path closes the trap"),
+				Reunion.Fight.Lineages.Fired(11,1,Allied) && Reunion.Fight.Lineages.Fired(11,2,Allied) &&
+				Reunion.Fight.Lineages.Events.Num()==2 && Reunion[1].Branch.Shield>0 && Reunion[2].HP<1000);
+			TestEqual(TEXT("The family trap and the fourth-rank shaman slow are different abilities"),
+				Reunion[2].Chilled>0.f,Grade==4);
+			TestTrue(TEXT("Healing and a shield on the same blow cannot create additional soldiers"),
+				Reunion[1].HP==Full && Reunion[1].Count()==3 && Reunion.Fight.AlliedLosses==0 && Reunion.Fight.EnemyLosses==0);
+		}
 
 		FLineageScene Tide(Allied);
 		Tide.Spawn(true,11,3,5,2,350);

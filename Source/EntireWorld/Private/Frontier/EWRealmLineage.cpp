@@ -327,15 +327,15 @@ constexpr FActionText Actions[]={
 	{TEXT("약점"),TEXT("표적이 받는 다음 타격 40% 증폭")}, // Mark
 	{TEXT("월경"),TEXT("가장 먼 적에 70% 타격")}, // Snipe
 	{TEXT("회오리"),TEXT("본대 주변 적 셋에 50%씩")}, // Sweep
-	{TEXT("수호"),TEXT("위험한 아군 한 곳에 85% 보호막")}, // Ward
+	{TEXT("수호"),TEXT("위험한 아군 하나에 공격력의 85%만큼 보호막")}, // Ward
 	{TEXT("성벽"),TEXT("본대와 이웃 둘에 45%씩 보호막")}, // Wall
-	{TEXT("봉합"),TEXT("가장 크게 다친 아군의 상처 80% 치료")}, // Mercy
+	{TEXT("봉합"),TEXT("가장 다친 아군을 공격력의 80%만큼 치료")}, // Mercy
 	{TEXT("응답"),TEXT("모든 아군의 다음 공격을 0.7초 앞당김")}, // Chorus
 	{TEXT("불침"),TEXT("아군 하나의 전멸을 한 번 막아 체력 1 유지")}, // Pledge
-	{TEXT("축성"),TEXT("이웃 아군의 다음 공격에 70% 실음")}, // Salute
+	{TEXT("축성"),TEXT("이웃 아군의 다음 타격에 본대 공격력의 70% 추가")}, // Salute
 	{TEXT("대성역"),TEXT("모든 아군에 45%씩 보호막")}, // Dome
 	{TEXT("피난"),TEXT("가장 다친 다른 아군과 위치 교환")}, // Refuge
-	{TEXT("귀환"),TEXT("모든 아군의 상처 45%씩 치료")}, // Mend
+	{TEXT("귀환"),TEXT("모든 아군을 공격력의 45%만큼 치료")}, // Mend
 	{TEXT("반발"),TEXT("표적을 195만큼 밀어냄")}, // Shove
 	{TEXT("회수"),TEXT("표적을 본대 쪽으로 225만큼 당김")}, // Draw
 	{TEXT("접속"),TEXT("주변 적 둘을 표적 쪽으로 끌어옴")}, // Collapse
@@ -352,11 +352,11 @@ constexpr FActionText Actions[]={
 	{TEXT("제물"),TEXT("본대 체력 8%를 바쳐 105% 타격, 마지막 체력 보존")}, // Price
 	{TEXT("심판"),TEXT("표적 체력 35% 이하면 130%, 그 외 40% 타격")}, // Reap
 	{TEXT("악몽"),TEXT("표적의 다음 기본 공격 위력을 절반으로 줄임")}, // Curse
-	{TEXT("포식"),TEXT("가장 약한 적을 55% 물고 본대 상처 치료")}, // Feast
+	{TEXT("포식"),TEXT("가장 약한 적을 55%로 물고 입힌 피해만큼 회복")}, // Feast
 	{TEXT("만가"),TEXT("양측 전사 수에 따라 35~120% 타격")}, // Grief
 	{TEXT("되갚음"),TEXT("본대로 오는 다음 타격의 절반 반사")}, // Thorn
 	{TEXT("잔불"),TEXT("표적 발밑에서 1초마다 25%씩 세 번 연소")}, // Fire
-	{TEXT("연명"),TEXT("가까운 두 적이 다음 4초간 피해 30%를 나눠 받음")}, // Silk
+	{TEXT("연명"),TEXT("4초간 두 적이 서로 받은 피해의 30%를 추가로 받음")}, // Silk
 	{TEXT("추격"),TEXT("가장 다친 적 둘에 50%씩")}, // Hunt
 	{TEXT("범람"),TEXT("전장 후방 절반의 적 셋에 55%씩")}, // Torrent
 	{TEXT("흩어짐"),TEXT("표적 곁의 적 둘을 바깥으로 190 밀어냄")}, // Dust
