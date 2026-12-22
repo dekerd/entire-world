@@ -4,13 +4,16 @@
 #include "Engine/Level.h"
 #include "Engine/World.h"
 #include "EW/Frontier/EWFrontierBoard.h"
-#include "../Frontier/EWLevelLayout.h"
+#include "Engine/GameInstance.h"
+#include "EW/Run/EWRunStateSubsystem.h"
+#include "EWFrontier.hpp"
 
 using namespace EW::Frontier;
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FEWRealmTerrainTest,"EntireWorld.Map.FrontierTerrain",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
+// EW: DP-FRONTIERTEST
 bool FEWRealmTerrainTest::RunTest(const FString& Parameters)
 {
 	auto* Level=UWorld::FindWorldInPackage(LoadPackage(nullptr,TEXT("/Game/Levels/Frontier"),LOAD_None));
@@ -20,27 +23,28 @@ bool FEWRealmTerrainTest::RunTest(const FString& Parameters)
 		if (auto* Found=Cast<AEWFrontierBoard>(Actor)) Board=Found;
 	if (!TestNotNull(TEXT("Generated board"),Board)) return false;
 
+	auto* Run=NewObject<UEWRunStateSubsystem>(NewObject<UGameInstance>());
+	FSession Session;
+	if (!Session.Start(Run,Board->Places,Board->Sites,310,{},ERules::Legions,ELevelSource::Generated)) return false;
 	TSet<int> Directions;
 	TSet<int> Sanctuary;
 	int West=0, Loops=0, NearMoon=0, BridgeWins=0, ShortDetours=0, LongDetours=0;
 	for (int Seed:{310,0,1948,9,1,2,3,4,5,6,7,8,11,12,21,77,96,311,MAX_int32,MIN_int32})
 	{
-		const auto Layout=FLevelLayout::Build(Board->Places,Board->Sites,Seed,true);
-		if (!TestTrue(TEXT("Valid connected layout"),Layout.IsSet())) return false;
-		const auto& C=Layout->Cities;
+		if (!TestTrue(TEXT("Valid connected layout"),Session.Restart(Seed))) return false;
+		const auto& Towns=Session.View().Towns();
+		const auto& Camps=Session.View().Camps();
+		if (!TestTrue(TEXT("Three starting towns and four landmarks"),Towns.Num()>=3 && Camps.Num()>=4)) return false;
+		const FVector2D C[]={Towns[0].At,Towns[1].At,Towns[2].At};
 		const double Moon=FGlobe::Distance(C[0],C[1]), Stone=FGlobe::Distance(C[0],C[2]);
 		const auto Left=FGlobe::Heading(C[0],C[1]), Right=FGlobe::Heading(C[0],C[2]);
 		West+=int(Left.X<0 || Right.X<0);
 		Directions.Add(int(Left.X<0)*2+int(Right.X<0));
 		Loops+=int(FGlobe::Distance(C[1],C[2])<=FMatch::Reach);
 		NearMoon+=int(Moon<Stone);
-		TArray<FCity> Towns;
-		for (const auto At:C) Towns.AddDefaulted_GetRef().At=At;
-		TArray<FSite> Camps;
-		for (const auto At:Layout->Camps) Camps.Add({At,0,0});
 		FRealm World(Towns,Camps,ERealmStart::NewGame,Seed);
 		const auto& Terrain=World.Terrain;
-		Sanctuary.Add(World.Sites[2].At==Layout->Camps[0] ? 1 : 2);
+		Sanctuary.Add(World.Sites[2].At==Camps[0].At ? 1 : 2);
 		const auto Ferry=Terrain.Banks();
 		TestEqual(*FString::Printf(TEXT("Paired river banks on seed %d"),Seed),Ferry.Num(),2);
 		bool Bridge=false;
