@@ -30,13 +30,52 @@ void AEWFrontierHUD::RealmEstateMarker(int Id,FVector2D At)
 		}
 		Disc(X,Y-3,3,Base);
 	}
-	else
+	else if (S.Kind==EEstate::Pasture)
 	{
-		const int Art[]={0,0,10,UnitArt(0,4),0,8,11,14,UnitArt(0,5),5,4};
-		if (S.Kind==EEstate::Pasture || S.Kind==EEstate::Order)
-			UnitCard(Art[int(S.Kind)],X,Y,33,Border);
-		else Icon(Art[int(S.Kind)],X,Y,32);
+		// The horseshoe is legible at map scale and cannot be mistaken for a hero.
+		for (int D:{-1,1})
+		{
+			Line(X+8*D,Y-13,X+12*D,Y+2,Gold,6);
+			Line(X+12*D,Y+2,X+8*D,Y+10,Gold,6);
+			Line(X+8*D,Y+10,X,Y+13,Gold,6);
+			Line(X+5*D,Y-12,X+12*D,Y-13,Paper,4);
+			Disc(X+10*D,Y-4,1.5,Dark);
+			Disc(X+10*D,Y+6,1.5,Dark);
+		}
 	}
+	else if (S.Kind==EEstate::Iron)
+	{
+		Line(X-11,Y+13,X+9,Y-11,Gold,5);
+		Line(X-13,Y-11,X,Y-12,Muted,3);
+		Line(X,Y-12,X+10,Y-4,Paper,6);
+		Line(X+10,Y-4,X+13,Y+9,Muted,3);
+	}
+	else if (S.Kind==EEstate::Forge)
+	{
+		Line(X-10,Y+14,X+5,Y-8,Gold,5);
+		Line(X-4,Y-14,X+14,Y-2,Paper,10);
+		Line(X-15,Y+11,X-2,Y+11,Muted,4);
+	}
+	else if (S.Kind==EEstate::Order)
+	{
+		for (int D:{-1,1})
+		{
+			Line(X,Y-15,X+13*D,Y-10,Gold,3);
+			Line(X+13*D,Y-10,X+10*D,Y+6,Gold,3);
+			Line(X+10*D,Y+6,X,Y+15,Gold,3);
+		}
+		Line(X,Y-9,X,Y+8,Paper,4);
+		Line(X-6,Y-4,X+6,Y-4,Paper,4);
+	}
+	else if (S.Kind==EEstate::Village)
+	{
+		Rect(X-10,Y-2,20,15,Paper);
+		Rect(X-3,Y+4,6,9,Dark);
+		for (int D:{-1,1}) Line(X+14*D,Y,X,Y-13,Gold,5);
+	}
+	else if (S.Kind==EEstate::GoldMine) Icon(8,X,Y,34);
+	else if (S.Kind==EEstate::Abbey) Icon(5,X,Y,34);
+	else if (S.Kind==EEstate::Academy) Icon(4,X,Y,34);
 	if (S.Guards)
 	{
 		Disc(X+19,Y+14,13,Dark);

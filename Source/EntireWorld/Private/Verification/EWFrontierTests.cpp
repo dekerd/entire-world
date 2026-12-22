@@ -167,6 +167,35 @@ bool FEWFrontierTest::RunTest(const FString& Parameters)
 	};
 	const auto Original=Snapshot();
 	const FRealm Opening(M.Towns(),M.Camps(),ERealmStart::NewGame,310);
+	// Measure the actual generated towns, camps and discovery mask, not just
+	// distances from an isolated capital on a flat map.
+	for (int Seed=0;Seed<128;++Seed)
+	{
+		if (!TestTrue(TEXT("Estate layout seed"),Session.Restart(Seed))) return false;
+		const FRealm World(M.Towns(),M.Camps(),ERealmStart::NewGame,Seed);
+		for (const auto& Town:World.Cities)
+		{
+			TSet<EEstate> Nearby;
+			int Count=0;
+			for (int I=FRealm::Landmarks;I<World.Sites.Num();++I)
+			{
+				const auto& Site=World.Sites[I];
+				if (FGlobe::Distance(Site.At,Town.At)>3300) continue;
+				Nearby.Add(Site.Kind);
+				++Count;
+				const auto Delta=FGlobe::Near(Site.At,Town.At.X)-Town.At;
+				TestTrue(TEXT("Fits above hero roster and clear of nameplate"),
+					Delta.Y>=-2370 && Delta.Y<1400 && (FMath::Abs(Delta.X)>850 || Delta.Y>900 || Delta.Y<-1540));
+				if (Town.Friendly) TestTrue(TEXT("Opening fog reveals nearby estates"),World.Territory.Known(Site.At));
+			}
+			TestTrue(*FString::Printf(TEXT("Seed %d, %s has six distinct nearby estates (%d / %d)"),
+				Seed,*Town.Name,Nearby.Num(),Count),Count==6 && Nearby.Num()==6);
+		}
+		for (int I=FRealm::Landmarks;I<World.Sites.Num();++I)
+			for (int J=0;J<I;++J)
+				if (FGlobe::Distance(World.Sites[I].At,World.Sites[J].At)<=850)
+					return TestTrue(*FString::Printf(TEXT("Seed %d, overlapping sites %d and %d"),Seed,I,J),false);
+	}
 	for (int Seed : {0,311,1948,MAX_int32,310})
 	{
 		if (!TestTrue(TEXT("Generate fresh layout"),Session.Restart(Seed))) return false;

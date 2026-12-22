@@ -18,29 +18,58 @@ void FRealm::BuildEstates(int32 Seed)
 		{E::Abbey,TEXT("수도원"),TEXT("턴당 기적 +1"),15,8},
 		{E::Academy,TEXT("연구소"),TEXT("턴당 연구 +1"),15,8}
 	};
-	// Keep the first field within sight. Shuffle the remaining sites across
-	// the three regions independently of the campaign map's random stream.
-	FRandomStream R(Seed ^ 0x4ea37);
-	int Deck[]={0,1,2,3,4,5,6,7,8,9,0,0,0,1,2,2,3,4,5,6,8};
-	for (int I=UE_ARRAY_COUNT(Deck)-1;I>1;--I) Swap(Deck[I],Deck[R.RandRange(1,I)]);
-	for (int I=0;I<int(UE_ARRAY_COUNT(Deck));++I)
+	// Deal equal kinds together across different towns. Six distinct sites
+	// per town stay close, with one more per region beyond the initial fog.
+	FRandomStream Deal(Seed ^ 0x4ea37);
+	E Pairs[]={E::Village,E::Mill,E::GoldMine,E::Iron,E::Forge,E::Abbey};
+	for (int I=UE_ARRAY_COUNT(Pairs)-1;I>0;--I) Swap(Pairs[I],Pairs[Deal.RandRange(0,I)]);
+	E NearbyRare=E::Academy, DistantRare=E::Order;
+	if (Deal.RandRange(0,1)) Swap(NearbyRare,DistantRare);
+	TArray<E> Deck={E::Wheat,E::Wheat,E::Wheat,E::Pasture,E::Pasture,E::Pasture};
+	for (E Kind:Pairs) { Deck.Add(Kind); Deck.Add(Kind); }
+	const int RareIndex=Deal.RandRange(6,Deck.Num()-1);
+	E Outer[]={E::Wheat,Deck[RareIndex],DistantRare};
+	Deck[RareIndex]=NearbyRare;
+	for (int I=UE_ARRAY_COUNT(Outer)-1;I>0;--I) Swap(Outer[I],Outer[Deal.RandRange(0,I)]);
+	const int NearCount=Deck.Num();
+	Deck.Append(Outer,UE_ARRAY_COUNT(Outer));
+
+	FRandomStream R(Seed ^ 0x754b1);
+	for (int I=0;I<Deck.Num();++I)
 	{
-		const auto& Entry=Types[Deck[I]];
+		const auto& Entry=Types[int(Deck[I])-1];
+		check(Entry.Kind==Deck[I]);
 		const auto Center=Cities[I%Cities.Num()].At;
+		const bool Local=I<NearCount;
 		FVector2D Best=Center;
-		double Score=-1;
-		const int Side=R.RandRange(0,1);
-		for (int Try=0;Try<100;++Try)
+		double Score=-DBL_MAX;
+		const double Rotation=R.FRand()*UE_DOUBLE_PI*2.;
+		for (int Try=0;Try<96;++Try)
 		{
-			const double Angle=I ? R.FRandRange(0.f,2.f*PI) : R.FRandRange(-.53f,.53f)+((Try+Side)%2 ? UE_DOUBLE_PI : 0.);
-			const double Radius=I ? R.FRandRange(2050.f,5700.f) : R.FRandRange(1870.f,2240.f);
-			const auto P=FGlobe::Canonical(Center+FVector2D(FMath::Cos(Angle),FMath::Sin(Angle))*Radius);
-			double Space=FGlobe::Pole-FMath::Abs(P.Y);
-			for (const auto& City:Cities) Space=FMath::Min(Space,FGlobe::Distance(P,City.At)-450.);
+			// Fit the projection between the top bar and the selected army.
+			// Use spherical distances for movement and fog, including at the seam.
+			const double Angle=Rotation+(Try%8+R.FRand())*UE_DOUBLE_PI/4.;
+			const double Radius=Local ? R.FRandRange(1660.f,2820.f) : R.FRandRange(3800.f,5650.f);
+			FVector2D Offset(FMath::Cos(Angle)*Radius,FMath::Sin(Angle)*Radius);
+			if (Local)
+			{
+				Offset.Y*=.84;
+				if ((FMath::Abs(Offset.X)<=875 && Offset.Y<930 && Offset.Y>-1580) ||
+					Offset.Y>1370 || (I==0 && FMath::Abs(Offset.Y)>=1200)) continue;
+			}
+			const auto P=FGlobe::Canonical(Center+Offset);
+			double Space=FMath::Min(1600.,FGlobe::Pole-FMath::Abs(P.Y));
+			for (const auto& City:Cities)
+				Space=FMath::Min(Space,FGlobe::Distance(P,City.At)-(Local ? 300. : 2260.));
 			for (const auto& S:Sites) Space=FMath::Min(Space,FGlobe::Distance(P,S.At));
 			for (const auto& H:Leaders) Space=FMath::Min(Space,FGlobe::Distance(P,H.At));
+			if (Space<=Score) continue;
+			// Prefer clearings off the road so the route remains legible.
+			for (const auto& Road:Roads)
+				for (const auto& Point:Road.Points)
+					Space=FMath::Min(Space,1050.+FVector2D::Distance(P,FGlobe::Near(Point,P.X)));
 			if (Space>Score) { Best=P; Score=Space; }
-			if (Space>=1500) break;
+			if (Space>=1600) break;
 		}
 		Sites.Add({Entry.Name,Entry.Benefit,Best,false,Entry.Kind,Entry.Settlers,Entry.Guards});
 	}

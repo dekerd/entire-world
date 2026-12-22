@@ -772,6 +772,21 @@ void AEWFrontierHUD::RealmChecks()
 	case 227: ensure(M.Title); Capture(TEXT("RealmTitle.png")); Hit(RA::NewRun); break;
 	case 231:
 		ensure(!M.Title && M.Started && M.Owned()==1 && M.HeroCount==1 && M.Round==1 && !RealmUI.FocusTown);
+		{
+			int Visible=0;
+			for (int Id=FRealm::Landmarks;Id<M.Sites.Num();++Id)
+			{
+				const auto Center=Screen(M.Sites[Id].At);
+				const auto* Marker=RealmUI.Targets.FindByPredicate([&](const auto& T){return T.Object==Ref::Site(Id);});
+				if (!Marker) continue;
+				++Visible;
+				ensure(Center.Y>120 && Center.Y<655 && M.Territory.Known(M.Sites[Id].At));
+				for (const auto& T:RealmUI.Targets)
+					if (T.Action==RA::Object && &T!=Marker) ensure(!T.Bounds.Intersect(Marker->Bounds));
+			}
+			ensure(Visible>=6);
+			UE_LOG(LogTemp,Display,TEXT("Opening estate hit targets verified: %d"),Visible);
+		}
 		Capture(TEXT("RealmNewGame.png")); Object(Ref::Town(0)); break;
 	case 233: Capture(TEXT("RealmCitySelected.png")); Object(Ref::Town(0),EKeys::RightMouseButton); break;
 	case 235: ensure(RealmUI.Page==RP::City); Capture(TEXT("RealmMilitia.png")); Hit(RA::Stock); break;
