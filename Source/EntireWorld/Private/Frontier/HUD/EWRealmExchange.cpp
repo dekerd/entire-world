@@ -280,6 +280,34 @@ void AEWFrontierHUD::RealmSplitDialog()
 	Label(573,338,Source,24,Paper);
 	Label(573,376,Num(D.Source.Count)+Counter,21,Gold);
 	RealmButton(453,617,199,58,TEXT("취소"),RA::SplitCancel);
+	if (D.Pair.From!=D.Pair.To)
+	{
+		// Count each hero's own escort. The same garrison cannot be rescued twice.
+		auto Rescues=[&](int City) -> FString
+		{
+			if (!M.Cities.IsValidIndex(City) || M.Cities[City].Friendly || !M.Works[City].EverHeld) return {};
+			const int Net=(D.Source.RegularFrom(City) ? D.Amount : 0)-
+				(Move.Swap && D.Target.RegularFrom(City) ? D.Target.Count : 0);
+			if (Net==0) return {};
+			FString Changes;
+			auto Preview=[&](FRealmObject Holder,int Delta)
+			{
+				if (Holder.ActorId()==INDEX_NONE) return;
+				const auto& H=M.Leaders[Holder.ActorId()];
+				const auto Plan=M.SiegePlan(Holder.ActorId(),City);
+				const int Before=Plan.StoodDown.Total();
+				const int After=FMath::Clamp(H.Army.RegularsFrom(City)+Delta,0,Plan.CanSave);
+				if (Before!=After) Changes+=FString::Printf(TEXT("    %s  %d → %d명"),*H.Name,Before,After);
+			};
+			Preview(D.Pair.From,-Net);
+			Preview(D.Pair.To,Net);
+			return Changes.IsEmpty() ? FString() : M.Cities[City].Name+TEXT(" 구출 가능")+Changes;
+		};
+		const FString First=Rescues(D.Source.City);
+		const FString Second=Move.Swap && D.Target.City!=D.Source.City ? Rescues(D.Target.City) : FString();
+		if (!First.IsEmpty()) Label(800,Second.IsEmpty() ? 588 : 565,First,18,Ally,1);
+		if (!Second.IsEmpty()) Label(800,591,Second,18,Ally,1);
+	}
 	if (Move.Swap)
 	{
 		Label(1090,355,To,19,Ally,1);
@@ -315,7 +343,7 @@ void AEWFrontierHUD::RealmSplitDialog()
 			if (!Preview.IsEmpty()) Preview+=TEXT("       ");
 			Preview+=Leader.Name+TEXT(" 지도력   ")+Num(After)+TEXT(" / ")+Num(Leader.Capacity());
 		}
-		Label(800,564,Preview,19,Ally,1);
+		Label(800,552,Preview,19,Ally,1);
 	}
 	RealmButton(673,617,474,58,Num(D.Amount)+Counter+TEXT(" 이동"),RA::Transfer,0,0,0,true,true);
 }
