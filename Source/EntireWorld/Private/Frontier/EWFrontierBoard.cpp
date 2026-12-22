@@ -283,6 +283,7 @@ void AEWFrontierBoard::Tick(float DeltaSeconds)
 	Super::Tick(DeltaSeconds);
 	if (Realm)
 	{
+		if (PaintedRoads!=Realm->Roads.Num()) ApplyLayout();
 		Realm->Tick(Realm->Transition.Active() ? FMath::Min(DeltaSeconds,.1f) : DeltaSeconds);
 		if (Realm->Phase!=EW::Frontier::ERoundStage::Manage) return;
 		UpdateCapital();

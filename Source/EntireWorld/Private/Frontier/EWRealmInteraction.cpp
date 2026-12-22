@@ -29,16 +29,17 @@ ERealmEffect FRealm::Interact(FRealmPair Pair,ERealmIntent Intent,int Amount,int
 	if (B.Kind==Kind::Front && Actor && Intent==Action::Appoint) return Apply(Assign(I,J));
 	if (B.Kind==Kind::Actor && Click && J>=0 && J<HeroCount) return Result::Focus;
 	if (B.Kind==Kind::Field && Command && Actor && Travel(I,B.At)) return Result::Moving;
-	if (B.Kind==Kind::Site && J>=0 && J<int(UE_ARRAY_COUNT(Sites)) && Territory.Known(Sites[J].At))
+	if (B.Kind==Kind::Site && Sites.IsValidIndex(J) && Territory.Known(Sites[J].At))
 	{
-		if (Actor && J==Den && (Intent==Action::Engage || Intent==Action::Withdraw))
-			return Apply(ResolveDen(I,Intent==Action::Engage));
+		if (Actor && J==EncounterSite && (Intent==Action::Engage || Intent==Action::Withdraw))
+			return Apply(ResolveEncounter(I,Intent==Action::Engage));
 		if (Actor && Command && Available(J) && Explore(I,J)) return Result::Moving;
 		return Click ? Result::Inspect : Result::None;
 	}
 	if (B.Kind!=Kind::Town || !Cities.IsValidIndex(J)) return Result::None;
 	const auto& C=Cities[J];
 	if (!C.Friendly && !Territory.Known(C.At)) return Result::None;
+	if (Intent==Action::Settle && A.Kind==Kind::Site) return Apply(Annex(I,J));
 	if (Click) return Result::SelectTown;
 	if (A.Kind==Kind::Town && Cities.IsValidIndex(I) && Cities[I].Friendly)
 	{

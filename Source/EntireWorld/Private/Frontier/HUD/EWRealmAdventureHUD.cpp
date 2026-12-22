@@ -54,15 +54,17 @@ void AEWFrontierHUD::RealmEncounter()
 	if (!M.HasHero(Id)) { RealmUI.Page=RP::Map; return; }
 	const auto& H=M.Leaders[Id];
 	Sheet(171,184,1258,531,Gold);
-	Label(800,249,M.Sites[FRealm::Den].Name,30,Gold,1);
+	const auto& Site=M.Sites[M.EncounterSite];
+	Label(800,249,Site.Name,30,Gold,1);
 	Rect(212,295,1176,1,Rule);
 	Portrait(Id,385,432,79,Ally);
 	Label(562,405,H.Name,26,Paper,1);
 	Label(562,456,Num(H.Total())+TEXT("명"),28,Ally,1);
 	Label(800,431,TEXT("VS"),30,Gold,1);
-	RealmBadge(101,1020,432,123);
-	Label(1194,405,TEXT("잿빛 늑대"),26,Paper,1);
-	Label(1194,456,Num(M.Wolves)+TEXT("마리"),28,Enemy,1);
+	if (Site.Estate()) UnitCard(RaidArt(ERaidKind::Raiders),1020,432,140,Enemy);
+	else RealmBadge(101,1020,432,123);
+	Label(1194,405,Site.Estate() ? TEXT("영지 수비대") : TEXT("잿빛 늑대"),26,Paper,1);
+	Label(1194,456,Site.Estate() ? Num(Site.Guards)+TEXT("명") : Num(M.Wolves)+TEXT("마리"),28,Enemy,1);
 	Rect(212,563,1176,1,Rule);
 	RealmButton(361,605,418,61,TEXT("이탈"),RA::Withdraw);
 	RealmButton(821,605,418,61,H.Total() ? TEXT("교전") : TEXT("병력 없음"),RA::Engage,0,0,0,H.Total()>0,true);
@@ -96,7 +98,7 @@ void AEWFrontierHUD::RealmUnitInfo()
 	const auto& M=Board->Realm.GetValue();
 	const int Id=RealmUI.UnitCity,Tier=RealmUI.UnitTier;
 	const auto& C=M.Cities[Id];
-	const auto Stats=C.Profile(Tier,Tier>=3 ? C.School : -1,1);
+	const auto Stats=M.UnitStats(Id,Tier,C.Friendly || RealmUI.Previous==RP::Character);
 	Sheet(385,213,830,484,Gold);
 	RealmButton(1122,234,52,46,TEXT("×"),RA::Back);
 	Label(449,269,TEXT("유닛 상세"),27,Gold);

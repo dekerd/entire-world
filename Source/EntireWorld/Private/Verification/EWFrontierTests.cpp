@@ -171,6 +171,15 @@ bool FEWFrontierTest::RunTest(const FString& Parameters)
 	{
 		if (!TestTrue(TEXT("Generate fresh layout"),Session.Restart(Seed))) return false;
 		const FRealm World(M.Towns(),M.Camps(),ERealmStart::NewGame,Seed);
+		for (int I=FRealm::Landmarks;I<World.Sites.Num();++I)
+		{
+			const auto& S=World.Sites[I];
+			if (Seed==310) TestTrue(TEXT("Estate seed replay"),S.Kind==Opening.Sites[I].Kind && S.At==Opening.Sites[I].At);
+			if (I==FRealm::Landmarks) TestTrue(TEXT("First field visible"),World.Territory.Known(S.At) &&
+				FMath::Abs(S.At.Y-World.Cities[0].At.Y)<1200);
+			TestTrue(TEXT("Every estate begins guarded"),S.Guards>0 && S.Settlers>0 && S.City==INDEX_NONE);
+			for (int J=0;J<I;++J) TestTrue(TEXT("Distinct sites"),FGlobe::Distance(World.Sites[J].At,S.At)>850.);
+		}
 		if (!TestTrue(TEXT("Both opening castles connected"),World.Roads.Num()>=2)) return false;
 		for (int I=0;I<World.Roads.Num();++I)
 		{
@@ -858,6 +867,70 @@ bool FEWFrontierRealmTest::RunTest(const FString& Parameters)
 	{
 		return M.Interact({Source,Target},Intent::MoveStack,N,From,To)==Effect::Done;
 	};
+	{
+		FRealm Land(Cities,Camps);
+		constexpr int Id=FRealm::Landmarks;
+		auto& Field=Land.Sites[Id];
+		const auto Point=Obj::Site(Id);
+		const int Roads=Land.Roads.Num();
+		TestTrue(TEXT("First field visible and deterministic"),Field.At==M.Sites[Id].At &&
+			Field.Kind==EEstate::Wheat && Land.Territory.Known(Field.At));
+		TestTrue(TEXT("A guarded field cannot be settled"),Land.Interact({Point,Home},Intent::Settle)==Effect::None);
+		Land.Leaders[0].Army.Put(0,{0,1,23});
+		TestTrue(TEXT("Travel to field"),Land.Interact({Leon,Point},Intent::Command)==Effect::Moving);
+		Land.Tick(9);
+		TestTrue(TEXT("Withdraw does not clear the garrison"),Land.EncounterSite==Id &&
+			Land.Interact({Leon,Point},Intent::Withdraw)==Effect::Done && Field.Guards && Land.Explore(0,Id));
+		Land.Tick(9);
+		TestTrue(TEXT("Liberation grants no income before settlement"),Land.Interact({Leon,Point},Intent::Engage)==Effect::Done &&
+			!Field.Guards && Field.City==-1 && !Land.Yield(0).Total && !Land.Explore(0,Id));
+		Land.Works[0].Residents=104;
+		TestTrue(TEXT("Must keep 100 residents"),!Land.CanSettle(Id,0) && !Land.CanSettle(Id,2));
+		Land.Works[0].Residents=105;
+		TestTrue(TEXT("Settle once and link to the chosen city"),Land.Interact({Point,Home},Intent::Settle)==Effect::Done &&
+			Land.Interact({Point,Home},Intent::Settle)==Effect::None && Land.Works[0].Residents==100 && Land.MaxOrder(0)==0 &&
+			Land.Yield(0).Growth==Land.Works[0].Rate()+2 && Land.Roads.Num()==Roads+1 &&
+			Land.Roads.Last().Points[0].Equals(Cities[0].At,.001) && Land.Roads.Last().Points.Last()==Field.At);
+		{
+			FRealm SplitLand=Land;
+			SplitLand.Liberate(2);
+			for (int I=Id;I<SplitLand.Sites.Num();++I)
+			{
+				auto& S=SplitLand.Sites[I];
+				if (S.Kind!=EEstate::Forge && S.Kind!=EEstate::Iron) continue;
+				S.Guards=0;
+				SplitLand.Territory.Reveal(S.At,900);
+				const int Town=S.Kind==EEstate::Forge ? 0 : 2;
+				SplitLand.Works[Town].Residents=150;
+				TestTrue(TEXT("Each city can settle remote estates"),SplitLand.Interact(
+					{Obj::Site(I),Obj::Town(Town)},Intent::Settle)==Effect::Done);
+			}
+			TestTrue(TEXT("No cross-city synergy"),!SplitLand.Yield(0).Arsenal() && !SplitLand.Yield(2).Arsenal());
+		}
+		Land.Works[0].Residents=1000;
+		for (int I=Id+1;I<Land.Sites.Num();++I)
+		{
+			auto& Site=Land.Sites[I];
+			Site.Guards=0;
+			if (!Land.Territory.Known(Site.At)) TestFalse(TEXT("No blind annexation"),Land.CanSettle(I,0));
+			Land.Territory.Reveal(Site.At,900);
+			TestTrue(TEXT("No estate slot limit"),Land.Interact({Obj::Site(I),Home},Intent::Settle)==Effect::Done);
+		}
+		const auto Y=Land.Yield(0);
+		const auto Knights=Land.UnitStats(0,4,true);
+		TestTrue(TEXT("Stacked local sets"),Y.Total==Land.Sites.Num()-Id && Y.Granary() && Y.Cavalry() && Y.Arsenal() &&
+			Y.Growth==(Land.Works[0].Rate()+32)*2 && Y.Gold==Land.Works[0].Income()+10 &&
+			Knights.Attack>M.UnitStats(0,4,true).Attack && !Land.Yield(1).Total);
+		const int People=Land.Works[0].Residents;
+		Land.EndDay(); Land.Tick(2);
+		TestTrue(TEXT("Daily settlement income"),Land.Wealth==162+Y.Gold && Land.Works[0].Residents==People+Y.Growth &&
+			Land.Tokens[1]==3 && Land.Tokens[0]==3);
+		Land.Cities[0].Friendly=false;
+		TestTrue(TEXT("Enemy inherits estates, former owner loses income and combat bonuses"),!Land.Income() &&
+			Land.UnitStats(0,4,false).Attack==Knights.Attack && Land.UnitStats(0,4,true).Attack==M.UnitStats(0,4,true).Attack);
+		Land.Liberate(0);
+		TestTrue(TEXT("Recapture restores benefits without repaying"),Land.Yield(0).Total==Y.Total && Land.UnitStats(0,4,true).Attack==Knights.Attack);
+	}
 	auto AcrossSeam=Cities;
 	AcrossSeam[0].At={17800,500};
 	AcrossSeam[1].At={-13800,300};
@@ -887,11 +960,11 @@ bool FEWFrontierRealmTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Take troops before exploring"),Move(Home,0,Leon,6,20) && M.Explore(0,FRealm::Den));
 	M.Tick(18);
 	TestTrue(TEXT("No loot on arrival or withdrawal"),M.EncounterHero==0 && !M.Leaders[0].Fang &&
-		!M.Sites[3].Taken && !M.ResolveDen(1,true) && M.ResolveDen(0,false) && M.Wolves==6 && M.Explore(0,3));
+		!M.Sites[3].Taken && !M.ResolveEncounter(1,true) && M.ResolveEncounter(0,false) && M.Wolves==6 && M.Explore(0,3));
 	M.Tick(1);
-	TestTrue(TEXT("Win once with the selected party"),M.ResolveDen(0,true) && M.Wolves==0 && M.Sites[3].Taken &&
+	TestTrue(TEXT("Win once with the selected party"),M.ResolveEncounter(0,true) && M.Wolves==0 && M.Sites[3].Taken &&
 		M.Leaders[0].Fang && M.Leaders[0].Level==2 && M.Leaders[0].Army[6].Count>0 && M.Tokens[2]==1 &&
-		!M.ResolveDen(0,true) && !M.Explore(0,3));
+		!M.ResolveEncounter(0,true) && !M.Explore(0,3));
 	M=FRealm(Cities,Camps);
 	M.Started=true;
 	M.Territory.Reveal(Cities[1].At,1100);

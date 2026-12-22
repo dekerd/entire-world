@@ -70,11 +70,25 @@ struct FCommander
 	void Move(FVector2D Destination,float Seconds);
 };
 
+enum class EEstate : uint8 { None, Wheat, Village, Pasture, Mill, GoldMine, Iron, Forge, Order, Abbey, Academy, Count };
+struct FEstateYield
+{
+	int Counts[int(EEstate::Count)]={};
+	int Total=0, Growth=0, Gold=0;
+	int Count(EEstate Kind) const { return Counts[int(Kind)]; }
+	bool Granary() const { return Count(EEstate::Wheat)>=3 && Count(EEstate::Mill); }
+	bool Arsenal() const { return Count(EEstate::Iron) && Count(EEstate::Forge); }
+	bool Cavalry() const { return Count(EEstate::Pasture)>=2 && Count(EEstate::Order); }
+};
+
 struct FRealmSite
 {
 	FString Name, Benefit;
 	FVector2D At;
 	bool Taken=false;
+	EEstate Kind=EEstate::None;
+	int Settlers=0, Guards=0, City=INDEX_NONE;
+	bool Estate() const { return Kind!=EEstate::None; }
 };
 
 struct FDefense
@@ -111,7 +125,7 @@ struct FProject
 	bool Matches(int Adopted) const { return School<0 || School==Adopted; }
 };
 
-enum class ERealmIntent : uint8 { Select, Command, Exchange, Learn, Offer, Appoint, Invoke, Siege, MoveStack, Engage, Withdraw, Hire };
+enum class ERealmIntent : uint8 { Select, Command, Exchange, Learn, Offer, Appoint, Invoke, Siege, MoveStack, Engage, Withdraw, Hire, Settle };
 enum class ERealmEffect : uint8 { None, Focus, Inspect, SelectTown, Enter, Scout, Preview, AssaultPreview, Moving, Visiting, Done };
 
 class FRealmObject
@@ -179,7 +193,11 @@ struct FRealm
 	void RevealField();
 	TArray<FCity> Cities;
 	FCommander Leaders[2];
-	FRealmSite Sites[4];
+	static constexpr int Landmarks=4;
+	TArray<FRealmSite> Sites;
+	FEstateYield Yield(int City) const;
+	FUnitProfile UnitStats(int City,int Tier,bool Friendly) const;
+	bool CanSettle(int Site,int City) const;
 	FDefense Defense;
 	FRealmTransition Transition;
 	TOptional<FDefense> Siege;
@@ -191,10 +209,10 @@ struct FRealm
 	bool HasHero(int I) const { return I>=0 && I<HeroCount; }
 	bool Title=false, FinalWave=false;
 	ERealmEnding Ending=ERealmEnding::None;
-	int EncounterHero=-1, Wolves=6;
+	int EncounterHero=-1, EncounterSite=-1, Wolves=6;
 	static constexpr int Den=3;
 	static constexpr FUnitProfile Wolf{18,4,75,1100};
-	bool ResolveDen(int Hero,bool Fight);
+	bool ResolveEncounter(int Hero,bool Fight);
 	int RewardHero=-1, RewardIcon=0;
 	float RewardTime=0;
 	FString Reward;
@@ -256,6 +274,8 @@ struct FRealm
 private:
 	void JoinHero(int City);
 	void BuildRoads(int32 Seed);
+	void BuildEstates(int32 Seed);
+	bool Annex(int Site,int City);
 	void DeployDefense();
 	void ResumeManagement();
 	void Dawn();
@@ -278,14 +298,14 @@ private:
 
 namespace HUD
 {
-enum class ERealmPage : uint8 { Map, City, Plan, Offer, Siege, Assault, Stock, Exchange, Character, Encounter, InspectUnit, Recruit, Tavern, Tech, Magic };
+enum class ERealmPage : uint8 { Map, City, Plan, Offer, Siege, Assault, Stock, Exchange, Character, Encounter, InspectUnit, Recruit, Tavern, Tech, Magic, Estates };
 enum class ERealmAction : uint8
 {
 	Map, Object, OpenCity, Plan, Offer, Stock, Back, Recruit, Slider, Order,
 	Tech, Node, School, Build, Exchange, GarrisonCard, ArmySlot, SplitBar, SplitAdjust, SplitCancel, Transfer, Magic, Learn, Next,
 	Assign, Deliver, Count, Attack, Assault, Fight, Position, BeginFight, Cast, Restart,
 	NewRun, Title, Settings, Controls, Volume, Resolution, Sensitivity, Quit, Confirm, Cancel, Finish,
-	Character, Item, InspectUnit, Engage, Withdraw, March, Spell, Front, Origin, Reward, PickVisitor, Tavern, Hire, EndDay
+	Character, Item, InspectUnit, Engage, Withdraw, March, Spell, Front, Origin, Reward, PickVisitor, Tavern, Hire, Settle, Estates, EndDay
 };
 struct FRealmHit
 {
@@ -356,6 +376,7 @@ struct FRealmPanel
 		case P::Exchange:
 		case P::Stock:
 		case P::Offer: return ReturnTo;
+		case P::Estates:
 		case P::Tavern:
 		case P::Recruit:
 		case P::Tech:

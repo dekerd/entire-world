@@ -23,10 +23,12 @@ void AEWFrontierHUD::RealmCity()
 		else if (View==RP::Offer || View==RP::Stock) RealmDialog();
 		else if (View==RP::Recruit) RealmRecruit();
 		else if (View==RP::Tech) RealmTech();
+		else if (View==RP::Estates) RealmEstates();
 		else RealmTownPage();
 		return;
 	}
 	Fade(0,477,1600,423,Mist,Dark);
+
 	if (!C.Friendly)
 	{
 		Sheet(198,615,1204,201,Enemy);
@@ -46,6 +48,7 @@ void AEWFrontierHUD::RealmCity()
 		RealmButton(604,471,392,62,{},RA::Tech);
 	}
 	Sheet(198,551,1204,201,Gold);
+	RealmButton(1214,560,158,38,TEXT("영지   ")+Num(M.Yield(Id).Total),RA::Estates);
 	Label(242,580,TEXT("성 병력"),21,Gold);
 	Label(357,580,Num(M.Guard(Id))+TEXT("명"),24,Paper);
 	RealmRoster(FRealmObject::Town(Id),220,606,1160,133,true);
@@ -157,7 +160,7 @@ void AEWFrontierHUD::RealmRecruit()
 	UnitCard(UnitArt(Id,C.Population),476,428,195,Gold);
 	Label(476,562,C.RecruitName(),32,Paper,1);
 	Label(476,601,Num(C.Population)+TEXT("단계"),18,Gold,1);
-	const auto Stats=C.Recruits();
+	const auto Stats=M.UnitStats(Id,C.Population,C.Friendly);
 	Label(476,643,FString::Printf(TEXT("공격 %d     체력 %d     사거리 %d"),Stats.Attack,Stats.Health,Stats.Range),18,Paper,1);
 
 	Label(710,369,TEXT("모집 인원"),24,Paper);
@@ -200,10 +203,10 @@ void AEWFrontierHUD::RealmTech()
 	Icon(10,134,205,33);
 	Label(163,205,TEXT("인구"),17,Muted);
 	Label(216,205,Num(W.Residents)+TEXT("명"),21,Paper);
-	Label(313,205,TEXT("+")+Num(W.Rate())+TEXT("명 / 턴"),18,Ally);
+	Label(313,205,TEXT("+")+Num(M.Yield(Id).Growth)+TEXT("명 / 턴"),18,Ally);
 	Rect(466,188,1,34,Rule);
 	Icon(8,511,205,33);
-	Label(542,205,TEXT("+")+GoldAmount(W.Income())+TEXT(" / 턴"),20,Gold);
+	Label(542,205,TEXT("+")+GoldAmount(M.Yield(Id).Gold)+TEXT(" / 턴"),20,Gold);
 	Rect(105,239,1390,1,Rule);
 	const TCHAR* const Paths[]={TEXT("마법"),TEXT("신앙"),TEXT("주술"),TEXT("고대")};
 	for (int S=0;S<4;++S) RealmButton(759+161*S,180,145,50,Paths[S],RA::School,S,0,0,true,S==Path);

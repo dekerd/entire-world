@@ -5,7 +5,7 @@ namespace EW::Frontier
 int FRealm::Income() const
 {
 	int Rate=0;
-	for (int I=0;I<Cities.Num();++I) if (Cities[I].Friendly) Rate+=Works[I].Income();
+	for (int I=0;I<Cities.Num();++I) if (Cities[I].Friendly) Rate+=Yield(I).Gold;
 	return Rate;
 }
 
@@ -101,7 +101,10 @@ bool FRealm::Construct(int City,int Node,int School)
 void FRealm::AdvanceCity(int City)
 {
 	auto& W=Works[City];
-	W.Residents+=W.Rate();
+	const auto Daily=Yield(City);
+	W.Residents+=Daily.Growth;
+	Tokens[0]+=Daily.Count(EEstate::Academy);
+	Tokens[1]+=Daily.Count(EEstate::Abbey);
 	AdvanceConstruction(W,Cities[City]);
 }
 

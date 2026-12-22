@@ -31,11 +31,13 @@ FRealm::FRealm(TConstArrayView<FCity> Towns,TConstArrayView<FSite> Camps,ERealmS
 	Leaders[1]={TEXT("세린"),FGlobe::Canonical(Cities[2].At+FVector2D(-FMatch::HeroOffset,0)),{},{},6};
 	if (!Developed) Leaders[0].Level=Leaders[1].Level=1;
 	Leaders[1].Power=FCommander::EPower::Haste;
+	Sites.SetNum(Landmarks);
 	Sites[0]={TEXT("제재소"),TEXT("건설 비용 20% 감소"),Camps[1].At};
 	Sites[1]={TEXT("채석장"),TEXT("건설 기간 1턴 단축"),Camps[2].At};
 	Sites[2]={TEXT("별빛 성소"),TEXT("태양의 성배  ·  유물 +1"),Camps[0].At};
 	Sites[3]={TEXT("늑대 소굴"),TEXT("중립 몬스터"),Camps[3].At};
 	BuildRoads(Seed);
+	BuildEstates(Seed);
 	Defense.Name=Cities[0].Name+TEXT(" 방어전");
 	RevealField();
 }
@@ -167,7 +169,8 @@ bool FRealm::Visit(int Hero,int City)
 
 bool FRealm::Available(int Site) const
 {
-	return Site>=0 && Site<4 && !Sites[Site].Taken && (Site!=Den || EncounterHero<0) && Leaders[0].Site!=Site && Leaders[1].Site!=Site;
+	return Sites.IsValidIndex(Site) && EncounterHero<0 && !Sites[Site].Taken &&
+		(!Sites[Site].Estate() || Sites[Site].Guards>0) && Leaders[0].Site!=Site && Leaders[1].Site!=Site;
 }
 
 bool FRealm::Explore(int Hero,int Site)
@@ -175,8 +178,11 @@ bool FRealm::Explore(int Hero,int Site)
 	if (Phase!=ERoundStage::Manage || !HasHero(Hero) || !Available(Site)) return false;
 	auto& H=Leaders[Hero];
 	if (H.Site>=0 || H.Delivering || EncounterHero==Hero) return false;
-	if (!Travel(Hero,Sites[Site].At)) return false;
-	if (FGlobe::Distance(H.Goal(),Sites[Site].At)<.01)
+	const auto& S=Sites[Site];
+	const double Distance=FGlobe::Distance(S.At,H.At);
+	const auto Target=S.Estate() ? (Distance>490 ? FGlobe::Along(S.At,H.At,490./Distance) : H.At) : S.At;
+	if (!Travel(Hero,Target)) return false;
+	if (FGlobe::Distance(H.Goal(),Target)<.01)
 	{
 		H.Site=Site;
 		if (!H.Remaining) H.Move(H.At,.01f);
@@ -236,8 +242,9 @@ void FRealm::UpdateHero(int Hero,float Seconds)
 		const int Visited=H.Site;
 		H.Site=-1;
 		auto& S=Sites[Visited];
-		if (Visited==Den)
+		if (Visited==Den || S.Estate())
 		{
+			EncounterSite=Visited;
 			EncounterHero=Hero;
 			return;
 		}
@@ -431,7 +438,7 @@ void FRealm::Dawn()
 
 void FRealm::Tick(float Seconds)
 {
-	if (Title || Seconds<=0) return;
+	if (Title || Seconds<=0 || EncounterHero>=0) return;
 	if (Transition.Active())
 	{
 		const float Before=Transition.Elapsed;
@@ -472,7 +479,11 @@ void FRealm::Tick(float Seconds)
 	for (auto& W:Works) W.Flash=FMath::Max(0.f,W.Flash-Seconds);
 	for (const auto& H:Leaders)
 		if (H.Assault>=0) Seconds=FMath::Min(Seconds,H.Remaining);
-	for (int I=0;I<HeroCount;++I) UpdateHero(I,Seconds);
+	for (int I=0;I<HeroCount;++I)
+	{
+		UpdateHero(I,Seconds);
+		if (EncounterHero>=0) return;
+	}
 	if (Expedition && (March-=Seconds)<=0) CompleteMarch();
 	for (int I=0;I<HeroCount;++I)
 	{

@@ -185,12 +185,13 @@ void AEWFrontierHUD::RealmMap()
 			Label(P.X,P.Y+64,TEXT("최대 ")+Soldiers(M.MaxPickup(I,RealmUI.Hero)),16,Ally,1);
 		}
 	}
-	for (int I=0;I<4;++I)
+	for (int I=0;I<M.Sites.Num();++I)
 	{
 		const auto& S=M.Sites[I];
 		if (!M.Territory.Known(S.At)) continue;
 		const auto P=Screen(S.At);
 		if (P.X<0 || P.X>1600 || P.Y<103 || P.Y>665) continue;
+		if (S.Estate()) { RealmEstateMarker(I,P); continue; }
 		const int Icons[]={10,11,0,14};
 		Disc(P.X,P.Y-19,23,Base);
 		Gem(P.X,P.Y-19,31,S.Taken ? Ally : Gold);
@@ -232,7 +233,8 @@ void AEWFrontierHUD::RealmMap()
 	{
 		if (!M.Territory.Known(S.At)) continue;
 		const auto P=MiniCenter+FVector2D(FGlobe::Longitude(S.At.X-Home),S.At.Y)*(MiniWidth/FGlobe::Circumference);
-		Disc(P.X,P.Y,3,S.Taken ? Ally : Gold);
+		const auto Tint=S.City>=0 ? (M.Cities[S.City].Friendly ? Ally : Enemy) : S.Guards ? Enemy : Gold;
+		Disc(P.X,P.Y,3,S.Taken ? Ally : Tint);
 	}
 	if (M.Expedition) RealmMarch();
 	else RealmUI.MarchSelected=false;
@@ -258,6 +260,7 @@ void AEWFrontierHUD::RealmMap()
 	if (RealmUI.Site>=0)
 	{
 		const auto& S=M.Sites[RealmUI.Site];
+		if (S.Estate()) { RealmSettlement(RealmUI.Site); return; }
 		Label(548,748,S.Name,28,Gold);
 		Label(548,805,RealmUI.Site==FRealm::Den ? TEXT("잿빛 늑대    ")+Num(M.Wolves)+TEXT("마리") : S.Benefit,20,Paper);
 		Label(1170,782,S.Taken ? (RealmUI.Site==FRealm::Den ? TEXT("토벌 완료") : TEXT("확보 완료")) : TEXT("탐험 가능"),22,Ally);

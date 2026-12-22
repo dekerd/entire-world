@@ -92,7 +92,7 @@ public:
 	void CheckCapitalStage(int Stage) const;
 private:
 #endif
-	int32 RoadCount = 0;
+	int32 RoadCount = 0, PaintedRoads = 0;
 	void BuildTrack(FIntPoint Link);
 	void Piece(int32 Key, FVector2D Point, FVector2D Direction, int32 Style, float Swing = -1.f);
 };
@@ -139,6 +139,9 @@ public:
 	void RealmMap();
 	void RealmCharacter();
 	void RealmEncounter();
+	void RealmEstateMarker(int Id,FVector2D At);
+	void RealmSettlement(int Id);
+	void RealmEstates();
 	void RealmUnitInfo();
 	void RealmSystem();
 	void RealmLoot();

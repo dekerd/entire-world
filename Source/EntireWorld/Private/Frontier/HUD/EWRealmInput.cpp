@@ -31,7 +31,7 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 	}
 	if (RealmUI.Page==RP::Encounter && (Key==EKeys::Escape || Key==EKeys::RightMouseButton))
 	{
-		M.Interact({RealmUI.Selected(),FRealmObject::Site(FRealm::Den)},ERealmIntent::Withdraw);
+		M.Interact({RealmUI.Selected(),FRealmObject::Site(M.EncounterSite)},ERealmIntent::Withdraw);
 		RealmUI.Page=RP::Map;
 		return;
 	}
@@ -272,11 +272,25 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 		RealmUI.UnitTier=Hit.B;
 		RealmUI.Page=RP::InspectUnit;
 		break;
+	case RA::Estates: RealmUI.Page=RP::Estates; break;
+	case RA::Settle:
+		if (RealmUI.Site==Hit.B) M.Interact({RealmUI.Selected(),Obj::Town(A)},Intent::Settle);
+		break;
 	case RA::Engage:
 	case RA::Withdraw:
-		if (M.Interact({RealmUI.Selected(),Obj::Site(FRealm::Den)},Hit.Action==RA::Engage ? Intent::Engage : Intent::Withdraw)==Effect::Done)
+	{
+		const int Site=M.EncounterSite;
+		if (M.Interact({RealmUI.Selected(),Obj::Site(Site)},Hit.Action==RA::Engage ? Intent::Engage : Intent::Withdraw)==Effect::Done)
+		{
 			RealmUI.Page=RP::Map;
+			if (M.Sites[Site].Estate() && !M.Sites[Site].Guards)
+			{
+				Interact(Obj::Site(Site),Site,Intent::Select);
+				M.RewardTime=0;
+			}
+		}
 		break;
+	}
 	case RA::Origin: RealmUI.City=A; RealmUI.Troops=FMath::Min(RealmUI.Troops,M.Guard(A)); break;
 	case RA::Spell: RealmUI.Spell=A; break;
 	case RA::PickVisitor: RealmUI.ActiveHero=A; break;
@@ -849,6 +863,33 @@ void AEWFrontierHUD::RealmChecks()
 	case 284:
 		ensure(RealmUI.Page==RP::Map && M.Round==14 && M.CanEndTurn());
 		UE_LOG(LogTemp,Display,TEXT("Realm weekly defense, day 14 preview and return verified"));
+		break;
+	case 285:
+		RealmUI.Hero=0;
+		M.Leaders[0].RefreshMovement();
+		CastChecked<AEWFrontierController>(PlayerOwner)->LookAtMap(M.Cities[0].At);
+		break;
+	case 289:
+		Capture(TEXT("RealmEstateField.png"));
+		Object(Ref::Site(FRealm::Landmarks),EKeys::RightMouseButton); M.Tick(5);
+		break;
+	case 291:
+		ensure(M.EncounterSite==FRealm::Landmarks);
+		Capture(TEXT("RealmEstateGuard.png")); Hit(RA::Engage); break;
+	case 293:
+		ensure(RealmUI.Site==FRealm::Landmarks && M.CanSettle(RealmUI.Site,0));
+		Capture(TEXT("RealmEstate.png")); Hit(RA::Settle,0); break;
+	case 297:
+		ensure(M.Yield(0).Total==1);
+		Capture(TEXT("RealmEstateRoad.png"));
+		RealmUI.City=0; RealmUI.Page=RP::City; break;
+	case 299: Hit(RA::Estates); break;
+	case 301:
+		ensure(RealmUI.Page==RP::Estates);
+		Capture(TEXT("RealmEstateCity.png")); Hit(RA::Back); break;
+	case 303:
+		ensure(RealmUI.Page==RP::City);
+		UE_LOG(LogTemp,Display,TEXT("Realm estate encounter, annexation, road and city panel verified"));
 		break;
 	case 185:
 		ensure(!M.Siege && M.Phase==ERoundStage::Manage && M.Round==4 && M.Visitor(1,0)==0 && RealmUI.Hero==0);

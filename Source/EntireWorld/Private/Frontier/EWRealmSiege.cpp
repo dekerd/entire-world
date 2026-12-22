@@ -56,8 +56,7 @@ void FRealm::DeploySiege(int Hero,int City)
 	{
 		const auto& U=Army[Slot];
 		if (!U.Count) continue;
-		const auto& Origin=Cities[U.City];
-		const auto Stats=Origin.Profile(U.Tier,U.Tier>=3 ? Origin.School : -1,1);
+		const auto Stats=UnitStats(U.City,U.Tier,false);
 		const auto P=FBattlefront::Formation(Rank++,Enemies,false,Stats.Range>150);
 		B.Units.Add({INDEX_NONE,U.Tier,Slot,ERaidKind::Infantry,Stats,float(P.X),U.Count*Stats.Health,float(P.Y),U.Count});
 		B.Units.Last().EnemyFamily=U.City;
@@ -86,8 +85,7 @@ void FRealm::DeployFormation(FDefense& Encounter,const FRealmArmy& Formation) co
 	{
 		const auto& Stack=Formation[Slot];
 		if (!Stack.Count) continue;
-		const auto& Origin=Cities[Stack.City];
-		const auto Stats=Origin.Profile(Stack.Tier,Stack.Tier>=3 ? Origin.School : -1,1);
+		const auto Stats=UnitStats(Stack.City,Stack.Tier,true);
 		const auto P=FBattlefront::Formation(Rank++,Allies,true,Stats.Range>150);
 		B.SlotOrigin[Slot]=Stack.City;
 		B.SlotTier[Slot]=Stack.Tier;

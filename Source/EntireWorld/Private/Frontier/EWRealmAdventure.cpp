@@ -42,12 +42,16 @@ void FRealm::Award(int Hero,int Icon,int XP,FString Text)
 	Reward+=Before==H.Level ? FString::Printf(TEXT("   ·   경험치 +%d"),XP) : FString::Printf(TEXT("   ·   Lv. %d"),H.Level);
 }
 
-bool FRealm::ResolveDen(int Hero,bool Fight)
+bool FRealm::ResolveEncounter(int Hero,bool Fight)
 {
-	if (Phase!=ERoundStage::Manage || !HasHero(Hero) || EncounterHero!=Hero || Sites[Den].Taken) return false;
+	if (Phase!=ERoundStage::Manage || !HasHero(Hero) || EncounterHero!=Hero || !Sites.IsValidIndex(EncounterSite)) return false;
 	auto& H=Leaders[Hero];
 	if (Fight && !H.Total()) return false;
-	EncounterHero=-1;
+	auto& Site=Sites[EncounterSite];
+	const bool Guarded=Site.Estate();
+	int& Count=Guarded ? Site.Guards : Wolves;
+	const FUnitProfile Profile=Guarded ? FUnitProfile{18,3,82,1100} : Wolf;
+	EncounterSite=EncounterHero=-1;
 	if (!Fight) return true;
 
 	// Resolve one encounter using the same formation and combat steps as a siege.
@@ -56,23 +60,32 @@ bool FRealm::ResolveDen(int Hero,bool Fight)
 	DeployParty(Skirmish);
 	auto& Battle=Skirmish.Battle;
 	const auto P=FBattlefront::Formation(0,1,false,false);
-	Battle.EnemyTotal=Wolves;
+	Battle.EnemyTotal=Count;
 	Battle.Stage=ERoundStage::Fight;
-	Battle.Units.Add({INDEX_NONE,1,0,ERaidKind::Raiders,Wolf,float(P.X),Wolves*Wolf.Health,float(P.Y),Wolves});
+	Battle.Units.Add({INDEX_NONE,1,0,ERaidKind::Raiders,Profile,float(P.X),Count*Profile.Health,float(P.Y),Count});
 	ApplyCommander(Skirmish);
 	const auto Result=Battle.Step(60);
 	H.Army={};
 	for (const auto& Unit:Battle.Units)
 		if (Unit.Friendly()) H.Army[Unit.Slot]={Unit.Origin,Unit.Tier,Unit.Count()};
-	Wolves=Skirmish.Survivors(false);
+	Count=Skirmish.Survivors(false);
 	if (Result==EPhase::Won && H.Total())
 	{
-		Sites[Den].Taken=true;
+		if (Guarded)
+		{
+			Award(Hero,14,1,Site.Name+TEXT(" 해방"));
+			return true;
+		}
+		Site.Taken=true;
 		H.Fang=true;
 		++Tokens[2];
 		Award(Hero,100,3,TEXT("늑대 송곳니   ·   부적 +1"));
 	}
-	else Notify(FString::Printf(TEXT("교전 실패   ·   전사 %d명"),Battle.AlliedLosses));
+	else
+	{
+		Count=FMath::Max(1,Count);
+		Notify(FString::Printf(TEXT("교전 실패   ·   전사 %d명"),Battle.AlliedLosses));
+	}
 	return true;
 }
 
