@@ -90,10 +90,14 @@ void AEWFrontierHUD::RealmRoster(FRealmObject Holder,float X,float Y,float Width
 			if (Hover && !Choosing)
 			{
 				const auto Stats=M.UnitStats(S.City,S.Tier,!Hostile,S.Company,S.School);
-				const auto Skill=S.Company==ECompany::Regular ? Stats.Specialty() : M.CompanyInfo(S.Company).Skill;
+				FString Skill=S.Company==ECompany::Regular ? Stats.Specialty() : M.CompanyInfo(S.Company).Skill;
+				if (const auto* Branch=Lineage::Path(M.Cities[S.City].Family,S.School))
+				{
+					Skill+=TEXT("\n")+FMatch::SchoolName(S.School)+TEXT("  ·  ")+Branch->Ability+TEXT("  ·  ")+Lineage::Condition(Branch->When);
+				}
 				const FString Values=FString::Printf(TEXT("공격 %d    체력 %d    사거리 %d"),Stats.Attack,Stats.Health,Stats.Range);
 				RealmTooltip(L,Y,W,Height,Name+TEXT("   ·   ")+Count, M.Cities[S.City].Name+TEXT("   ")+Num(S.Tier)+TEXT("단계\n")+Values+TEXT("\n")+Skill,
-					Editable ? TEXT("클릭 또는 끌기  부대 이동     우클릭  상세") : TEXT("클릭  유닛 상세"));
+					Editable ? (City && Holder.TownId()==S.City && S.Company==ECompany::Regular ? TEXT("클릭 또는 끌기  부대 이동     우클릭  계보와 승급") : TEXT("클릭 또는 끌기  부대 이동     우클릭  유닛 상세")) : TEXT("클릭  유닛 상세"));
 			}
 		}
 		else if (Valid || Hire)
@@ -110,7 +114,11 @@ void AEWFrontierHUD::RealmRoster(FRealmObject Holder,float X,float Y,float Width
 			RealmTooltip(L,Y,W,Height,Caption,DetailText,Valid ? TEXT("클릭  이동 확인     Esc  취소") : TEXT("Esc  취소"));
 		}
 		if (Editable) RealmUI.Targets.Add({FBox2D({L,Y},{L+W,Y+Height}),City ? RA::GarrisonCard : RA::ArmySlot,I,0,0,Holder});
-		else if (S.Count) RealmButton(L,Y,W,Height,{},RA::InspectUnit,S.City,S.Tier,int(S.Company));
+		else if (S.Count)
+		{
+			RealmButton(L,Y,W,Height,{},RA::InspectUnit,S.City,S.Tier,int(S.Company));
+			RealmUI.Targets.Last().School=S.School;
+		}
 	}
 }
 

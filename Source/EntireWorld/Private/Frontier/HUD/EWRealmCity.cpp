@@ -156,7 +156,7 @@ void AEWFrontierHUD::RealmMenu()
 		else if (Actions[I]==RA::Recruit)
 		{
 			const int Id=RealmUI.City;
-			UnitCard(UnitArt(M.Cities[Id].Family,M.Cities[Id].Population),X-4,Y,56,Border);
+			UnitCard(UnitArt(M.Cities[Id].Family,M.Cities[Id].Population,ECompany::Regular,M.Cities[Id].School),X-4,Y,56,Border);
 			Disc(X+20,Y+16,15,Dark);
 			Disc(X+20,Y+16,12,Ally);
 			Rect(X+13,Y+14,14,4,Dark);
@@ -208,7 +208,7 @@ void AEWFrontierHUD::RealmRecruit()
 	const auto Stats=M.UnitStats(Id,C.Population,C.Friendly,Kind);
 	const FString Name=M.UnitName(Id,C.Population,Kind);
 	const FString Skill=Kind==ECompany::Regular ? Stats.Specialty() : M.CompanyInfo(Kind).Skill;
-	UnitCard(UnitArt(C.Family,C.Population,Kind),428,385,186,Gold);
+	UnitCard(UnitArt(C.Family,C.Population,Kind,C.School),428,385,186,Gold);
 	Label(428,508,Name,27,Paper,1);
 	Label(428,548,FString::Printf(TEXT("공격 %d    체력 %d    사거리 %d"),Stats.Attack,Stats.Health,Stats.Range),18,Paper,1);
 	RealmButton(306,588,244,49,TEXT("유닛 상세"),RA::InspectUnit,Id,C.Population,int(Kind));
@@ -254,7 +254,7 @@ void AEWFrontierHUD::RealmRecruit()
 		const bool Chosen=U==Kind,Hover=FBox2D({L,Y},{L+WCard,Y+74}).IsInsideOrOn(Mouse);
 		const auto Tint=Hover ? Paper : Chosen ? Ally : Border;
 		Plate(L,Y,WCard,74,Chosen ? Teal : Well,Tint,5);
-		UnitCard(UnitArt(C.Family,C.Population,U),L+34,Y+37,53,Tint);
+		UnitCard(UnitArt(C.Family,C.Population,U,C.School),L+34,Y+37,53,Tint);
 		const bool Empty=M.WeeklyStock(Id,U)==0;
 		const auto UnitName=M.UnitName(Id,C.Population,U);
 		const float CX=L+WCard*.5f+30;

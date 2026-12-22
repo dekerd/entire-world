@@ -657,7 +657,8 @@ enum class ERealmAction : uint8
 	NewRun, Ledger, Province, Locate, OriginPage, Title, Settings, Controls, Volume, Resolution, Sensitivity, Quit, Confirm, Cancel, Finish,
 	Character, Item, InspectUnit, InspectColumn, Forecast, RaidGoal, Engage, Withdraw, Choose, March, Spell, Front, Origin, Reward, PickVisitor, HeroList, FocusHero, Tavern, Hire, Settle, Estates, EndDay, Ascend,
 	Lots, Landmark, Guilds, TradePage, Pact, Dissolve, Skyline, FieldSite, Develop, FieldOffice, RaidWatch, MusterWatch, ReadNote,
-	Armory, HeroBook, HeroGifts, PickGear, WearGear, PickLesson, PrepareSpell, ChooseGift, VisitTown
+	Armory, HeroBook, HeroGifts, PickGear, WearGear, PickLesson, PrepareSpell, ChooseGift, VisitTown,
+	ShowForm, PromoteStack, SelectAcademy, ConfirmAcademy
 };
 struct FRealmHit
 {
@@ -665,6 +666,7 @@ struct FRealmHit
 	ERealmAction Action;
 	int A,B,C;
 	FRealmObject Object{};
+	int School=INDEX_NONE;
 	bool VisitorCard() const { return Action==ERealmAction::Exchange && Object.ActorId()!=INDEX_NONE; }
 };
 struct FSlotTransfer
@@ -749,6 +751,32 @@ struct FRealmPanel
 	static constexpr int SpellId(int City){return City<3 ? 3+City : 10+WorldCityCount+City;}
 	static constexpr int GearId(EDiscovery Kind){return Kind<EDiscovery::Ferry ? 6+int(Kind) : 10+2*WorldCityCount+int(Kind);}
 	int Item=-1, Spell=0, UnitCity=0, UnitTier=1;
+	int UnitSlot=INDEX_NONE, FormTier=1, FormSchool=INDEX_NONE;
+	FRealmStack Inspected;
+	bool ConfirmSchool=false;
+	void Inspect(FRealmStack Unit,int HomeSlot=INDEX_NONE,bool Column=false)
+	{
+		if (Page!=ERealmPage::InspectUnit) Previous=Page;
+		Page=ERealmPage::InspectUnit;
+		ViewingColumn=Column;
+		Inspected=Unit;
+		UnitCity=Unit.City;
+		UnitCompany=Unit.Company;
+		UnitTier=FormTier=Unit.Tier;
+		UnitSlot=HomeSlot;
+		FormSchool=Lineage::Bound(FormTier,Unit.School);
+		ConfirmSchool=false;
+		Targets.Reset();
+	}
+	void Preview(const FRealm& M,const FRealmHit& Hit)
+	{
+		auto Unit=M.NativeStack(Hit.A,Hit.B,1,ECompany(Hit.C));
+		if (Unit.City<0) return;
+		if (Lineage::Valid(Hit.School)) Unit.School=Lineage::Bound(Unit.Tier,Hit.School);
+		const bool Column=Hit.Action==ERealmAction::InspectColumn;
+		if (Column && M.Column.Count && M.Column.City==Hit.A) Unit=M.Column;
+		Inspect(Unit,INDEX_NONE,Column);
+	}
 	int GearPick=INDEX_NONE, Lesson=INDEX_NONE, PrizeHero=INDEX_NONE;
 	ERealmPage GiftParent=ERealmPage::Map;
 	bool EditingArmy() const { return Page==ERealmPage::Exchange || Page==ERealmPage::Meeting || Page==ERealmPage::City || Page==ERealmPage::Character || Page==ERealmPage::Assault; }

@@ -334,6 +334,7 @@ void AEWFrontierHUD::DrawRealm()
 	}
 	else if (FParse::Param(FCommandLine::Get(),TEXT("EWGrowthChecks"))) RealmGrowthChecks();
 	else if (FParse::Param(FCommandLine::Get(),TEXT("EWHeroChecks"))) RealmHeroChecks();
+	else if (FParse::Param(FCommandLine::Get(),TEXT("EWLineageChecks"))) LineageChecks();
 	else if (FParse::Param(FCommandLine::Get(),TEXT("EWAtlasChecks"))) AtlasChecks();
 	else if (FParse::Param(FCommandLine::Get(),TEXT("EWRealmChecks"))) RealmChecks();
 #endif
@@ -709,8 +710,8 @@ void AEWFrontierHUD::RealmPlan()
 	if (M.RaidCount())
 	{
 		const auto& Origin=M.Cities[M.RaidCity];
-		const FString Detail=Origin.Name+TEXT("의 ")+Origin.Unit(Enemies.Last().Tier).Name;
-		Forecast=M.Column.Count ? (Origin.Friendly ? Origin.Name+TEXT(" 점령 전에 떠난 ")+Origin.Unit(M.Column.Tier).Name+TEXT(" 부대가 적으로 참전") :
+		const FString Detail=Origin.Name+TEXT("의 ")+M.UnitName(M.RaidCity,Enemies.Last().Tier,ECompany::Regular,Enemies.Last().Stats.School);
+		Forecast=M.Column.Count ? (Origin.Friendly ? Origin.Name+TEXT(" 점령 전에 떠난 ")+M.UnitName(M.Column.City,M.Column.Tier,M.Column.Company,M.Column.School)+TEXT(" 부대가 적으로 참전") :
 			Detail+TEXT(" 출병 완료   ·   지금 점령해도 이번 침공에 참전")) :
 			Detail+TEXT(" 집결   ·   ")+Num(Night-3)+TEXT("일차까지 점령하면 출병 차단");
 	}
@@ -727,14 +728,15 @@ void AEWFrontierHUD::RealmPlan()
 		const bool Native=U.EnemyFamily>=0;
 		const bool Boss=U.Company==ECompany::Warlord;
 		const bool Normal=U.Company==ECompany::Regular;
-		const FString Name=Native ? M.Cities[U.EnemyFamily].Unit(U.Tier).Name :
+		const FString Name=Native ? M.UnitName(U.EnemyFamily,U.Tier,U.Company,U.Stats.School) :
 			Boss ? TEXT("잿빛 군주") : Normal ? FMatch::UnitName(U.Kind) : FString(M.CompanyInfo(U.Company).Name);
-		UnitCard(Native ? UnitArt(M.Cities[U.EnemyFamily].Family,U.Tier) : Normal ? RaidArt(U.Kind) : CompanyArt(U.Company),X,Native ? 326 : 319,Native ? 66 : 84,Enemy);
+		UnitCard(Native ? UnitArt(M.Cities[U.EnemyFamily].Family,U.Tier,U.Company,U.Stats.School) : Normal ? RaidArt(U.Kind) : CompanyArt(U.Company),X,Native ? 326 : 319,Native ? 66 : 84,Enemy);
 		Label(X,370,Name,18,Boss ? Gold : Paper,1);
 		Label(X,396,Early ? TEXT("?") : Soldiers(U.Initial),20,Enemy,1);
 		if (Native)
 		{
 			RealmButton(X-Pitch*.5f+4,267,Pitch-8,146,{},RA::InspectColumn,U.EnemyFamily,U.Tier);
+			RealmUI.Targets.Last().School=U.Stats.School;
 			Label(X,282,M.Cities[U.EnemyFamily].Name,18,Gold,1);
 		}
 		if (Hover)
@@ -927,7 +929,7 @@ void AEWFrontierHUD::RealmAssault()
 	Rect(799,486,1,102,Rule);
 	RealmRoster(FRealmObject::Town(J),870,476,559,112,false,true);
 	if (!M.Works[J].EverHeld)
-		Label(800,605,TEXT("첫 점령 시  ")+C.RecruitName()+TEXT(" ")+Soldiers(FRealm::Volunteers)+TEXT(" 귀순   ·   직속 부대 우선 합류"),18,Gold,1);
+		Label(800,605,TEXT("첫 점령 시  ")+Lineage::Name(C.Family,C.Population,C.School)+TEXT(" ")+Soldiers(FRealm::Volunteers)+TEXT(" 귀순   ·   직속 부대 우선 합류"),18,Gold,1);
 	else
 	{
 		FString Detail=Saved ? C.Name+TEXT(" 출신을 알아본 수비병 ")+Soldiers(Saved)+TEXT("이 무기를 내립니다. 탈환하면 성에 남습니다.") :
@@ -1027,9 +1029,9 @@ void AEWFrontierHUD::RealmBattle()
 			{
 				CastleView(M.Cities[L.Gate].Family,559,231,284,171);
 				Gem(876,316,6,Gold);
-				UnitCard(UnitArt(Town.Family,Town.Population),976,315,170,Ally);
+				UnitCard(UnitArt(Town.Family,Town.Population,ECompany::Regular,Town.School),976,315,170,Ally);
 				Label(800,Notable ? 427 : 444,Conquest,34,Ally,1);
-				Label(800,Notable ? 468 : 492,Town.RecruitName()+TEXT(" ")+Soldiers(L.Joined+L.Stationed)+TEXT(" 귀순"),25,Gold,1);
+				Label(800,Notable ? 468 : 492,Lineage::Name(Town.Family,Town.Population,Town.School)+TEXT(" ")+Soldiers(L.Joined+L.Stationed)+TEXT(" 귀순"),25,Gold,1);
 				const auto Who=L.Joined ? Hero.Name+TEXT(" 합류 ")+Soldiers(L.Joined) : FString();
 				const auto Where=L.Stationed ? Town.Name+TEXT(" 주둔 ")+Soldiers(L.Stationed) : FString();
 				const FString Reward=Prize ? FString(TEXT("다음 전투부터 "))+Prize->Gift : Town.Name+TEXT("에서 추가 모집 가능");

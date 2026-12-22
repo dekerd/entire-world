@@ -76,8 +76,10 @@
       "implementation": [
         "EntireWorld/Private/Frontier/HUD/EWRealmHUD.cpp",
         "EntireWorld/Private/Frontier/HUD/EWAtlasHUD.cpp",
+        "EntireWorld/Private/Frontier/HUD/EWLineageHUD.cpp",
         "EntireWorld/Private/Frontier/HUD/EWLineageArt.h",
         "EntireWorld/Private/Frontier/HUD/EWAtlasChecks.cpp",
+        "EntireWorld/Private/Frontier/HUD/EWLineageChecks.cpp",
         "EntireWorld/Private/Frontier/HUD/EWRealmInterface.cpp",
         "EntireWorld/Private/Frontier/HUD/EWRealmInterfaceChecks.cpp",
         "EntireWorld/Private/Frontier/HUD/EWRealmLayout.h",
