@@ -65,6 +65,7 @@ void AEWFrontierHUD::RealmCity()
 		DrawTexture(Picture,Left+Rail*Scale,Top+Header*Scale,W*Scale,H*Scale,(1-U)*.5f,(1-V)*.5f,U,V);
 	}
 	if (C.Friendly) RealmMenu();
+	else RealmSpoils();
 
 	const auto Accent=C.Friendly ? Gold : Enemy;
 	Rect(0,Dock,1600,900-Dock,Base);
