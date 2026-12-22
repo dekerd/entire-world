@@ -237,6 +237,12 @@ struct FRealmTransition
 	float Duration() const { return RevealAt()+(Sunrise ? .39f : Returning ? .44f : .54f); }
 };
 
+struct FRealmCrossing
+{
+	FVector2D At;
+	int Day;
+};
+
 // Samples follow the projected road in travel order. X wraps at the globe seam.
 struct FRealmRoad
 {
@@ -369,6 +375,7 @@ struct FRealm
 	FUnitProfile ColumnStats{};
 	int RaidCount() const;
 	int ArrivalDay(int Hero,int City) const;
+	TOptional<FRealmCrossing> EarlierCrossing(int Hero,int City) const;
 	FBattlefront PreviewInvasion() const;
 	FRealmArmy NightFormation(int Hero,int* TownSlots=nullptr) const;
 	void EndDay();
@@ -431,7 +438,7 @@ enum class ERealmAction : uint8
 {
 	Map, Object, OpenCity, Plan, Offer, Stock, Back, Recruit, RecruitUnit, Slider, Order,
 	Tech, Node, School, Build, Districts, District, Exchange, GarrisonCard, ArmySlot, SplitBar, SplitAdjust, SplitCancel, Transfer, Magic, Learn, Next,
-	Assign, Deliver, Count, Reinforce, Assault, Fight, Position, BeginFight, Cast, Retreat, Organize, Restart,
+	Assign, Deliver, Count, Reinforce, Assault, ViaBridge, Fight, Position, BeginFight, Cast, Retreat, Organize, Restart,
 	NewRun, Title, Settings, Controls, Volume, Resolution, Sensitivity, Quit, Confirm, Cancel, Finish,
 	Character, Item, InspectUnit, InspectColumn, Forecast, RaidGoal, Engage, Withdraw, Choose, March, Spell, Front, Origin, Reward, PickVisitor, Tavern, Hire, Settle, Estates, EndDay, Ascend
 };

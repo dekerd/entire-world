@@ -31,14 +31,47 @@ void FRealm::PlanRaid(int First)
 	}
 }
 
+namespace
+{
+int DayAtCost(int Round,const FCommander& H,double Effort)
+{
+	// A borrowed mount expires at dawn. Permanent equipment and today's partial step still count.
+	const double Left=Effort-H.Reach();
+	const double PerDay=(H.MaxMovement()-H.Riding)*FCommander::StepDistance;
+	return Round+FMath::Max(0,FMath::CeilToInt((Left-.0001)/PerDay));
+}
+}
+
 int FRealm::ArrivalDay(int Hero,int City) const
 {
 	if (!HasHero(Hero) || !Cities.IsValidIndex(City) || Leaders[Hero].Remaining) return INDEX_NONE;
 	const auto& H=Leaders[Hero];
-	// Direct route to the gate. A borrowed mount expires at dawn, boots remain equipped.
-	const double Left=TravelCost(H.At,Approach(City,H.At))-H.Reach();
-	const double PerDay=(H.MaxMovement()-H.Riding)*FCommander::StepDistance;
-	return Round+FMath::Max(0,FMath::CeilToInt((Left-.0001)/PerDay));
+	return DayAtCost(Round,H,TravelCost(H.At,Approach(City,H.At)));
+}
+
+TOptional<FRealmCrossing> FRealm::EarlierCrossing(int Hero,int City) const
+{
+	if (!CanAssault(Hero,City)) return {};
+	const auto& H=Leaders[Hero];
+	if (H.Remaining || H.Movement==0) return {};
+	double Best=TravelCost(H.At,Approach(City,H.At));
+	const int Direct=DayAtCost(Round,H,Best);
+	if (Direct<=Round) return {};
+	TOptional<FRealmCrossing> Route;
+	for (const auto& Road:Roads)
+		for (const auto& P:Road.Points)
+		{
+			// Do not reveal a bridge from a forecast, or suggest a detour that saves only part of a day.
+			if (!Territory.Known(P) || Terrain.Ground(P)!=ERealmGround::Bridge || FGlobe::Distance(H.At,P)<1.) continue;
+			const double ToBridge=TravelCost(H.At,P);
+			if (ToBridge>=Best) continue;
+			const double Total=ToBridge+TravelCost(P,Approach(City,P));
+			const int Arrival=DayAtCost(Round,H,Total);
+			if (Total>=Best || Arrival>=Direct) continue;
+			Route=FRealmCrossing{P,Arrival};
+			Best=Total;
+		}
+	return Route;
 }
 
 int FRealm::RaidCount() const
