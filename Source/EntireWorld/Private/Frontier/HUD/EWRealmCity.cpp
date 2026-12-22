@@ -270,6 +270,15 @@ void AEWFrontierHUD::RealmTech()
 	Sheet(68,101,1464,720,Gold);
 	Label(116,144,C.Name+TEXT("   ·   도시 발전"),27,Gold);
 	const int Guild=W.GuildNode();
+	const auto& Plan=M.Blueprint(Id);
+	const auto When=[](int Turns)
+	{
+		return Turns==1 ? FString(TEXT("즉시")) : Turns==2 ? FString(TEXT("다음 날")) : Num(Turns-1)+TEXT("일 뒤");
+	};
+	const FString HomeState=C.School>=0 && C.School!=Path ? TEXT("다른 학파 미리보기") :
+		W.Building>=0 ? M.Project(Id,W.Building,FMath::Max(0,C.School)).Name+TEXT(" 건설 중") :
+		W.Available()>0 ? TEXT("가용 주민 ")+Num(W.Available())+TEXT("명") : TEXT("가용 주민 없음");
+	Label(556,144,HomeState,18,C.School>=0 && C.School!=Path ? Gold : Muted);
 	const FString Trade=Guild>=0 ? M.Project(Id,Guild,0).Name : TEXT("고유 길드");
 	RealmButton(872,119,246,48,Trade,RA::Guilds,0,0,0,true,Guild<0 && C.Population>=2);
 	const int BuiltDistrict=W.District();
@@ -306,23 +315,31 @@ void AEWFrontierHUD::RealmTech()
 			const bool Building=Node==W.Building && P.Matches(C.School);
 			const bool Highlight=Node==Selected;
 			Plate(X-104,Y-38,208,76,Highlight ? Ink(0x533c26) : Built ? Teal : Well,Highlight ? Gold : Built ? Ally : Border,9);
-			Label(X,Y-9,P.Name,21,Paper,1);
-			Label(X,Y+19,Built ? (W.Original(Node) ? (Id ? TEXT("점령 전 건물") : TEXT("기존 건물")) : FCityWorks::BuiltText) : Building ? TEXT("건설 중  ")+Num(W.BuildLeft)+TEXT("턴") : Num(P.Turns)+TEXT("턴 ")+GoldCost(P.Gold),15,Built ? Ally : Gold,1);
+			BlueprintIcon(C.Family,Node,Path,X-70,Y+31,61);
+			const float NameSize=P.Name.Len()>=10 ? 13.f : P.Name.Len()>=8 ? 15.f : 18.f;
+			Label(X+29,Y-11,P.Name,NameSize,Paper,1);
+			const FString State=Built ? (W.Original(Node) ? (Id ? TEXT("점령 전 건물") : TEXT("기존 건물")) : FCityWorks::BuiltText) :
+				Building ? TEXT("완공까지 ")+Num(W.BuildLeft)+TEXT("일") : When(P.Turns)+TEXT("  ")+GoldCost(P.Gold);
+			Label(X+29,Y+16,State,14,Built ? Ally : Gold,1);
 			RealmButton(X-104,Y-38,208,76,{},RA::Node,Node);
 		}
 		const auto Unit=Lineage::Name(C.Family,T+1,Path);
 		Label(X,572,Unit,Unit.Len()>11 ? 16 : 19,C.Population==T+1 ? Ally : Muted,1);
-		if (T>=2) Label(X,598,Lineage::Skill(C.Family,T+1,Path),15,Path==C.School ? Gold : Muted,1);
+		if (T>=2)
+		{
+			const FString Skill=Lineage::Skill(C.Family,T+1,Path);
+			Label(X,598,TEXT("◆  ")+Skill,15,Path==C.School ? Gold : Muted,1);
+		}
 	}
 	const auto P=M.Project(Id,Selected,Path);
 	const FString Block=M.BuildBlock(Id,Selected,Path);
 	Rect(105,618,1390,1,Border);
-	Label(133,669,P.Name,26,Paper);
+	Label(133,669,P.Name,P.Name.Len()>9 ? 21 : 25,Paper);
 	const bool Built=W.Has(Selected) && P.Matches(C.School);
 	const bool Building=Selected==W.Building && P.Matches(C.School);
 	if (!Built && !Building)
 	{
-		Label(396,670,Num(P.Turns)+TEXT("턴"),20,Muted);
+		Label(396,670,When(P.Turns),18,Muted);
 		if (!Block.IsEmpty()) Label(481,670,GoldCost(P.Gold),20,Gold);
 		if (P.School>=0) { Icon(4+Path,658,670,36); Label(684,670,TEXT("1"),19,Paper); }
 	}
@@ -337,15 +354,32 @@ void AEWFrontierHUD::RealmTech()
 		Label(133,726,Lineage::Name(C.Family,Tier,Path),20,Paper);
 		Label(133,766,Bonuses[Path],17,Ally);
 		Rect(374,706,1,84,Rule);
-		Label(402,726,Attack,19,Gold);
+		const auto* Branch=Lineage::Path(C.Family,Path);
+		const FString How=Branch ? Attack+TEXT("   ·   ")+Lineage::Condition(Branch->When) : Attack;
+		Label(402,726,How,How.Len()>27 ? 15 : 18,Gold);
 		Label(402,766,Step,Step.Len()>27 ? 14 : 16,Paper);
 		UnitCard(CompanyArt(Graduate),937,760,65,Gold);
 		Label(982,749,Info.Name,16,Gold);
 		Label(982,777,TEXT("학파 병종"),15,Muted);
 	}
-	else Label(133,737,M.BuildingBenefit(Id,Selected),18,Ally);
-	if (!Built && W.Building>=0) Label(P.School>=0 ? 1130 : 609,P.School>=0 ? 778 : 736,TEXT("완공까지   ")+Num(W.BuildLeft)+TEXT("턴"),18,Gold);
-	else if (Block.IsEmpty()) Label(P.School>=0 ? 1130 : 609,P.School>=0 ? 778 : 736,P.Turns==1 ? TEXT("즉시 완공") : TEXT("건설 중 모집 불가"),18,Muted);
+	else
+	{
+		Label(133,725,M.BuildingBenefit(Id,Selected),18,Ally);
+		FString Opens;
+		for (const auto& Choice:Plan.Choices)
+		{
+			if (Choice.Prerequisite!=Selected) continue;
+			if (!Opens.IsEmpty()) Opens+=TEXT("  /  ");
+			Opens+=Choice.Name;
+		}
+		if (!Opens.IsEmpty())
+			Label(133,771,FString(TEXT("고유 길드    ")) + Opens,17,Gold);
+		else if (Built) Label(133,771,Stories::BuildingMemory(C.Family,Selected),15,Muted);
+		else if (Selected>0 && Selected+1<FCityBlueprint::Core)
+			Label(133,771,Num(Selected/2+2)+TEXT("단계 준비   ·   ")+Plan.Buildings[Selected+1]+TEXT(" 함께 완공"),16,Muted);
+	}
+	if (!Built && W.Building>=0) Label(1130,778,TEXT("완공까지   ")+Num(W.BuildLeft)+TEXT("턴"),18,Gold);
+	else if (Block.IsEmpty()) Label(1130,778,P.Turns==1 ? TEXT("즉시 완공") : TEXT("건설 중 모집 불가"),18,Muted);
 	const int Guest=M.Visitor(Id,RealmUI.ActiveHero);
 	if (!Built && Selected==8 && Guest>=0 && M.CanOffer(Guest,Id))
 		RealmButton(1107,667,339,72,TEXT("성물 봉헌"),RA::Offer,0,0,0,true,true);

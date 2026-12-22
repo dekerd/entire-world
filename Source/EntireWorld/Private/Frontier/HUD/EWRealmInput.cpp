@@ -380,9 +380,12 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 		{
 			RealmUI.City=A;
 			RealmUI.FieldSite=Hit.B;
-			RealmUI.FieldParent=Hit.Action==RA::RaidWatch ? RP::Map : RealmUI.Page==RP::Estates ? RP::Estates : RP::City;
+			RealmUI.FieldParent=RealmUI.Page==RP::Map ? RP::Map : RealmUI.Page==RP::Estates ? RP::Estates : RP::City;
 			RealmUI.Page=RP::FieldOffice;
 		}
+		break;
+	case RA::MusterWatch:
+		if (RealmUI.Page==RP::FieldOffice && RealmUI.City==0) M.MusterWatch(A);
 		break;
 	case RA::FieldSite:
 		if (RealmUI.Page==RP::FieldOffice && M.Land(RealmUI.City,A)) RealmUI.FieldSite=A;

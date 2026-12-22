@@ -472,6 +472,9 @@ bool FEWRealmBelfryTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("Pay once and seal tower"),W.Wealth==Gold+W.BellGold(Exit) &&
 			!W.Available(Id) && W.Sites[Id].Taken && W.Phase==ERoundStage::Manage && W.Round==Initial.Round &&
 			W.Leaders[0].EchoBell==(Exit==3) && !W.Leaders[1].EchoBell);
+		const auto& Claims=W.Leaders[0].Growth.Pending;
+		TestEqual(TEXT("Exactly one gear choice for cashing out on floors two and three"),
+			Claims.FilterByPredicate([](const FHeroClaim& C){return C.Cause==EHeroSource::Belfry;}).Num(),int(Exit>=2));
 		W.Phase=ERoundStage::Fight;
 		W.Defense.Leader=0;
 		W.Defense.Battle.Stage=ERoundStage::Fight;

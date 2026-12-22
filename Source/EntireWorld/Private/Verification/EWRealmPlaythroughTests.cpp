@@ -604,4 +604,85 @@ bool FEWRealmHabitatRouteTest::RunTest(const FString& Parameters)
 	}
 	return true;
 }
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FEWCityMarchTest,"EntireWorld.Map.CityMarch",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+// EW: DP-FRONTIERTEST
+bool FEWCityMarchTest::RunTest(const FString& Parameters)
+{
+	using A=ERealmIntent;
+	using E=ERealmEffect;
+	using O=FRealmObject;
+	FSession Session;
+	if (!TestTrue(TEXT("Open the campaign used by the title screen"),StartCampaign(Session))) return false;
+	for (int Seed:{310,9})
+	{
+		if (!Session.Restart(Seed)) return false;
+		FRealm World(Session.View().Towns(),Session.View().Camps(),ERealmStart::NewGame,Seed);
+		FCampaignRoute Start{World};
+		if (!TestEqual(TEXT("All towns present"),World.Cities.Num(),WorldCityCount)) return false;
+		TSet<int> Families;
+		TSet<FString> Capitals;
+		for (int City=0;City<World.Cities.Num();++City)
+		{
+			const auto& C=World.Cities[City];
+			const auto& Plan=World.Blueprint(City);
+			Families.Add(C.Family);
+			Capitals.Add(Plan.Buildings[0]);
+			const auto& Work=World.Works[City];
+			TestTrue(TEXT("The map slot and origin agree on each city's initial buildings"),
+				&Plan==&FCityBlueprint::For(World.Provinces.OriginAt(City)) && !Work.Unseen &&
+				Work.Inherited==Work.Built && Work.Built==(1<<(2*C.Population-1))-1);
+			for (const auto& Path:Plan.Choices)
+				TestFalse(TEXT("A guild is never built in another city at the start"),
+					World.UsesCraft(City,Path.Craft));
+		}
+		TestEqual(TEXT("Every city owns its own seat"),Capitals.Num(),WorldCityCount);
+		TestEqual(TEXT("All map families represented"),Families.Num(),WorldCityCount);
+		const int Farm=World.Sites.IndexOfByPredicate([&World](const auto& S)
+		{
+			return S.Kind==EEstate::Wheat && World.Territory.Known(S.At) && World.EstateRegion(S.At)==0;
+		});
+		if (!TestTrue(TEXT("A farm can be reached from home"),World.Sites.IsValidIndex(Farm))) return false;
+		const FRealmPair Target{Start.Hero,O::Site(Farm)};
+		const int Take=World.Guard(0);
+		if (!TestTrue(TEXT("An expedition can leave the castle without a guard"),Start.Visit(0) &&
+			World.Interact({Start.Home,Start.Hero},A::MoveStack,Take,0,0)==E::Done && !World.Guard(0) &&
+			World.Interact(Target,A::Command)==E::Moving)) return false;
+		World.Tick(4);
+		if (!TestTrue(TEXT("Liberate a neighbouring estate using the starting army"),
+			World.Interact(Target,A::Engage)==E::Done && Start.Fight() && World.Visitor(0,0)<0 &&
+			World.Interact({O::Site(Farm),Start.Home},A::Settle)==E::Done)) return false;
+		int People[3]={}, Gold[3]={};
+		for (int Choice=0;Choice<3;++Choice)
+		{
+			auto W=World;
+			FCampaignRoute Route{W};
+			const bool Tower=Choice==0, Muster=Choice==1;
+			const auto Use=Tower ? EDevelopment::Watch : EDevelopment::Produce;
+			const int Guild=FCityBlueprint::Guild+(Tower ? 1 : 0);
+			if (!TestTrue(TEXT("Use the opening treasury for a guild and a crew, without gifts"),
+				W.Construct(0,1,0) && W.Construct(0,2,0) && W.Construct(0,Guild,0) &&
+				W.Develop(0,Farm,Use) && Route.Rest() && Route.Rest() && W.Round==W.RaidNight)) return false;
+			const int Extra=W.RaidPreview().Shortfall();
+			if (Muster && !TestTrue(TEXT("Reinforce after seeing the exact cost"),Extra>0 && W.MusterWatch(Extra))) return false;
+			if (!TestTrue(TEXT("Day three can be defended with either local investment"),
+				Route.Rest() && W.LastOutskirts.Result==(Tower || Muster ? EOutskirtsResult::Protected : EOutskirtsResult::Grain))) return false;
+			if (!TestTrue(TEXT("Return to the first siege without teleporting"),Route.Visit(0))) return false;
+			for (int Day=4;Day<7;++Day) if (!Route.Rest()) return false;
+			People[Choice]=W.Works[0].Residents;
+			Gold[Choice]=W.Wealth;
+			const int Sent=W.NightFormation(0).Total();
+			if (!TestTrue(TEXT("Each opening survives the first siege with the normal commander"),
+				W.WaveTonight() && Route.Rest() && W.Round==8 && W.Cities[0].Friendly)) return false;
+			UE_LOG(LogTemp,Display,TEXT("CITY-MARCH seed %d watch %d muster %d residents %d gold %d sent %d lost %d held %d"),
+				Seed,Tower,Muster,People[Choice],Gold[Choice],Sent,Route.Lost,W.Owned());
+		}
+		TestTrue(TEXT("The farm pays in people. A paid guard remains an economic decision"),
+			People[1]>People[0] && People[2]>People[0] && Gold[2]>Gold[1]);
+	}
+	return true;
+}
+
 #endif

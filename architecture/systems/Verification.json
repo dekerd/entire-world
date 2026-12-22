@@ -94,12 +94,14 @@
         "EntireWorld/Private/Verification/EWRealmGrowthTests.cpp#FEWCityPactTest::RunTest",
         "EntireWorld/Private/Verification/EWRealmGrowthTests.cpp#FEWCityFieldsTest::RunTest",
         "EntireWorld/Private/Verification/EWRealmGrowthTests.cpp#FEWOutskirtsTest::RunTest",
+        "EntireWorld/Private/Verification/EWRealmGrowthTests.cpp#FEWCityWatchTest::RunTest",
         "EntireWorld/Private/Verification/EWLineageTests.cpp#FEWLineageTest::RunTest",
         "EntireWorld/Private/Verification/EWRealmHeroTests.cpp#FEWRealmTavernTest::RunTest",
         "EntireWorld/Private/Verification/EWRealmHeroTests.cpp#FEWRealmSignaturesTest::RunTest",
         "EntireWorld/Private/Verification/EWRealmHeroTests.cpp#FEWRealmGrowthTest::RunTest",
         "EntireWorld/Private/Verification/EWRealmHeroTests.cpp#FEWRealmArmoryTest::RunTest",
         "EntireWorld/Private/Verification/EWRealmHeroTests.cpp#FEWRealmSpellbookTest::RunTest",
+        "EntireWorld/Private/Verification/EWRealmHeroTests.cpp#FEWRealmExpeditionTest::RunTest",
         "EntireWorld/Private/Verification/EWRealmContentTests.cpp#FEWCityAbilityTest::RunTest",
         "EntireWorld/Private/Verification/EWRealmContentTests.cpp#FEWCityConquestTest::RunTest",
         "EntireWorld/Private/Verification/EWRealmReclamationTests.cpp#FEWReclaimLossTest::RunTest",
@@ -130,6 +132,7 @@
         "EntireWorld/Private/Verification/EWRealmPlaythroughTests.cpp#FEWRealmWholeWorldTest::RunTest",
         "EntireWorld/Private/Verification/EWRealmPlaythroughTests.cpp#FEWRealmCrownTest::RunTest",
         "EntireWorld/Private/Verification/EWRealmPlaythroughTests.cpp#FEWRealmHabitatRouteTest::RunTest",
+        "EntireWorld/Private/Verification/EWRealmPlaythroughTests.cpp#FEWCityMarchTest::RunTest",
         "EntireWorld/Private/Verification/EWRealmPlaythroughTests.cpp#FEWRealmCampaignTest::RunTest"
       ]
     }

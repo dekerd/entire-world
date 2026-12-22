@@ -132,6 +132,12 @@ void AEWFrontierHUD::CitySprite(int Set,int Tile,float X,float Bottom,float Widt
 		FLinearColor(Light,Light,Highlight ? 1.14f : 1.f,Alpha));
 }
 
+void AEWFrontierHUD::BlueprintIcon(int Family,int Node,int School,float X,float Bottom,float Width)
+{
+	const auto Sprite=TownArt::Model(Family,Node,School);
+	CitySprite(Sprite.Sheet,Sprite.Tile,X,Bottom,Width);
+}
+
 void AEWFrontierHUD::RealmCityscape()
 {
 	using namespace EW::Frontier::HUD;

@@ -49,13 +49,25 @@ void AEWFrontierHUD::RealmFieldOffice()
 	const bool ShowRaid=City==0 && Forecast.Result!=EOutskirtsResult::None && Forecast.Result!=EOutskirtsResult::Conquered;
 	if (ShowRaid)
 	{
-		const FString How=Forecast.Result==EOutskirtsResult::Protected ? TEXT("외곽 방어 준비 완료") :
-			TEXT("본성에 병력 ")+Num(Forecast.Strength)+TEXT("명 또는 감시탑 필요");
-		Label(132,202,TEXT("3일 밤   ·   ")+M.Cities[Forecast.City].Name+TEXT(" 정찰대    ")+How+TEXT("    /    성내 병력 ")+
-			Num(Forecast.Defenders)+TEXT("명    ·    ")+Forecast.Outcome(),17,Forecast.Result==EOutskirtsResult::Protected ? Ally : Enemy);
+		const int Need=Forecast.Shortfall();
+		const auto Color=Need ? Enemy : Ally;
+		const FString Status=Forecast.WatchReady ? (Output.Protection ? TEXT("감시탑 경계 중") : TEXT("내일 감시탑 완공")) :
+			TEXT("수비 ")+Num(Forecast.Defenders)+TEXT(" / ")+Num(Forecast.Strength)+TEXT("명");
+		Label(132,202,Num(M.RaidNight)+TEXT("일 밤   ·   ")+M.Cities[Forecast.City].Name+TEXT(" 정찰대    ·    ")+
+			Status+TEXT("    ·    ")+Forecast.Outcome(),17,Color);
+		if (Need)
+		{
+			const int Price=Need*M.UnitCost(ECompany::Regular);
+			const bool Ready=M.MaxOrder(0)>=Need;
+			const FString Detail=Ready ? TEXT("수비대 ")+Num(Need)+TEXT("명 모집   ·   ")+GoldAmount(Price) :
+				W.Building>=0 ? TEXT("건설 중 모집 불가") : M.RecruitSlot(0)<0 ? TEXT("병영에 빈칸 없음") :
+				W.Available()<Need ? TEXT("가용 주민 부족") : TEXT("모집비 ")+GoldAmount(Price)+TEXT(" 필요");
+			if (M.Round==M.RaidNight) Label(843,202,TEXT("오늘 밤은 병력으로만 방어"),16,Gold);
+			RealmButton(1095,177,368,49,Detail,FieldAction::MusterWatch,Need,0,0,Ready,true);
+		}
 	}
 	else if (City==0 && M.Week()==1 && M.LastOutskirts.Result!=EOutskirtsResult::None)
-		Label(132,202,TEXT("3일 밤   ·   ")+M.Cities[M.LastOutskirts.City].Name+TEXT(" 정찰대    ")+M.LastOutskirts.Outcome(),18,Gold);
+		Label(132,202,Num(M.RaidNight)+TEXT("일 밤   ·   ")+M.Cities[M.LastOutskirts.City].Name+TEXT(" 정찰대    ")+M.LastOutskirts.Outcome(),18,Gold);
 	else
 		Label(132,202,TEXT("성내 건설과 동시에 한 곳을 개발합니다. 일꾼은 공사가 끝나는 날 복귀합니다."),18,Paper);
 	Rect(132,234,1337,1,Rule);
@@ -109,7 +121,18 @@ void AEWFrontierHUD::RealmFieldOffice()
 		const int Tile=Watch ? (Level==1 ? 6 : 1) : Plan.Income ? (Level==1 ? 2 : 7) : (Level==1 ? 4 : 5);
 		CitySprite(3,Tile,X+211,483,162);
 		Label(X+211,517,Plan.Name+TEXT("   ·   ")+Num(Level)+TEXT("단계"),23,Paper,1);
-		Label(X+211,557,Plan.Effect(),17,Ally,1);
+		const auto Was=M.Improvement(City,Site,Selected.Use,Selected.Level);
+		FString Gains=Plan.Effect();
+		if (Own && Level>Selected.Level)
+		{
+			if (Plan.Protection)
+				Gains=TEXT("성 방어 시 체력 +")+Num(Was.Protection)+TEXT(" → +")+Num(Plan.Protection);
+			else if (Plan.Growth)
+				Gains=TEXT("매일 인구 +")+Num(Was.Growth)+TEXT(" → +")+Num(Plan.Growth)+TEXT("명");
+			else
+				Gains=TEXT("매일 수입 +")+Num(Was.Income)+TEXT(" → +")+GoldAmount(Plan.Income);
+		}
+		Label(X+211,557,Gains,17,Ally,1);
 		if (Working)
 		{
 			Label(X+211,598,Num(Crew.People)+TEXT("명 작업 중   ·   ")+Num(Crew.Days)+TEXT("일 남음"),18,Gold,1);
@@ -118,6 +141,7 @@ void AEWFrontierHUD::RealmFieldOffice()
 		else
 		{
 			if (Own && Selected.Level==2) Label(X+211,598,TEXT("개발 완료"),17,Gold,1);
+			else if (Selected.Level && !Own) Label(X+211,598,TEXT("한 번 정한 용도는 유지됩니다"),16,Muted,1);
 			else Label(X+211,598,FString::Printf(TEXT("일꾼 %d명    ·    %d골드    ·    %d일 아침 완공"),Plan.Workers,Plan.Gold,M.Round+Plan.Days),16,Muted,1);
 			RealmButton(X+36,632,350,53,Block.IsEmpty() ? (Own ? TEXT("확장 시작") : TEXT("개발 시작")) : Block,
 				FieldAction::Develop,int(Use),Site,City,Block.IsEmpty(),true);
