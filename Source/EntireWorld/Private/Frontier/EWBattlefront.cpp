@@ -188,7 +188,9 @@ EPhase FBattlefront::Tick()
 			const auto& Other=Units[J];
 			if (Other.Friendly()==U.Friendly()) continue;
 			const double GapSquared=(U.At()-Other.At()).SizeSquared();
-			if (GapSquared<NearestSquared) { Target=J; NearestSquared=GapSquared; }
+			const bool PreferRanged=U.Company==ECompany::Shade && Target!=INDEX_NONE &&
+				(Other.Stats.Range>150)!=(Units[Target].Stats.Range>150);
+			if (PreferRanged ? Other.Stats.Range>150 : GapSquared<NearestSquared) { Target=J; NearestSquared=GapSquared; }
 		}
 		Orders[I].At=U.At();
 		if (Target==INDEX_NONE) continue;
@@ -198,9 +200,24 @@ EPhase FBattlefront::Tick()
 			if (U.Cooldown>1.e-5f) continue;
 			U.Cooldown=U.Stats.AttackSeconds();
 			U.Swing=.25f;
-			const int Damage=U.Stats.Attack*U.Count();
-			Orders[Target].Damage+=Damage;
-			Strikes.Add({U.At(),Victim.At(),Damage,U.Friendly(),U.Stats.Range>150});
+			const int Power=U.Stats.Attack*U.Count()*(U.Company==ECompany::Ranger && !U.HasStruck ? 2 : 1);
+			U.HasStruck=true;
+			const bool Ranged=U.Stats.Range>150;
+			for (int J=0;J<Units.Num();++J)
+			{
+				const auto& Hit=Units[J];
+				if (Hit.Friendly()==U.Friendly()) continue;
+				if (J!=Target && (U.Company!=ECompany::Alchemist || (Hit.At()-Victim.At()).SizeSquared()>145.*145.)) continue;
+				bool Shielded=false;
+				if (Ranged)
+					for (const auto& Guard:Units)
+						if (Guard.Company==ECompany::Warden && Guard.Friendly()==Hit.Friendly() &&
+							(Guard.At()-Hit.At()).SizeSquared()<=175.*175.) { Shielded=true; break; }
+				const int Raw=J==Target ? Power : (Power+1)/2;
+				const int Damage=Shielded ? (Raw*3+2)/5 : Raw;
+				Orders[J].Damage+=Damage;
+				Strikes.Add({U.At(),Hit.At(),Damage,U.Friendly(),Ranged,0,U.Company,Shielded});
+			}
 			continue;
 		}
 		FVector2D Dir=(Victim.At()-U.At()).GetSafeNormal();
@@ -217,7 +234,7 @@ EPhase FBattlefront::Tick()
 		for (int Side : {-1,1}) Avoid(Boulder(Side),RockClearance);
 		for (int J=0;J<Units.Num();++J)
 			if (J!=I && Units[J].Friendly()==U.Friendly()) Avoid(Units[J].At(),CombatSpacing*.92);
-		Orders[I].At+=Dir*FMath::Min(double((U.Origin==3 ? 132.f : 95.f)*TickTime),FMath::Sqrt(NearestSquared)-U.Stats.Range+.2);
+		Orders[I].At+=Dir*FMath::Min(double((U.Company==ECompany::Shade ? 163.f : U.Origin==3 ? 132.f : 95.f)*TickTime),FMath::Sqrt(NearestSquared)-U.Stats.Range+.2);
 	}
 	for (int Pass=0;Pass<3;++Pass)
 	{

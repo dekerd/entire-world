@@ -56,17 +56,20 @@ UTexture2D* FootShadow()
 void AEWFrontierHUD::DrawSoldier(int Id,float X,float Y,float Height,bool Reverse,float Flash)
 {
 	using namespace EW::Frontier::HUD;
+	const bool Special=Id>=CompanyArtStart;
 	const int Page=BodySheet(Id);
-	if (!FieldSheets.IsValidIndex(Page) || !FieldSheets[Page]) { UnitCard(Id,X,Y-Height/2,Height,Gold); return; }
-	const auto Tile=BodyTiles[Id-UnitArtStart];
-	const auto Size=BodySheetSizes[Page];
+	if (Special && (!CompaniesArt || Id>CompanyArt(ECompany::Warlord))) return;
+	if (!Special && (!FieldSheets.IsValidIndex(Page) || !FieldSheets[Page])) { UnitCard(Id,X,Y-Height/2,Height,Gold); return; }
+	UTexture2D* Atlas=Special ? CompaniesArt.Get() : FieldSheets[Page].Get();
+	const auto Tile=Special ? CompanyTiles[Id-CompanyArtStart] : BodyTiles[Id-UnitArtStart];
+	const auto Size=Special ? FIntPoint(1536,1024) : BodySheetSizes[Page];
 	const float W=Tile.Right-Tile.Left,H=Tile.Bottom-Tile.Top;
 	const float Width=W*Height/H;
 	const float L=Left+(X-Width*.5f)*Scale,TopY=Top+(Y-Height)*Scale;
 	const float U=float(Reverse ? Tile.Right : Tile.Left)/Size.X;
 	const float DU=(Reverse ? -W : W)/Size.X;
-	DrawTexture(FieldSheets[Page],L,TopY,Width*Scale,Height*Scale,U,float(Tile.Top)/Size.Y,DU,H/Size.Y);
-	if (Flash>0) DrawTexture(FieldSheets[Page],L,TopY,Width*Scale,Height*Scale,U,float(Tile.Top)/Size.Y,
+	DrawTexture(Atlas,L,TopY,Width*Scale,Height*Scale,U,float(Tile.Top)/Size.Y,DU,H/Size.Y);
+	if (Flash>0) DrawTexture(Atlas,L,TopY,Width*Scale,Height*Scale,U,float(Tile.Top)/Size.Y,
 		DU,H/Size.Y,FLinearColor(1,.58f,.23f,Flash*5.f),BLEND_Additive);
 }
 
@@ -157,7 +160,7 @@ void AEWFrontierHUD::DrawField(const HUD::FFieldView& V)
 		const float X=P.X+Side*(Hit*12-U.Flash*29);
 		const float H=(U.Kind==ERaidKind::Breakers ? 106 : 87)*(1+U.Y*.00024f);
 		const int Family=U.Friendly() ? U.Origin : U.EnemyFamily;
-		const int Art=Family>=0 ? UnitArt(Family,U.Tier) : RaidArt(U.Kind);
+		const int Art=U.Company!=ECompany::Regular ? CompanyArt(U.Company) : Family>=0 ? UnitArt(Family,U.Tier) : RaidArt(U.Kind);
 		if (U.Moving)
 		{
 			for (int J=0;J<3;++J)
@@ -166,8 +169,7 @@ void AEWFrontierHUD::DrawField(const HUD::FFieldView& V)
 				Gem(P.X-Side*(17+A*20),P.Y-3-9*A,4*A,Ink(0xffdfaa,.48f*(1-A)));
 			}
 		}
-		if (V.Wolves && !U.Friendly()) RealmBadge(101,X,P.Y-H*.46f-Step*5,H*.89f);
-		else DrawSoldier(Art,X,P.Y-3-Step*4,H,!U.Friendly(),U.Flash);
+		DrawSoldier(Art,X,P.Y-3-Step*4,H,!U.Friendly(),U.Flash);
 	}
 	for (int I : Order)
 	{
@@ -189,7 +191,11 @@ void AEWFrontierHUD::DrawField(const HUD::FFieldView& V)
 		const auto Color=Hit.Allied ? Ally : Enemy;
 		if (Hit.Ranged && Hit.Age<.2f)
 		{
-			Line(A.X,A.Y,B.X,B.Y,Ink(0x60d4ff,.56f),7);
+			const bool Bomb=Hit.Company==ECompany::Alchemist;
+			const auto Trail=Bomb ? 0xff9245 : Hit.Company==ECompany::Ranger ? 0xabed64 : 0x60d4ff;
+			Line(A.X,A.Y,B.X,B.Y,Ink(Trail,.56f),7);
+			if (Bomb) Disc(B.X,B.Y,10+Hit.Age*170,Ink(0xff6b23,.55f-2.5f*Hit.Age));
+			if (Hit.Blocked) Disc(B.X,B.Y,34,Ink(0x70bfff,.55f-2.5f*Hit.Age));
 			Line(A.X,A.Y,B.X,B.Y,Paper,2);
 		}
 		if (Hit.Age<.2f)

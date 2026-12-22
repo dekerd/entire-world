@@ -122,10 +122,10 @@ FEstateYield FRealm::Yield(int City) const
 	return Y;
 }
 
-FUnitProfile FRealm::UnitStats(int City,int Tier,bool Friendly) const
+FUnitProfile FRealm::UnitStats(int City,int Tier,bool Friendly,ECompany Kind) const
 {
 	const auto& C=Cities[City];
-	auto Stats=C.Profile(Tier,Tier>=3 ? C.School : -1,1);
+	auto Stats=Kind==ECompany::Regular ? C.Profile(Tier,Tier>=3 ? C.School : -1,1) : CompanyInfo(Kind).Grades[Tier-1];
 	if (C.Friendly!=Friendly) return Stats;
 	const auto Y=Yield(City);
 	Stats.Attack+=Y.Count(EEstate::Forge);

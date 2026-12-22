@@ -16,17 +16,17 @@ int FRealmArmy::Groups() const
 	return N;
 }
 
-bool FRealmArmy::Accepts(int Slot,int Origin,int Tier) const
+bool FRealmArmy::Accepts(int Slot,int Origin,int Tier,ECompany Kind) const
 {
-	return Valid(Slot) && Stacks[Slot].Fits(Origin,Tier);
+	return Valid(Slot) && Stacks[Slot].Fits(Origin,Tier,Kind);
 }
 
-int FRealmArmy::FindSlot(int Origin,int Tier) const
+int FRealmArmy::FindSlot(int Origin,int Tier,ECompany Kind) const
 {
 	int Free=INDEX_NONE;
 	for (int I=0;I<Size;++I)
 	{
-		if (!Accepts(I,Origin,Tier)) continue;
+		if (!Accepts(I,Origin,Tier,Kind)) continue;
 		if (Stacks[I].Count) return I;
 		if (Free==INDEX_NONE) Free=I;
 	}
@@ -36,7 +36,7 @@ int FRealmArmy::FindSlot(int Origin,int Tier) const
 void FRealmArmy::Put(int Slot,FRealmStack Stack)
 {
 	check(Stack.Count>0 && Stack.City>=0 && Stack.Tier>=1 && Stack.Tier<=FCity::Tiers);
-	check(Accepts(Slot,Stack.City,Stack.Tier));
+	check(Accepts(Slot,Stack.City,Stack.Tier,Stack.Company));
 	Stack.Count+=Stacks[Slot].Count;
 	Stacks[Slot]=Stack;
 }
@@ -45,7 +45,7 @@ FRealmStack FRealmArmy::Take(int Slot,int Count)
 {
 	check(Valid(Slot) && Count>0 && Count<=Stacks[Slot].Count);
 	auto& Source=Stacks[Slot];
-	const FRealmStack Taken{Source.City,Source.Tier,Count};
+	const FRealmStack Taken{Source.City,Source.Tier,Count,Source.Company};
 	Source.Count-=Count;
 	if (!Source.Count) Source={};
 	return Taken;
@@ -60,7 +60,7 @@ FRealmArmy FRealmArmy::Pick(int Count) const
 		{
 			const auto& U=Stacks[I];
 			if (!U.Count || U.Tier!=Tier) continue;
-			Part[I]={U.City,Tier,FMath::Min(U.Count,Count)};
+			Part[I]={U.City,Tier,FMath::Min(U.Count,Count),U.Company};
 			Count-=Part[I].Count;
 		}
 	return Part;
@@ -70,7 +70,7 @@ void FRealmArmy::Subtract(const FRealmArmy& Part)
 {
 	for (int I=0;I<Size;++I) if (Part[I].Count)
 	{
-		check(Stacks[I].Fits(Part[I].City,Part[I].Tier));
+		check(Stacks[I].Fits(Part[I].City,Part[I].Tier,Part[I].Company));
 		Take(I,Part[I].Count);
 	}
 }
@@ -90,13 +90,13 @@ int FRealm::MaxPickup(int City,int Hero) const
 		int N=0;
 		for (int J=0;J<FRealmArmy::Size;++J)
 		{
-			if (!Army[J].Count || !Army[J].Fits(U.City,U.Tier)) continue;
+			if (!Army[J].Count || !Army[J].Fits(U.City,U.Tier,U.Company)) continue;
 			if (J<I) break;
 			N+=Army[J].Count;
 		}
 		if (!N) continue;
 		bool Merge=false;
-		for (const auto& S:H.Army.Stacks) if (S.Count && S.Fits(U.City,U.Tier)) { Merge=true; break; }
+		for (const auto& S:H.Army.Stacks) if (S.Count && S.Fits(U.City,U.Tier,U.Company)) { Merge=true; break; }
 		if (Merge) Possible+=N;
 		else NewStacks.Add(N);
 	}
@@ -133,7 +133,7 @@ FStackMove FRealm::PreviewMove(FRealmPair Pair,int From,int To) const
 	const auto& U=(*SourceArmy)[From];
 	const auto& V=(*TargetArmy)[To];
 	if (!U.Count) return {};
-	const bool Swap=!V.Fits(U.City,U.Tier);
+	const bool Swap=!V.Fits(U.City,U.Tier,U.Company);
 	if (Same) return {U.Count,Swap};
 
 	const int Space=Leaders[Hero].Capacity()-Leaders[Hero].Total();

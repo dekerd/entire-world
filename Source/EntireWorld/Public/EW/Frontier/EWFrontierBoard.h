@@ -178,6 +178,9 @@ public:
 		int A=0,int B=0,int C=0,bool Active=true,bool Primary=false);
 	EW::Frontier::HUD::FRealmPanel RealmUI;
 	UPROPERTY(Transient) TObjectPtr<UTexture2D> FieldArt;
+	UPROPERTY(Transient) TObjectPtr<UTexture2D> CompaniesArt;
+	UPROPERTY(Transient) TObjectPtr<UTexture2D> PlacesArt;
+	void PlaceArt(int Tile,float X,float Y,float Size);
 	float CityTop=622.f;
 	static constexpr float CityLeft = 310.f;
 	bool CityOpen() const { return bPanel && (Subject==ESubject::City || Subject==ESubject::EnemyCity); }

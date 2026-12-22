@@ -51,7 +51,7 @@ FFieldView ReadField(const FBattlefront& Front,TConstArrayView<FCity> Cities)
 	{
 		if (!Front.SlotSize[I]) continue;
 		const auto& C=Cities[Front.SlotOrigin[I]];
-		V.Roster[I]={UnitArt(C.Family,Front.SlotTier[I] ? Front.SlotTier[I] : C.Population),Front.SlotSize[I],0};
+		V.Roster[I]={UnitArt(C.Family,Front.SlotTier[I] ? Front.SlotTier[I] : C.Population,Front.SlotCompany[I]),Front.SlotSize[I],0};
 	}
 	for (const auto& U : Front.Units)
 	{
@@ -60,7 +60,7 @@ FFieldView ReadField(const FBattlefront& Front,TConstArrayView<FCity> Cities)
 		{
 			V.Allies+=Count;
 			V.Roster[U.Slot].Current=Count;
-			V.Roster[U.Slot].Art=UnitArt(Cities[U.Origin].Family,U.Tier);
+			V.Roster[U.Slot].Art=UnitArt(Cities[U.Origin].Family,U.Tier,U.Company);
 		}
 		else V.Enemies+=Count;
 	}

@@ -8,7 +8,8 @@ namespace EW::Frontier
 struct FRealmStack
 {
 	int City=INDEX_NONE, Tier=0, Count=0;
-	bool Fits(int Origin,int Rank) const { return !Count || (City==Origin && Tier==Rank); }
+	ECompany Company=ECompany::Regular;
+	bool Fits(int Origin,int Rank,ECompany Kind=ECompany::Regular) const { return !Count || (City==Origin && Tier==Rank && Company==Kind); }
 	bool operator==(const FRealmStack&) const =default;
 };
 
@@ -21,8 +22,8 @@ struct FRealmArmy
 	static bool Valid(int I) { return I>=0 && I<Size; }
 	int Total() const;
 	int Groups() const;
-	bool Accepts(int Slot,int Origin,int Tier) const;
-	int FindSlot(int Origin,int Tier) const;
+	bool Accepts(int Slot,int Origin,int Tier,ECompany Kind=ECompany::Regular) const;
+	int FindSlot(int Origin,int Tier,ECompany Kind=ECompany::Regular) const;
 	void Put(int Slot,FRealmStack Stack);
 	FRealmStack Take(int Slot,int Count);
 	FRealmArmy Pick(int Count) const;
@@ -81,6 +82,15 @@ struct FEstateYield
 	bool Cavalry() const { return Count(EEstate::Pasture) && Count(EEstate::Order); }
 };
 
+struct FCompanyProfile
+{
+	const TCHAR* Name;
+	const TCHAR* Camp;
+	const TCHAR* Skill;
+	int Cost;
+	FUnitProfile Grades[FCity::Tiers];
+};
+
 struct FRealmSite
 {
 	FString Name, Benefit;
@@ -88,6 +98,9 @@ struct FRealmSite
 	bool Taken=false;
 	EEstate Kind=EEstate::None;
 	int Settlers=0, Guards=0, City=INDEX_NONE;
+	ECompany Company=ECompany::Regular;
+	int Recruits=0;
+	bool Camp() const { return Company!=ECompany::Regular; }
 	bool Estate() const { return Kind!=EEstate::None; }
 };
 
@@ -200,7 +213,13 @@ struct FRealm
 	TArray<FRealmSite> Sites;
 	int EstateRegion(FVector2D At) const;
 	FEstateYield Yield(int City) const;
-	FUnitProfile UnitStats(int City,int Tier,bool Friendly) const;
+	FUnitProfile UnitStats(int City,int Tier,bool Friendly,ECompany Kind=ECompany::Regular) const;
+	static constexpr int CompanyLimit=6;
+	static constexpr ECompany Companies[]={ECompany::Ranger,ECompany::Warden,ECompany::Alchemist,ECompany::Shade};
+	static const FCompanyProfile& CompanyInfo(ECompany Kind);
+	static int UnitCost(ECompany Kind);
+	FString UnitName(int City,int Tier,ECompany Kind) const;
+	const FRealmSite* CampFor(ECompany Kind) const;
 	bool CanSettle(int Site,int City) const;
 	FDefense Defense;
 	FRealmTransition Transition;
@@ -241,9 +260,9 @@ struct FRealm
 	int Owned() const;
 	int Income() const;
 	int Guard(int City) const { return Works[City].Garrison.Total(); }
-	int RecruitSlot(int City,int Preferred=INDEX_NONE) const;
-	int MaxOrder(int City,int Preferred=INDEX_NONE) const;
-	bool Recruit(int City,int Count,int Preferred=INDEX_NONE);
+	int RecruitSlot(int City,int Preferred=INDEX_NONE,ECompany Kind=ECompany::Regular) const;
+	int MaxOrder(int City,int Preferred=INDEX_NONE,ECompany Kind=ECompany::Regular) const;
+	bool Recruit(int City,int Count,int Preferred=INDEX_NONE,ECompany Kind=ECompany::Regular);
 	FProject Project(int City,int Node,int School) const;
 	FString BuildBlock(int City,int Node,int School) const;
 	bool Construct(int City,int Node,int School);
@@ -279,6 +298,8 @@ private:
 	void JoinHero(int City);
 	void BuildRoads(int32 Seed);
 	void BuildEstates(int32 Seed);
+	void BuildCamps(int32 Seed);
+	FVector2D FindSite(FRandomStream& R,int City,bool Nearby) const;
 	void ConnectEstate(int Site,int City);
 	bool Annex(int Site,int City);
 	void DeployDefense();
@@ -308,7 +329,7 @@ namespace HUD
 enum class ERealmPage : uint8 { Map, City, Plan, Offer, Siege, Assault, Stock, Exchange, Character, Encounter, InspectUnit, Recruit, Tavern, Tech, Magic, Estates };
 enum class ERealmAction : uint8
 {
-	Map, Object, OpenCity, Plan, Offer, Stock, Back, Recruit, Slider, Order,
+	Map, Object, OpenCity, Plan, Offer, Stock, Back, Recruit, RecruitUnit, Slider, Order,
 	Tech, Node, School, Build, Exchange, GarrisonCard, ArmySlot, SplitBar, SplitAdjust, SplitCancel, Transfer, Magic, Learn, Next,
 	Assign, Deliver, Count, Attack, Assault, Fight, Position, BeginFight, Cast, Restart,
 	NewRun, Title, Settings, Controls, Volume, Resolution, Sensitivity, Quit, Confirm, Cancel, Finish,
@@ -353,6 +374,7 @@ struct FRealmPanel
 	int City=0, Hero=-1, ActiveHero=0, Site=-1, Troops=12;
 	int Quantity=1, RecruitAt=INDEX_NONE, Node=7, School=1, Visitor=-1;
 	bool FocusTown=false, MarchSelected=false;
+	ECompany UnitCompany=ECompany::Regular, Recruiting=ECompany::Regular;
 	int Item=-1, Spell=0, UnitCity=0, UnitTier=1;
 	bool EditingArmy() const { return Page==ERealmPage::Exchange || Page==ERealmPage::City || Page==ERealmPage::Character; }
 	ERealmPage Previous=ERealmPage::Map;

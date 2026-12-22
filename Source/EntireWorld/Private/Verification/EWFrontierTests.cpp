@@ -173,6 +173,8 @@ bool FEWFrontierTest::RunTest(const FString& Parameters)
 	{
 		if (!TestTrue(TEXT("Estate layout seed"),Session.Restart(Seed))) return false;
 		const FRealm World(M.Towns(),M.Camps(),ERealmStart::NewGame,Seed);
+		const auto* Early=World.Sites.FindByPredicate([](const auto& S){ return S.Camp() && S.Guards==6; });
+		TestTrue(TEXT("Opening lone camp is in sight"),Early && World.Territory.Known(Early->At));
 		for (const auto& Town:World.Cities)
 		{
 			TSet<EEstate> Nearby;
@@ -180,6 +182,7 @@ bool FEWFrontierTest::RunTest(const FString& Parameters)
 			for (int I=FRealm::Landmarks;I<World.Sites.Num();++I)
 			{
 				const auto& Site=World.Sites[I];
+				if (!Site.Estate()) continue;
 				const int Region=World.EstateRegion(Site.At);
 				if (&Town==&World.Cities[Region]) ++RegionCount;
 				if (FGlobe::Distance(Site.At,Town.At)>3300) continue;
@@ -210,6 +213,7 @@ bool FEWFrontierTest::RunTest(const FString& Parameters)
 			if (Seed==310) TestTrue(TEXT("Estate seed replay"),S.Kind==Opening.Sites[I].Kind && S.At==Opening.Sites[I].At);
 			if (I==FRealm::Landmarks) TestTrue(TEXT("First field visible"),World.Territory.Known(S.At) &&
 				FMath::Abs(S.At.Y-World.Cities[0].At.Y)<1200);
+			if (!S.Estate()) continue;
 			TestTrue(TEXT("Every estate begins guarded"),S.Guards>0 && S.Settlers>0 && S.City==INDEX_NONE);
 			for (int J=0;J<I;++J) TestTrue(TEXT("Distinct sites"),FGlobe::Distance(World.Sites[J].At,S.At)>850.);
 		}
@@ -991,6 +995,7 @@ bool FEWFrontierRealmTest::RunTest(const FString& Parameters)
 		for (int I=Id+1;I<Land.Sites.Num();++I)
 		{
 			auto& Site=Land.Sites[I];
+			if (!Site.Estate()) continue;
 			Site.Guards=0;
 			Site.At=FVector2D(3400+I*10,500);
 			if (!Land.Territory.Known(Site.At)) TestFalse(TEXT("No blind annexation"),Land.CanSettle(I,0));
@@ -999,7 +1004,7 @@ bool FEWFrontierRealmTest::RunTest(const FString& Parameters)
 		}
 		const auto Y=Land.Yield(0);
 		const auto Knights=Land.UnitStats(0,4,true);
-		TestTrue(TEXT("Stacked local sets"),Y.Total==Land.Sites.Num()-Id && Y.Granary() && Y.Cavalry() && Y.Arsenal() &&
+		TestTrue(TEXT("Stacked local sets"),Y.Total==21 && Y.Granary() && Y.Cavalry() && Y.Arsenal() &&
 			Y.Growth==(Land.Works[0].Rate()+32)*2 && Y.Gold==Land.Works[0].Income()+10 &&
 			Knights.Attack>M.UnitStats(0,4,true).Attack && !Land.Yield(1).Total);
 		const int People=Land.Works[0].Residents;

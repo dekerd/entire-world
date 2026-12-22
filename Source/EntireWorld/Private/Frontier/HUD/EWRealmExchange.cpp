@@ -35,10 +35,10 @@ void AEWFrontierHUD::RealmRoster(FRealmObject Holder,float X,float Y,float Width
 		if (S.Count)
 		{
 			const float ArtHeight=FMath::Min(Height-(Detail ? 62 : 34),W*1.16f);
-			UnitCard(UnitArt(S.City,S.Tier),CX,Y+10+ArtHeight*.5f,ArtHeight,Edge);
+			UnitCard(UnitArt(S.City,S.Tier,S.Company),CX,Y+10+ArtHeight*.5f,ArtHeight,Edge);
 			if (Detail)
 			{
-				Label(CX,Y+Height-41,M.Cities[S.City].Unit(S.Tier).Name,16,Paper,1);
+				Label(CX,Y+Height-41,M.UnitName(S.City,S.Tier,S.Company),16,Paper,1);
 				Label(L+8,Y+14,TEXT("T")+Num(S.Tier),13,Gold);
 			}
 			Label(CX,Y+Height-17,Num(S.Count)+TEXT("명"),Detail ? 20 : 17,Hostile ? Enemy : Ally,1);
@@ -50,7 +50,7 @@ void AEWFrontierHUD::RealmRoster(FRealmObject Holder,float X,float Y,float Width
 			if (Hire && Hover) Label(CX,Y+Height-25,TEXT("모집"),16,Gold,1);
 		}
 		if (Editable) RealmUI.Targets.Add({FBox2D({L,Y},{L+W,Y+Height}),City ? RA::GarrisonCard : RA::ArmySlot,I,0,0,Holder});
-		else if (S.Count) RealmButton(L,Y,W,Height,{},RA::InspectUnit,S.City,S.Tier);
+		else if (S.Count) RealmButton(L,Y,W,Height,{},RA::InspectUnit,S.City,S.Tier,int(S.Company));
 	}
 }
 
@@ -137,15 +137,15 @@ void AEWFrontierHUD::RealmSplitDialog()
 		if (Holder==FRealmObject::Town(RealmUI.City)) return M.Cities[RealmUI.City].Name;
 		return M.Leaders[RealmUI.Page==RP::Exchange ? RealmUI.Visitor : RealmUI.Hero].Name;
 	};
-	UnitCard(UnitArt(D.Source.City,D.Source.Tier),500,340,100,Border);
-	Label(570,318,M.Cities[D.Source.City].Unit(D.Source.Tier).Name,24,Paper);
+	UnitCard(UnitArt(D.Source.City,D.Source.Tier,D.Source.Company),500,340,100,Border);
+	Label(570,318,M.UnitName(D.Source.City,D.Source.Tier,D.Source.Company),24,Paper);
 	Label(570,364,OwnerName(D.Pair.From)+TEXT("  ")+Num(D.From+1)+TEXT("번   →   ")+OwnerName(D.Pair.To)+TEXT("  ")+Num(D.To+1)+TEXT("번"),18,Muted);
 	Label(1022,340,Num(D.Amount)+TEXT(" / ")+Num(Max)+TEXT("명"),29,Ally,1);
 	RealmButton(459,559,203,57,TEXT("취소"),RA::SplitCancel);
 	if (Move.Swap)
 	{
-		UnitCard(UnitArt(D.Target.City,D.Target.Tier),500,459,100,Border);
-		Label(570,459,M.Cities[D.Target.City].Unit(D.Target.Tier).Name+TEXT("   ")+Num(D.Target.Count)+TEXT("명"),23,Gold);
+		UnitCard(UnitArt(D.Target.City,D.Target.Tier,D.Target.Company),500,459,100,Border);
+		Label(570,459,M.UnitName(D.Target.City,D.Target.Tier,D.Target.Company)+TEXT("   ")+Num(D.Target.Count)+TEXT("명"),23,Gold);
 		RealmButton(680,559,461,57,TEXT("두 부대 맞바꾸기"),RA::Transfer,0,0,0,true,true);
 		return;
 	}

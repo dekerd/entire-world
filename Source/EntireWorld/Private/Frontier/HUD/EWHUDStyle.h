@@ -22,18 +22,23 @@ inline const auto Paper=Ink(0xfff6e4), Dark=Ink(0x080e19), Muted=Ink(0xa4b6cb);
 inline const auto Ally=Ink(0x6aecd5), Enemy=Ink(0xff927c), Teal=Ink(0x14615f), Red=Ink(0x8c3036);
 inline const auto Rule=Ink(0x384659), Well=Ink(0x0a111e), Mist=Ink(0x192537,0);
 inline constexpr int SpellArt=12, UnitArtStart=16;
-inline constexpr int UnitArt(int Origin,int Tier)
-{
-	return UnitArtStart+Origin*FCity::Tiers+Tier-1;
-}
 inline constexpr int FieldArtStart=UnitArtStart+FCity::Families*FCity::Tiers;
 inline constexpr int CastleArtStart=FieldArtStart+4;
+inline constexpr int CompanyArtStart=CastleArtStart+FCity::Families;
+inline constexpr int CompanyArt(ECompany Kind) { return CompanyArtStart+int(Kind)-1; }
+inline constexpr int UnitArt(int Origin,int Tier,ECompany Kind=ECompany::Regular)
+{
+	return Kind==ECompany::Regular ? UnitArtStart+Origin*FCity::Tiers+Tier-1 : CompanyArt(Kind);
+}
 inline constexpr int RaidArt(ERaidKind Kind)
 {
 	return FieldArtStart+(Kind==ERaidKind::Unknown ? 1 : int(Kind));
 }
 // Pixel boundaries in the original sheets, including weapons and mount silhouettes.
 struct FBodyTile { int Left, Top, Right, Bottom; };
+inline constexpr FBodyTile CompanyTiles[]={
+	{16,4,454,482},{533,0,964,476},{1050,8,1485,484},{4,542,500,1017},{503,574,1011,933},{1011,513,1534,1016}};
+static_assert(UE_ARRAY_COUNT(CompanyTiles)==int(ECompany::Warlord));
 inline const FIntPoint BodySheetSizes[]={{1122,1402},{1254,1254},{2021,778}};
 inline constexpr int BodySheet(int Id)
 {

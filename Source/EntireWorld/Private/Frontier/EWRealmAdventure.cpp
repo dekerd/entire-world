@@ -58,8 +58,8 @@ bool FRealm::ResolveEncounter(int Hero,bool Fight)
 void FRealm::DeployEncounter(int Hero,int Site)
 {
 	const auto& S=Sites[Site];
-	const int Count=S.Estate() ? S.Guards : Wolves;
-	const FUnitProfile Profile=S.Estate() ? FUnitProfile{18,3,82,1100} : Wolf;
+	const int Count=Site==Den ? Wolves : S.Guards;
+	const FUnitProfile Profile=S.Camp() ? CompanyInfo(S.Company).Grades[0] : S.Estate() ? FUnitProfile{18,3,82,1100} : Wolf;
 	auto& L=DayBattle.Emplace();
 	L.Leader=Hero;
 	L.Gate=INDEX_NONE;
@@ -68,16 +68,17 @@ void FRealm::DeployEncounter(int Hero,int Site)
 	L.Battle.Stage=Phase=ERoundStage::Draft;
 	NoticeTime=RewardTime=0;
 	DeployParty(L);
-	const auto P=FBattlefront::Formation(0,1,false,false);
+	const auto P=FBattlefront::Formation(0,1,false,Profile.Range>150);
 	L.Battle.EnemyTotal=Count;
 	L.Battle.Units.Add({INDEX_NONE,1,0,ERaidKind::Raiders,Profile,float(P.X),Count*Profile.Health,float(P.Y),Count});
+	L.Battle.Units.Last().Company=Site==Den ? ECompany::Wolf : S.Company;
 	ApplyCommander(L);
 }
 
 void FRealm::FinishEncounter(const FDefense& Fight)
 {
 	auto& Site=Sites[Fight.Site];
-	int& Count=Site.Estate() ? Site.Guards : Wolves;
+	int& Count=Fight.Site==Den ? Wolves : Site.Guards;
 	Count=Fight.Won ? 0 : FMath::Max(1,Fight.Survivors(false));
 	if (!Fight.Won) return;
 	if (Site.Estate())
@@ -86,6 +87,12 @@ void FRealm::FinishEncounter(const FDefense& Fight)
 		return;
 	}
 	Site.Taken=true;
+	if (Site.Camp())
+	{
+		Site.Recruits=CompanyLimit;
+		Award(Fight.Leader,14,2,Site.Benefit+TEXT(" 가능"));
+		return;
+	}
 	Leaders[Fight.Leader].Fang=true;
 	++Tokens[2];
 	Award(Fight.Leader,100,3,TEXT("늑대 송곳니   ·   부적 +1"));

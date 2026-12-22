@@ -56,10 +56,11 @@ void FRealm::DeploySiege(int Hero,int City)
 	{
 		const auto& U=Army[Slot];
 		if (!U.Count) continue;
-		const auto Stats=UnitStats(U.City,U.Tier,false);
+		const auto Stats=UnitStats(U.City,U.Tier,false,U.Company);
 		const auto P=FBattlefront::Formation(Rank++,Enemies,false,Stats.Range>150);
 		B.Units.Add({INDEX_NONE,U.Tier,Slot,ERaidKind::Infantry,Stats,float(P.X),U.Count*Stats.Health,float(P.Y),U.Count});
 		B.Units.Last().EnemyFamily=U.City;
+		B.Units.Last().Company=U.Company;
 	}
 	ApplyCommander(L);
 }
@@ -85,12 +86,14 @@ void FRealm::DeployFormation(FDefense& Encounter,const FRealmArmy& Formation) co
 	{
 		const auto& Stack=Formation[Slot];
 		if (!Stack.Count) continue;
-		const auto Stats=UnitStats(Stack.City,Stack.Tier,true);
+		const auto Stats=UnitStats(Stack.City,Stack.Tier,true,Stack.Company);
 		const auto P=FBattlefront::Formation(Rank++,Allies,true,Stats.Range>150);
 		B.SlotOrigin[Slot]=Stack.City;
 		B.SlotTier[Slot]=Stack.Tier;
+		B.SlotCompany[Slot]=Stack.Company;
 		B.SlotSize[Slot]=Stack.Count;
 		B.Units.Add({Stack.City,Stack.Tier,Slot,ERaidKind::Unknown,Stats,float(P.X),Stack.Count*Stats.Health,float(P.Y),Stack.Count});
+		B.Units.Last().Company=Stack.Company;
 	}
 }
 
@@ -100,7 +103,7 @@ void FRealm::ResolveDayBattle()
 	auto& H=Leaders[L.Leader];
 	H.Army={};
 	for (const auto& U:L.Battle.Units)
-		if (U.Friendly()) H.Army[U.Slot]={U.Origin,U.Tier,U.Count()};
+		if (U.Friendly()) H.Army[U.Slot]={U.Origin,U.Tier,U.Count(),U.Company};
 	Phase=ERoundStage::Report;
 	if (L.Site>=0)
 	{
@@ -110,7 +113,7 @@ void FRealm::ResolveDayBattle()
 	auto& Army=Works[L.Gate].Garrison;
 	Army={};
 	for (const auto& U:L.Battle.Units)
-		if (!U.Friendly()) Army.Put(U.Slot,{U.EnemyFamily,U.Tier,U.Count()});
+		if (!U.Friendly()) Army.Put(U.Slot,{U.EnemyFamily,U.Tier,U.Count(),U.Company});
 	if (L.Won)
 	{
 		Liberate(L.Gate);

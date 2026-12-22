@@ -38,6 +38,7 @@ FRealm::FRealm(TConstArrayView<FCity> Towns,TConstArrayView<FSite> Camps,ERealmS
 	Sites[3]={TEXT("늑대 소굴"),TEXT("중립 몬스터"),Camps[3].At};
 	BuildRoads(Seed);
 	BuildEstates(Seed);
+	BuildCamps(Seed);
 	Defense.Name=Cities[0].Name+TEXT(" 방어전");
 	RevealField();
 }
@@ -180,7 +181,7 @@ bool FRealm::Explore(int Hero,int Site)
 	if (H.Site>=0 || H.Delivering || EncounterHero==Hero) return false;
 	const auto& S=Sites[Site];
 	const double Distance=FGlobe::Distance(S.At,H.At);
-	const auto Target=S.Estate() ? (Distance>490 ? FGlobe::Along(S.At,H.At,490./Distance) : H.At) : S.At;
+	const auto Target=(S.Estate() || S.Camp()) ? (Distance>490 ? FGlobe::Along(S.At,H.At,490./Distance) : H.At) : S.At;
 	if (!Travel(Hero,Target)) return false;
 	if (FGlobe::Distance(H.Goal(),Target)<.01)
 	{
@@ -242,7 +243,7 @@ void FRealm::UpdateHero(int Hero,float Seconds)
 		const int Visited=H.Site;
 		H.Site=-1;
 		auto& S=Sites[Visited];
-		if (Visited==Den || S.Estate())
+		if (Visited==Den || S.Estate() || S.Camp())
 		{
 			EncounterSite=Visited;
 			EncounterHero=Hero;
@@ -395,7 +396,7 @@ void FRealm::Settle()
 	auto& H=Leaders[L.Leader];
 	H.Army={};
 	for (const auto& U:L.Battle.Units)
-		if (U.Friendly()) H.Army.Put(U.Slot,{U.Origin,U.Tier,U.Count()});
+		if (U.Friendly()) H.Army.Put(U.Slot,{U.Origin,U.Tier,U.Count(),U.Company});
 	L.CityLost=!L.Won;
 	if (L.CityLost) MarkLost(L.Gate);
 	if (!Owned()) Ending=ERealmEnding::Defeat;
@@ -427,6 +428,8 @@ void FRealm::ResumeManagement()
 void FRealm::Dawn()
 {
 	++Round;
+	if ((Round-1)%DaysPerWeek==0)
+		for (auto& S:Sites) if (S.Camp() && S.Taken) S.Recruits=CompanyLimit;
 	for (int I=0;I<HeroCount;++I)
 	{
 		Leaders[I].RefreshMovement();

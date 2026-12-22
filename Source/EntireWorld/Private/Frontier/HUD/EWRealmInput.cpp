@@ -45,7 +45,7 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 		if (Split.Amount && !Split.Preview(M).Swap) Split.Amount=FMath::Clamp(Split.Amount+(Key==EKeys::MouseScrollUp ? 1 : -1),1,FMath::Max(1,Split.Preview(M).Limit));
 		else if (RealmUI.Page==RP::Recruit)
 		{
-			const int Limit=M.MaxOrder(RealmUI.City,RealmUI.RecruitAt);
+			const int Limit=M.MaxOrder(RealmUI.City,RealmUI.RecruitAt,RealmUI.Recruiting);
 			if (Limit>1) RealmUI.Quantity=FMath::Clamp(RealmUI.Quantity+(Key==EKeys::MouseScrollUp ? 1 : -1),1,Limit);
 		}
 		return;
@@ -152,14 +152,14 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 				if (Hit.Action==RA::InspectUnit)
 				{
 					RealmUI.UnitCity=Hit.A;
-					RealmUI.UnitTier=Hit.B;
+					RealmUI.UnitTier=Hit.B; RealmUI.UnitCompany=ECompany(Hit.C);
 				}
 				else
 				{
 					const auto& Stack=(*M.Roster(Hit.Object))[Hit.A];
 					if (!Stack.Count) return;
 					RealmUI.UnitCity=Stack.City;
-					RealmUI.UnitTier=Stack.Tier;
+					RealmUI.UnitTier=Stack.Tier; RealmUI.UnitCompany=Stack.Company;
 				}
 				RealmUI.Previous=RealmUI.Page;
 				RealmUI.Page=RP::InspectUnit;
@@ -274,7 +274,7 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 	case RA::InspectUnit:
 		RealmUI.Previous=RealmUI.Page;
 		RealmUI.UnitCity=A;
-		RealmUI.UnitTier=Hit.B;
+		RealmUI.UnitTier=Hit.B; RealmUI.UnitCompany=ECompany(Hit.C);
 		RealmUI.Page=RP::InspectUnit;
 		break;
 	case RA::Estates: RealmUI.Page=RP::Estates; break;
@@ -311,10 +311,18 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 			RealmUI.Page=RP::City;
 		}
 		break;
-	case RA::Recruit: RealmUI.RecruitAt=INDEX_NONE; RealmUI.Sliding=false; RealmUI.Page=RP::Recruit; RealmUI.Quantity=1; break;
-	case RA::Slider: RealmUI.Sliding=true; RealmUI.Quantity=FRealmPanel::SliderCount(Mouse.X,M.MaxOrder(RealmUI.City,RealmUI.RecruitAt)); break;
+	case RA::RecruitUnit:
+		if (RealmUI.Page==RP::Recruit && (A==0 || (M.CampFor(ECompany(A)) && M.CampFor(ECompany(A))->Taken)))
+		{
+			RealmUI.Recruiting=ECompany(A);
+			RealmUI.Quantity=1;
+			RealmUI.Sliding=false;
+		}
+		break;
+	case RA::Recruit: RealmUI.Recruiting=ECompany::Regular; RealmUI.RecruitAt=INDEX_NONE; RealmUI.Sliding=false; RealmUI.Page=RP::Recruit; RealmUI.Quantity=1; break;
+	case RA::Slider: RealmUI.Sliding=true; RealmUI.Quantity=FRealmPanel::SliderCount(Mouse.X,M.MaxOrder(RealmUI.City,RealmUI.RecruitAt,RealmUI.Recruiting)); break;
 	case RA::Order:
-		if (RealmUI.Page==RP::Recruit && M.Recruit(RealmUI.City,RealmUI.Quantity,RealmUI.RecruitAt))
+		if (RealmUI.Page==RP::Recruit && M.Recruit(RealmUI.City,RealmUI.Quantity,RealmUI.RecruitAt,RealmUI.Recruiting))
 		{
 			RealmUI.Sliding=false;
 			RealmUI.Page=RP::City;
@@ -365,6 +373,7 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 		else if (RealmUI.Page==RP::City)
 		{
 			RealmUI.RecruitAt=A;
+			RealmUI.Recruiting=ECompany::Regular;
 			RealmUI.Sliding=false;
 			RealmUI.Quantity=1;
 			RealmUI.Page=RP::Recruit;
@@ -942,7 +951,7 @@ void AEWFrontierHUD::RealmChecks()
 		for (int I=FRealm::Landmarks+1;I<M.Sites.Num();++I)
 		{
 			auto& S=M.Sites[I];
-			if (M.EstateRegion(S.At)!=0) continue;
+			if (!S.Estate() || M.EstateRegion(S.At)!=0) continue;
 			S.Guards=0;
 			M.Territory.Reveal(S.At,900);
 			M.Interact({Ref::Site(I),Ref::Town(0)},ERealmIntent::Settle);
@@ -965,6 +974,84 @@ void AEWFrontierHUD::RealmChecks()
 		Capture(TEXT("RealmEstateForeign.png"));
 		UE_LOG(LogTemp,Display,TEXT("Realm local estate network and blocked foreign settlement verified"));
 		break;
+	case 314:
+	{
+		ensure(CompaniesArt && PlacesArt);
+		RealmUI={};
+		M.Leaders[0].At=M.Cities[0].At;
+		M.Leaders[0].Army={};
+		M.Leaders[0].Army.Put(0,{0,1,22});
+		M.Leaders[0].RefreshMovement();
+		const int Id=M.Sites.IndexOfByPredicate([](const auto& S){return S.Camp() && S.Guards==6;});
+		ensure(Id>=0 && M.Territory.Known(M.Sites[Id].At));
+		RealmUI.Site=Id;
+		CastChecked<AEWFrontierController>(PlayerOwner)->LookAtMap(M.Cities[0].At);
+		break;
+	}
+	case 318:
+		Capture(TEXT("RealmCampMap.png"));
+		{
+			const int Id=RealmUI.Site;
+			RealmUI.Hero=0; RealmUI.Site=-1;
+			Object(Ref::Site(Id),EKeys::RightMouseButton);
+			M.Tick(5);
+		}
+		break;
+	case 320:
+		ensure(M.EncounterSite>=0 && M.Sites[M.EncounterSite].Camp());
+		Capture(TEXT("RealmCampEncounter.png"));
+		Hit(RA::Engage); break;
+	case 321:
+		ensure(M.Phase==ERoundStage::Draft);
+		Capture(TEXT("RealmCampDraft.png")); Hit(RA::BeginFight); break;
+	case 322:
+		M.Tick(60); M.Tick(1); break;
+	case 323:
+		ensure(M.Phase==ERoundStage::Report && M.Engagement().Won && M.Sites[M.Engagement().Site].Taken);
+		Capture(TEXT("RealmCampWon.png")); Hit(RA::Next); break;
+	case 324:
+		ensure(!M.DayBattle);
+		RealmUI={}; RealmUI.Page=RP::City;
+		M.Wealth=500; M.Works[0].Residents=300;
+		for (auto& S:M.Sites) if (S.Camp()) { S.Taken=true; S.Guards=0; S.Recruits=M.CompanyLimit; }
+		break;
+	case 326: Hit(RA::Recruit); break;
+	case 327: Hit(RA::RecruitUnit,int(ECompany::Warden)); break;
+	case 328:
+		ensure(RealmUI.Recruiting==ECompany::Warden);
+		Hit(RA::Slider); break;
+	case 329:
+		Capture(TEXT("RealmCampRecruit.png"));
+		Hit(RA::Order); break;
+	case 331:
+	{
+		const int Slot=M.Works[0].FlashSlot;
+		ensure(Slot>=0 && M.Works[0].Garrison[Slot].Company==ECompany::Warden);
+		Hit(RA::GarrisonCard,Slot,EKeys::RightMouseButton); break;
+	}
+	case 333:
+		ensure(RealmUI.Page==RP::InspectUnit && RealmUI.UnitCompany==ECompany::Warden);
+		Capture(TEXT("RealmCampDetail.png"));
+		Hit(RA::Back); break;
+	case 334:
+	{
+		auto& Army=M.Leaders[0].Army;
+		Army={};
+		Army.Put(0,{0,1,6});
+		for (auto Kind:FRealm::Companies) Army.Put(int(Kind),{0,1,4,Kind});
+		RealmUI={}; RealmUI.Page=RP::Character; RealmUI.Hero=0;
+		break;
+	}
+	case 336:
+		Capture(TEXT("RealmCompanyArmy.png"));
+		RealmUI={}; M.EndDay(); break;
+	case 337:
+		ensure(M.Phase==ERoundStage::Draft);
+		Capture(TEXT("RealmCompanyDraft.png")); Hit(RA::BeginFight); break;
+	case 338: M.Tick(3.f); break;
+	case 339:
+		Capture(TEXT("RealmCompanyFight.png"));
+		UE_LOG(LogTemp,Display,TEXT("Realm company encounter, recruitment, roster and deployment verified")); break;
 	case 185:
 		ensure(!M.DayBattle && M.Phase==ERoundStage::Manage && M.Round==4 && M.Visitor(1,0)==0 && RealmUI.Hero==0);
 		Capture(TEXT("RealmConquest.png"));

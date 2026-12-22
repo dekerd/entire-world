@@ -151,14 +151,35 @@ void AEWFrontierHUD::RealmRecruit()
 	const int Id=RealmUI.City;
 	const auto& C=M.Cities[Id];
 	const auto& W=M.Works[Id];
-	const int Slot=M.RecruitSlot(Id,RealmUI.RecruitAt);
-	const int Limit=M.MaxOrder(Id,RealmUI.RecruitAt);
+	const auto Kind=RealmUI.Recruiting;
+	const auto* Contract=M.CampFor(Kind);
+	const int Slot=M.RecruitSlot(Id,RealmUI.RecruitAt,Kind);
+	const int Limit=M.MaxOrder(Id,RealmUI.RecruitAt,Kind);
 	if (!PlayerOwner->IsInputKeyDown(EKeys::LeftMouseButton)) RealmUI.Sliding=false;
 	constexpr int BarX=FRealmPanel::RecruitBarLeft, BarWidth=FRealmPanel::RecruitBarWidth;
 	if (RealmUI.Sliding) RealmUI.Quantity=FRealmPanel::SliderCount(Mouse.X,Limit);
 	RealmUI.Quantity=Limit ? FMath::Clamp(RealmUI.Quantity,1,Limit) : 0;
-	const int Q=RealmUI.Quantity, Cost=Q*FCityWorks::RecruitGold;
-	Sheet(256,189,1088,522,Gold);
+	const int Q=RealmUI.Quantity, Cost=Q*M.UnitCost(Kind);
+	TArray<ECompany,TInlineAllocator<5>> Offers={ECompany::Regular};
+	for (auto Option:FRealm::Companies)
+		if (const auto* S=M.CampFor(Option); S && S->Taken) Offers.Add(Option);
+	Sheet(256,189,1088,Offers.Num()>1 ? 615 : 522,Gold);
+	if (Offers.Num()>1)
+	{
+		Rect(308,686,984,1,Rule);
+		for (int I=0;I<Offers.Num();++I)
+		{
+			const float X=800+195*(I-(Offers.Num()-1)*.5f);
+			const auto U=Offers[I];
+			const bool Chosen=U==Kind;
+			const auto Tint=Chosen ? Ally : Border;
+			Plate(X-93,703,186,80,Chosen ? Teal : Well,Tint,5);
+			UnitCard(UnitArt(Id,C.Population,U),X-58,743,68,Tint);
+			Label(X+28,731,M.UnitName(Id,C.Population,U),15,Paper,1);
+			Label(X+28,756,GoldAmount(M.UnitCost(U)),15,Gold,1);
+			RealmButton(X-93,703,186,80,{},RA::RecruitUnit,int(U));
+		}
+	}
 	Label(314,243,TEXT("병력 모집"),28,Gold);
 	RealmButton(1246,219,54,47,TEXT("×"),RA::Back);
 	Icon(10,792,243,31);
@@ -166,10 +187,15 @@ void AEWFrontierHUD::RealmRecruit()
 	if (Slot>=0) Label(1176,243,Num(Slot+1)+TEXT("번 칸"),19,Ally,2);
 	Rect(308,294,984,1,Rule);
 	Rect(651,325,1,339,Rule);
-	UnitCard(UnitArt(Id,C.Population),476,428,195,Gold);
-	Label(476,562,C.RecruitName(),32,Paper,1);
+	UnitCard(UnitArt(Id,C.Population,Kind),476,428,195,Gold);
+	Label(476,562,M.UnitName(Id,C.Population,Kind),28,Paper,1);
 	Label(476,601,Num(C.Population)+TEXT("단계"),18,Gold,1);
-	const auto Stats=M.UnitStats(Id,C.Population,C.Friendly);
+	const auto Stats=M.UnitStats(Id,C.Population,C.Friendly,Kind);
+	if (Contract)
+	{
+		Label(990,318,M.CompanyInfo(Kind).Skill,17,Ally,1);
+		Label(895,370,TEXT("주간 잔여 ")+Num(Contract->Recruits)+TEXT("명"),16,Muted,1);
+	}
 	Label(476,643,FString::Printf(TEXT("공격 %d     체력 %d     사거리 %d"),Stats.Attack,Stats.Health,Stats.Range),18,Paper,1);
 
 	Label(710,369,TEXT("모집 인원"),24,Paper);
@@ -194,6 +220,7 @@ void AEWFrontierHUD::RealmRecruit()
 	else
 	{
 		const FString Why=Slot<0 ? TEXT("빈칸 없음") : W.Building>=0 ? TEXT("건설 중  ")+Num(W.BuildLeft)+TEXT("턴") :
+			Contract && !Contract->Recruits ? TEXT("다음 주에 모집 가능") :
 			W.Residents<=FCityWorks::CivilianFloor ? TEXT("주민 ")+Num(FCityWorks::CivilianFloor)+TEXT("명 유지") : TEXT("골드 부족");
 		Label(990,482,Why,21,Enemy,1);
 	}

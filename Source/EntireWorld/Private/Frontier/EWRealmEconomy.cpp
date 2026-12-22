@@ -9,31 +9,36 @@ int FRealm::Income() const
 	return Rate;
 }
 
-int FRealm::RecruitSlot(int City,int Preferred) const
+int FRealm::RecruitSlot(int City,int Preferred,ECompany Kind) const
 {
 	if (!Cities.IsValidIndex(City) || !Cities[City].Friendly) return INDEX_NONE;
 	const int Tier=Cities[City].Population;
 	const auto& Army=Works[City].Garrison;
-	if (Preferred==INDEX_NONE) return Army.FindSlot(City,Tier);
-	return Army.Accepts(Preferred,City,Tier) ? Preferred : INDEX_NONE;
+	if (Preferred==INDEX_NONE) return Army.FindSlot(City,Tier,Kind);
+	return Army.Accepts(Preferred,City,Tier,Kind) ? Preferred : INDEX_NONE;
 }
 
-int FRealm::MaxOrder(int City,int Preferred) const
+int FRealm::MaxOrder(int City,int Preferred,ECompany Kind) const
 {
 	if (Phase!=ERoundStage::Manage || Transition.Active() || Title ||
-		RecruitSlot(City,Preferred)==INDEX_NONE || Works[City].Building>=0) return 0;
-	return FMath::Clamp(Works[City].Residents-FCityWorks::CivilianFloor,0,Wealth/FCityWorks::RecruitGold);
+		RecruitSlot(City,Preferred,Kind)==INDEX_NONE || Works[City].Building>=0) return 0;
+	const auto* Camp=CampFor(Kind);
+	if (Kind!=ECompany::Regular && (!Camp || !Camp->Taken)) return 0;
+	const int Limit=FMath::Clamp(Works[City].Residents-FCityWorks::CivilianFloor,0,Wealth/UnitCost(Kind));
+	return Camp ? FMath::Min(Limit,Camp->Recruits) : Limit;
 }
 
-bool FRealm::Recruit(int City,int Count,int Preferred)
+bool FRealm::Recruit(int City,int Count,int Preferred,ECompany Kind)
 {
-	if (Count<=0 || Count>MaxOrder(City,Preferred)) return false;
+	if (Count<=0 || Count>MaxOrder(City,Preferred,Kind)) return false;
 	auto& W=Works[City];
-	const int Slot=RecruitSlot(City,Preferred);
-	W.Garrison.Put(Slot,{City,Cities[City].Population,Count});
+	const int Slot=RecruitSlot(City,Preferred,Kind);
+	W.Garrison.Put(Slot,{City,Cities[City].Population,Count,Kind});
+	if (Kind!=ECompany::Regular)
+		for (auto& S:Sites) if (S.Company==Kind) { S.Recruits-=Count; break; }
 	FlashSlot(City,Slot);
 	W.Residents-=Count;
-	Wealth-=Count*FCityWorks::RecruitGold;
+	Wealth-=Count*UnitCost(Kind);
 	Started=true;
 	return true;
 }

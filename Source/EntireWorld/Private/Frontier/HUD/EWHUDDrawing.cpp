@@ -125,6 +125,16 @@ void AEWFrontierHUD::CastleView(int Family,float X,float Y,float W,float H)
 void AEWFrontierHUD::UnitCard(int Id,float X,float Y,float Height,FLinearColor Edge)
 {
 	using namespace EW::Frontier::HUD;
+	if (Id>=CompanyArtStart)
+	{
+		if (!ensure(Id<=CompanyArt(ECompany::Warlord))) return;
+		const auto& Bounds=CompanyTiles[Id-CompanyArtStart];
+		const float CardWidth=.76f*Height;
+		const float DrawHeight=FMath::Min(Height-4,(CardWidth-4)*(Bounds.Bottom-Bounds.Top)/(Bounds.Right-Bounds.Left));
+		Box(X-CardWidth*.5f,Y-Height*.5f,CardWidth,Height,Ink(0x051529),Edge);
+		DrawSoldier(Id,X,Y+DrawHeight*.5f,DrawHeight,false,0);
+		return;
+	}
 	if (!ensure(Id>=UnitArtStart && Id<CastleArtStart)) return;
 	const int Page=BodySheet(Id);
 	if (!BodySheets.IsValidIndex(Page) || !BodySheets[Page]) return;
@@ -141,7 +151,7 @@ void AEWFrontierHUD::UnitCard(int Id,float X,float Y,float Height,FLinearColor E
 void AEWFrontierHUD::EntityArt(int Id,float X,float Y,float Radius,FLinearColor Edge)
 {
 	using namespace EW::Frontier::HUD;
-	if (Id>=CastleArtStart)
+	if (Id>=CastleArtStart && Id<CompanyArtStart)
 	{
 		Box(X-Radius,Y-Radius*.7f,Radius*2,Radius*1.4f,Well,Edge);
 		CastleView(Id-CastleArtStart,X-Radius+2,Y-Radius*.7f+2,Radius*2-4,Radius*1.4f-4);

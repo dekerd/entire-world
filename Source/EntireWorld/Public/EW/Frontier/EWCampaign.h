@@ -289,6 +289,9 @@ public:
 	int32 Assembly(int32 City) const;
 };
 
+// Specialty travels with a stack. Origin identifies only the town that trained it.
+enum class ECompany : uint8 { Regular, Ranger, Warden, Alchemist, Shade, Wolf, Warlord };
+
 struct FFrontUnit
 {
 	// A spawned recruit keeps its original stats even if the city upgrades mid-fight.
@@ -302,6 +305,8 @@ struct FFrontUnit
 	float Cooldown=0, Swing=0, Flash=0, Distance=0;
 	bool Moving=false;
 	int EnemyFamily=INDEX_NONE;
+	ECompany Company=ECompany::Regular;
+	bool HasStruck=false;
 	int Count() const { return HP>0 ? 1+(HP-1)/Stats.Health : 0; }
 	FVector2D At() const { return {X,Y}; }
 	bool Friendly() const { return Origin!=INDEX_NONE; }
@@ -313,6 +318,8 @@ struct FFrontStrike
 	int Damage;
 	bool Allied, Ranged;
 	float Age=0;
+	ECompany Company=ECompany::Regular;
+	bool Blocked=false;
 };
 
 enum class ERoundStage : uint8 { Manage, Draft, Fight, Report };
@@ -332,6 +339,7 @@ struct FBattlefront
 	int AlliedLosses=0, EnemyLosses=0;
 	int Levy[FCity::Families]{}, Ranks[FCity::Families]{}, Fallen[FCity::Families]{};
 	int EnemyTotal=0, Breakers=0;
+	ECompany SlotCompany[Slots]{};
 	int SlotOrigin[Slots]{}, SlotSize[Slots]{}, SlotTier[Slots]{};
 	static FVector2D Formation(int Slot,int Total,bool Friendly,bool Ranged);
 	int Used() const;

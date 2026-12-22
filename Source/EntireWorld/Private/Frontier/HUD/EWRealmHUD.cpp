@@ -21,6 +21,16 @@ void AEWFrontierHUD::RealmArt(UTexture2D* Art,float X,float Y,float W,float H)
 	if (Art) DrawTexture(Art,Left+X*Scale,Top+Y*Scale,W*Scale,H*Scale,0,0,1,1);
 }
 
+void AEWFrontierHUD::PlaceArt(int Tile,float X,float Y,float Size)
+{
+	if (!PlacesArt || Tile<0 || Tile>=12) return;
+	constexpr float U0[]={0,368,725,1087}, U1[]={363,720,1080,1448};
+	constexpr float V0[]={0,349,692}, V1[]={348,689,1054};
+	const int Col=Tile%4, Row=Tile/4;
+	DrawTexture(PlacesArt,Left+(X-Size*.5f)*Scale,Top+(Y-Size*.5f)*Scale,Size*Scale,Size*Scale,
+		U0[Col]/1448,V0[Row]/1086,(U1[Col]-U0[Col])/1448,(V1[Row]-V0[Row])/1086);
+}
+
 void AEWFrontierHUD::RealmButton(float X,float Y,float W,float H,FString Text,RA Action,int A,int B,int C,bool Active,bool Primary)
 {
 	using namespace EW::Frontier::HUD;
@@ -46,6 +56,8 @@ void AEWFrontierHUD::DrawRealm()
 	{
 		const auto Path=FPaths::ProjectDir()/TEXT("Resources/Realm");
 		FieldArt=FImageUtils::ImportFileAsTexture2D(Path/TEXT("field.png"));
+		CompaniesArt=FImageUtils::ImportFileAsTexture2D(Path/TEXT("Companies.png"));
+		PlacesArt=FImageUtils::ImportFileAsTexture2D(Path/TEXT("Places.png"));
 	}
 	RealmUI.Targets.Reset();
 	if (M.Phase!=ERoundStage::Manage) Rect(0,0,1600,900,Dark);
@@ -133,7 +145,7 @@ void AEWFrontierHUD::DrawRealm()
 		else if (RealmUI.Split.Dragging())
 		{
 			const auto& Stack=RealmUI.Split.Source;
-			UnitCard(UnitArt(Stack.City,Stack.Tier),Mouse.X+12,Mouse.Y-28,83,Gold);
+			UnitCard(UnitArt(Stack.City,Stack.Tier,Stack.Company),Mouse.X+12,Mouse.Y-28,83,Gold);
 		}
 		if (M.NoticeTime>0)
 		{
@@ -192,6 +204,16 @@ void AEWFrontierHUD::RealmMap()
 		const auto P=Screen(S.At);
 		if (P.X<0 || P.X>1600 || P.Y<103 || P.Y>665) continue;
 		if (S.Estate()) { RealmEstateMarker(I,P); continue; }
+		if (S.Camp())
+		{
+			const bool Hovered=FVector2D::Distance(Mouse,P)<58 || RealmUI.Site==I;
+			const auto Edge=S.Taken ? Ally : Enemy;
+			PlaceArt(int(S.Company)-1,P.X,P.Y-16,Hovered ? 99 : 91);
+			Plate(P.X-56,P.Y+16,112,26,Base,Hovered ? Paper : Edge,5);
+			Label(P.X,P.Y+29,S.Name,14,Edge,1);
+			RealmObjectHit(P.X-56,P.Y-56,112,98,FRealmObject::Site(I),I);
+			continue;
+		}
 		const int Icons[]={10,11,0,14};
 		Disc(P.X,P.Y-19,23,Base);
 		Gem(P.X,P.Y-19,31,S.Taken ? Ally : Gold);
@@ -261,6 +283,17 @@ void AEWFrontierHUD::RealmMap()
 	{
 		const auto& S=M.Sites[RealmUI.Site];
 		if (S.Estate()) { RealmSettlement(RealmUI.Site); return; }
+		if (S.Camp())
+		{
+			const auto& Info=M.CompanyInfo(S.Company);
+			UnitCard(CompanyArt(S.Company),578,789,121,S.Taken ? Ally : Enemy);
+			Label(657,749,S.Name,24,Gold);
+			Label(657,791,Info.Name,22,Paper);
+			Label(657,831,Info.Skill,18,Muted);
+			Label(1360,767,S.Taken ? TEXT("이번 주 모집 가능") : TEXT("수비대"),18,Muted,1);
+			Label(1360,812,Soldiers(S.Taken ? S.Recruits : S.Guards),29,S.Taken ? Ally : Enemy,1);
+			return;
+		}
 		Label(548,748,S.Name,28,Gold);
 		Label(548,805,RealmUI.Site==FRealm::Den ? TEXT("잿빛 늑대    ")+Num(M.Wolves)+TEXT("마리") : S.Benefit,20,Paper);
 		Label(1170,782,S.Taken ? (RealmUI.Site==FRealm::Den ? TEXT("토벌 완료") : TEXT("확보 완료")) : TEXT("탐험 가능"),22,Ally);
@@ -441,14 +474,15 @@ void AEWFrontierHUD::RealmBattle()
 		if (L.Site>=0)
 		{
 			const bool Den=L.Site==FRealm::Den;
+			const auto& Site=M.Sites[L.Site];
 			const auto& H=M.Leaders[L.Leader];
 			Portrait(L.Leader,800,291,72,L.Won ? Ally : Enemy);
-			const auto Result=!L.Won ? TEXT(" 패배") : Den ? TEXT(" 토벌") : TEXT(" 해방");
+			const auto Result=!L.Won ? TEXT(" 패배") : Den ? TEXT(" 토벌") : Site.Camp() ? TEXT(" 합류") : TEXT(" 해방");
 			Label(800,411,M.Sites[L.Site].Name+Result,34,L.Won ? Ally : Enemy,1);
 			Label(800,477,H.Name+TEXT("    생존  ")+Soldiers(H.Total())+TEXT("     전사  ")+Soldiers(L.Battle.AlliedLosses),21,Paper,1);
-			const auto Spoils=Den ? TEXT("늑대 송곳니     부적 +1     경험치 +3") : TEXT("경험치 +1");
+			const FString Spoils=Site.Camp() ? Site.Benefit+TEXT(" 해금     경험치 +2") : Den ? TEXT("늑대 송곳니     부적 +1     경험치 +3") : TEXT("경험치 +1");
 			Label(800,539,L.Won ? FString(Spoils) : TEXT("남은 적  ")+Num(L.Survivors(false))+(Den ? TEXT("마리") : TEXT("명")),20,Gold,1);
-			RealmButton(598,610,404,60,L.Won && !Den ? TEXT("영지로 돌아가기") : TEXT("세계 지도로"),RA::Next,0,0,0,true,true);
+			RealmButton(598,610,404,60,L.Won && Site.Estate() ? TEXT("영지로 돌아가기") : TEXT("세계 지도로"),RA::Next,0,0,0,true,true);
 			return;
 		}
 		CastleView(L.Gate,642,217,316,190);

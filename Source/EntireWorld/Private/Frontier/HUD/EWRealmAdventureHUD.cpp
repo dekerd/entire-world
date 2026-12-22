@@ -61,10 +61,16 @@ void AEWFrontierHUD::RealmEncounter()
 	Label(562,405,H.Name,26,Paper,1);
 	Label(562,456,Num(H.Total())+TEXT("명"),28,Ally,1);
 	Label(800,431,TEXT("VS"),30,Gold,1);
-	if (Site.Estate()) UnitCard(RaidArt(ERaidKind::Raiders),1020,432,140,Enemy);
-	else RealmBadge(101,1020,432,123);
-	Label(1194,405,Site.Estate() ? TEXT("영지 수비대") : TEXT("잿빛 늑대"),26,Paper,1);
-	Label(1194,456,Site.Estate() ? Num(Site.Guards)+TEXT("명") : Num(M.Wolves)+TEXT("마리"),28,Enemy,1);
+	const int Art=Site.Camp() ? CompanyArt(Site.Company) : Site.Estate() ? RaidArt(ERaidKind::Raiders) : CompanyArt(ECompany::Wolf);
+	UnitCard(Art,1020,423,143,Enemy);
+	const auto* Name=Site.Camp() ? M.CompanyInfo(Site.Company).Name : Site.Estate() ? TEXT("영지 수비대") : TEXT("잿빛 늑대");
+	Label(1202,397,Name,24,Paper,1);
+	Label(1202,450,M.EncounterSite==FRealm::Den ? Num(M.Wolves)+TEXT("마리") : Num(Site.Guards)+TEXT("명"),28,Enemy,1);
+	if (Site.Camp())
+	{
+		Label(475,530,TEXT("승리 시  ")+Site.Benefit+TEXT(" 해금"),18,Ally,1);
+		Label(1132,530,M.CompanyInfo(Site.Company).Skill,17,Gold,1);
+	}
 	Rect(212,563,1176,1,Rule);
 	RealmButton(361,605,418,61,TEXT("이탈"),RA::Withdraw);
 	RealmButton(821,605,418,61,H.Total() ? TEXT("교전") : TEXT("병력 없음"),RA::Engage,0,0,0,H.Total()>0,true);
@@ -98,15 +104,17 @@ void AEWFrontierHUD::RealmUnitInfo()
 	const auto& M=Board->Realm.GetValue();
 	const int Id=RealmUI.UnitCity,Tier=RealmUI.UnitTier;
 	const auto& C=M.Cities[Id];
-	const auto Stats=M.UnitStats(Id,Tier,C.Friendly || RealmUI.Previous==RP::Character);
+	const auto Kind=RealmUI.UnitCompany;
+	const auto Stats=M.UnitStats(Id,Tier,C.Friendly || RealmUI.Previous==RP::Character,Kind);
 	Sheet(385,213,830,484,Gold);
 	RealmButton(1122,234,52,46,TEXT("×"),RA::Back);
 	Label(449,269,TEXT("유닛 상세"),27,Gold);
 	if (!RealmUI.InCity() || Id!=RealmUI.City) Label(860,269,C.Name,19,Muted,1);
 	Label(1036,269,Num(Tier)+TEXT("단계"),19,Paper,1);
 	Rect(444,312,706,1,Rule);
-	UnitCard(UnitArt(Id,Tier),598,461,205,Border);
-	Label(598,613,C.Unit(Tier).Name,27,Paper,1);
+	UnitCard(UnitArt(Id,Tier,Kind),598,461,205,Border);
+	Label(598,613,M.UnitName(Id,Tier,Kind),27,Paper,1);
+	if (Kind!=ECompany::Regular) Label(800,659,M.CompanyInfo(Kind).Skill,19,Ally,1);
 	const int StatsList[]={Stats.Attack,Stats.Health,Stats.Range};
 	const TCHAR* const TitleList[]={TEXT("공격력"),TEXT("체력"),TEXT("사거리")};
 	for (int I=0;I<3;++I)
