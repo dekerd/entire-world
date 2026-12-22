@@ -118,6 +118,9 @@ void AEWFrontierHUD::DrawRealm()
 			}
 			else if (InTown)
 			{
+				const auto& City=M.Cities[RealmUI.City];
+				Label(800,37,City.Name,29,Paper,1);
+				Label(922,38,Num(City.Population)+TEXT("단계"),17,Gold,1);
 				RealmButton(1510,12,54,52,TEXT("×"),RA::Map);
 			}
 			else if (RealmUI.Page==RP::Exchange) RealmButton(1245,14,167,47,TEXT("도시 열기"),RA::OpenCity);

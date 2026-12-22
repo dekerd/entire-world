@@ -26,9 +26,6 @@ void AEWFrontierHUD::RealmCity()
 		else RealmTownPage();
 		return;
 	}
-	Fade(0,77,1600,198,Ink(0x071222,.62f),Mist);
-	Label(70,143,C.Name,38,Paper);
-	Label(73,189,Num(C.Population)+TEXT("단계"),18,Gold);
 	Fade(0,477,1600,423,Mist,Dark);
 	if (!C.Friendly)
 	{
@@ -150,7 +147,7 @@ void AEWFrontierHUD::RealmRecruit()
 	RealmUI.Quantity=Limit ? FMath::Clamp(RealmUI.Quantity,1,Limit) : 0;
 	const int Q=RealmUI.Quantity, Cost=Q*FCityWorks::RecruitGold;
 	Sheet(256,189,1088,522,Gold);
-	Label(314,243,C.Name+TEXT("   /   병력 모집"),28,Gold);
+	Label(314,243,TEXT("병력 모집"),28,Gold);
 	RealmButton(1246,219,54,47,TEXT("×"),RA::Back);
 	Icon(10,792,243,31);
 	Label(819,243,TEXT("현재 인구 ")+Num(W.Residents)+TEXT("명"),20,Paper);
@@ -199,7 +196,7 @@ void AEWFrontierHUD::RealmTech()
 	const auto& C=M.Cities[Id];
 	const auto& W=M.Works[Id];
 	Sheet(68,101,1464,720,Gold);
-	Label(116,144,C.Name+TEXT("    /    도시 발전"),27,Gold);
+	Label(116,144,TEXT("도시 발전"),27,Gold);
 	Icon(10,134,205,33);
 	Label(163,205,TEXT("인구"),17,Muted);
 	Label(216,205,Num(W.Residents)+TEXT("명"),21,Paper);
@@ -269,7 +266,7 @@ void AEWFrontierHUD::RealmTownPage()
 	RealmButton(1171,246,54,47,TEXT("×"),RA::Back);
 	const auto Page=RealmUI.Page;
 	const auto Title=Page==RP::Tavern ? TEXT("주점") : TEXT("마법 학습");
-	Label(385,275,C.Name+TEXT("   /   ")+Title,27,Gold);
+	Label(385,275,Title,27,Gold);
 	Rect(376,325,848,1,Rule);
 	if (Page==RP::Tavern)
 	{

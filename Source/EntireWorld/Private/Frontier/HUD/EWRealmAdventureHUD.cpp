@@ -99,7 +99,9 @@ void AEWFrontierHUD::RealmUnitInfo()
 	const auto Stats=C.Profile(Tier,Tier>=3 ? C.School : -1,1);
 	Sheet(385,213,830,484,Gold);
 	RealmButton(1122,234,52,46,TEXT("×"),RA::Back);
-	Label(449,269,C.Name+TEXT("    ·    ")+Num(Tier)+TEXT("단계"),21,Gold);
+	Label(449,269,TEXT("유닛 상세"),27,Gold);
+	if (!RealmUI.InCity() || Id!=RealmUI.City) Label(860,269,C.Name,19,Muted,1);
+	Label(1036,269,Num(Tier)+TEXT("단계"),19,Paper,1);
 	Rect(444,312,706,1,Rule);
 	UnitCard(UnitArt(Id,Tier),598,461,205,Border);
 	Label(598,613,C.Unit(Tier).Name,27,Paper,1);
