@@ -38,6 +38,7 @@
         "EntireWorld/Private/Frontier/EWRealm.cpp",
         "EntireWorld/Private/Frontier/EWRealmEconomy.cpp",
         "EntireWorld/Private/Frontier/EWRealmArmy.cpp",
+        "EntireWorld/Private/Frontier/EWRealmPromotion.cpp",
         "EntireWorld/Private/Frontier/EWRealmAdventure.cpp",
         "EntireWorld/Private/Frontier/EWRealmCompanies.cpp",
         "EntireWorld/Private/Frontier/EWRealmWilds.cpp",
@@ -67,6 +68,7 @@
       "implementation": [
         "EntireWorld/Private/Frontier/HUD/EWRealmHUD.cpp",
         "EntireWorld/Private/Frontier/HUD/EWAtlasHUD.cpp",
+        "EntireWorld/Private/Frontier/HUD/EWLineageArt.h",
         "EntireWorld/Private/Frontier/HUD/EWAtlasChecks.cpp",
         "EntireWorld/Private/Frontier/HUD/EWRealmWonderChecks.cpp",
         "EntireWorld/Private/Frontier/HUD/EWRealmCity.cpp",
@@ -103,6 +105,8 @@
         "EntireWorld/Private/Frontier/EWBattlefront.cpp",
         "EntireWorld/Private/Frontier/EWCityTactics.cpp#FBattlefront::PlanTactics",
         "EntireWorld/Private/Frontier/EWAtlasBattle.cpp",
+        "EntireWorld/Private/Frontier/EWLineageBattle.cpp",
+        "EntireWorld/Private/Frontier/EWForestBattle.cpp",
         "EntireWorld/Private/Frontier/EWArena.cpp"
       ]
     },
@@ -894,9 +898,9 @@
     {
       "fr": "FR-UNIT-TIER",
       "parent": "FR-ARMY",
-      "requirement": "도시별로 다섯 등급의 유닛을 고유한 이름, 전신 그림과 전투 능력치로 구분한다",
+      "requirement": "도시마다 고유한 1·2단계 무속성 병종과 마법·신앙·주술·고대 네 갈래의 3·4·5단계 병종을 구분한다",
       "dp": "DP-UNIT-TIER",
-      "choice": "출신 도시와 등급으로 유닛을 찾는다. 주둔군은 도시 인구 단계를, 영웅이 인솔하는 부대는 편성 당시의 등급을 따른다. 유닛 강화는 별도로 적용한다.",
+      "choice": "도시 고유 기술은 모든 단계에서 유지한다. 3단계에 네 갈래 중 하나를 택하고 4단계와 성궤가 완성된 5단계에 같은 갈래의 효과를 한 가지씩 더한다. 출신 도시 계보와 단계, 부대가 이어받은 학파로 이름·성궤·공격 설명을 함께 찾는다.",
       "related": [
         "DP-HUD-UNIT",
         "DP-LEGIONBATTLE"
@@ -907,10 +911,16 @@
         "automated": true
       },
       "tests": [
-        "EntireWorld.Map.FrontierLegions"
+        "EntireWorld.Map.FrontierLegions",
+        "EntireWorld.Map.LegendLines",
+        "EntireWorld.Map.LegendForest",
+        "EntireWorld.Map.LegendBranches",
+        "EntireWorld.Map.LegendInheritance"
       ],
       "implementation": [
-        "EntireWorld/Private/Frontier/EWFrontierCity.cpp#FCity::Unit"
+        "EntireWorld/Private/Frontier/EWFrontierCity.cpp#FCity::Unit",
+        "EntireWorld/Public/EW/Frontier/EWRealmLineage.h",
+        "EntireWorld/Private/Frontier/EWRealmLineage.cpp#Path"
       ]
     },
     {

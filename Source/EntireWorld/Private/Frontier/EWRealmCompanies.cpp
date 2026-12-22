@@ -66,9 +66,12 @@ int FRealm::UnitCost(ECompany Kind)
 	return Kind==ECompany::Regular ? FCityWorks::RecruitGold : CompanyInfo(Kind).Cost;
 }
 
-FString FRealm::UnitName(int City,int Tier,ECompany Kind) const
+FString FRealm::UnitName(int City,int Tier,ECompany Kind,int School) const
 {
-	return Kind==ECompany::Regular ? Cities[City].Unit(Tier).Name : FString(CompanyInfo(Kind).Name);
+	if (Kind!=ECompany::Regular) return CompanyInfo(Kind).Name;
+	if (!Cities.IsValidIndex(City)) return {};
+	const auto& C=Cities[City];
+	return Lineage::Name(C.Family,Tier,Lineage::Valid(School) ? School : C.School);
 }
 
 const FRealmSite* FRealm::CampFor(ECompany Kind) const

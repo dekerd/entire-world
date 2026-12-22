@@ -297,6 +297,35 @@ void FBattlefront::QueueDamage(TArrayView<FFrontIntent> Orders,const FFrontUnit&
 		Shielded=true;
 	}
 	if (Monsters.Enabled) MonsterGuard(Orders,J,U,Damage,!Ranged && Skill!=ECitySkill::Echo);
+	if (Lineages.Active && Damage>0)
+	{
+		auto& State=Units[J].Branch;
+		const int Source=UnitAtSlot(U.Friendly(),U.Slot);
+		if (State.Marked)
+		{
+			State.Marked=false;
+			Damage=(Damage*14+5)/10;
+		}
+		if (State.Shield>0)
+		{
+			const int Absorbed=FMath::Min(Damage,State.Shield);
+			Damage-=Absorbed;
+			State.Shield-=Absorbed;
+			Shielded=true;
+		}
+		if (Damage && Source>=0 && U.Friendly()!=Hit.Friendly())
+		{
+			Orders[J].StruckBy=Source;
+			if (State.Reflect)
+			{
+				const int Pain=FMath::Min(Damage,FMath::Max(0,Hit.HP-Orders[J].Damage));
+				State.Reflect=false;
+				Orders[Source].Damage+=(Pain+1)/2;
+				Strikes.Add({Hit.At(),U.At(),(Pain+1)/2,Hit.Friendly(),false});
+				Strikes.Last().Thorns=true;
+			}
+		}
+	}
 	// A single living guard takes a share. No recursion, immunity or extra HP.
 	const int Guard=Damage>=3 ? OathKeeper(Units,J) : INDEX_NONE;
 	if (Guard>=0)
@@ -438,6 +467,15 @@ EPhase FBattlefront::Tick()
 			if (Monsters.Enabled)
 			{
 				Power=MonsterPower(U,Victim,Power);
+				if (Lineages.Active)
+				{
+					auto& State=U.Branch;
+					++State.Attacks;
+					Power+=State.Blessing;
+					State.Blessing=0;
+					if (State.Cursed) { Power=(Power+1)/2; State.Cursed=false; }
+					if (State.Reload) { U.Cooldown=0; State.Reload=false; }
+				}
 				Intent.StrikeAt=Target;
 				Intent.Opening=!U.HasStruck;
 				Intent.Strength=Power;
@@ -493,6 +531,7 @@ EPhase FBattlefront::Tick()
 	if (Monsters.Enabled)
 	{
 		MonsterOrders(Orders,TickTime);
+		if (Lineages.Active) ResolveLineages(Orders);
 		MonsterBoon(Orders);
 	}
 	for (int Pass=0;Pass<3;++Pass)

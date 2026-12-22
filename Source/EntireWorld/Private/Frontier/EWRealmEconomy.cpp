@@ -14,8 +14,10 @@ int FRealm::RecruitSlot(int City,int Preferred,ECompany Kind) const
 	if (!Cities.IsValidIndex(City) || !Cities[City].Friendly || (Expedition && Destination==City)) return INDEX_NONE;
 	const int Tier=Cities[City].Population;
 	const auto& Army=Works[City].Garrison;
-	if (Preferred==INDEX_NONE) return Army.FindSlot(City,Tier,Kind);
-	return Army.Accepts(Preferred,City,Tier,Kind) ? Preferred : INDEX_NONE;
+	if (Kind==ECompany::Regular && !TierOpen(City,Tier)) return INDEX_NONE;
+	const auto Unit=NativeStack(City,Tier,1,Kind);
+	if (Preferred==INDEX_NONE) return Army.FindSlot(Unit);
+	return Army.Accepts(Preferred,City,Tier,Kind,Unit.School) ? Preferred : INDEX_NONE;
 }
 
 int FRealm::MaxOrder(int City,int Preferred,ECompany Kind) const
@@ -33,7 +35,7 @@ bool FRealm::Recruit(int City,int Count,int Preferred,ECompany Kind)
 	if (Count<=0 || Count>MaxOrder(City,Preferred,Kind)) return false;
 	auto& W=Works[City];
 	const int Slot=RecruitSlot(City,Preferred,Kind);
-	W.Garrison.Put(Slot,{City,Cities[City].Population,Count,Kind});
+	W.Garrison.Put(Slot,NativeStack(City,Cities[City].Population,Count,Kind));
 	if (Kind!=ECompany::Regular && !IsAcademy(Kind))
 	{
 		int Remaining=Count;

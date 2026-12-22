@@ -1127,7 +1127,7 @@ bool FEWCityAcquisitionTest::RunTest(const FString& Parameters)
 		auto& Work=Base.Works[1];
 		Work.Garrison={};
 		Work.Built=(1<<(Tier*2-1))-1;
-		for (int I=0;I<Groups;++I) Work.Garrison.Put(I,{1,Tier,Guards/Groups});
+		for (int I=0;I<Groups;++I) Work.Garrison.Put(I,Base.NativeStack(1,Tier,Guards/Groups));
 		Base.Round=4;
 		Base.Leaders[0].At=City.At;
 		Base.RevealField();

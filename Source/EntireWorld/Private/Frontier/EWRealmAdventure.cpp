@@ -5,8 +5,10 @@ namespace EW::Frontier
 void FRealm::Liberate(int City)
 {
 	auto& Town=Cities[City];
+	auto& W=Works[City];
+	if (!W.EverHeld) W.InheritedSchool=Town.Population>=Lineage::FirstTier && Lineage::Valid(Town.School);
 	Town.Friendly=true;
-	Works[City].EverHeld=true;
+	W.EverHeld=true;
 	for (int I=0;I<HeroCount;++I) DeliverMail(Leaders[I]);
 	Territory.Reveal(Town.At,3300);
 	if (const auto* Sanctum=ShrineFor(City); Sanctum && !Sanctum->Taken)
@@ -119,7 +121,7 @@ void FRealm::FinishEncounter(const FDefense& Fight)
 		const bool LastStand=!Fight.Won && Fight.Survivors(false)==0;
 		FRealmArmy Living;
 		for (const auto& U:Fight.Battle.Units)
-			if (!U.Friendly()) Living.Put(U.Slot,{U.EnemyFamily,U.Tier,U.Count(),U.Company});
+			if (!U.Friendly()) Living.Put(U.Slot,{U.EnemyFamily,U.Tier,U.Count(),U.Company,U.Stats.School});
 		if (LastStand) Living=Site.Guardians.Pick(1);
 		Site.Guardians=Living;
 		Count=Site.Guardians.Total();
