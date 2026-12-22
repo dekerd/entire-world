@@ -315,7 +315,7 @@ void AEWFrontierHUD::RealmBadge(int Index,float X,float Y,float Size)
 	using namespace EW::Frontier::HUD;
 	if (Index>=FRealm::WonderIcon && Index<FRealm::WonderIcon+int(EWonder::None))
 	{
-		RealmTile(WonderArt,Index-FRealm::WonderIcon,X,Y,Size,3,2);
+		WonderPortrait(EWonder(Index-FRealm::WonderIcon),0,X,Y,Size);
 		return;
 	}
 	if (Index>=Atlas::RelicBase) { AtlasSprite(Index,X,Y,Size,Size); return; }

@@ -212,6 +212,18 @@ void FRealmTerrain::ShapeRegion(int32 Seed,EProvince Region,const FRealmRoad& Ro
 			Patch(Position(I*615.,1340.-I*I*135.),R.FRandRange(480.f,850.f),0.f,-.3f);
 		}
 		break;
+	case EProvince::Grove:
+		// A thorn horseshoe, a sunlit arena, and a dark cave by the trail.
+		Patch(Gate,3450.*Scale,.74f,.37f);
+		for (int I=-9;I<=9;++I)
+		{
+			const double A=I*UE_DOUBLE_PI/24.;
+			Patch(Position(1770.*Scale*FMath::Cos(A),1590.*FMath::Sin(A)),
+				R.FRandRange(480.f,690.f),1.f,-.91f);
+		}
+		Patch(Gate,1290.*Scale,.04f,.77f);
+		Patch(Position(-1850.,-1380.),850.,-1.f,.64f);
+		break;
 	case EProvince::March:
 		Patch(Gate,2650.*Scale,0.f,.25f);
 		for (int Sign:{1,-1})
@@ -409,11 +421,11 @@ TArray<FVector2D> FRealmTerrain::Banks(TFunction<bool(FVector2D)> Clear,
 	return Pair;
 }
 
-double FRealmTerrain::Resistance(ERealmGround Kind)
+double FRealmTerrain::Resistance(ERealmGround Kind,bool ForestPath)
 {
 	switch (Kind)
 	{
-	case ERealmGround::Forest: return 1.4;
+	case ERealmGround::Forest: return ForestPath ? 1. : 1.4;
 	case ERealmGround::Ridge: return 1.8;
 	case ERealmGround::River: return 3.;
 	case ERealmGround::Snow: return 1.5;

@@ -116,7 +116,7 @@ void AEWFrontierHUD::AtlasChecks()
 		H.Equipment=(1<<int(EDiscovery::None))-1;
 		H.Relics=H.Spells=(1<<M.Cities.Num())-1;
 		H.EchoBell=H.Fang=true;
-		for (auto Kind:{EWonder::Hart,EWonder::Crown,EWonder::Nest,EWonder::Observatory}) H.Gifts|=1u<<int(Kind);
+		for (auto Kind:{EWonder::Hart,EWonder::Crown,EWonder::Nest,EWonder::Observatory,EWonder::Lantern}) H.Gifts|=1u<<int(Kind);
 		H.Army.Put(0,{1,4,6}); H.Army.Put(1,{3,5,6}); H.Army.Put(2,{4,5,6});
 		H.Army.Put(3,{1,3,5});
 		break;

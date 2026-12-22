@@ -273,6 +273,17 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 	case RA::Province:
 		if (RealmUI.Page==RP::Ledger && A>0 && A<=ProvinceCount) RealmUI.LedgerArea=EProvince(A);
 		break;
+	case RA::MarchToSite:
+		if (Field && M.HasHero(Hit.B) && !M.Leaders[Hit.B].Remaining &&
+			(RealmUI.Site==A || (RealmUI.Hero==Hit.B && M.Leaders[Hit.B].OnwardSite==A)) &&
+			M.Interact({Obj::Actor(Hit.B),Obj::Site(A)},Intent::Command)==Effect::Moving)
+		{
+			RealmUI.ActiveHero=RealmUI.Hero=Hit.B;
+			RealmUI.FocusTown=RealmUI.MarchSelected=false;
+			RealmUI.Site=INDEX_NONE;
+			if (auto* PC=Cast<AEWFrontierController>(PlayerOwner)) PC->LookAtMap(M.Leaders[Hit.B].At);
+		}
+		break;
 	case RA::LocateWonder:
 		if (RealmUI.Page==RP::Ledger && M.Sites.IsValidIndex(A) && M.Sites[A].ExpeditionSite() && M.Territory.Known(M.Sites[A].At))
 		{
@@ -337,7 +348,12 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 			M.Interact({RealmUI.Selected(),Obj::Site(Hit.B)},Intent::Choose,A)==Effect::Done)
 		{
 			RealmUI.Page=RP::Map;
-			if (M.HasHero(M.RewardHero))
+			if (M.Sites.IsValidIndex(Hit.B) && M.Sites[Hit.B].Wonder==EWonder::Lantern && M.LanternGoal!=INDEX_NONE)
+			{
+				RealmUI.Hero=M.LanternHero;
+				if (auto* PC=Cast<AEWFrontierController>(PlayerOwner)) PC->LookAtMap(M.Sites[M.LanternGoal].At);
+			}
+			else if (M.HasHero(M.RewardHero))
 				if (auto* PC=Cast<AEWFrontierController>(PlayerOwner)) PC->LookAtMap(M.Leaders[M.RewardHero].At);
 		}
 		break;

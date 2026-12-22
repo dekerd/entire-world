@@ -161,6 +161,7 @@
         "EntireWorld/Private/Frontier/EWLevelLayout.cpp",
         "EntireWorld/Private/Frontier/EWRealmWorld.cpp",
         "EntireWorld/Private/Frontier/EWRealmWonderSites.cpp#FRealm::BuildWonders",
+        "EntireWorld/Private/Frontier/EWRealmLantern.cpp#FRealm::BuildLanterns",
         "EntireWorld/Private/Frontier/EWRealmPath.cpp",
         "EntireWorld/Private/Frontier/EWRealmTiles.cpp#FRealmTerrain::SetPassages",
         "EntireWorld/Private/Frontier/EWRealmRoad.cpp#FRealm::BuildRoads",

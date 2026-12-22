@@ -44,7 +44,7 @@ void AEWFrontierHUD::WonderChecks()
 		H.At=M.Sites[Site].At;
 		H.Level=8;
 		H.Army={};
-		for (int I=0;I<3;++I) H.Army.Put(I,{I,5,10});
+		for (int I=0;I<3;++I) H.Army.Put(I,M.NativeStack(I,5,10));
 		H.RefreshMovement();
 		ensure(M.Interact({O::Actor(0),O::Site(Site)},ERealmIntent::Command)==ERealmEffect::Moving);
 		M.Tick(1);
@@ -59,7 +59,7 @@ void AEWFrontierHUD::WonderChecks()
 	switch (++Step)
 	{
 	case 2:
-		ensure(M.Title && WonderArt && TerrainArt && NestArt);
+		ensure(M.Title && WonderArt && TerrainArt && NestArt && LanternArt);
 		Capture(TEXT("WonderTitle.png")); Hit(A::NewRun); break;
 	case 5: Capture(TEXT("WonderStart.png")); Hit(A::Ledger); break;
 	case 7:
@@ -116,8 +116,29 @@ void AEWFrontierHUD::WonderChecks()
 	case 66:
 		ensure(RealmUI.Item==HUD::FRealmPanel::WonderId(K::Nest));
 		Capture(TEXT("WonderGift.png")); break;
-	case 68:
-		UE_LOG(LogTemp,Display,TEXT("EWWonderChecks completed. Ledger, terrain, six wonders, port, stars, road, nest and gift."));
+	case 68: Focus(K::Lantern); break;
+	case 70: Capture(TEXT("WonderLanternMap.png")); Visit(); break;
+	case 72:
+		Capture(TEXT("WonderLanternStart.png"));
+		Hit(A::Choose,0); break;
+	case 74:
+		if (!ensure(M.LanternGoal>=0 && M.LanternHero==0 && RealmUI.Hero==0)) { FPlatformMisc::RequestExit(false); return; }
+		Capture(TEXT("WonderLanternGoal.png"));
+		RealmUI.Site=M.LanternGoal;
+		RealmUI.Hero=INDEX_NONE;
+		break;
+	case 76:
+		Capture(TEXT("WonderLanternOrder.png")); Hit(A::MarchToSite,M.LanternGoal);
+		M.Tick(4); break;
+	case 79:
+		if (!ensure(M.EncounterSite==M.LanternGoal && RealmUI.Page==P::Encounter)) { FPlatformMisc::RequestExit(false); return; }
+		Capture(TEXT("WonderLanternFinish.png"));
+		Hit(A::Choose,0); break;
+	case 81:
+		ensure(M.LanternGoal<0 && M.Leaders[0].Gift(K::Lantern));
+		Capture(TEXT("WonderLanternGift.png")); break;
+	case 83:
+		UE_LOG(LogTemp,Display,TEXT("EWWonderChecks completed. Ledger, terrain, seven wonders, port, stars, road, nest, leaf run and gifts."));
 		FPlatformMisc::RequestExit(false); break;
 	}
 }

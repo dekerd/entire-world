@@ -318,7 +318,7 @@ void AEWFrontierHUD::AtlasLedger()
 	{
 		const auto& S=M.Sites[Site];
 		const bool Known=M.Territory.Known(S.At);
-		RealmBadge(FRealm::WonderIcon+int(S.Wonder),187,805,76);
+		WonderPortrait(S.Wonder,S.Stone,187,805,76);
 		Label(247,804,S.Name,21,S.Taken ? Ally : Gold);
 		Label(503,804,Known ? M.WonderGoal(S) : FString(TEXT("이 지역에서 성 한 곳을 점령하면 위치가 드러납니다")),17,Known ? Paper : Muted);
 		if (Known) RealmButton(1243,781,206,46,TEXT("원정지 보기"),ATAction::LocateWonder,Site);

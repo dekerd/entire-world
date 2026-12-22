@@ -60,6 +60,7 @@ FRealm::FRealm(Atlas::FPlan Plan,ERealmStart Start,int32 Seed)
 		BuildJourneys(Seed);
 		BuildWonders(Seed);
 		Terrain.SetPassages(Cities,Sites,Provinces);
+		BuildLanterns(Seed);
 	}
 	Defense.Name=Cities[0].Name+TEXT(" 방어전");
 	PlanRaid(1+(Seed&1));
@@ -133,7 +134,7 @@ void FCommander::Move(FVector2D Destination,float Seconds,FRealmRoute Path)
 	Route=MoveTemp(Path);
 	if (Route.Sections.IsEmpty()) Route.Start=At;
 	Onward={};
-	OnwardCity=INDEX_NONE;
+	OnwardCity=OnwardSite=INDEX_NONE;
 	Spent=0;
 	From=At;
 	To=Destination;
@@ -164,7 +165,7 @@ FRealmRoute FRealm::RouteTo(int Hero,FVector2D Point,int City) const
 	if (!H.Onward.Sections.IsEmpty() && H.OnwardVersion==Terrain.Revision() &&
 		H.Onward.Start.Equals(H.At,.001) && H.OnwardCity==City &&
 		(City>=0 || H.Onward.End().Equals(Point,.001))) return H.Onward;
-	return Terrain.Trace(H.At,Point);
+	return Terrain.Trace(H.At,Point,DBL_MAX,H.Gift(EWonder::Lantern));
 }
 
 bool FRealm::Travel(int Hero,FVector2D Point,int City)
@@ -253,18 +254,29 @@ FVector2D FRealm::ExplorePoint(int Site,FVector2D From) const
 	return S.At;
 }
 
+FVector2D FRealm::VisitPoint(int Hero,int Site) const
+{
+	const auto& H=Leaders[Hero];
+	// The approach is chosen once. Repeated orders from one side of an
+	// obstacle must not steer back to a different contact on the next day.
+	if (H.OnwardSite==Site && !H.Onward.Sections.IsEmpty() && H.OnwardVersion==Terrain.Revision() &&
+		H.Onward.Start.Equals(H.At,.001)) return H.Onward.End();
+	return ExplorePoint(Site,H.At);
+}
+
 bool FRealm::Explore(int Hero,int Site)
 {
 	if (Phase!=ERoundStage::Manage || !HasHero(Hero) || !Available(Site)) return false;
 	auto& H=Leaders[Hero];
 	if (H.Site>=0 || H.Delivering || EncounterHero==Hero) return false;
-	const auto Target=ExplorePoint(Site,H.At);
+	const auto Target=VisitPoint(Hero,Site);
 	if (!Travel(Hero,Target)) return false;
 	if (FRealmGlobe::Distance(H.Goal(),Target)<.01)
 	{
 		H.Site=Site;
 		if (!H.Remaining) H.Move(H.At,.01f);
 	}
+	else H.OnwardSite=Site;
 	return true;
 }
 
@@ -502,6 +514,11 @@ void FRealm::ResumeManagement()
 
 void FRealm::Dawn()
 {
+	if (LanternGoal!=INDEX_NONE)
+	{
+		LanternHero=LanternGoal=INDEX_NONE;
+		Notify(TEXT("등불이 꺼졌습니다   ·   두 잎문 중 어디서든 다시 출발할 수 있습니다"));
+	}
 	if (TurnsToWave()==4) SendRaid();
 	++Round;
 	if ((Round-1)%DaysPerWeek==0)

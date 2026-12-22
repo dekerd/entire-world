@@ -5,6 +5,13 @@
 using namespace EW::Frontier;
 
 // The same guard cards are drawn before a first battle and before a deeper, optional one.
+void AEWFrontierHUD::WonderPortrait(EWonder Kind,int Part,float X,float Y,float Size)
+{
+	if (Kind==EWonder::Lantern) RealmTile(LanternArt,Part,X,Y,Size,2,2);
+	else if (Kind==EWonder::Observatory && Part) RealmTile(LanternArt,1+Part,X,Y,Size,2,2);
+	else RealmTile(WonderArt,int(Kind),X,Y,Size,3,2);
+}
+
 void AEWFrontierHUD::WonderGuards(const FRealmArmy& Army,float X,float Y)
 {
 	using namespace EW::Frontier::HUD;
@@ -37,7 +44,7 @@ void AEWFrontierHUD::RealmWonderVisit()
 	RealmButton(1354,129,61,49,TEXT("×"),A::Withdraw);
 	Rect(185,201,1229,1,Rule);
 	Rect(662,228,1,377,Rule);
-	RealmTile(WonderArt,int(S.Wonder),415,375,287,3,2);
+	WonderPortrait(S.Wonder,S.Stone,415,375,287);
 	Label(415,563,S.Name,30,Gold,1);
 	Label(1039,252,Info.Tale,18,Paper,1);
 	if (S.Guards)
@@ -45,6 +52,23 @@ void AEWFrontierHUD::RealmWonderVisit()
 		WonderGuards(S.Guardians,1039,382);
 		Label(1039,555,M.WonderGoal(S),18,Muted,1);
 		Label(1039,593,FString(Info.Prize)+(Info.Gold && !S.HasDepth() ? TEXT("  ·  ")+GoldAmount(Info.Gold) : FString()),20,Gold,1);
+	}
+	else if (S.Wonder==K::Lantern)
+	{
+		const bool Carrying=M.LanternGoal==Pick && M.LanternHero==M.EncounterHero;
+		const auto& To=Carrying ? S : M.Sites[S.Twin];
+		WonderPortrait(K::Lantern,To.Stone,1039,378,157);
+		Label(1039,489,To.Name,21,Ally,1);
+		if (M.LanternGoal==INDEX_NONE)
+		{
+			const auto Route=M.RouteTo(M.EncounterHero,M.ExplorePoint(S.Twin,H.At));
+			const bool Today=Route.Cost()<=H.Reach()+.0001;
+			Label(1039,533,FString::Printf(TEXT("%s %.1f  /  남은 이동력 %.1f   ·   %s"),
+				Route.Detour ? TEXT("우회") : TEXT("필요"),Route.Cost()/FCommander::StepDistance,
+				H.Reach()/FCommander::StepDistance,Today ? TEXT("오늘 도착 가능") : TEXT("이동력 회복 필요")),18,Today ? Ally : Enemy,1);
+		}
+		else Label(1039,533,Carrying ? FString(TEXT("등불이 살아 있습니다")) : M.WonderGoal(S),18,Ally,1);
+		Label(1039,583,Info.Prize,20,Gold,1);
 	}
 	else if (S.Wonder==K::Ark)
 	{
@@ -77,6 +101,13 @@ void AEWFrontierHUD::RealmWonderVisit()
 	{
 		RealmButton(808,675,282,72,TEXT("금 인양"),A::Choose,0,Pick);
 		RealmButton(1115,675,297,72,TEXT("항해"),A::Choose,1,Pick,0,true,true);
+	}
+	else if (S.Wonder==K::Lantern)
+	{
+		const bool Arrived=M.LanternGoal==Pick && M.LanternHero==M.EncounterHero;
+		const bool Enabled=Arrived || M.LanternGoal==INDEX_NONE;
+		RealmButton(808,675,604,72,Arrived ? TEXT("등불 전달") : Enabled ? TEXT("등불 들고 건너편 보기") : TEXT("등불 운반 중"),
+			A::Choose,0,Pick,0,Enabled,Enabled);
 	}
 	else if (S.Wonder==K::Observatory)
 		RealmButton(808,675,604,72,M.LitStars()==2 ? TEXT("별자리 완성") : TEXT("별빛 켜고 다음 위치 발견"),A::Choose,0,Pick,0,true,true);
@@ -119,7 +150,7 @@ void AEWFrontierHUD::RealmWonderReport()
 		RealmButton(701,674,669,73,TEXT("안쪽 둥지로"),A::Ascend,Battle.Leader,Battle.Site,0,H.Total()>0,true);
 		return;
 	}
-	RealmTile(WonderArt,int(S.Wonder),800,389,258,3,2);
+	WonderPortrait(S.Wonder,S.Stone,800,389,258);
 	if (Battle.Won)
 	{
 		Label(800,559,S.Benefit,27,Gold,1);

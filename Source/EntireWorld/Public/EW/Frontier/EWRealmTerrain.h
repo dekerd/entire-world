@@ -42,7 +42,7 @@ public:
 	double ExtentY() const { return MapScale()*FGlobe::TerrainHeight; }
 	FSurface Surface(FVector2D At) const;
 	ERealmGround Ground(FVector2D At) const;
-	static double Resistance(ERealmGround Kind);
+	static double Resistance(ERealmGround Kind,bool ForestPath=false);
 	static bool Passable(ERealmGround Kind);
 	bool Passable(FVector2D P) const { return Passable(Tile(P)); }
 	// One logical obstacle covers four samples of the underlying height field.
@@ -52,7 +52,7 @@ public:
 	TConstArrayView<FVector2D> Relief() const { return Accents; }
 	void FrameWonders(TConstArrayView<FCity> Towns,TConstArrayView<FRealmSite> Sites);
 	void SetPassages(TConstArrayView<FCity> Towns,TConstArrayView<FRealmSite> Sites,const Atlas::FPlan& Regions);
-	FRealmRoute Trace(FVector2D From,FVector2D To,double Budget=DBL_MAX) const;
+	FRealmRoute Trace(FVector2D From,FVector2D To,double Budget=DBL_MAX,bool ForestPath=false) const;
 	TArray<FVector2D> Banks(TFunction<bool(FVector2D)> Clear={},
 		TFunction<double(FVector2D,FVector2D)> Opportunity={}) const;
 	bool Dry(FVector2D At,float Clearance) const;
@@ -75,8 +75,8 @@ private:
 	int TileIndex(FVector2D At) const;
 	FVector2D CenterOf(int Id) const;
 	bool OpenArc(FVector2D A,FVector2D B) const;
-	bool RouteAround(FVector2D From,FVector2D To,TArray<FVector2D>& Path) const;
-	bool WalkSegment(FRealmRoute& Path,FVector2D To,double Budget) const;
+	bool RouteAround(FVector2D From,FVector2D To,TArray<FVector2D>& Path,bool ForestPath) const;
+	bool WalkSegment(FRealmRoute& Path,FVector2D To,double Budget,bool ForestPath) const;
 	TArray<FVector2D> Channel;
 	int Index(int X,int Y) const;
 	void ShapeRegion(int32 Seed,EProvince Region,const FRealmRoad& Road,

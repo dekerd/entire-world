@@ -84,6 +84,13 @@ int FRealm::ArrivalDay(int Hero,int City) const
 	return Route.Reachable ? DayAtCost(Round,H,Route.Cost()) : INDEX_NONE;
 }
 
+int FRealm::VisitDay(int Hero,int Site) const
+{
+	if (!HasHero(Hero) || !Available(Site) || !Territory.Known(Sites[Site].At) || Leaders[Hero].Remaining) return INDEX_NONE;
+	const auto Route=RouteTo(Hero,VisitPoint(Hero,Site));
+	return Route.Reachable ? DayAtCost(Round,Leaders[Hero],Route.Cost()) : INDEX_NONE;
+}
+
 TOptional<FRealmCrossing> FRealm::EarlierCrossing(int Hero,int City) const
 {
 	if (!CanAssault(Hero,City)) return {};
@@ -102,9 +109,10 @@ TOptional<FRealmCrossing> FRealm::EarlierCrossing(int Hero,int City) const
 			if (!Territory.Known(P) || Terrain.Ground(P)!=ERealmGround::Bridge || FRealmGlobe::Distance(H.At,P)<1.) continue;
 			// Distances are lower bounds for both legs. Do not search remote bridges.
 			if (FRealmGlobe::Distance(H.At,P)+FRealmGlobe::Distance(P,Cities[City].At)-CityReach>=Best) continue;
-			const double ToBridge=TravelCost(H.At,P);
+			const bool ForestPath=H.Gift(EWonder::Lantern);
+			const double ToBridge=TravelCost(H.At,P,ForestPath);
 			if (ToBridge>=Best) continue;
-			const double Total=ToBridge+TravelCost(P,Approach(City,P));
+			const double Total=ToBridge+TravelCost(P,Approach(City,P),ForestPath);
 			if (Total>=Best) continue;
 			const int Arrival=DayAtCost(Round,H,Total);
 			if (Arrival>=Direct) continue;

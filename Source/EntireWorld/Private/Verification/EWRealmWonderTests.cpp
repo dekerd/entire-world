@@ -28,9 +28,7 @@ struct FWonderVisit
 		if (Equipped)
 		{
 			H.Level=8;
-			H.Army.Put(0,{0,5,10});
-			H.Army.Put(1,{1,5,10});
-			H.Army.Put(2,{2,5,10});
+			for (int Id:{0,1,2}) H.Army.Put(Id,W.NativeStack(Id,5,10));
 		}
 		if (W.Interact(Pair(),A::Command)!=ERealmEffect::Moving) return false;
 		W.Tick(1);
@@ -71,6 +69,8 @@ bool FEWRealmWondersTest::RunTest(const FString& Parameters)
 	auto* Run=NewObject<UEWRunStateSubsystem>(NewObject<UGameInstance>());
 	FSession Session;
 	if (!Session.Start(Run,Board->Places,Board->Sites,310,{},ERules::Legions,ELevelSource::Generated)) return false;
+	bool UsedForest=false,Resumed=false;
+	int Detours=0;
 	TSet<int> Starts;
 	for (int Seed:{310,11,1948,9,0,MAX_int32,MIN_int32})
 	{
@@ -102,8 +102,83 @@ bool FEWRealmWondersTest::RunTest(const FString& Parameters)
 					W.Provinces.RegionOf(W.EstateRegion(S.At))==W.WonderInfo(S.Wonder).Province);
 		}
 		if (!TestTrue(TEXT("One wonder per base province and two star stones"),
-			Landmarks==int(K::None)+2 && Gate>=0 && Ark>=0 && Hart>=0 && Nest>=0 && Crown>=0 &&
+			Landmarks==int(K::None)+3 && Find(K::Lantern)>=0 && Find(K::Lantern,1)>=0 && Gate>=0 && Ark>=0 && Hart>=0 && Nest>=0 && Crown>=0 &&
 			Find(K::Observatory)>=0 && Find(K::Observatory,1)>=0 && Find(K::Observatory,2)>=0)) return false;
+		for (int Side:{0,1})
+		{
+			const int Id=Find(K::Lantern,Side),Other=Find(K::Lantern,1-Side);
+			if (!TestTrue(TEXT("Paired leaf gates"),W.Sites[Id].Twin==Other)) return false;
+			auto Relay=W;
+			FWonderVisit Light{Relay,Id},Finish{Relay,Other};
+			auto& H=Relay.Leaders[0];
+			H.RefreshMovement();
+			if (!TestTrue(TEXT("Either leaf gate can start the run"),Light.Arrive(false) && Light.Input(A::Choose) &&
+				Relay.LanternGoal==Other && Relay.LanternHero==0 && !Relay.Sites[Id].Taken &&
+				Relay.Territory.Known(Relay.Sites[Other].At) && Relay.ProvinceWonder(EProvince::Grove)==Other)) return false;
+			if (Seed==310)
+			{
+				auto Late=Relay;
+				Late.EndDay(); Late.Tick(2);
+				if (!TestTrue(TEXT("The flame goes out at dawn and the gates reset"),
+					Late.Round==2 && Late.LanternGoal<0 && !Late.Leaders[0].Gift(K::Lantern) &&
+					Late.Available(Id) && Late.Available(Other))) return false;
+				FWonderVisit Retry{Late,Other};
+				TestTrue(TEXT("Start again from the other end"),Retry.Arrive(false) && Retry.Input(A::Choose) &&
+					Late.LanternGoal==Id && !Late.Sites[Other].Taken);
+				auto SwapHero=Relay;
+				SwapHero.HeroCount=2;
+				SwapHero.Leaders[1].At=SwapHero.Sites[Other].At;
+				const FRealmPair Pair{FRealmObject::Actor(1),FRealmObject::Site(Other)};
+				SwapHero.Interact(Pair,A::Command); SwapHero.Tick(1);
+				TestTrue(TEXT("A second hero cannot claim the other runner's reward"),
+					SwapHero.EncounterHero==1 && SwapHero.Interact(Pair,A::Choose)==ERealmEffect::None &&
+					!SwapHero.Leaders[1].Gift(K::Lantern) && !SwapHero.Sites[Other].Taken);
+			}
+			const auto Travel=Relay.RouteTo(0,Relay.ExplorePoint(Other,H.At));
+			const auto Before=H.Reach();
+			TestTrue(TEXT("A normal day suffices"),Travel.Reachable && Travel.Cost()<=Before);
+			if (!TestTrue(TEXT("Walk to the destination in a real order"),Relay.Interact(Finish.Pair(),A::Command)==ERealmEffect::Moving)) return false;
+			Relay.Tick(4);
+			if (!TestTrue(TEXT("One carrier, one day, one flame"),
+				FMath::Abs(H.Reach()-(Before-Travel.Cost()))<.1 && Finish.Input(A::Choose) && H.Gift(K::Lantern) &&
+				!Relay.Available(Id) && !Relay.Available(Other) && Relay.LanternGoal==INDEX_NONE && !Finish.Input(A::Choose))) return false;
+			UE_LOG(LogTemp,Display,TEXT("LANTERN seed %d from %d cost %.2f detour %d"),Seed,Side,
+				Travel.Cost()/FCommander::StepDistance,int(Travel.Detour));
+			Detours+=int(Travel.Detour);
+		}
+		// A distant visit survives day changes and keeps the original contact.
+		for (int I=0;I<W.Sites.Num() && !Resumed;++I)
+		{
+			const auto& S=W.Sites[I];
+			if (!S.ExpeditionSite() || S.Wonder==K::Hart) continue;
+			auto Trip=W;
+			auto& Scout=Trip.Leaders[0];
+			const auto Route=Trip.RouteTo(0,Trip.VisitPoint(0,I));
+			if (!Route.Detour || Route.Cost()<=Scout.Reach() || Route.Cost()>5.*Scout.Reach()) continue;
+			Trip.Territory.Reveal(S.At,800);
+			const int Day=Trip.VisitDay(0,I);
+			const FRealmPair To{FRealmObject::Actor(0),FRealmObject::Site(I)};
+			for (int KDay=1;KDay<=Day && KDay<=5;++KDay)
+			{
+				if (!TestTrue(TEXT("Next-day arrival remains stable"),Trip.VisitDay(0,I)==Day &&
+					Trip.Interact(To,A::Command)==ERealmEffect::Moving)) return false;
+				Trip.Tick(4);
+				if (KDay==Day) break;
+				if (!TestTrue(TEXT("Stop at camp with tomorrow's destination saved"),Scout.OnwardSite==I &&
+					Scout.Movement==0 && !Scout.Remaining && Trip.EncounterSite==INDEX_NONE)) return false;
+				Trip.EndDay(); Trip.Tick(2);
+				if (KDay==1)
+				{
+					auto Change=Trip;
+					if (!TestTrue(TEXT("A different order cancels the visit"),Change.Travel(0,Scout.At) &&
+						Change.Leaders[0].OnwardSite==INDEX_NONE)) return false;
+				}
+			}
+			if (!TestTrue(TEXT("Arrive at the same site on the promised day"),Trip.Round==Day && Trip.EncounterSite==I &&
+				Scout.OnwardSite==INDEX_NONE && FRealmGlobe::Distance(Scout.At,Route.End())<.01)) return false;
+			UE_LOG(LogTemp,Display,TEXT("WONDER resumed seed %d days %d cost %.2f"),Seed,Day,Route.Cost()/FCommander::StepDistance);
+			Resumed=true;
+		}
 		const auto Pool=W.Sites[Hart].At;
 		const auto Spawn=W.Leaders[0].At;
 		for (int I:{Hart,Nest,Gate,Ark,Crown})
@@ -124,6 +199,23 @@ bool FEWRealmWondersTest::RunTest(const FString& Parameters)
 			const double Angle=I*UE_DOUBLE_PI/12.;
 			const auto P=FRealmGlobe::Canonical(Pool+FVector2D(FMath::Cos(Angle),FMath::Sin(Angle))*440.);
 			if (W.Terrain.Ground(P)!=ERealmGround::Forest) continue;
+			if (!UsedForest)
+			{
+				const auto Goal=FRealmGlobe::Canonical(P+FVector2D(0.,40.));
+				if (W.Terrain.Ground(Goal)==ERealmGround::Forest)
+				{
+					auto Traveler=W;
+					auto& Guide=Traveler.Leaders[0];
+					Guide.At=P;
+					const double Full=Traveler.RouteTo(0,Goal).Cost();
+					Guide.Gifts|=1u<<int(K::Lantern);
+					const double Free=Traveler.RouteTo(0,Goal).Cost();
+					const double Start=Guide.Reach();
+					Traveler.Travel(0,Goal); Traveler.Tick(1);
+					UsedForest=FMath::Abs(Full-Free*1.4)<.01 && FMath::Abs(Free-40.)<.01 &&
+						FMath::Abs(Guide.Reach()+Free-Start)<.01 && Guide.At.Equals(Goal,.01);
+				}
+			}
 			auto Copy=W;
 			auto& H=Copy.Leaders[0];
 			H.At=P;
@@ -202,6 +294,29 @@ bool FEWRealmWondersTest::RunTest(const FString& Parameters)
 				Claim.Arrive(false) && Claim.Input(A::Choose) && H.Capacity()-H.Level==Spare+4 && !Claim.Input(A::Choose))) return false;
 		}
 		{
+			// Compare a first-week militia, a mid-game party and upgraded troops.
+			// The risks after the first victory are shown in the encounter itself.
+			for (int Tier:{1,3,4})
+			{
+				auto Attempt=W;
+				FWonderVisit Scout{Attempt,Nest};
+				if (!Scout.Arrive(false)) return false;
+				auto& Team=Attempt.Leaders[0];
+				Team.Level=Tier;
+				for (int I=0;I<3;++I) Team.Army.Put(I,Attempt.NativeStack(0,Tier,I==2 ? 7 : 8));
+				if (!Scout.Face() || !Scout.Fight()) return false;
+				const int Outer=Team.Total();
+				const bool Passed=Attempt.Engagement().Won;
+				bool Deep=false;
+				if (Passed)
+				{
+					if (!Scout.Face(true) || !Scout.Fight()) return false;
+					Deep=Attempt.Engagement().Won;
+				}
+				if (Tier==1) TestFalse(TEXT("The starting militia cannot farm the dragon"),Deep);
+				UE_LOG(LogTemp,Display,TEXT("WONDER risk tier %d outer %d left %d deep %d left %d"),
+					Tier,int(Passed),Outer,int(Deep),Team.Total());
+			}
 			auto Trail=W;
 			FWonderVisit Dragon{Trail,Nest};
 			const int Gold=Trail.Wealth;
@@ -227,9 +342,38 @@ bool FEWRealmWondersTest::RunTest(const FString& Parameters)
 				Dragon.Fight() && Trail.Engagement().Won && Trail.Leaders[0].Gift(K::Nest))) return false;
 			Trail.ResumeDayBattle(); Trail.Tick(3);
 			TestTrue(TEXT("Pay only the deep purse"),Trail.Wealth==Gold+W.WonderInfo(K::Nest).Gold && !Trail.Available(Nest));
+			// Replay a later fight with the same army. Only the heart changes.
+			auto FightAgain=[&](bool Gift)
+			{
+				auto After=Trail;
+				if (!Gift) After.Leaders[0].Gifts&=~(1u<<int(K::Nest));
+				FWonderVisit Army{After,Crown};
+				if (!Army.Arrive(false)) return FDefense{};
+				auto& Team=After.Leaders[0];
+				Team.Army.Put(0,After.NativeStack(0,4,11));
+				Team.Army.Put(1,After.NativeStack(2,4,9));
+				Team.Army.Put(2,After.NativeStack(1,4,6));
+				if (!Army.Face() || !Army.Fight()) return FDefense{};
+				return After.Engagement();
+			};
+			const auto Plain=FightAgain(false),Empowered=FightAgain(true);
+			bool Melee=false;
+			if (Plain.Battle.Units.Num()!=Empowered.Battle.Units.Num()) return false;
+			for (int I=0;I<Plain.Battle.Units.Num();++I)
+			{
+				const auto& Unit=Plain.Battle.Units[I];
+				const bool Buff=Unit.Friendly() && Unit.Stats.Range<=150;
+				Melee|=Buff;
+				TestEqual(TEXT("Only allied melee units get the attack bonus"),int(Empowered.Battle.Units[I].Stats.Attack)-int(Unit.Stats.Attack),Buff ? 2 : 0);
+			}
+			TestTrue(TEXT("Melee fought for the heart bearer"),Melee);
+			UE_LOG(LogTemp,Display,TEXT("WONDER heart comparison losses %d and %d"),Plain.Battle.AlliedLosses,Empowered.Battle.AlliedLosses);
 			UE_LOG(LogTemp,Display,TEXT("WONDER nest troops %d to %d gold %d"),Survivors,Trail.Leaders[0].Total(),Trail.Wealth-Gold);
 		}
 	}
+	TestTrue(TEXT("Completed a multi-day detour to a wonder"),Resumed);
+	TestTrue(TEXT("Lantern carriers actually pay plain movement in forest"),UsedForest);
+	TestTrue(TEXT("Some leaf runs wind around an obstacle"),Detours>0);
 	return TestTrue(TEXT("New seeds move the spring"),Starts.Num()>1);
 }
 #endif

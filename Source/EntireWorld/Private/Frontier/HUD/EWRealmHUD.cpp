@@ -86,6 +86,7 @@ void AEWFrontierHUD::DrawRealm()
 		BelfryArt=FImageUtils::ImportFileAsTexture2D(Path/TEXT("Belfry.png"));
 		TerrainArt=FImageUtils::ImportFileAsTexture2D(Path/TEXT("Passages.png"));
 		WonderArt=FImageUtils::ImportFileAsTexture2D(Path/TEXT("Wonders.png"));
+		LanternArt=FImageUtils::ImportFileAsTexture2D(Path/TEXT("Lanterns.png"));
 		BellChamberArt=FImageUtils::ImportFileAsTexture2D(Path/TEXT("BellChamber.png"));
 		NestArt=FImageUtils::ImportFileAsTexture2D(Path/TEXT("BlackEgg.png"));
 		LandmarksArt=FImageUtils::ImportFileAsTexture2D(Path/TEXT("Landmarks.png"));
@@ -248,7 +249,7 @@ void AEWFrontierHUD::RealmRouteGuide()
 		const auto& Hit=RealmUI.Targets[HitIndex];
 		if (Hit.Action!=RA::Object) return;
 		if (Hit.Object==FRealmObject::Town(Hit.A)) { City=Hit.A; Goal=M.Approach(City,H.At); }
-		else if (Hit.Object==FRealmObject::Site(Hit.A)) Goal=M.ExplorePoint(Hit.A,H.At);
+		else if (Hit.Object==FRealmObject::Site(Hit.A)) Goal=M.VisitPoint(RealmUI.Hero,Hit.A);
 		else return;
 	}
 	if (!M.Territory.Known(Goal))
@@ -266,7 +267,7 @@ void AEWFrontierHUD::RealmRouteGuide()
 	const double Effort=Path.Cost();
 	const bool Today=Effort<=H.Reach()+.0001;
 	Label(1112,730,FString::Printf(TEXT("%s ×%.1f   ·   %s %.1f   ·   %s"),GroundName(Ground),
-		FRealmTerrain::Resistance(Ground),Path.Detour ? TEXT("우회 이동력") : TEXT("이동력"),
+		FRealmTerrain::Resistance(Ground,H.Gift(EWonder::Lantern)),Path.Detour ? TEXT("우회 이동력") : TEXT("이동력"),
 		Effort/FCommander::StepDistance,Today ? TEXT("오늘 도착") : TEXT("오늘은 도중까지")),16,Today ? Ally : Gold,1);
 }
 
@@ -321,11 +322,10 @@ void AEWFrontierHUD::RealmMap()
 		{
 			const bool Hovered=FVector2D::Distance(Mouse,P)<65 || RealmUI.Site==I;
 			const auto Edge=S.Taken ? Ally : S.Reopens>M.Round ? Muted : Gold;
-			const float Side=S.Stone ? 83.f : Hovered ? 148.f : 135.f;
-			RealmTile(WonderArt,int(S.Wonder),P.X,P.Y-21,Side,3,2);
-			if (S.Stone) Gem(P.X,P.Y-27,9,S.Stone==1 ? Gold : Ally);
+			const float Side=S.Wonder==EWonder::Observatory && S.Stone ? 93.f : Hovered ? 148.f : 135.f;
+			WonderPortrait(S.Wonder,S.Stone,P.X,P.Y-21,Side);
 			const FString State=S.Taken ? TEXT("완료") : S.Reopens>M.Round ? TEXT("봉쇄") :
-				S.Guards ? Num(S.Guards)+TEXT("명") : S.Stone ? TEXT("별빛") : TEXT("탐험");
+				I==M.LanternGoal ? TEXT("목적지") : S.Guards ? Num(S.Guards)+TEXT("명") : S.Wonder==EWonder::Observatory && S.Stone ? TEXT("별빛") : TEXT("탐험");
 			Plate(P.X-30,P.Y+24,60,25,Base,Edge,6);
 			Label(P.X,P.Y+36,State,14,Edge,1);
 			if (Hovered)
@@ -432,7 +432,12 @@ void AEWFrontierHUD::RealmMap()
 		Label(535,818,TEXT("이동력   ")+Num(H.Movement)+TEXT(" / ")+Num(H.MaxMovement()),17,H.Movement>0 ? Gold : Enemy);
 		Meter(535,842,167,6,H.Reach()/(H.MaxMovement()*FCommander::StepDistance),Gold);
 		Rect(729,719,1,150,Rule);
-		Label(755,730,TEXT("직속 부대"),18,Paper);
+		if (!H.Remaining && M.Available(H.OnwardSite) && M.Territory.Known(M.Sites[H.OnwardSite].At))
+		{
+			const bool Ready=H.Movement>0 && M.Phase==ERoundStage::Manage && !M.Transition.Active();
+			RealmButton(744,708,164,40,Ready ? TEXT("계속 이동") : TEXT("내일 계속"),RA::MarchToSite,H.OnwardSite,Id,0,Ready,Ready);
+		}
+		else Label(755,730,TEXT("직속 부대"),18,Paper);
 		RealmRouteGuide();
 		Label(1459,725,TEXT("지도력   ")+Num(H.Total())+TEXT(" / ")+Num(H.Capacity()),18,Ally,2);
 		RealmRoster(FRealmObject::Actor(Id),745,751,807,112,false);
@@ -459,11 +464,21 @@ void AEWFrontierHUD::RealmMap()
 		if (S.ExpeditionSite())
 		{
 			const auto& Info=M.WonderInfo(S.Wonder);
-			RealmTile(WonderArt,int(S.Wonder),586,787,140,3,2);
+			WonderPortrait(S.Wonder,S.Stone,586,787,140);
 			Label(682,747,S.Name,24,Gold);
 			Label(682,790,M.WonderGoal(S),18,S.Taken ? Ally : Paper);
 			if (!S.Taken && S.Wonder!=EWonder::Observatory)
 				Label(682,831,Info.Prize,18,Gold);
+			const int Hero=M.HasHero(RealmUI.ActiveHero) ? RealmUI.ActiveHero : 0;
+			const int Day=M.VisitDay(Hero,RealmUI.Site);
+			if (Day>=0)
+			{
+				const auto& Leader=M.Leaders[Hero];
+				const bool Ready=Leader.Movement>0 || M.VisitPoint(Hero,RealmUI.Site).Equals(Leader.At,.001);
+				Label(1410,743,Leader.Name+TEXT("  ·  ")+Num(Day)+TEXT("일차 도착"),16,Paper,1);
+				RealmButton(1294,770,232,58,Ready ? TEXT("원정지로 이동") : TEXT("이동력 소진"),RA::MarchToSite,RealmUI.Site,Hero,0,Ready,Ready);
+				return;
+			}
 			const auto Status=S.Taken ? FString(TEXT("탐험 완료")) : S.Reopens>M.Round ? FString(TEXT("봉쇄")) :
 				S.Guards ? TEXT("수호대 ")+Soldiers(S.Guards) : FString(TEXT("탐험 가능"));
 			Label(1410,786,Status,20,S.Taken ? Ally : S.Guards ? Enemy : Gold,1);

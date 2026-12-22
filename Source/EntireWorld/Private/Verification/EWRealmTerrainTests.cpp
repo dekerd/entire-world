@@ -213,7 +213,7 @@ bool FEWRealmProvinceTerrainTest::RunTest(const FString& Parameters)
 	int DeepTowers=0, Stretches=0, Crossings=0, Ferries=0, Posts=0, Hunts=0, WithGoal=0, WithChoice=0;
 	for (int Seed:{310,0,1948,9,1,2,3,4,5,6,7,8,11,12,21,77,96,311,MAX_int32,MIN_int32})
 	{
-		if (!TestTrue(TEXT("Generate the next region pair"),Session.Restart(Seed))) return false;
+		if (!TestTrue(TEXT("Generate the next complete world"),Session.Restart(Seed))) return false;
 		FRealm World(Session.View().Towns(),Session.View().Camps(),ERealmStart::NewGame,Seed);
 		if (!TestEqual(TEXT("One capital and every region"),World.Cities.Num(),WorldCityCount)) return false;
 		const auto& Terrain=World.Terrain;
@@ -296,12 +296,28 @@ bool FEWRealmProvinceTerrainTest::RunTest(const FString& Parameters)
 		for (int I=0;I<World.Cities.Num();++I)
 			TestTrue(*FString::Printf(TEXT("Seed %d city %d estates %d near %d"),Seed,I,Total[I],Near[I].Num()),Total[I]==8 && Near[I].Num()==6);
 
+		int Links[ProvinceCount+1]{};
+		TSet<int> All{0};
+		for (int Pass=0;Pass<World.Cities.Num();++Pass)
+		{
+			const int Before=All.Num();
+			for (const auto& Link:World.Roads)
+			{
+				if (All.Contains(Link.A)) All.Add(Link.B);
+				else if (All.Contains(Link.B)) All.Add(Link.A);
+			}
+			if (Before==All.Num()) break;
+		}
+		TestEqual(TEXT("Every city is connected to the capital"),All.Num(),WorldCityCount);
 		for (const auto& Link:World.Roads)
 		{
 			const int I=Link.A,J=Link.B;
 			if (I==0 || World.Provinces.RegionOf(I)!=World.Provinces.RegionOf(J)) continue;
-			const auto* Road=World.Roads.FindByPredicate([&](const auto& P){ return P.Connects(I,J); });
-			if (!TestNotNull(TEXT("Approach, middle, inner keep"),Road)) return false;
+			const auto* Road=&Link;
+			++Links[int(World.Provinces.RegionOf(I))];
+			if (!TestTrue(TEXT("A road has a playable segment"),Road->Points.Num()>=2 &&
+				FRealmGlobe::Distance(Road->Points[0],World.Cities[I].At)<.01 &&
+				FRealmGlobe::Distance(Road->Points.Last(),World.Cities[J].At)<.01)) return false;
 			const auto Kind=World.Provinces.RegionOf(I);
 			Seen.Add(Kind);
 			++Stretches;
@@ -323,13 +339,15 @@ bool FEWRealmProvinceTerrainTest::RunTest(const FString& Parameters)
 					const auto S=Terrain.Surface(P+FVector2D(-D.Y,D.X)*Side);
 					if (Kind==EProvince::Peaks) Signature|=S.Cover<-.42f && S.Tone>.5f;
 					else if (Kind==EProvince::Foundry) Signature|=S.Cover<-.42f && S.Tone<-.5f;
-					else if (Kind==EProvince::Night) Signature|=S.Cover>.42f && S.Tone<-.5f;
+					else if (Kind==EProvince::Night || Kind==EProvince::Grove) Signature|=S.Cover>.42f && S.Tone<-.5f;
 					else Signature|=FMath::Abs(S.Cover)<.42f && S.Tone>.15f;
 				}
 			}
 			TestTrue(*FString::Printf(TEXT("Seed %d %s landscape on road %d to %d"),Seed,Atlas::Domain(Kind).Name,I,J),Signature);
 			Crossings+=int(Kind==EProvince::Ocean && Signature);
 		}
+		for (int Id=1;Id<=ProvinceCount;++Id)
+			TestTrue(*FString::Printf(TEXT("Seed %d contiguous %s"),Seed,Atlas::Domain(EProvince(Id)).Name),Links[Id]>=KeepsPerProvince-1);
 	}
 	UE_LOG(LogTemp,Display,TEXT("Frontier provinces %d regional roads %d ocean crossings %d"),Seen.Num(),Stretches,Crossings);
 	UE_LOG(LogTemp,Display,TEXT("Frontier crossings %d ferries %d posts %d hunts"),Ferries,Posts,Hunts);

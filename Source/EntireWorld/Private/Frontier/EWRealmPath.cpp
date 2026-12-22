@@ -47,7 +47,7 @@ bool FRealmTerrain::OpenArc(FVector2D A,FVector2D B) const
 	return true;
 }
 
-bool FRealmTerrain::RouteAround(FVector2D From,FVector2D To,TArray<FVector2D>& Path) const
+bool FRealmTerrain::RouteAround(FVector2D From,FVector2D To,TArray<FVector2D>& Path,bool ForestPath) const
 {
 	// Eight neighbours, wrapped longitude, no diagonal squeeze. Great-circle
 	// distance is a lower bound, including on routes across the date line.
@@ -70,7 +70,7 @@ bool FRealmTerrain::RouteAround(FVector2D From,FVector2D To,TArray<FVector2D>& P
 		if (Id==End) break;
 		const int X=Id%W,Y=Id/W;
 		const auto A=CenterOf(Id);
-		const double Rate=Resistance(Ground(A));
+		const double Rate=Resistance(Ground(A),ForestPath);
 		for (int DY=-1;DY<=1;++DY) for (int DX=-1;DX<=1;++DX)
 		{
 			if ((!DX && !DY) || Y+DY<0 || Y+DY>=H) continue;
@@ -78,7 +78,7 @@ bool FRealmTerrain::RouteAround(FVector2D From,FVector2D To,TArray<FVector2D>& P
 			if (!Passable(Tiles[N]) || Score[N]<=Current.Score) continue;
 			if (DX && DY && (!Passable(Tiles[TileIndex(X+DX,Y)]) || !Passable(Tiles[TileIndex(X,Y+DY)]))) continue;
 			const auto B=CenterOf(N);
-			const double G=Current.Score+Sphere::Distance(A,B)*.5*(Rate+Resistance(Ground(B)));
+			const double G=Current.Score+Sphere::Distance(A,B)*.5*(Rate+Resistance(Ground(B),ForestPath));
 			if (G>=Score[N]) continue;
 			Parent[N]=Id;
 			Score[N]=G;
@@ -111,7 +111,7 @@ bool FRealmTerrain::RouteAround(FVector2D From,FVector2D To,TArray<FVector2D>& P
 
 // Integrate exactly the same segments for previews, calendar and animation.
 // A partial last section consumes exactly the remaining budget.
-bool FRealmTerrain::WalkSegment(FRealmRoute& Path,FVector2D To,double Budget) const
+bool FRealmTerrain::WalkSegment(FRealmRoute& Path,FVector2D To,double Budget,bool ForestPath) const
 {
 	const auto From=Path.End();
 	const double Distance=Sphere::Distance(From,To);
@@ -120,7 +120,7 @@ bool FRealmTerrain::WalkSegment(FRealmRoute& Path,FVector2D To,double Budget) co
 	const double End=FMath::Min(Distance,Budget-Path.Cost());
 	constexpr double Interval=Step/6.;
 	const int Steps=FMath::CeilToInt(End/Interval);
-	auto Rate=[&](double D){ return Resistance(Ground(Sphere::Along(From,To,D/Distance))); };
+	auto Rate=[&](double D){ return Resistance(Ground(Sphere::Along(From,To,D/Distance)),ForestPath); };
 	double Start=0.,Factor=Rate(0.);
 	auto Append=[&](double D)
 	{
@@ -153,7 +153,7 @@ bool FRealmTerrain::WalkSegment(FRealmRoute& Path,FVector2D To,double Budget) co
 	return Append(End) && End>=Distance;
 }
 
-FRealmRoute FRealmTerrain::Trace(FVector2D From,FVector2D To,double Budget) const
+FRealmRoute FRealmTerrain::Trace(FVector2D From,FVector2D To,double Budget,bool ForestPath) const
 {
 	FRealmRoute Path;
 	Path.Start=From;
@@ -165,14 +165,14 @@ FRealmRoute FRealmTerrain::Trace(FVector2D From,FVector2D To,double Budget) cons
 	if (Budget<=0) return Path;
 	if (OpenArc(From,To))
 	{
-		WalkSegment(Path,To,Budget);
+		WalkSegment(Path,To,Budget,ForestPath);
 		return Path;
 	}
 	Path.Detour=true;
 	TArray<FVector2D> Stops;
-	Path.Reachable=RouteAround(From,To,Stops);
+	Path.Reachable=RouteAround(From,To,Stops,ForestPath);
 	if (Path.Reachable)
-		for (auto P:Stops) if (!WalkSegment(Path,P,Budget)) break;
+		for (auto P:Stops) if (!WalkSegment(Path,P,Budget,ForestPath)) break;
 	return Path;
 }
 

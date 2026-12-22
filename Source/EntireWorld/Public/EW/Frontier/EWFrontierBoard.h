@@ -184,6 +184,7 @@ public:
 	void RealmPlan();
 	void RealmBattle();
 	void RealmBelfryReport();
+	void WonderPortrait(EW::Frontier::EWonder Kind,int Part,float X,float Y,float Size);
 	void RealmWonderVisit();
 	void RealmWonderReport();
 	void WonderGuards(const EW::Frontier::FRealmArmy& Army,float X,float Y);
@@ -213,6 +214,7 @@ public:
 	UPROPERTY(Transient) TObjectPtr<UTexture2D> BelfryArt;
 	UPROPERTY(Transient) TObjectPtr<UTexture2D> TerrainArt;
 	UPROPERTY(Transient) TObjectPtr<UTexture2D> WonderArt;
+	UPROPERTY(Transient) TObjectPtr<UTexture2D> LanternArt;
 	UPROPERTY(Transient) TObjectPtr<UTexture2D> BellChamberArt;
 	UPROPERTY(Transient) TObjectPtr<UTexture2D> NestArt;
 	UPROPERTY(Transient) TObjectPtr<UTexture2D> SanctuariesArt;

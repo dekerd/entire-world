@@ -17,7 +17,9 @@ const FWonderDefinition& FRealm::WonderInfo(EWonder Kind)
 		{P::Night,TEXT("초승달 관측소"),TEXT("두 별바위와 관측소에 빛을 모으면 안개 너머의 길을 읽을 수 있다."),
 			TEXT("시야 +1,050 · 모든 원정지 발견"),0,3},
 		{P::Crown,TEXT("묻힌 왕관"),TEXT("세 성의 주인을 알아본 근위대는 검을 거두고 보물고를 연다."),
-			TEXT("왕의 군기 · 지휘 한도 +4명"),180,3}
+			TEXT("왕의 군기 · 지휘 한도 +4명"),180,3},
+		{P::Grove,TEXT("해질녘 등불길"),TEXT("이 등불은 아침 이슬을 맞으면 꺼진다. 해가 지기 전에 건너편 잎문에 불을 옮겨라."),
+			TEXT("숲의 등불 · 숲 이동 비용 1.4 → 1"),0,3}
 	};
 	static_assert(UE_ARRAY_COUNT(Table)==int(EWonder::None));
 	check(Kind<EWonder::None);
@@ -31,7 +33,7 @@ FRealmArmy FRealm::WonderGuard(EWonder Kind,int Chamber) const
 	{
 		const int Slot=Provinces.Origins.IndexOfByKey(Family);
 		check(Slot>=0);
-		Guard.Put(Guard.Groups(),{Slot,Tier,Count,Unit});
+		Guard.Put(Guard.Groups(),NativeStack(Slot,Tier,Count,Unit));
 	};
 	switch (Kind)
 	{
@@ -72,6 +74,7 @@ FRealmArmy FRealm::WonderGuard(EWonder Kind,int Chamber) const
 
 int FRealm::ProvinceWonder(EProvince Area) const
 {
+	if (Area==EProvince::Grove && Sites.IsValidIndex(LanternGoal)) return LanternGoal;
 	int First=INDEX_NONE;
 	for (int I=0;I<Sites.Num();++I)
 	{
@@ -111,6 +114,11 @@ bool FRealm::CanParley(int Hero,int Site) const
 
 FString FRealm::WonderGoal(const FRealmSite& S) const
 {
+	if (S.Wonder==EWonder::Lantern && !S.Taken)
+	{
+		if (LanternGoal==INDEX_NONE) return TEXT("한 영웅이 오늘 안에 두 잎문을 이으면 숲의 등불 획득");
+		return Leaders[LanternHero].Name+TEXT("   ·   오늘 안에 ")+Sites[LanternGoal].Name+TEXT("에 등불 전달");
+	}
 	if (S.Wonder==EWonder::Observatory)
 		return FString::Printf(TEXT("별빛 %d / 3   ·   %s"),LitStars(),WonderInfo(S.Wonder).Prize);
 	if (S.Taken) return S.Benefit;
@@ -132,7 +140,21 @@ bool FRealm::ChooseWonder(int Hero,int Site,int Option)
 		EncounterHero!=Hero || EncounterSite!=Site || Option<0 || Option>1) return false;
 	const auto& S=Sites[Site];
 	if (!S.ExpeditionSite() || S.Taken || S.Reopens>Round || FRealmGlobe::Distance(Leaders[Hero].At,S.At)>490.01) return false;
-	if (S.Wonder!=EWonder::Ark && (Option || (S.Wonder!=EWonder::Observatory && !CanParley(Hero,Site)))) return false;
+	if (S.Wonder==EWonder::Lantern)
+	{
+		if (Option || !Sites.IsValidIndex(S.Twin) || Sites[S.Twin].Taken) return false;
+		if (LanternGoal==INDEX_NONE)
+		{
+			LanternHero=Hero;
+			LanternGoal=S.Twin;
+			Territory.Reveal(Sites[LanternGoal].At,920);
+			Notify(WonderGoal(S));
+			EncounterHero=EncounterSite=INDEX_NONE;
+			return true;
+		}
+		if (LanternHero!=Hero || LanternGoal!=Site) return false;
+	}
+	else if (S.Wonder!=EWonder::Ark && (Option || (S.Wonder!=EWonder::Observatory && !CanParley(Hero,Site)))) return false;
 	ClaimWonder(Hero,Site,Option==1);
 	EncounterHero=EncounterSite=INDEX_NONE;
 	return true;
@@ -195,6 +217,12 @@ void FRealm::ClaimWonder(int Hero,int Site,bool Alternate)
 		else { Grant(); RevealField(); }
 		break;
 	}
+	case EWonder::Lantern:
+		Grant();
+		Sites[S.Twin].Taken=true;
+		Sites[S.Twin].Benefit=S.Benefit;
+		LanternHero=LanternGoal=INDEX_NONE;
+		break;
 	case EWonder::Crown: Grant(); break;
 	default: checkNoEntry();
 	}
