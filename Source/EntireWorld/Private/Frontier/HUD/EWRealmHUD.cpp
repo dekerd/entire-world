@@ -63,6 +63,8 @@ void AEWFrontierHUD::DrawRealm()
 	{
 		const auto Path=FPaths::ProjectDir()/TEXT("Resources/Realm");
 		FieldArt=FImageUtils::ImportFileAsTexture2D(Path/TEXT("field.png"));
+		BelfryArt=FImageUtils::ImportFileAsTexture2D(Path/TEXT("Belfry.png"));
+		BellChamberArt=FImageUtils::ImportFileAsTexture2D(Path/TEXT("BellChamber.png"));
 		LandmarksArt=FImageUtils::ImportFileAsTexture2D(Path/TEXT("Landmarks.png"));
 		GreenwayArt=FImageUtils::ImportFileAsTexture2D(Path/TEXT("Greenway.png"));
 		MooncourtArt=FImageUtils::ImportFileAsTexture2D(Path/TEXT("Mooncourt.png"));
@@ -224,11 +226,12 @@ void AEWFrontierHUD::RealmMap()
 		const auto P=Screen(S.At);
 		if (P.X<0 || P.X>1600 || P.Y<103 || P.Y>665) continue;
 		if (S.Estate()) { RealmEstateMarker(I,P); continue; }
-		if (S.Camp() || S.OffersChoice())
+		if (S.Camp() || S.OffersChoice() || S.Belfry())
 		{
 			const bool Hovered=FVector2D::Distance(Mouse,P)<58 || RealmUI.Site==I;
 			const auto Edge=S.Taken ? Ally : S.OffersChoice() ? Gold : Enemy;
-			if (S.Camp() && S.Company>=ECompany::Priest)
+			if (S.Belfry()) RealmTile(BelfryArt,S.Taken ? 1 : 0,P.X,P.Y-29,Hovered ? 122 : 112,2,2);
+			else if (S.Camp() && S.Company>=ECompany::Priest)
 			{
 				const int Cell=int(S.Company)-int(ECompany::Priest);
 				const float Size=Hovered ? 90 : 81;
@@ -321,6 +324,21 @@ void AEWFrontierHUD::RealmMap()
 				Label(690,812,Info.Immediate,19,Paper);
 				RealmBadge(FRealm::TreasureIcon+int(S.Discovery),1140,787,78);
 				Label(1209,787,Info.Item,22,Paper);
+			}
+			return;
+		}
+		if (S.Belfry())
+		{
+			RealmTile(BelfryArt,S.Taken ? 1 : 0,586,787,134,2,2);
+			Label(678,760,S.Name,26,Gold);
+			const bool Closed=S.Reopens>M.Round;
+			Label(678,814,S.Taken ? S.Benefit : Closed ? Num(S.Reopens-M.Round)+TEXT("턴 후 개방") :
+				TEXT("1층 수비대  ")+Soldiers(S.Guards),21,S.Taken ? Ally : Closed ? Muted : Enemy);
+			if (!S.Taken)
+			{
+				RealmTile(BelfryArt,2,1089,787,96,2,2);
+				Label(1167,761,TEXT("3층   메아리 종"),22,Gold);
+				Label(1167,811,TEXT("지휘 기술 추가 시전"),19,Paper);
 			}
 			return;
 		}
@@ -578,6 +596,7 @@ UTexture2D* AEWFrontierHUD::RealmFieldArt(int Site) const
 {
 	const auto& M=Board->Realm.GetValue();
 	if (!M.Sites.IsValidIndex(Site)) return FieldArt.Get();
+	if (M.Sites[Site].Belfry() && BellChamberArt) return BellChamberArt.Get();
 	const int City=M.Sites[Site].RelicCity;
 	if (City==1 && MooncourtArt) return MooncourtArt.Get();
 	if (City==2 && StonehallArt) return StonehallArt.Get();
@@ -598,6 +617,7 @@ void AEWFrontierHUD::RealmBattle()
 	if (M.Phase==ERoundStage::Report)
 	{
 		Rect(0,0,1600,900,Ink(0x06121c,.73f));
+		if (L.Site>=0 && M.Sites[L.Site].Belfry()) { RealmBelfryReport(); return; }
 		Sheet(385,166,830,564,Gold);
 		if (L.Recovered)
 		{
@@ -714,7 +734,17 @@ void AEWFrontierHUD::RealmBattle()
 		if (M.DayBattle && !Placing && !L.LastStrike)
 			RealmButton(38,34,205,54,L.RetreatLeft>0 ? TEXT("퇴각 중  ")+SecondsLeft(L.RetreatLeft) : TEXT("퇴각  ·  3초"),RA::Retreat,0,0,0,L.RetreatLeft<=0);
 		if (Placing) RealmButton(1333,800,239,64,TEXT("배치 완료 · 전투 시작"),RA::BeginFight,0,0,0,true,true);
-		else if (!L.LastStrike) RealmButton(1333,800,239,64,L.SpellUsed ? TEXT("시전 완료") : H.PowerName(),RA::Cast,0,0,0,!L.SpellUsed,true);
+		else if (!L.LastStrike)
+		{
+			const float Wait=L.EchoWait();
+			const auto Text=L.Exhausted() ? FString(TEXT("시전 완료")) : Wait>0 ? TEXT("메아리  ")+SecondsLeft(Wait) : H.PowerName();
+			RealmButton(1333,800,239,64,Text,RA::Cast,0,0,0,!L.Exhausted() && Wait<=0,true);
+			if (L.EchoAt>0)
+			{
+				RealmTile(BelfryArt,2,1358,831,37,2,2);
+				Meter(1341,864,223,5,1-Wait/FRealm::EchoDelay,Ally);
+			}
+		}
 	}
 	else Label(138,831,TEXT("지휘관 없음"),19,Paper,1);
 }

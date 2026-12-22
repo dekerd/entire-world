@@ -73,7 +73,7 @@ struct FCommander
 	FRealmArmy Army;
 	int Spells=0;
 	int Experience=0;
-	bool Fang=false;
+	bool Fang=false, EchoBell=false;
 	void Gain(int Value)
 	{
 		Experience+=Value;
@@ -120,6 +120,8 @@ struct FRealmSite
 	EDiscovery Discovery=EDiscovery::None;
 	int RelicCity=INDEX_NONE;
 	FRealmArmy Guardians;
+	int BellFloor=0, Reopens=0;
+	bool Belfry() const { return BellFloor>0; }
 	bool Shrine() const { return RelicCity!=INDEX_NONE; }
 	bool OffersChoice() const { return Discovery!=EDiscovery::None; }
 	bool Camp() const { return Company!=ECompany::Regular; }
@@ -136,6 +138,9 @@ struct FDefense
 	int Leader=-1;
 	bool Won=false, CityLost=false, SpellUsed=false;
 	int Bounty=0, Recovered=0;
+	float EchoAt=0;
+	bool Exhausted() const { return SpellUsed && !EchoAt; }
+	float EchoWait() const { return FMath::Max(0.f,EchoAt-Battle.FightSeconds); }
 	int Joined=0, Stationed=0;
 	// Each reinforcing battle slot remembers its original garrison slot plus one.
 	int TownSlots[FRealmArmy::Size]{};
@@ -182,7 +187,7 @@ struct FProject
 	bool Matches(int Adopted) const { return School<0 || School==Adopted; }
 };
 
-enum class ERealmIntent : uint8 { Select, Command, Exchange, Learn, Offer, Appoint, Invoke, Siege, Reinforce, MoveStack, Engage, Withdraw, Choose, Hire, Settle };
+enum class ERealmIntent : uint8 { Select, Command, Exchange, Learn, Offer, Appoint, Invoke, Siege, Reinforce, MoveStack, Engage, Withdraw, Choose, Hire, Settle, Ascend };
 enum class ERealmEffect : uint8 { None, Focus, Inspect, SelectTown, Enter, Reinforce, Preview, AssaultPreview, Moving, Visiting, Done };
 
 class FRealmObject
@@ -257,7 +262,10 @@ struct FRealm
 	int EstateRegion(FVector2D At) const;
 	FEstateYield Yield(int City) const;
 	FUnitProfile UnitStats(int City,int Tier,bool Friendly,ECompany Kind=ECompany::Regular) const;
-	static constexpr int TreasureIcon=200;
+	static constexpr int TreasureIcon=200, BellIcon=220, BellTop=3;
+	static constexpr float EchoDelay=5;
+	static FRealmArmy BellGuard(int Floor);
+	static int BellGold(int Floor);
 	static constexpr int CompanyLimit=6;
 	static const FDiscoveryProfile& DiscoveryInfo(EDiscovery Kind);
 	static constexpr ECompany Companies[]={ECompany::Ranger,ECompany::Warden,ECompany::Alchemist,ECompany::Shade,
@@ -368,6 +376,10 @@ private:
 	void BuildCamps(int32 Seed);
 	void BuildDiscoveries(int32 Seed);
 	void BuildShrines(int32 Seed);
+	void BuildBelfry(int32 Seed);
+	bool Ascend(int Hero,int Site);
+	void SettleBelfry(const FDefense& Encounter);
+	void ClaimBelfry(const FDefense& Encounter);
 	void DeployGuardians(FBattlefront& Battle,const FRealmSite& Site) const;
 	void TakeRelic(int Hero,FRealmSite& Site);
 	bool ChooseGift(int Hero,int Site,int Option);
@@ -408,7 +420,7 @@ enum class ERealmAction : uint8
 	Tech, Node, School, Build, Districts, District, Exchange, GarrisonCard, ArmySlot, SplitBar, SplitAdjust, SplitCancel, Transfer, Magic, Learn, Next,
 	Assign, Deliver, Count, Reinforce, Assault, Fight, Position, BeginFight, Cast, Retreat, Organize, Restart,
 	NewRun, Title, Settings, Controls, Volume, Resolution, Sensitivity, Quit, Confirm, Cancel, Finish,
-	Character, Item, InspectUnit, InspectColumn, Forecast, RaidGoal, Engage, Withdraw, Choose, March, Spell, Front, Origin, Reward, PickVisitor, Tavern, Hire, Settle, Estates, EndDay
+	Character, Item, InspectUnit, InspectColumn, Forecast, RaidGoal, Engage, Withdraw, Choose, March, Spell, Front, Origin, Reward, PickVisitor, Tavern, Hire, Settle, Estates, EndDay, Ascend
 };
 struct FRealmHit
 {
