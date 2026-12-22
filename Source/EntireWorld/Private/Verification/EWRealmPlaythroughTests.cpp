@@ -24,8 +24,7 @@ bool StartCampaign(FSession& Session)
 	return Session.Start(Run,Board->Places,Board->Sites,310,{},ERules::Legions,ELevelSource::Generated);
 }
 
-// A reproducible route for the generated campaign. The driver knows the three
-// destinations but never edits the map, rosters, funds, hero or clock.
+// The driver knows the destinations but never edits the map, rosters, funds, hero or clock.
 struct FCampaignRoute
 {
 	using A=ERealmIntent;
@@ -35,8 +34,9 @@ struct FCampaignRoute
 	const O Hero=O::Actor(0), Home=O::Town(0);
 	int Battles=0;
 	int Acquired=0, Without=INDEX_NONE, WithoutSkill=INDEX_NONE, Spread=INDEX_NONE;
-	enum class EPlan { NoRecruits, NoAbility, MoveCasters };
-	// Two controls isolate the benefit of conquest. A third replay uses the player's deployment tool.
+	int WithoutUnion=INDEX_NONE;
+	enum class EPlan { NoRecruits, NoAbility, MoveCasters, NoUnion };
+	// Compare losses at identical deployment. The third replay varies positioning or the regional bonuses.
 	int Replay(EPlan Variant) const
 	{
 		auto Copy=M;
@@ -55,8 +55,10 @@ struct FCampaignRoute
 			for (auto& U:B.Units)
 				if (U.Friendly() && U.Origin>0) U.Stats.Skill=ECitySkill::None;
 		}
-		else B.Units.RemoveAll([](const auto& U){return U.Friendly() && U.Origin>0;});
+		else if (Variant==EPlan::NoRecruits)
+			B.Units.RemoveAll([](const auto& U){return U.Friendly() && U.Origin>0;});
 		if (!Copy.ConfirmDeployment()) return INDEX_NONE;
+		if (Variant==EPlan::NoUnion) B.Monsters.Boons=0;
 		Copy.Tick(2.55f);
 		Copy.Interact({Hero,O::Front()},A::Invoke);
 		Copy.Tick(60);
@@ -70,7 +72,8 @@ struct FCampaignRoute
 			for (const auto& U:M.Defense.Battle.Units) if (U.Friendly() && U.Origin>0) Acquired+=U.Count();
 			Without=Replay(EPlan::NoRecruits);
 			WithoutSkill=Replay(EPlan::NoAbility);
-			Spread=Replay(EPlan::MoveCasters);
+			if (M.Scenario==ERealmRegion::West) Spread=Replay(EPlan::MoveCasters);
+			else WithoutUnion=Replay(EPlan::NoUnion);
 		}
 		if (!M.ConfirmDeployment()) return false;
 		++Battles;
@@ -202,19 +205,14 @@ bool FEWRealmCrownTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("Neither the bell nor the extra strike repeats"),
 			Both.Units[0].HP==After-NextHit && Both.Units[1].HP==Enemy);
 	}
-	auto* Level=UWorld::FindWorldInPackage(LoadPackage(nullptr,TEXT("/Game/Levels/Frontier"),LOAD_None));
-	if (!TestNotNull(TEXT("Crown map"),Level)) return false;
-	AEWFrontierBoard* Board=nullptr;
-	for (auto Actor:Level->PersistentLevel->Actors)
-		if (auto* Found=Cast<AEWFrontierBoard>(Actor)) Board=Found;
-	if (!TestNotNull(TEXT("Crown board"),Board)) return false;
-	auto* Run=NewObject<UEWRunStateSubsystem>(NewObject<UGameInstance>());
 	FSession Session;
-	if (!Session.Start(Run,Board->Places,Board->Sites,310,{},ERules::Legions,ELevelSource::Generated)) return false;
+	if (!TestTrue(TEXT("Generated campaign board for seven cities"),StartCampaign(Session))) return false;
 	for (int Seed:{310,1948})
 	{
 		if (!Session.Restart(Seed)) return false;
 		FRealm Start(Session.View().Towns(),Session.View().Camps(),ERealmStart::NewGame,Seed,ERealmRegion::Crown);
+		if (!TestTrue(TEXT("The four tower batteries start with four scribes each"),
+			Start.Cities[5].Family==4 && Start.Guard(5)==16 && Start.Works[5].Garrison.Groups()==4)) return false;
 		FCampaignRoute Intro{Start};
 		if (!TestTrue(TEXT("Start with the normal camp and first defense"),Intro.Expedition())) continue;
 		for (int Order=0;Order<3;++Order)
@@ -232,7 +230,12 @@ bool FEWRealmCrownTest::RunTest(const FString& Parameters)
 					UE_LOG(LogTemp,Display,TEXT("CITY-CROWN seed %d order %d city %d day %d taken %d troops %d garrison %d mask %d"),
 						Seed,Order,City,W.Round,Taken,H.Total(),W.Guard(City),W.UnionMask());
 					if (!Taken || !Route.Visit(City) || !W.Learn(City,0)) return false;
-					if (!BoonDay && W.UnionMask()) BoonDay=W.Round;
+					if (!BoonDay && W.UnionMask())
+					{
+						TestTrue(TEXT("The first union belongs to the region completed first"),
+							W.UnionMask()==(Order==0 ? March : Crown) && W.Owned()==(Order==2 ? 5 : 4));
+						BoonDay=W.Round;
+					}
 					const int Tier=W.Cities[City].Population, Dest=H.Army.FindSlot(City,Tier);
 					const int Count=FMath::Min(H.Capacity()-H.Total(),W.MaxOrder(City));
 					if (Dest>=0 && Count>0 && !Route.Enlist(City,Count,Dest)) return false;
@@ -244,8 +247,11 @@ bool FEWRealmCrownTest::RunTest(const FString& Parameters)
 			const bool Won=MarchOn();
 			UE_LOG(LogTemp,Display,TEXT("CITY-UNION seed %d order %d day %d first %d battles %d gold %d troops %d cities %d victory %d bonuses %d"),
 				Seed,Order,W.Round,BoonDay,Intro.Battles+Route.Battles,W.Wealth,H.Total(),W.Owned(),Won,W.Defense.Battle.Monsters.Triggered);
+			UE_LOG(LogTemp,Display,TEXT("CITY-THRONE seed %d order %d survivors %d noUnion %d plain %d noRecruits %d"),
+				Seed,Order,W.Defense.Survivors(true),Route.WithoutUnion,Route.WithoutSkill,Route.Without);
 			TestTrue(*FString::Printf(TEXT("Seed %d order %d unites all seven keeps before winning the final defense"),Seed,Order),
-				Won && BoonDay>0 && W.Defense.Battle.Monsters.Boons==(March|Crown));
+				Won && BoonDay>0 && W.Defense.Battle.Monsters.Boons==(March|Crown) &&
+				Route.WithoutUnion>=0 && Route.WithoutSkill>=0 && Route.Without>=0);
 		}
 	}
 	return true;
