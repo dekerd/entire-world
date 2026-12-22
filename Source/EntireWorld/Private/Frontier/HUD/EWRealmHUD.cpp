@@ -384,7 +384,7 @@ void AEWFrontierHUD::RealmMap()
 		if (S.Shrine())
 		{
 			const auto& Town=M.Cities[S.RelicCity];
-			RealmBadge(FRealm::TreasureIcon+8+S.RelicCity,583,789,104);
+			RealmBadge(M.RelicIcon(S.RelicCity),583,789,104);
 			Label(663,761,S.Name,24,Gold);
 			Label(663,811,M.RelicName(S.RelicCity),20,Paper);
 			if (Town.Friendly || M.Territory.Known(Town.At))
@@ -560,7 +560,7 @@ void AEWFrontierHUD::RealmDialog()
 		Label(345,272,TEXT("전설 성물 봉헌"),29,Gold);
 		Portrait(Id,503,433,76,Ally);
 		Label(503,558,H.Name,24,Ally,1);
-		RealmBadge(FRealm::TreasureIcon+8+RealmUI.City,800,415,112);
+		RealmBadge(M.RelicIcon(RealmUI.City),800,415,112);
 		Label(800,511,M.RelicName(RealmUI.City),23,Gold,1);
 		CastleView(RealmUI.City,980,359,222,149);
 		Label(1091,558,M.Cities[RealmUI.City].Name,20,Paper,1);
