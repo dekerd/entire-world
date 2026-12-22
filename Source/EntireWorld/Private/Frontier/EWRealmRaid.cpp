@@ -84,9 +84,9 @@ TOptional<FRealmCrossing> FRealm::EarlierCrossing(int Hero,int City) const
 	if (!CanAssault(Hero,City)) return {};
 	const auto& H=Leaders[Hero];
 	if (H.Remaining || H.Movement==0) return {};
-	const auto March=RouteTo(Hero,Approach(City,H.At),City);
-	if (!March.Reachable) return {};
-	double Best=March.Cost();
+	const auto DirectRoute=RouteTo(Hero,Approach(City,H.At),City);
+	if (!DirectRoute.Reachable) return {};
+	double Best=DirectRoute.Cost();
 	const int Direct=DayAtCost(Round,H,Best);
 	if (Direct<=Round) return {};
 	TOptional<FRealmCrossing> Route;

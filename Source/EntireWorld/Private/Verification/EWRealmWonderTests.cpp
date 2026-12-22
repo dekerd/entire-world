@@ -113,7 +113,7 @@ bool FEWRealmWondersTest::RunTest(const FString& Parameters)
 			if (!TestTrue(*FString::Printf(TEXT("Can march to %s from home"),*W.Sites[I].Name),Travel.Reachable)) return false;
 			UE_LOG(LogTemp,Display,TEXT("WONDER route seed %d kind %d cost %.2f day %d detour %d"),
 				Seed,int(W.Sites[I].Wonder),Travel.Cost()/FCommander::StepDistance,
-				FMath::CeilToInt(Travel.Cost()/W.Leaders[0].Reach()),int(Travel.Detour));
+				FMath::CeilToInt32(Travel.Cost()/W.Leaders[0].Reach()),int(Travel.Detour));
 		}
 		Starts.Add(FMath::RoundToInt(Pool.X/100.));
 		TestTrue(TEXT("A first lead, no free victory"),W.Territory.Known(Pool) && !W.Sites[Hart].Taken && W.Sites[Hart].Guards>0);
