@@ -34,6 +34,21 @@ bool FEWCityTacticsTest::RunTest(const FString& Parameters)
 {
 	using S=ECitySkill;
 	using namespace CityTacticSpec;
+	FBattlefront Summary;
+	TestTrue(TEXT("No invented battle outcome"),Summary.BattleHighlight(false).IsEmpty());
+	Add(Summary,true,0,1,4,315,0);
+	Add(Summary,false,0,1,4,555,0);
+	Add(Summary,false,1,2,10,578,133);
+	Summary.PrepareRanks();
+	for (auto& U:Summary.Units) U.Cooldown=0;
+	Summary.Step(.05f);
+	TestTrue(TEXT("Each army's largest real spell is retained independently"),
+		Summary.FriendlyFeat.Targets==2 && Summary.EnemyFeat.Targets==1 &&
+		Summary.BattleHighlight(false).Contains(TEXT("2개 부대")) && Summary.BattleHighlight(true).Contains(TEXT("적의 달빛")));
+	Summary.Step(1.f);
+	TestTrue(TEXT("The record outlives transient projectiles"),Summary.Strikes.IsEmpty() && Summary.FriendlyFeat.Targets==2);
+	Summary.MonsterHighlight=TEXT("히드라의 추가 타격");
+	TestEqual(TEXT("One monster feat can occupy the same single line"),Summary.BattleHighlight(false),Summary.MonsterHighlight);
 	for (int Family=3;Family<=6;++Family)
 	{
 		FCity Town;
@@ -136,7 +151,8 @@ bool FEWCityTacticsTest::RunTest(const FString& Parameters)
 		TestEqual(TEXT("No duplicated casualty credit"),Allied ? B.AlliedLosses : B.EnemyLosses,Count-Saved);
 		if (Allied) TestEqual(TEXT("Home town books the actual loss"),B.Fallen[2],Count-Saved);
 		if (Saved>0) TestTrue(TEXT("Same troop, same slot, no fresh opening strike"),
-			B.Units[Index].Stats.Skill==S::Crush && B.Units[Index].HasStruck && Marked(B,S::Rekindle));
+			B.Units[Index].Stats.Skill==S::Crush && B.Units[Index].HasStruck && Marked(B,S::Rekindle) &&
+			B.BattleHighlight(!Allied).Contains(TEXT("복귀")));
 		return Saved;
 	};
 	TestEqual(TEXT("No ashes below four"),Raise(true,3,false,false),0);

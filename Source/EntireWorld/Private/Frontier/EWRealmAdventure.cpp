@@ -132,16 +132,14 @@ void FRealm::FinishEncounter(const FDefense& Fight)
 	Award(Fight.Leader,100,3,TEXT("늑대 송곳니   ·   부적 +1"));
 }
 
-FString FRealm::SpellName(int Index)
+FString FRealm::SpellName(int Index) const
 {
-	static const TCHAR* const Names[]={TEXT("수호의 빛"),TEXT("달의 칼날"),TEXT("진군")};
-	return Names[Index];
+	return Cities.IsValidIndex(Index) ? Atlas::Origin(Cities[Index].Family).Spell : TEXT("");
 }
 
-FString FRealm::SpellEffect(int Index)
+FString FRealm::SpellEffect(int Index) const
 {
-	static const TCHAR* const Effects[]={TEXT("체력 +10%  ·  전열 보호 거리 +40%"),TEXT("공격 +2  ·  첫 달빛 준비 시간 −25%"),TEXT("간격 −10%  ·  첫 분쇄 시 표적 +3명 판정")};
-	return Effects[Index];
+	return Cities.IsValidIndex(Index) ? Atlas::Origin(Cities[Index].Family).Mastery : TEXT("");
 }
 
 bool FRealm::CanStudy(int City,int Hero,int Spell) const

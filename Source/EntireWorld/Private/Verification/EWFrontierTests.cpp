@@ -173,6 +173,9 @@ bool FEWFrontierTest::RunTest(const FString& Parameters)
 	{
 		if (!TestTrue(TEXT("Estate layout seed"),Session.Restart(Seed))) return false;
 		const FRealm World(M.Towns(),M.Camps(),ERealmStart::NewGame,Seed);
+		const auto& Wheat=World.Sites[FRealm::Landmarks];
+		TestTrue(*FString::Printf(TEXT("Seed %d wheat visible from home"),Seed),
+			Wheat.Kind==EEstate::Wheat && World.EstateRegion(Wheat.At)==0 && World.Territory.Known(Wheat.At));
 		const auto* Early=World.Sites.FindByPredicate([](const auto& S){ return S.Camp() && S.Guards==6; });
 		if (!TestTrue(TEXT("Opening lone camp is in sight"),Early && World.Territory.Known(Early->At))) return false;
 		const auto Gate=World.Approach(0,World.Leaders[0].At), Stop=World.Contact(Early->At,Gate);

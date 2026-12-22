@@ -92,7 +92,7 @@ void FBattlefront::ApplyChorus(const FFrontUnit& Singer,FSchoolAction& Art,TArra
 	const int Cover=6*Art.Link.Strength;
 	for (int I=0;I<FMath::Min(3,Friends.Num());++I)
 	{
-		Orders[Friends[I]].Barrier+=Cover;
+		Orders[Friends[I]].BarrierGrant+=Cover;
 		Art.Amount+=Cover;
 	}
 	++Art.Uses;

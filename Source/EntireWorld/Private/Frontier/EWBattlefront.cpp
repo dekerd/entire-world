@@ -256,7 +256,7 @@ int FBattlefront::TargetFor(const FFrontUnit& U) const
 	{
 		const auto& Other=Units[J];
 		if (Other.Friendly()==U.Friendly()) continue;
-		const double Gap=(U.At()-Other.At()).SizeSquared();
+		const double Gap=U.PriorityOf(Other);
 		const bool Priority=U.Company==ECompany::Shade && Target!=INDEX_NONE &&
 			(Other.Stats.Range>150)!=(Units[Target].Stats.Range>150);
 		if (Priority ? Other.Stats.Range>150 : Gap<Best) { Target=J; Best=Gap; }
@@ -281,6 +281,7 @@ void FBattlefront::PrepareRanks()
 	for (auto& U:Units)
 		if (U.Stats.Skill==ECitySkill::Moonfall) U.Cooldown=U.Stats.ChargeTime();
 	Tactics=PlanTactics();
+	BeginMonsters();
 }
 
 void FBattlefront::QueueDamage(TArrayView<FFrontIntent> Orders,const FFrontUnit& U,int J,int Raw,ECitySkill Skill)
@@ -299,6 +300,7 @@ void FBattlefront::QueueDamage(TArrayView<FFrontIntent> Orders,const FFrontUnit&
 		Damage=(Damage+1)/2;
 		Shielded=true;
 	}
+	if (Monsters.Enabled) MonsterGuard(Orders,J,U,Damage,!Ranged && Skill!=ECitySkill::Echo);
 	// A single living guard takes a share. No recursion, immunity or extra HP.
 	const int Guard=Damage>=3 ? OathKeeper(Units,J) : INDEX_NONE;
 	if (Guard>=0)
@@ -312,11 +314,12 @@ void FBattlefront::QueueDamage(TArrayView<FFrontIntent> Orders,const FFrontUnit&
 			Strikes.Add({Hit.At(),Knight.At(),Shared,Allegiance,false,0,Knight.Company,false,0,false,true});
 		}
 	}
+	if (Skill==ECitySkill::Sway)
+		RecordFeat(Allegiance,Skill,1,Hit.HealthDamage(Orders[J].Damage+Damage)-Hit.HealthDamage(Orders[J].Damage));
 	// Only contact damage remaining after protection triggers thorns. Never reflect a reflection.
 	if (!Ranged && Skill!=ECitySkill::Echo && Hit.Company==ECompany::BriarBoar)
 	{
-		const int Covered=FMath::Clamp(Hit.Barrier-Orders[J].Damage,0,Damage);
-		const int Contact=FMath::Min(Damage-Covered,FMath::Max(0,Hit.HP+Hit.Barrier-Orders[J].Damage));
+		const int Contact=Hit.HealthDamage(Orders[J].Damage+Damage)-Hit.HealthDamage(Orders[J].Damage);
 		const int Thorns=(Contact+2)/5;
 		const int Source=UnitAtSlot(U.Friendly(),U.Slot);
 		if (Thorns>0 && Source!=INDEX_NONE)
@@ -374,12 +377,12 @@ EPhase FBattlefront::Tick()
 		auto Jump=[&](int Index)
 		{
 			auto& Order=Orders[Index];
-			if (Order.Warped) return false;
+			if (Order.Displaced) return false;
 			const auto& U=Units[Index];
 			const auto Exit=RiftExit(U,Units,Landings,Target);
 			if (!Exit) return false;
 			Order.At=Exit.GetValue();
-			Order.Warped=true;
+			Order.Displaced=true;
 			Landings.Add(Order.At);
 			Strikes.Add({U.At(),Order.At,0,U.Friendly(),false,0,ECompany::Riftblade,false,0,true});
 			return true;
@@ -387,7 +390,7 @@ EPhase FBattlefront::Tick()
 		if (!Jump(I)) continue;
 		if (Flank>=0)
 		{
-			Orders[Flank].Delay+=.2f*Ambush->Link.Strength;
+			Orders[Flank].AmbushDelay+=.2f*Ambush->Link.Strength;
 			Ambush->Amount=200*Ambush->Link.Strength;
 			Ambush->Uses=1;
 			Ambush->Flash=.85f;
@@ -407,11 +410,12 @@ EPhase FBattlefront::Tick()
 		U.Chilled=FMath::Max(0.f,U.Chilled-TickTime);
 		U.Cooldown=FMath::Max(0.f,U.Cooldown-TickTime);
 		auto& Intent=Orders[I];
-		if (Intent.Warped || (Intent.Waiting && !Intent.Betray)) continue;
+		if (Intent.Displaced || (Intent.Waiting && !Intent.Betray)) continue;
 		const int Target=Intent.Focus==INDEX_NONE ? TargetFor(U) : Intent.Focus;
 		if (Target==INDEX_NONE) continue;
 		const auto& Victim=Units[Target];
-		const double NearestSquared=(U.At()-Victim.At()).SizeSquared();
+		const auto Aim=U.AimAt(Victim);
+		const double NearestSquared=(U.At()-Aim).SizeSquared();
 		U.Turned=(Victim.X<U.X)==U.Friendly();
 		const bool Evade=U.Company==ECompany::MistStag && NearestSquared<=FMath::Square(132.);
 		if (!Intent.Betray && !U.Shifted && Evade)
@@ -428,6 +432,13 @@ EPhase FBattlefront::Tick()
 		if (NearestSquared<=FMath::Square(U.Stats.Range+.01))
 		{
 			if (U.Cooldown>1.e-5f) continue;
+			if (U.Hesitate && !Intent.Betray)
+			{
+				U.Hesitate=false;
+				U.Cooldown=2.f;
+				Monsters.Signal(U.At(),U.At(),TEXT("풀잎 호루라기"),true);
+				continue;
+			}
 			if (U.Company==ECompany::Warlord && !U.HasStruck)
 			{
 				// The first blow also gives the player a chance to see the impact area.
@@ -483,6 +494,13 @@ EPhase FBattlefront::Tick()
 					Strikes.Add({U.At(),Units[Patient].At(),0,U.Friendly(),true,0,U.Company,false,Restored});
 				}
 			}
+			if (Monsters.Enabled)
+			{
+				Power=MonsterPower(U,Victim,Power);
+				Intent.StrikeAt=Target;
+				Intent.Opening=!U.HasStruck;
+				Intent.Strength=Power;
+			}
 			if (!Tactics.IsEmpty()) TacticStrike(U,Victim,Power,Orders[Target]);
 			// A scribe's ordinary shot and a mesmerist's sword are not a second signature event.
 			auto Effect=U.Stats.Skill;
@@ -490,6 +508,7 @@ EPhase FBattlefront::Tick()
 				(Effect!=ECitySkill::Flank || Orders[Target].Delay<=0)) Effect=ECitySkill::None;
 			const int Extra=Arts.IsEmpty() ? 0 : SupportAttack(U,Target,Power,Orders);
 			U.HasStruck=true;
+			int Hits=0, DamageDone=0;
 			const int Arc=U.Company==ECompany::StormHawk ? ArcTarget(Units,Target) : INDEX_NONE;
 			for (int J=0;J<Units.Num();++J)
 			{
@@ -502,12 +521,18 @@ EPhase FBattlefront::Tick()
 					if (!Radius || (Hit.At()-(Slam ? U : Victim).At()).SizeSquared()>FMath::Square(Radius)) continue;
 				}
 				const int Raw=J==Arc || (J!=Target && U.Company==ECompany::Alchemist) ? (Power+1)/2 : Power;
+				const int PendingDamage=Orders[J].Damage;
 				QueueDamage(Orders,U,J,Raw+(J==Target ? Extra : 0),Effect);
+				// Ignore overkill, damage already assigned this tick and a bodyguard's separate share.
+				const int Loss=Hit.HealthDamage(Orders[J].Damage)-Hit.HealthDamage(PendingDamage);
+				if (Loss>0) { ++Hits; DamageDone+=Loss; }
 				if (J==Arc) Strikes.Last().From=Victim.At();
 			}
+			if (Moon || (Effect==ECitySkill::Crush && (Victim.Count()>FUnitProfile::FrontRank || Victim.Company==ECompany::Warlord)))
+				RecordFeat(U.Friendly(),Effect,Hits,DamageDone);
 			continue;
 		}
-		FVector2D Dir=(Intent.Via.Get(Victim.At())-U.At()).GetSafeNormal();
+		FVector2D Dir=(Intent.Via.Get(Aim)-U.At()).GetSafeNormal();
 		// Steer around the two outcrops and friendly ranks instead of queuing on a lane.
 		auto Avoid=[&](FVector2D Center,double Radius)
 		{
@@ -525,6 +550,11 @@ EPhase FBattlefront::Tick()
 			U.Stats.Skill==ECitySkill::Flank || (!RealmBattle && U.Origin==3) ? 132.f : 95.f;
 		Orders[I].At+=Dir*FMath::Min(double(Speed*(U.Chilled>0 ? .5f : 1.f)*TickTime),FMath::Sqrt(NearestSquared)-U.Stats.Range+.2);
 	}
+	if (Monsters.Enabled)
+	{
+		MonsterOrders(Orders,TickTime);
+		MonsterBoon(Orders);
+	}
 	for (int Pass=0;Pass<3;++Pass)
 	{
 		for (int I=0;I<Orders.Num();++I)
@@ -536,7 +566,7 @@ EPhase FBattlefront::Tick()
 				// Friendly formations keep room for the rank behind them.
 				const double Separation=Units[I].Friendly()==Units[J].Friendly() ? FriendlySpacing : CombatSpacing;
 				if (D.SizeSquared()>=Separation*Separation) continue;
-				const auto Shift=D.GetSafeNormal()*(Separation-D.Size())*.5;
+				const auto Shift=(D.IsNearlyZero() ? FVector2D(0,1) : D.GetSafeNormal())*(Separation-D.Size())*.5;
 				P+=Shift;
 				Orders[J].At-=Shift;
 			}
@@ -569,12 +599,14 @@ EPhase FBattlefront::Tick()
 			if (!Tactics.IsEmpty()) TacticLoss(U);
 			continue;
 		}
-		U.Cooldown+=Orders[I].Delay;
-		U.Barrier+=Orders[I].Barrier;
+		if (Orders[I].Delay>0)
+			RecordFeat(!U.Friendly(),ECitySkill::Flank,1,FMath::RoundToInt(Orders[I].Delay));
+		U.Cooldown+=Orders[I].Delay+Orders[I].AmbushDelay;
+		U.Barrier+=Orders[I].BarrierGrant;
 		if (Orders[I].Damage>0) U.Flash=.16f;
 		const float Travel=float(FVector2D::Distance(U.At(),Orders[I].At));
 		U.Moving=Travel>.25f;
-		if (!Orders[I].Warped) U.Distance+=Travel;
+		if (!Orders[I].Displaced) U.Distance+=Travel;
 		U.X=Orders[I].At.X;
 		U.Y=Orders[I].At.Y;
 		if (U.Friendly()) { HaveAllies=true; Left=FMath::Max(Left,double(U.X)); }
