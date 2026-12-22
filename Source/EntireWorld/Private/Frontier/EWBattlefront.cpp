@@ -8,6 +8,46 @@ namespace
 constexpr float TickTime=.05f;
 constexpr double CombatSpacing=79.;
 
+int OathKeeper(TConstArrayView<FFrontUnit> Army,int Target)
+{
+	const auto& Hit=Army[Target];
+	if (Hit.Company==ECompany::Vowguard) return INDEX_NONE;
+	int Keeper=INDEX_NONE;
+	double Nearest=FMath::Square(double(FFrontUnit::OathRadius));
+	for (int I=0;I<Army.Num();++I)
+	{
+		const auto& Guard=Army[I];
+		if (Guard.Company!=ECompany::Vowguard || Guard.Friendly()!=Hit.Friendly()) continue;
+		const auto D=(Guard.At()-Hit.At()).SizeSquared();
+		if (D<=Nearest) { Nearest=D; Keeper=I; }
+	}
+	return Keeper;
+}
+
+TOptional<FVector2D> RiftExit(const FFrontUnit& U,TConstArrayView<FFrontUnit> Army,TConstArrayView<FVector2D> Reserved)
+{
+	using Field=FBattlefront;
+	const FFrontUnit* Last=nullptr;
+	for (const auto& Other:Army)
+		if (Other.Friendly()!=U.Friendly() && (!Last || (Other.At()-U.At()).SizeSquared()>(Last->At()-U.At()).SizeSquared()))
+			Last=&Other;
+	if (!Last) return {};
+	// Prefer a rear flank. Try both wings and the front if the enemy is against a wall.
+	for (double Radius:{92.,130.,177.})
+		for (int Index:{0,1,-1,2,-2,3,-3,4,-4,5,-5,6})
+		{
+			const double Angle=Index*UE_DOUBLE_PI/6.;
+			const auto P=Last->At()+FVector2D((U.Friendly() ? 1. : -1.)*FMath::Cos(Angle),FMath::Sin(Angle))*Radius;
+			if (P.X<75 || P.X>Field::Length-75 || FMath::Abs(P.Y)>Field::HalfDepth) continue;
+			if ((P-Field::Boulder(-1)).Size()<Field::RockClearance || (P-Field::Boulder(1)).Size()<Field::RockClearance) continue;
+			if (Reserved.ContainsByPredicate([&](auto At){ return (P-At).Size()<Field::FriendlySpacing; })) continue;
+			if (!Army.ContainsByPredicate([&](const auto& V){
+				return &V!=&U && (P-V.At()).Size()<(V.Friendly()==U.Friendly() ? Field::FriendlySpacing : CombatSpacing);
+			})) return P;
+		}
+	return {};
+}
+
 }
 
 FVector2D FBattlefront::Formation(int Slot,int Total,bool Friendly,bool Ranged)
@@ -212,6 +252,7 @@ EPhase FBattlefront::Tick()
 	struct FIntent { FVector2D At=FVector2D::ZeroVector; int Damage=0, Healing=0; bool Frost=false; };
 	TArray<FIntent,TInlineAllocator<2*Slots>> Orders;
 	Orders.SetNum(Units.Num());
+	TArray<FVector2D,TInlineAllocator<Slots>> Landings;
 	for (int I=0;I<Units.Num();++I)
 	{
 		auto& U=Units[I];
@@ -224,6 +265,18 @@ EPhase FBattlefront::Tick()
 		if (Target==INDEX_NONE) continue;
 		const auto& Victim=Units[Target];
 		const double NearestSquared=(U.At()-Victim.At()).SizeSquared();
+		U.Turned=(Victim.X<U.X)==U.Friendly();
+		if (U.Company==ECompany::Riftblade && !U.Shifted && FightSeconds>=FFrontUnit::RiftDelay)
+		{
+			U.Shifted=true;
+			if (auto Exit=RiftExit(U,Units,Landings))
+			{
+				Orders[I].At=Exit.GetValue();
+				Landings.Add(Orders[I].At);
+				Strikes.Add({U.At(),Orders[I].At,0,U.Friendly(),false,0,U.Company,false,0,true});
+				continue;
+			}
+		}
 		if (NearestSquared<=FMath::Square(U.Stats.Range+.01))
 		{
 			if (U.Cooldown>1.e-5f) continue;
@@ -250,7 +303,10 @@ EPhase FBattlefront::Tick()
 				const bool Charge=U.Company==ECompany::Lancer && U.Distance>=300;
 				const bool First=!U.HasStruck && (U.Company==ECompany::Ranger || Charge);
 				const bool Giant=U.Company==ECompany::Hunter && Victim.Stats.Health>=60;
-				if (First || Giant) Power*=2;
+				const bool Distant=U.Company==ECompany::Astronomer && NearestSquared>=FMath::Square(FFrontUnit::FarShot);
+				if (First || Giant || Distant) Power*=2;
+				if (U.Company==ECompany::Medium)
+					Power+=Power*FMath::Min(20,AlliedLosses+EnemyLosses)/20;
 			}
 			if (U.Company==ECompany::Priest)
 			{
@@ -288,10 +344,23 @@ EPhase FBattlefront::Tick()
 						if (Guard.Company==ECompany::Warden && Guard.Friendly()==Hit.Friendly() &&
 							(Guard.At()-Hit.At()).SizeSquared()<=175.*175.) { Shielded=true; break; }
 				const int Raw=J!=Target && U.Company==ECompany::Alchemist ? (Power+1)/2 : Power;
-				const int Damage=Shielded ? (Raw*3+2)/5 : Raw;
+				int Damage=Shielded ? (Raw*3+2)/5 : Raw;
+				// A single living guard takes a share. No recursion, immunity or extra HP.
+				const int Guard=Damage>=3 ? OathKeeper(Units,J) : INDEX_NONE;
+				if (Guard>=0)
+				{
+					const auto& Knight=Units[Guard];
+					const int Shared=FMath::Min(Damage/3,FMath::Max(0,Knight.HP-Orders[Guard].Damage));
+					if (Shared)
+					{
+						Damage-=Shared;
+						Orders[Guard].Damage+=Shared;
+						Strikes.Add({Hit.At(),Knight.At(),Shared,U.Friendly(),false,0,Knight.Company,false,0,false,true});
+					}
+				}
 				Orders[J].Damage+=Damage;
 				if (U.Company==ECompany::Frost) Orders[J].Frost=true;
-				Strikes.Add({U.At(),Hit.At(),Damage,U.Friendly(),Ranged,0,U.Company,Shielded,0,U.Stats.Skill});
+				Strikes.Add({U.At(),Hit.At(),Damage,U.Friendly(),Ranged,0,U.Company,Shielded,0,false,false,U.Stats.Skill});
 			}
 			continue;
 		}

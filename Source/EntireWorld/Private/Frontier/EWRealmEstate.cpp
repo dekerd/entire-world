@@ -133,6 +133,8 @@ FUnitProfile FRealm::UnitStats(int City,int Tier,bool Friendly,ECompany Kind) co
 {
 	const auto& C=Cities[City];
 	auto Stats=Kind==ECompany::Regular ? C.RealmProfile(Tier) : CompanyInfo(Kind).Grades[Tier-1];
+	// Fold space without changing melee/ranged classification.
+	if (Kind==ECompany::Regular && Tier>=3 && C.School==3) Stats.Range+=40;
 	if (C.Friendly!=Friendly) return Stats;
 	const auto Y=Yield(City);
 	Stats.Attack+=Y.Count(EEstate::Forge);

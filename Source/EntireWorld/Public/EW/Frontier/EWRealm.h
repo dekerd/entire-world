@@ -262,6 +262,10 @@ struct FRealm
 	static const FDiscoveryProfile& DiscoveryInfo(EDiscovery Kind);
 	static constexpr ECompany Companies[]={ECompany::Ranger,ECompany::Warden,ECompany::Alchemist,ECompany::Shade,
 		ECompany::Priest,ECompany::Lancer,ECompany::Frost,ECompany::Hunter};
+	static constexpr ECompany Academies[]={ECompany::Astronomer,ECompany::Vowguard,ECompany::Medium,ECompany::Riftblade};
+	static bool IsAcademy(ECompany Kind) { return Kind>=ECompany::Astronomer && Kind<=ECompany::Riftblade; }
+	ECompany Graduate(int City) const;
+	bool OffersUnit(int City,ECompany Kind) const;
 	static const FCompanyProfile& CompanyInfo(ECompany Kind);
 	static int UnitCost(ECompany Kind);
 	FString UnitName(int City,int Tier,ECompany Kind) const;

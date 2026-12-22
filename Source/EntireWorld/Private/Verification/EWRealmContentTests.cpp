@@ -182,6 +182,89 @@ bool FEWRealmCompaniesTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FEWRealmSchoolsTest,"EntireWorld.Map.FrontierSchools",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+// EW: DP-FRONTIERTEST
+bool FEWRealmSchoolsTest::RunTest(const FString& Parameters)
+{
+	using C=ECompany;
+	for (int Path=0;Path<4;++Path)
+	{
+		auto W=RealmFixture();
+		const auto Local=W.Academies[Path];
+		W.Wealth=550;
+		W.Tokens[Path]=3;
+		W.Liberate(1);
+		TestTrue(TEXT("Build prerequisites"),W.Construct(0,1,Path) && W.Construct(0,2,Path) && W.Construct(0,4,Path));
+		TestTrue(TEXT("No advance recruiting"),!W.OffersUnit(0,Local) && !W.Recruit(0,1,-1,Local));
+		W.EndDay(); W.Tick(2);
+		TestTrue(TEXT("Building still needs city T3"),W.Works[0].Has(4) && !W.OffersUnit(0,Local));
+		if (!TestTrue(TEXT("Complete city T3"),W.Construct(0,3,Path) && W.Graduate(0)==Local)) return false;
+		for (const auto Kind:W.Academies)
+		{
+			TestTrue(TEXT("Only this city's academy"),W.OffersUnit(0,Kind)==(Kind==Local) && !W.OffersUnit(1,Kind));
+			if (Kind!=Local) TestFalse(TEXT("Reject forged school order"),W.Recruit(0,2,-1,Kind));
+		}
+		TestFalse(TEXT("No enemy academy recruitment"),W.OffersUnit(2,Local));
+		TestFalse(TEXT("No raider recruitment"),W.Recruit(0,1,-1,C::Warlord));
+		const auto Before=W.Wealth;
+		const auto Pop=W.Works[0].Residents;
+		if (!TestTrue(TEXT("Local school costs"),W.Recruit(0,3,3,Local) && W.Wealth==Before-3*W.UnitCost(Local) &&
+			W.Works[0].Residents==Pop-3 && W.Works[0].Garrison[3].Company==Local && W.Works[0].Garrison[3].Tier==3))
+			return false;
+		const auto Base=W.Cities[0].Unit(3).Base;
+		const auto Regular=W.UnitStats(0,3,true);
+		TestTrue(TEXT("School bonus on city unit"),Regular.Attack==Base.Attack+(Path==0 ? 2 : 0)
+			&& Regular.Health==Base.Health+(Path==1 ? 8 : 0) && Regular.Range==Base.Range+(Path==3 ? 40 : 0)
+			&& (Regular.IntervalMs<Base.IntervalMs)==(Path==2));
+		TestEqual(TEXT("No retroactive T1 change"),W.UnitStats(0,1,true).Range,82);
+		for (int T=3;T<=5;++T)
+		{
+			const auto Stats=W.UnitStats(0,T,true,Local);
+			TestTrue(TEXT("Valid school grades"),Stats.Health>0 && Stats.Attack>0 && Stats.Range>0 && Stats.IntervalMs>0);
+		}
+	}
+	auto Attack=[](C Kind,int X,int Losses,int KeeperHP=0)
+	{
+		FBattlefront B;
+		B.Units.Add({0,3,0,ERaidKind::Unknown,{40,12,455,1200},200,40});
+		B.Units[0].Company=Kind;
+		B.Units.Add({-1,1,0,ERaidKind::Infantry,{100,1,82,1000},float(X),100,0,1,15});
+		if (KeeperHP)
+		{
+			B.Units.Add({-1,3,1,ERaidKind::Infantry,{100,1,82,1000},float(X),KeeperHP,150,1,15});
+			B.Units.Last().Company=C::Vowguard;
+		}
+		B.AlliedLosses=Losses/2;
+		B.EnemyLosses=Losses-B.AlliedLosses;
+		B.Step(.05f);
+		return B;
+	};
+	TestEqual(TEXT("Star focus at distance"),Attack(C::Astronomer,500,0).Units[1].HP,76);
+	TestEqual(TEXT("Near shot"),Attack(C::Astronomer,499,0).Units[1].HP,88);
+	TestEqual(TEXT("Spirit at 10 casualties"),Attack(C::Medium,490,10).Units[1].HP,82);
+	TestEqual(TEXT("Spirit cap"),Attack(C::Medium,490,30).Units[1].HP,76);
+	const auto Protected=Attack(C::Regular,480,0,100);
+	TestTrue(TEXT("One third redirected"),Protected.Units[1].HP==92 && Protected.Units[2].HP==96);
+	const auto LastOath=Attack(C::Regular,480,0,2);
+	TestTrue(TEXT("A fallen keeper cannot absorb excess"),LastOath.Units.Num()==2 && LastOath.Units[1].HP==90);
+	FBattlefront B;
+	B.Units.Add({0,3,0,ERaidKind::Unknown,{53,10,95,850},335,53});
+	B.Units[0].Company=C::Riftblade;
+	B.Units.Add({-1,1,0,ERaidKind::Infantry,{100,1,82,1000},800,100,0,1,15});
+	B.Units.Add({-1,1,1,ERaidKind::Infantry,{100,1,350,1000},1170,100,0,1,15});
+	B.Step(.7f);
+	TestFalse(TEXT("Blade windup"),B.Units[0].Shifted);
+	B.Step(.25f);
+	TestTrue(TEXT("Break through once and hit the rear"),B.Units[0].Shifted && B.Units[0].X>B.Units[2].X &&
+		B.Units[0].Turned && B.Units[2].HP==90 && B.Units[1].HP==100);
+	B.Units[0].X=340;
+	B.Step(1);
+	TestTrue(TEXT("One jump per battle"),B.Units[0].X<500);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FEWRealmDiscoveriesTest,"EntireWorld.Map.FrontierDiscoveries",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 

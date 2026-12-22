@@ -332,7 +332,7 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 		}
 		break;
 	case RA::RecruitUnit:
-		if (RealmUI.Page==RP::Recruit && (A==0 || (M.CampFor(ECompany(A)) && M.CampFor(ECompany(A))->Taken)))
+		if (RealmUI.Page==RP::Recruit && M.OffersUnit(RealmUI.City,ECompany(A)))
 		{
 			RealmUI.Recruiting=ECompany(A);
 			RealmUI.Quantity=1;
@@ -371,7 +371,10 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 		break;
 	}
 	case RA::Node: RealmUI.Node=A; break;
-	case RA::School: RealmUI.School=A; break;
+	case RA::School:
+		RealmUI.School=A;
+		if (RealmUI.Node<4 || RealmUI.Node%2) RealmUI.Node=4;
+		break;
 	case RA::Build:
 		if (M.Construct(RealmUI.City,A,Hit.B)) RealmUI.Page=RP::City;
 		break;
@@ -1412,6 +1415,62 @@ void AEWFrontierHUD::RealmChecks()
 	case 414:
 		Capture(TEXT("RealmFellowshipBattle.png"));
 		UE_LOG(LogTemp,Display,TEXT("Realm new company recruitment, portraits and combat verified"));
+		break;
+	case 415:
+		// Enter through the title to get an uncommitted, tier-one town.
+		M.Title=true;
+		Hit(RA::Restart); break;
+	case 417:
+	{
+		ensure(SchoolsArt);
+		M.Title=false;
+		M.Wealth=500;
+		for (auto& Token:M.Tokens) Token=3;
+		for (auto& S:M.Sites) if (S.Camp()) { S.Taken=true; S.Guards=0; S.Recruits=M.CompanyLimit; }
+		ensure(M.Construct(0,1,0) && M.Construct(0,2,0) && M.Construct(0,3,0));
+		RealmUI={}; RealmUI.Page=RP::City;
+		break;
+	}
+	case 418: Hit(RA::Tech); break;
+	case 419: Capture(TEXT("RealmAstronomer.png")); Hit(RA::School,1); break;
+	case 420: Capture(TEXT("RealmVowguard.png")); Hit(RA::School,2); break;
+	case 421: Capture(TEXT("RealmMedium.png")); Hit(RA::School,3); break;
+	case 422: Capture(TEXT("RealmRiftblade.png")); Hit(RA::Build); break;
+	case 423:
+		ensure(M.Works[0].Building==4 && M.Cities[0].School==3 && M.Graduate(0)==ECompany::Regular);
+		RealmUI={}; M.EndDay(); M.Tick(2);
+		RealmUI.Page=RP::City;
+		break;
+	case 424: Hit(RA::Recruit); break;
+	case 425: Hit(RA::RecruitUnit,int(ECompany::Riftblade)); break;
+	case 426:
+		ensure(RealmUI.Recruiting==ECompany::Riftblade &&
+			RealmUI.Targets.FilterByPredicate([](const auto& T){return T.Action==RA::RecruitUnit;}).Num()==6);
+		Capture(TEXT("RealmAcademyRecruit.png")); Hit(RA::Order); break;
+	case 428:
+	{
+		ensure(M.Works[0].FlashSlot>=0 && M.Works[0].Garrison[M.Works[0].FlashSlot].Company==ECompany::Riftblade);
+		Capture(TEXT("RealmAcademyGarrison.png"));
+		RealmUI={};
+		M.Round=35;
+		auto& A=M.Leaders[0].Army;
+		A={};
+		for (int I=0;I<4;++I) A.Put(I,{0,3,3,M.Academies[I]});
+		M.EndDay();
+		break;
+	}
+	case 429: Capture(TEXT("RealmSchoolsDraft.png")); Hit(RA::BeginFight); break;
+	case 430: M.Tick(.55f); break;
+	case 431:
+		ensure(M.Phase==ERoundStage::Fight);
+		M.Tick(FMath::Max(0.f,.9f-M.Defense.Battle.FightSeconds)); break;
+	case 432:
+		Capture(TEXT("RealmRift.png"));
+		ensure(M.Defense.Battle.Units.ContainsByPredicate([](const auto& U){return U.Company==ECompany::Riftblade && U.Shifted;}));
+		M.Tick(1.5f); break;
+	case 433:
+		Capture(TEXT("RealmSchoolsBattle.png"));
+		UE_LOG(LogTemp,Display,TEXT("Realm schools preview, exclusive local recruitment and rift strike verified"));
 		break;
 	case 185:
 		ensure(!M.DayBattle && M.Phase==ERoundStage::Manage && M.Round==4 && M.Visitor(1,0)==0 && RealmUI.Hero==0);

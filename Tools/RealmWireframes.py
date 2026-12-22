@@ -1,4 +1,5 @@
 from pathlib import Path
+import argparse
 import math, random
 from reportlab.pdfgen.canvas import Canvas
 from reportlab.pdfbase import pdfmetrics as fm
@@ -6,6 +7,9 @@ from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.lib.colors import HexColor
 for n,font in [('r','malgun'),('b','malgunbd'),('g','georgiab'),('i','georgiai')]:
  fm.registerFont(TTFont(n,'C:/Windows/Fonts/'+font+'.ttf'))
+parser=argparse.ArgumentParser(description='Entire World 화면 설계서')
+parser.add_argument('--captures',type=Path,help='UE -EWRealmChecks 실행으로 생성한 Saved 폴더')
+captures=parser.parse_args().captures
 P=Path('output/pdf')
 P.mkdir(parents=True,exist_ok=True)
 W,H=1380,848
@@ -575,7 +579,29 @@ raw="""세계 필드|기본 화면|다음에 어디로 갈지 지형과 안개�
 영지 이주|필드 상태|해방한 밀밭에 브랜포드 주민을 보낼까?|수비대|영웅을 선택해 영지를 우클릭한다. 도착하면 교전과 이탈 중 하나를 고른다.|정착|가장 가까운 성을 보유해야 그 성에서 이주할 수 있다. 미발견 성의 이름은 숨긴다.|도시 편입|도시에 주민 100명을 남겨야 한다. 편입 후 가까운 도로에서 영지로 길이 갈라진다.|관할 도시만 효과 적용|02,11,05,37
 도시 영지|도시 하위 창|같은 도시에 어느 영지를 더 편입할까?|도시별 합산|관할 영지의 효과만 합산한다. 성마다 가까운 곳 6개와 외곽 2개가 있다.|조합|왼쪽은 각 영지 한 곳의 효과, 오른쪽은 조합의 달성 조건과 추가 효과다.|함락|영지와 조합은 소속 도시에 남는다. 성을 되찾으면 보너스도 되찾는다.|성 병력 옆 영지 버튼으로 진입|05,36"""
 items=[r.split('|') for r in raw.splitlines()]
-assert len(items)==37 and all(len(r)==11 for r in items)
+assert len(items)==37
+base_count=len(items)
+photos={}
+if captures:
+ samples="""CampEncounter|독립 거점의 수비대|필드 교전|지금 붉은 쌍검병을 상대할 수 있을까?|거점의 주인|수비대와 이긴 뒤 모집할 유닛이 같다. 도전 전에 특성을 확인하고 이탈할 수 있다.|첫 원정|한 판에 근접 둘과 원거리 둘이 등장한다. 첫 거점은 시작 시야 안에 있다.|승리|영웅이 이기면 소유한 도시 전체에서 해당 유닛을 모집할 수 있다.|지도에서 영웅을 고르고 거점을 우클릭|02,11,39
+CampRecruit|해방한 부대 모집|도시 창|이번 주 붉은 쌍검병 여섯 명을 어느 도시에서 뽑을까?|목록|해방한 부대만 도시의 모집 목록에 들어간다. 그림을 누르면 중앙의 비용과 수량 범위가 바뀐다.|공유 한도|도시마다 다른 주민 수와 모든 도시가 공유하는 골드, 유닛 종류별 주간 잔여 인원을 함께 확인한다.|편성|모집한 부대는 성에 남는다. 영웅이 방문하면 원하는 칸으로 옮겨 다음 원정에 데려간다.|다음 주 첫날에 여섯 명으로 회복|38,25,10,44
+Discovery|탐험지의 두 보상|필드 선택|지금 적 성을 찾을까, 앞으로 더 많은 병력을 이끌까?|발견|영웅 혼자서도 탐험할 수 있다. 장소를 우클릭해 도착하면 두 선택지가 열린다.|결정|왼쪽은 즉시 쓸 수 있는 보상이다. 오른쪽은 선택한 영웅에게 귀속되는 장비다.|보류|창을 닫아 두고 다른 영웅으로 돌아와도 된다. 한 번 선택하면 어느 영웅도 다시 받을 수 없다.|영웅 한 명과 장소 한 곳|02,41,09
+Treasures|영웅의 소지품|영웅 창|진군의 뿔나팔을 가진 장수는 몇 명을 더 데려갈 수 있을까?|소유자|영웅을 더블클릭하면 그 영웅의 병력과 장비, 마법이 열린다. 아래 설명은 선택한 소지품 하나에만 해당한다.|장비|뿔나팔을 얻으면 지도력이 3 오른다. 장화는 이동력, 주머니는 전리품, 뇌광석은 시전에 영향을 준다.|성물|영웅이 가지고 있는 동안에만 봉헌할 수 있다. 이 장면은 모든 장비를 넣은 검증용 예시다.|부대와 영웅 장비는 별도 소유|40,09,46
+Districts|도시의 특화 건물|도시 발전|이 성의 주변 상황을 가장 잘 살릴 건물은 무엇일까?|시기|도시 2단계부터 건설할 수 있다. 특화 건물이 도시의 단계를 대신 올리지는 않는다.|도시별 선택|밀밭이 많으면 곡물 창고, 영지가 넓으면 교역소가 유리하다. 역참과 치유원은 원정을 지원한다.|지속|성마다 한 곳만 지을 수 있다. 성을 잃어도 완공한 건물은 그곳에 남는다.|일반 건물과 공사 일정을 공유|07,37,43
+Riftblade|네 학파의 전용 유닛|도시 발전|공방을 세우면 우리 도시에서 어떤 부대가 나올까?|미리보기|오른쪽 위 사상을 고르면 건설 경로와 하단의 두 유닛이 바뀐다. 탭만 눌러서는 사상이 확정되지 않는다.|결정|첫 사상 건물을 짓기 시작하면 학파가 고정된다. 시장과 이 건물을 모두 지어야 도시가 3단계에 도달한다.|보상|고대의 공방은 도시 기본 유닛의 사거리를 늘린다. 추가로 적 후방에 나타나는 균열 검사를 모집한다.|미리보기와 건설을 분리|07,42,44,48
+AcademyRecruit|한 도시에 모인 여섯 부대|병력 모집|기본 유닛, 학파 유닛과 독립 거점 부대를 어떻게 조합할까?|출신|왼쪽부터 도시 기본 유닛과 학파 유닛, 해방한 네 거점의 부대가 보인다. 아직 열리지 않은 선택지는 숨긴다.|비용|학파 유닛 한 명은 주민 한 명과 12골드다. 거점의 모집 인원을 쓰지 않는다.|배정|모집 후 병력은 성에 남는다. 주둔 중인 영웅에게 드래그해 나눠 줄 수 있다.|여섯 종을 해금한 검증용 도시|39,43,10,48
+MoonTrial|성물 수호대|성소 교전|방패병이 사수를 지키는 월식의 정원에 어떻게 도전할까?|편성|달샘 성물은 철문 방패병, 마도사, 숲 장궁병이 지킨다. 부대별 이름과 수를 공개한다.|재도전|영웅이 패배해도 수호대가 입은 손실은 남는다. 이탈해 전력을 모아 다시 도전할 수 있다.|운반|승리한 영웅이 초승달의 눈물을 얻는다. 도시의 영웅 방문과 봉헌이 남는다.|성물은 한 영웅의 소지품|11,41,46
+MoonOffering|성물을 들고 돌아온 영웅|도시 방문|이 영웅이 가진 성물로 이 도시의 마지막 건물을 열 수 있을까?|대상|영웅을 고르고 성을 우클릭한다. 영웅이 도착해야 가지고 온 성물을 봉헌할 수 있다.|짝|태양의 성배는 브랜포드, 초승달의 눈물은 달샘, 산의 심장은 돌마루에 봉헌한다.|다음 단계|봉헌하면 해당 성의 마지막 사상 건물을 지을 수 있다. 다른 건물과 비용 조건은 유지된다.|봉헌해도 다른 성물은 남는다|45,13,07
+LastNight|최후 공세의 적 편성|야간 방어|잿빛 군주와 함께 어떤 유닛이 오는가?|조건|세 성을 차지한 다음 주간 방어전에서 최후 공세를 맞는다. 군주도 전체 공격 인원에 포함된다.|전력|위는 적 부대, 아래는 선택한 영웅이 보유한 부대다. 적 특수 부대에 포인터를 올려 특기를 확인한다.|결정|전투 전에 아군 부대를 드래그해 배치한다. 적이 뭉치면 투척병이, 군주를 상대로는 거인 사냥꾼이 유리하다.|직속 부대와 방어 지원군 출전|17,18,49
+Rift|전투 중 균열 이동|실시간 교전|후열로 들어간 검사가 적의 첫 사격을 흐트러뜨릴 수 있을까?|발동|균열 검사가 시작 직후 가장 멀리 있는 적 곁으로 한 번 이동한다. 전투 전 배치 중에는 이동하지 않는다.|표시|떠난 자리와 도착한 자리에 청록색 잔상이 남는다. 착지 후에는 가까운 적부터 공격한다.|조건|효과를 비교하기 위해 네 학파 유닛을 한 군대에 모은 검증 화면이다. 일반 플레이에서는 한 도시당 한 학파만 선택한다.|학파 넷을 함께 놓은 전투 테스트|43,44,18
+LastSlam|잿빛 군주의 내려찍기|실시간 교전|공격 예고 범위 안에 아군이 몇 부대나 있는가?|예고|공격 직전의 붉은 원이 실제 피해 반경이다. 부대 수가 많아도 원 밖에 있으면 내려찍기에 맞지 않는다.|대응|전투 전에 사수와 전열 사이에 간격을 둔다. 적의 공격을 지연하는 주문으로 시간을 벌 수 있다.|승패|모든 도시를 보유하고 최후 공세를 이기면 승리한다. 방어에 실패하면 목표 성을 잃는다.|군주가 있는 전투|47,18,19,20"""
+ for record in samples.splitlines():
+  key,*rest=record.split('|')
+  items.append(rest)
+  photos[len(items)]=captures/f'Realm{key}.png'
+  if not photos[len(items)].is_file(): raise FileNotFoundError(photos[len(items)])
+assert all(len(r)==11 for r in items)
+page_count=len(items)+12+int(bool(photos))
 
 
 def new(key,title):
@@ -608,11 +634,15 @@ def foot(number):
  txt(477,813,'웨이브',16,teal,'l','b');link('wave',470,790,89,44)
  txt(568,813,'도시 경영',16,teal,'l','b');link('economy',560,790,100,44)
  txt(665,813,'모집 예시',16,teal,'l','b');link('queues',655,790,95,44)
- txt(1338,813,'%02d  /  49'%(number+5),16,slate,'r','g')
+ if photos:
+  txt(1144,813,'새 콘텐츠',16,teal,'l','b');link('changes',1131,790,104,44)
+ txt(1338,813,'%02d  /  %02d'%(number+5,page_count),16,slate,'r','g')
 def screen(i,x,y,scale=1):
  c.saveState();c.translate(x,-y);c.scale(scale,scale)
  q=c.beginPath();q.rect(0,-562.5,1000,562.5);c.clipPath(q,stroke=0)
- draw(i);c.restoreState();box(x,y,scale*1000,scale*562.5,None,slate,0,1.3)
+ if i in photos:c.drawImage(str(photos[i]),0,-562.5,width=1000,height=562.5)
+ else:draw(i)
+ c.restoreState();box(x,y,scale*1000,scale*562.5,None,slate,0,1.3)
 def leftmouse(x,y,right=False):
  box(x-15,y-21,30,42,wh,ink,12,1.8)
  box(x+1 if right else x-13,y-18,12,16,gold if right else teal,None,4)
@@ -620,10 +650,12 @@ def leftmouse(x,y,right=False):
 def mapfoot(no):
  ln(42,780,1338,780,soft)
  for j,(key,title) in enumerate([('pairs','01  필드'),('same','02  대상 비교'),('visit','03  접근과 전투'),('economap','04  도시와 부대'),('warmap','05  전선과 진행'),('home','전체 화면 목록')]):
-  x=42+200*j
+  x=42+(182 if photos else 200)*j
   if no==j+1:box(x-6,791,173,39,mint,None,6)
   txt(x+7,811,title,17,teal,'l','b');link(key,x-6,789,179,46)
- txt(1338,811,'%02d / 49'%no,16,slate,'r','g')
+ if photos:
+  txt(1154,811,'새 콘텐츠',16,teal,'l','b');link('changes',1143,789,97,46)
+ txt(1338,811,'%02d / %02d'%(no,page_count),16,slate,'r','g')
  end()
 def gotoscene(i,x,y,w,h):link('s'+str(i),x,y,w,h)
 matrix=[
@@ -744,7 +776,9 @@ for k,(title,ids) in enumerate([('필드와 탐험',[1,2,3,34,9,11,12,36,37]),('
   ln(x,y+23,x+298,y+23,soft)
   link('s'+str(i),x,y-22,300,44)
 txt(42,736,'숫자나 제목을 누르면 해당 장면이 열린다. 초록색은 주요 플레이 화면이다.',17,slate)
-txt(1335,736,'그림은 게임 화면, 오른쪽은 설계 메모다.',17,teal,'r','b')
+if photos:
+ b(984,711,354,'새 콘텐츠와 실제 게임 화면',True,48);link('changes',984,711,354,48)
+else:txt(1335,736,'그림은 게임 화면, 오른쪽은 설계 메모다.',17,teal,'r','b')
 foot(1);end()
 new('flow','게임 진행과 화면 흐름')
 head('PLAYER FLOW','탐험과 경영은 한 필드에서 동시에 진행된다','플레이어가 시점을 옮기고 도시를 살피는 동안에도 명령을 받은 영웅은 이동한다. 병력은 도시별로 주문한 만큼만 나온다.')
@@ -865,7 +899,7 @@ for i,row in enumerate(items,1):
  for j,dest in enumerate(rest[-1].split(',')):
   x=1070+j*53
   box(x,721,44,32,mint,None,4);txt(x+22,737,'%02d'%int(dest),16,teal,'m','g');link('s'+str(int(dest)),x,721,44,32)
- foot(i+6);txt(776,813,rest[-2],16,slate,'l','b')
+ foot(i+6);txt(776,813,rest[-2],16,slate,'l','b',344 if photos else 472)
  end()
 new('queues','도시별 모집 한도')
 head('RECRUITMENT','같은 골드를 두 도시가 나눠 쓴다','브랜포드에서 6명을 모집하고 나면 남은 골드로 다른 도시에서 몇 명을 더 모집할 수 있을까?')
@@ -876,10 +910,24 @@ for j,k in enumerate([25,28]):
 box(42,640,1296,114,ink,None,6)
 txt(74,677,'브랜포드',20,sand,'l','b');txt(260,677,'주민 114명 중 14명을 더 모집할 수 있다. 공유 골드는 126골드다.',19,wh)
 txt(74,719,'돌마루',20,sand,'l','b');txt(260,719,'돌마루에 주민 130명이 있다면 인구 한도는 30명이다. 남은 골드로는 최대 21명을 모집할 수 있다.',19,wh)
-foot(44);end()
+foot(len(items)+7);end()
+if photos:
+ new('changes','새 콘텐츠와 실제 게임 화면')
+ head('PLAYTEST','필드에서 마주친 부대가 다음 원정의 아군이 된다','장면을 누르면 언리얼 검증 화면이 열린다. 각 화면은 서로 다른 진행 상태를 보여 준다.')
+ for k in range(len(photos)):
+  i=base_count+1+k
+  x=42+439*(k%3);y=209+138*(k//3)
+  box(x,y,416,120,wh,soft,7)
+  c.drawImage(str(photos[i]),x+9,-y-114,width=192,height=108)
+  txt(x+220,y+32,f'{i:02d}',18,teal,'l','g')
+  txt(x+220,y+64,items[i-1][0],18,ink,'l','b',183)
+  txt(x+220,y+94,items[i-1][1],15,slate)
+  link('s'+str(i),x,y,416,120)
+ foot(len(items)+8);end()
 c.save()
 import pypdf
 doc=pypdf.PdfReader(P/'Entire-World-Wireframes.pdf')
+assert len(doc.pages)==page_count
 print(len(doc.pages), 'pages',sum(len(q.get('/Annots',[])) for q in doc.pages),'links')
 for i,r in enumerate(items):
  assert r[0] in doc.pages[i+11].extract_text(),r[0]
@@ -933,6 +981,8 @@ for group in [cityrows,warrows]:
  for src,dest,detail,steps in group:
   table.append('| '+src+' | '+dest+' | '+detail+' | '+' → '.join(str(k)+' '+label for k,label in steps)+' |')
 table+=['','| 선택 | 대상 | 처리 | 화면 |','|---|---|---|---|','| 영웅 | 영지 수비대 | 우클릭으로 이동 후 교전 | 11 → 36 |','| 해방된 영지 | 아군 관할 성 | 주민 이주와 편입 | 36 → 37 |']
+if photos:
+ table+=['| 영웅 | 독립 거점 | 수비대와 교전한 뒤 도시에서 모집 | 38 → 39 |','| 영웅 | 탐험지 | 한 가지 보상 선택 | 40 → 41 |','| 도시 | 발전 | 특화 건물 또는 학파 선택 | 42 → 43 → 44 |','| 영웅 | 성소와 도시 | 성물 획득 후 방문과 봉헌 | 45 → 46 |','| 출전 영웅 | 공세 | 배치와 실시간 교전 | 47 → 48, 49 |']
 md[4:4]=table+['']
 for i,r in enumerate(items,1):md.append(f'| {i:02d} | {r[0]} | {r[1]} | {r[2]} |')
 md+=['','## 공통 표시 규칙','','- 미발견 대상은 지도, 미니맵, 클릭 영역, 목록, 금고에서 숨긴다. 잠긴 행이나 보상 문구로 존재를 알리지 않는다.','- 발견한 적 성은 좌클릭으로 정찰한다. 영웅을 선택하고 우클릭하면 공성, 아군 성을 선택하고 우클릭하면 원정을 준비한다. 점령한 뒤 방문하면 병력을 받을 수 있다.','- 시설은 발견할 때 지도에, 확보할 때 금고에 표시한다. 단순 획득은 플레이를 막지 않는다.','- 선택한 영웅과 아군 도시 한 쌍의 병력을 미리 확인하고, 도착 후에만 병력을 옮긴다. 시설은 자체 정보만 보인다. 개별 영웅의 파견 버튼은 두지 않는다.','- 낮에는 이동력으로 탐험을 제한한다. 턴 종료를 확정하면 밤이 되고 다음 날 아침에 이동력과 경제가 갱신된다.','- 설명은 설계 주석이다. 게임 화면은 위치, 초상화, 전신 그림, 수량, 진행도, 진영 변화로 의미를 전달한다.','']

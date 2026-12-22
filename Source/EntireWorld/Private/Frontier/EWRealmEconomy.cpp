@@ -22,8 +22,8 @@ int FRealm::MaxOrder(int City,int Preferred,ECompany Kind) const
 {
 	if (Phase!=ERoundStage::Manage || Transition.Active() || Title ||
 		RecruitSlot(City,Preferred,Kind)==INDEX_NONE || Works[City].Building>=0) return 0;
+	if (!OffersUnit(City,Kind)) return 0;
 	const auto* Camp=CampFor(Kind);
-	if (Kind!=ECompany::Regular && (!Camp || !Camp->Taken)) return 0;
 	const int Limit=FMath::Clamp(Works[City].Residents-FCityWorks::CivilianFloor,0,Wealth/UnitCost(Kind));
 	return Camp ? FMath::Min(Limit,Camp->Recruits) : Limit;
 }
@@ -34,7 +34,7 @@ bool FRealm::Recruit(int City,int Count,int Preferred,ECompany Kind)
 	auto& W=Works[City];
 	const int Slot=RecruitSlot(City,Preferred,Kind);
 	W.Garrison.Put(Slot,{City,Cities[City].Population,Count,Kind});
-	if (Kind!=ECompany::Regular)
+	if (Kind>=ECompany::Ranger && Kind<=ECompany::Hunter)
 		for (auto& S:Sites) if (S.Company==Kind) { S.Recruits-=Count; break; }
 	FlashSlot(City,Slot);
 	W.Residents-=Count;

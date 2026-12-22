@@ -21,11 +21,37 @@ const FCompanyProfile& FRealm::CompanyInfo(ECompany Kind)
 		{TEXT("서리 마법사"),TEXT("서리 첨탑"),TEXT("피격 대상의 이동 속도를 2초간 절반으로 감소"),10,
 			{{16,3,363,1300},{24,5,378,1250},{35,7,393,1200},{48,11,408,1150},{67,16,423,1100}}},
 		{TEXT("거인 사냥꾼"),TEXT("망치 전당"),TEXT("한 명의 최대 체력이 60 이상인 적에게 피해 2배"),10,
-			{{26,4,88,1400},{41,6,90,1350},{60,9,92,1300},{88,14,94,1250},{120,19,96,1200}}}
+			{{26,4,88,1400},{41,6,90,1350},{60,9,92,1300},{88,14,94,1250},{120,19,96,1200}}},
+		// Local school units can only be raised at tiers 3-5.
+		{TEXT("천문술사"),TEXT("연구탑"),TEXT("거리 300 이상에서 사격 피해 2배"),12,
+			{{},{},{38,8,460,1300},{50,12,475,1250},{68,17,490,1200}}},
+		{TEXT("서약 기사"),TEXT("성당"),TEXT("주변 아군이 받을 피해의 3분의 1을 대신 받음"),12,
+			{{},{},{98,6,95,1000},{142,9,98,960},{195,13,100,920}}},
+		{TEXT("혼불 무당"),TEXT("제단"),TEXT("양쪽 전사자 한 명당 피해 +5% (최대 +100%)"),12,
+			{{},{},{42,8,316,1100},{60,12,328,1050},{82,16,340,1000}}},
+		{TEXT("균열 검사"),TEXT("공방"),TEXT("전투 시작 직후 가장 먼 적 곁으로 순간이동"),12,
+			{{},{},{53,10,95,850},{76,14,99,820},{105,19,102,790}}}
 	};
-	static_assert(UE_ARRAY_COUNT(Profiles)==UE_ARRAY_COUNT(Companies));
-	check(Kind>=ECompany::Ranger && Kind<=ECompany::Hunter);
+	static_assert(UE_ARRAY_COUNT(Profiles)==UE_ARRAY_COUNT(Companies)+UE_ARRAY_COUNT(Academies));
+	static_assert(UE_ARRAY_COUNT(Profiles)==int(ECompany::Riftblade));
+	check(Kind>=ECompany::Ranger && Kind<=ECompany::Riftblade);
 	return Profiles[int(Kind)-1];
+}
+
+ECompany FRealm::Graduate(int City) const
+{
+	if (!Cities.IsValidIndex(City)) return ECompany::Regular;
+	const auto& C=Cities[City];
+	return C.Population>=3 && Works[City].Has(4) && C.School>=0 && C.School<int(UE_ARRAY_COUNT(Academies))
+		? Academies[C.School] : ECompany::Regular;
+}
+
+bool FRealm::OffersUnit(int City,ECompany Kind) const
+{
+	if (!Cities.IsValidIndex(City) || !Cities[City].Friendly) return false;
+	if (Kind==ECompany::Regular || Kind==Graduate(City)) return true;
+	const auto* Camp=CampFor(Kind);
+	return Camp && Camp->Taken;
 }
 
 int FRealm::UnitCost(ECompany Kind)
@@ -40,7 +66,7 @@ FString FRealm::UnitName(int City,int Tier,ECompany Kind) const
 
 const FRealmSite* FRealm::CampFor(ECompany Kind) const
 {
-	if (Kind==ECompany::Regular) return nullptr;
+	if (Kind<ECompany::Ranger || Kind>ECompany::Hunter) return nullptr;
 	return Sites.FindByPredicate([Kind](const auto& S){ return S.Company==Kind; });
 }
 
