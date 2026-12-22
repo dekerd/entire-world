@@ -272,9 +272,23 @@ void AEWFrontierHUD::DrawRealm()
 			else if ((Managing && RealmUI.Page==RP::Map) || M.Phase==ERoundStage::Fight)
 			{
 				const float Width=FMath::Clamp(LabelWidth(M.Notice,19)+54,256.f,680.f);
-				const float Height=LabelWidth(M.Notice,19)>Width-36 ? 68.f : 45.f;
-				Plate(800-Width*.5f,103,Width,Height,Base,Border,8);
-				RealmCopy(800,103+Height/2,Width-36,M.Notice,19,Gold,1);
+				const float Height=20+25*RealmLines(M.Notice,19,Width-36).Num();
+				float X=800-Width*.5f;
+				// Reserve a clear part of the top row. The pointer never positions a message.
+				if (Managing)
+				{
+					for (const float Candidate : {X,26.f,1574.f-Width})
+					{
+						const FBox2D Area({Candidate-5,98},{Candidate+Width+5,108+Height});
+						if (!RealmUI.Targets.ContainsByPredicate([&](const FRealmHit& Hit){ return Area.Intersect(Hit.Bounds); }))
+						{
+							X=Candidate;
+							break;
+						}
+					}
+				}
+				Plate(X,103,Width,Height,Base,Border,8);
+				RealmCopy(X+Width*.5f,103+Height/2,Width-36,M.Notice,19,Gold,1);
 			}
 		}
 		if (bRealmSettings || RealmConfirm!=RA::Cancel) RealmSystem();
@@ -405,6 +419,7 @@ void AEWFrontierHUD::RealmMap()
 			}
 		}
 	}
+	TArray<FBox2D,TInlineAllocator<24>> MapLabels;
 	for (int I=0;I<M.Cities.Num();++I)
 	{
 		const auto& C=M.Cities[I];
@@ -422,6 +437,7 @@ void AEWFrontierHUD::RealmMap()
 		const float Y=P.Y-116;
 		if (Y<95 || Y>674 || P.X<0 || P.X>1600) continue;
 		const float LabelX=FMath::Clamp(float(P.X),75.f,1525.f);
+		MapLabels.Emplace(FVector2D(LabelX-72,Y-19),FVector2D(LabelX+72,Y+19));
 		Plate(LabelX-71,Y-18,142,36,C.Friendly ? Teal : Red,Edge,13);
 		Gem(LabelX-57,Y,4,Edge);
 		Gem(LabelX+57,Y,4,Edge);
@@ -435,6 +451,23 @@ void AEWFrontierHUD::RealmMap()
 			RealmObjectHit(BadgeX-30,Y-18,60,36,FRealmObject::Town(I),I);
 		}
 	}
+	auto SiteMark=[&](FVector2D Point,int Guards,FLinearColor Tint)
+	{
+		// Keep the badge inside the site's hit area. On very dense views the
+		// selected site panel still shows the count if every corner is taken.
+		for (const FVector2D Offset : {FVector2D(30,7),FVector2D(-30,7),FVector2D(30,-31),FVector2D(-30,-31)})
+		{
+			const FVector2D At=Point+Offset;
+			if (At.X<18 || At.X>1582 || At.Y<95 || At.Y>674) continue;
+			const FBox2D Area(At-FVector2D(17,17),At+FVector2D(17,17));
+			if (MapLabels.ContainsByPredicate([&](const FBox2D& Other){ return Area.Intersect(Other); })) continue;
+			MapLabels.Add(Area);
+			Disc(At.X,At.Y,17,Dark);
+			if (Guards) Label(At.X,At.Y,Num(Guards),18,Enemy,1);
+			else Gem(At.X,At.Y,9,Tint);
+			return;
+		}
+	};
 	for (int I=0;I<M.Sites.Num();++I)
 	{
 		const auto& S=M.Sites[I];
@@ -456,16 +489,7 @@ void AEWFrontierHUD::RealmMap()
 			}
 			else if (S.Camp()) PlaceArt(int(S.Company)-1,P.X,P.Y-16,Hovered ? 99 : 91);
 			else AtlasDiscovery(S.Discovery,P.X,P.Y-16,Hovered ? 99 : 91);
-			if (S.Guards && !S.Taken)
-			{
-				Disc(P.X+30,P.Y+7,17,Dark);
-				Label(P.X+30,P.Y+7,Num(S.Guards),18,Enemy,1);
-			}
-			else
-			{
-				Disc(P.X+30,P.Y+7,15,Dark);
-				Gem(P.X+30,P.Y+7,9,Edge);
-			}
+			SiteMark(P,S.Taken ? 0 : S.Guards,Edge);
 			RealmObjectHit(P.X-56,P.Y-56,112,98,FRealmObject::Site(I),I);
 			continue;
 		}
@@ -475,9 +499,7 @@ void AEWFrontierHUD::RealmMap()
 		const auto Edge=S.Taken ? Ally : S.Guards || I==FRealm::Den ? Enemy : Gold;
 		if (Family>=3) RealmBadge(M.RelicIcon(S.RelicCity),P.X,P.Y-15,Hovered ? 95 : 83);
 		else RealmTile(LandmarksArt,Tile,P.X,P.Y-15,Hovered ? 102 : 94,3,2);
-		Disc(P.X+30,P.Y+7,17,Dark);
-		if (S.Guards && !S.Taken) Label(P.X+30,P.Y+7,Num(S.Guards),18,Enemy,1);
-		else Gem(P.X+30,P.Y+7,9,Edge);
+		SiteMark(P,S.Taken ? 0 : S.Guards,Edge);
 		RealmObjectHit(P.X-58,P.Y-56,116,99,FRealmObject::Site(I),I);
 	}
 	Sheet(310,702,174,183,Rule);
