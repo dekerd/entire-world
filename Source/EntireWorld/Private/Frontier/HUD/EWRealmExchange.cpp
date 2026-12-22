@@ -174,8 +174,7 @@ void AEWFrontierHUD::RealmSplitDialog()
 	Sheet(412,253,776,403,Gold);
 	auto OwnerName=[&](FRealmObject Holder)
 	{
-		if (Holder==FRealmObject::Town(RealmUI.City)) return M.Cities[RealmUI.City].Name;
-		return M.Leaders[Holder==FRealmObject::Actor(RealmUI.Visitor) ? RealmUI.Visitor : RealmUI.Hero].Name;
+		return Holder.TownId()!=INDEX_NONE ? M.Cities[Holder.TownId()].Name : M.Leaders[Holder.ActorId()].Name;
 	};
 	UnitCard(UnitArt(M.Cities[D.Source.City].Family,D.Source.Tier,D.Source.Company),500,340,100,Border);
 	Label(570,318,M.UnitName(D.Source.City,D.Source.Tier,D.Source.Company),24,Paper);
@@ -183,6 +182,34 @@ void AEWFrontierHUD::RealmSplitDialog()
 	const auto* Counter=M.IsBeast(D.Source.Company) ? TEXT("마리") : TEXT("명");
 	Label(1022,340,Num(D.Amount)+TEXT(" / ")+Num(Max)+Counter,29,Ally,1);
 	RealmButton(459,559,203,57,TEXT("취소"),RA::SplitCancel);
+	if (D.Pair.From!=D.Pair.To)
+	{
+		// Count each hero's own escort. The same garrison cannot be rescued twice.
+		auto Rescues=[&](int City) -> FString
+		{
+			if (!M.Cities.IsValidIndex(City) || M.Cities[City].Friendly || !M.Works[City].EverHeld) return {};
+			const int Net=(D.Source.RegularFrom(City) ? D.Amount : 0)-
+				(Move.Swap && D.Target.RegularFrom(City) ? D.Target.Count : 0);
+			if (Net==0) return {};
+			FString Changes;
+			auto Preview=[&](FRealmObject Holder,int Delta)
+			{
+				if (Holder.ActorId()==INDEX_NONE) return;
+				const auto& H=M.Leaders[Holder.ActorId()];
+				const auto Plan=M.SiegePlan(Holder.ActorId(),City);
+				const int Before=Plan.StoodDown.Total();
+				const int After=FMath::Clamp(H.Army.RegularsFrom(City)+Delta,0,Plan.CanSave);
+				if (Before!=After) Changes+=FString::Printf(TEXT("    %s  %d → %d명"),*H.Name,Before,After);
+			};
+			Preview(D.Pair.From,-Net);
+			Preview(D.Pair.To,Net);
+			return Changes.IsEmpty() ? FString() : M.Cities[City].Name+TEXT(" 구출 가능")+Changes;
+		};
+		const FString First=Rescues(D.Source.City);
+		const FString Second=Move.Swap && D.Target.City!=D.Source.City ? Rescues(D.Target.City) : FString();
+		if (!First.IsEmpty()) Label(800,Second.IsEmpty() ? 531 : 516,First,17,Ally,1);
+		if (!Second.IsEmpty()) Label(800,First.IsEmpty() ? 531 : 539,Second,17,Ally,1);
+	}
 	if (Move.Swap)
 	{
 		UnitCard(UnitArt(M.Cities[D.Target.City].Family,D.Target.Tier,D.Target.Company),500,459,100,Border);
