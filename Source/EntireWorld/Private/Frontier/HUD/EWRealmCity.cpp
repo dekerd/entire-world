@@ -398,8 +398,8 @@ void AEWFrontierHUD::RealmTech()
 	const bool Chosen=Lineage::Valid(C.School);
 	if (W.Building>=0)
 		Label(69,606,M.Project(Id,W.Building,FMath::Max(0,C.School)).Name+TEXT(" 건설 중   ·   ")+Num(W.BuildLeft)+TEXT("일 남음"),18,Gold);
-	else Label(69,606,Chosen ? FMatch::SchoolName(C.School)+TEXT(" 학파 선택됨") : TEXT("3단계에서 학파 한 곳을 선택"),18,Chosen ? Schools[C.School] : Gold);
-	Label(69,640,TEXT("공통 건물과 학파 건물을 지으면 단계가 오릅니다"),16,Muted);
+	else Label(69,606,Chosen ? FMatch::SchoolName(C.School)+TEXT(" 학파 선택됨") : TEXT("3단계에서 학파 하나를 선택합니다"),18,Chosen ? Schools[C.School] : Gold);
+	Label(69,640,TEXT("같은 단계의 공통 건물과 학파 건물을 모두 지으세요"),16,Muted);
 	for (int Row=0;Row<=Lineage::Schools;++Row)
 	{
 		const int S=Row-1;
@@ -525,10 +525,16 @@ void AEWFrontierHUD::RealmTechDetail()
 		!Block.IsEmpty() ? Block : Branch && C.School<0 ? FMatch::SchoolName(Path)+TEXT(" 학파로 건설") : TEXT("건설 시작 ")+GoldCost(P.Gold);
 	if (Offer) RealmButton(1193,714,336,69,TEXT("성물 봉헌"),RA::Offer,0,0,0,true,true);
 	else RealmButton(1193,714,336,69,Caption,RA::Build,Selected,Path,0,Block.IsEmpty(),true);
-	const FString Note=Other ? TEXT("다른 학파의 건물은 살펴볼 수 있습니다") :
-		Offer ? M.RelicName(Id) : !Built && W.Building>=0 ? TEXT("완공까지 ")+Num(W.BuildLeft)+TEXT("일") :
-		!Built && Block.IsEmpty() ? Branch && C.School<0 ? TEXT("착공 시 이 도시의 학파가 정해집니다") :
-			P.Turns==1 ? TEXT("즉시 완공") : TEXT("건설 중 모집 불가") : FString();
+	FString Note;
+	if (Other)
+		Note=M.CanAdopt(Id,Path) ? TEXT("병종 계보에서 학파 전환 가능 · 1회") : TEXT("다른 학파의 건물은 살펴볼 수 있습니다");
+	else if (Offer) Note=M.RelicName(Id);
+	else if (!Built && W.Building>=0) Note=TEXT("완공까지 ")+Num(W.BuildLeft)+TEXT("일");
+	else if (!Built && Block.IsEmpty())
+		Note=Branch && C.School<0 ? TEXT("착공 시 이 도시의 학파가 정해집니다") :
+			P.Turns==1 ? TEXT("즉시 완공") : TEXT("건설 중 모집 불가");
+	else if (!Built && Branch && !M.Tokens[Path] && Tier<=C.Population+1)
+		Note=FString(FRealmFunds::Places[Path])+TEXT("에서 ")+FRealmFunds::Names[Path]+TEXT(" 생산");
 	if (!Note.IsEmpty()) RealmCopy(1361,817,341,Note,16,Muted,1);
 }
 

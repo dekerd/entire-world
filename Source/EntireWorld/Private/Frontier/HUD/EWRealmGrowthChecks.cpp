@@ -13,13 +13,13 @@ void AEWFrontierHUD::RealmGrowthChecks()
 	static int Step=0;
 	if (M.Transition.Active()) { M.Tick(4); return; }
 	auto Capture=[](const TCHAR* Name){ FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/Name,false,false); };
-	auto Hit=[&](Action Act,int Id=INDEX_NONE,int Branch=INDEX_NONE)
+	auto Hit=[&](Action Act,int Id=INDEX_NONE,int Branch=INDEX_NONE,FKey Key=EKeys::LeftMouseButton)
 	{
 		for (const auto& Target:RealmUI.Targets)
 			if (Target.Action==Act && (Id==INDEX_NONE || Target.A==Id) && (Branch==INDEX_NONE || Target.B==Branch))
 			{
 				const auto Where=Target.Bounds.GetCenter();
-				RealmInput(EKeys::LeftMouseButton,Where);
+				RealmInput(Key,Where);
 				return;
 			}
 		ensureAlwaysMsgf(false,TEXT("City growth UI action %d/%d missing at %d"),int(Act),Id,Step);
@@ -70,7 +70,7 @@ void AEWFrontierHUD::RealmGrowthChecks()
 			}
 			if (N==7) Capture(TEXT("Tree03Ritual.png"));
 			if (N==12) Capture(TEXT("Tree04Relic.png"));
-			else Hit(Action::Node,4+2*(N%3),N/3);
+			else Hit(Action::Node,4+2*(N%3),N/3,N%2 ? EKeys::RightMouseButton : EKeys::LeftMouseButton);
 			return;
 		}
 		switch (Step)
@@ -97,8 +97,13 @@ void AEWFrontierHUD::RealmGrowthChecks()
 			CheckTree();
 			ensureAlways(RealmUI.Node==4 && RealmUI.School==INDEX_NONE && !Button(Action::Build));
 			Capture(TEXT("Tree02Choice.png")); break;
-		case 35: Hit(Action::Node,4,1); break;
-		case 37: Capture(TEXT("Tree05Faith.png")); Hit(Action::Build,4,1); break;
+		case 34: Hit(Action::Node,4,1,EKeys::RightMouseButton); break;
+		case 35:
+			ensureAlways(RealmUI.Node==4 && RealmUI.School==1 && M.Cities[0].School<0 && Button(Action::Build,4,1));
+			Hit(Action::Node,4,1); break;
+		case 37:
+			ensureAlways(RealmUI.Node==4 && RealmUI.School==1 && M.Cities[0].School<0 && M.Wealth==77 && M.Tokens[1]==1);
+			Capture(TEXT("Tree05Faith.png")); Hit(Action::Build,4,1); break;
 		case 39:
 			ensureAlways(M.Wealth==37 && M.Tokens[1]==0 && M.Tokens[0]==2 && M.Tokens[3]==3 &&
 				M.Cities[0].School==1 && M.Cities[1].School==INDEX_NONE && M.Works[0].Building==4);
@@ -129,10 +134,32 @@ void AEWFrontierHUD::RealmGrowthChecks()
 			RealmUI.Page=Page::City; break;
 		case 59: Hit(Action::Tech); break;
 		case 61: CheckTree(); Hit(Action::Node,8,1); break;
-		case 63: Capture(TEXT("Tree09Harbor.png")); break;
+		case 63:
+			ensureAlways(RealmUI.Node==8 && RealmUI.School==1);
+			Capture(TEXT("Tree09Harbor.png")); break;
+		case 64:
+			Hit(Action::Node,6,(M.Cities[RealmUI.City].School+1)%Lineage::Schools,EKeys::RightMouseButton);
+			break;
 		case 65:
-			UE_LOG(LogTemp,Display,TEXT("CITY-TREE 6 shared, 4 x 3 branch targets; preview, build, fixed school, common project and conquered city passed"));
-			FPlatformMisc::RequestExit(false); break;
+			ensureAlways(!Button(Action::Build) && M.CanAdopt(RealmUI.City,RealmUI.School));
+			Capture(TEXT("Tree10Inherited.png")); break;
+		default:
+		{
+			// Show each real city's four landmarks side by side for the label audit.
+			const int Town=Step-66;
+			if (Town<0) break;
+			if (Town>0) CheckTree();
+			if (Town==M.Cities.Num())
+			{
+				UE_LOG(LogTemp,Display,TEXT("CITY-TREE 6 shared, 4 x 3 branch targets in %d cities; both mouse buttons, construction and conquest passed"),Town);
+				FPlatformMisc::RequestExit(false);
+				break;
+			}
+			RealmUI.City=Town;
+			if (!M.Cities[Town].Friendly) M.Liberate(Town);
+			RealmUI.PreviewBuilding(8,Town%Lineage::Schools);
+			break;
+		}
 		}
 		return;
 	}
