@@ -78,6 +78,10 @@ FUnitProfile FCity::RealmProfile(int32 Tier) const
 		Result.IntervalMs=Result.IntervalMs*13/2;
 		break;
 	case 2: Result.Skill=ECitySkill::Crush; break;
+	case 3: Result.Skill=ECitySkill::Flank; break;
+	case 4: Result.Skill=ECitySkill::Echo; break;
+	case 5: Result.Skill=ECitySkill::Rekindle; break;
+	case 6: Result.Skill=ECitySkill::Sway; break;
 	}
 	return Result;
 }
@@ -89,6 +93,10 @@ const TCHAR* FUnitProfile::Specialty() const
 	case ECitySkill::Hold: return TEXT("전열 사수  ·  인접 아군 대신 근접 공격을 받음");
 	case ECitySkill::Moonfall: return TEXT("달빛 낙하  ·  주문이 완성되면 원 안의 적을 함께 공격");
 	case ECitySkill::Crush: return TEXT("분쇄  ·  상대 부대가 클수록 강한 일격");
+	case ECitySkill::Flank: return Empowered ? TEXT("측면 돌파  ·  빈 측면으로 돌아 첫 표적을 2초 지연") : TEXT("측면 돌파  ·  빈 측면으로 돌아 첫 표적을 1초 지연");
+	case ECitySkill::Echo: return Empowered ? TEXT("별의 잔광  ·  2초 뒤 같은 곳에 75%로 한 번 더") : TEXT("별의 잔광  ·  2초 뒤 같은 곳에 50%로 한 번 더");
+	case ECitySkill::Rekindle: return Empowered ? TEXT("불씨  ·  전멸한 아군의 30%가 2초 뒤 복귀") : TEXT("불씨  ·  전멸한 아군의 30%가 3초 뒤 복귀");
+	case ECitySkill::Sway: return Empowered ? TEXT("시선  ·  1.5초 뒤 적이 제 편을 한 번 공격") : TEXT("시선  ·  2초 뒤 적이 제 편을 한 번 공격");
 	default: return TEXT("");
 	}
 }
