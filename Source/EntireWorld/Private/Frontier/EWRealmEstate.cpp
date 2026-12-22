@@ -1,7 +1,85 @@
 #include "EW/Frontier/EWRealm.h"
+#include <algorithm>
 
 namespace EW::Frontier
 {
+namespace
+{
+// Score a clearing once for every use. A road can reach an field, but a
+// mine is most useful as a reason to send a settlement spur into the hills.
+struct FGroundUse
+{
+	int Rock=0,Wood=0,Open=0,Water=0,Access=0;
+
+	FGroundUse(const FRealm& World,FVector2D P)
+	{
+		using G=ERealmGround;
+		const FVector2D Samples[]={P,P+FVector2D(420,0),P-FVector2D(420,0),P+FVector2D(0,420),P-FVector2D(0,420)};
+		for (const auto Q:Samples)
+		{
+			const int Weight=Q==P ? 6 : 1;
+			const auto Ground=World.Terrain.Ground(Q);
+			Rock+=Weight*int(Ground==G::Ridge);
+			Wood+=Weight*int(Ground==G::Forest);
+			Open+=Weight*int(Ground==G::Plain || Ground==G::Road);
+			Water+=int(!World.Terrain.Dry(Q,300));
+		}
+		double Gap=1500.;
+		for (const auto& Road:World.Roads)
+			for (const auto Q:Road.Points)
+				Gap=FMath::Min(Gap,(FGlobe::Near(Q,P.X)-P).Size());
+		Access=10-FMath::RoundToInt(Gap/150.);
+	}
+
+	int Fit(EEstate Kind) const
+	{
+		using E=EEstate;
+		switch (Kind)
+		{
+		case E::Wheat: return Open*6+Water*3+Access;
+		case E::Pasture: return Open*4+Wood;
+		case E::Village: return Access*3+Water*4+Open;
+		case E::Mill: return Open*2+Water*6;
+		case E::GoldMine: case E::Iron: return Rock*7-Access;
+		case E::Forge: return Access*3+Rock;
+		case E::Order: return Access*2+Rock*2;
+		case E::Academy: return Access+Water*6;
+		case E::Abbey: case E::Shrine: return Wood*4+Water;
+		case E::Ruins: return Rock*3+Wood-Access;
+		default: return 0;
+		}
+	}
+};
+
+// Keep the deal and the sight lines. Only trade positions inside the same
+// town and the same ring. At most 6! pairings, with stable ties.
+void MatchGround(FRealm& World,int First,int Count)
+{
+	const int Stride=World.Cities.Num();
+	auto Site=[&](int I)->FRealmSite& { return World.Sites[First+I*Stride]; };
+	int Fit[6][6]{};
+	FVector2D Points[6];
+	for (int J=0;J<Count;++J)
+	{
+		Points[J]=Site(J).At;
+		const FGroundUse Use(World,Points[J]);
+		for (int I=0;I<Count;++I) Fit[I][J]=Use.Fit(Site(I).Kind);
+	}
+	int Order[]={0,1,2,3,4,5};
+	int Best=MIN_int32;
+	do
+	{
+		if (First==FRealm::Landmarks && FMath::Abs(Points[Order[0]].Y-World.Cities[0].At.Y)>=1200.) continue;
+		int Score=0;
+		for (int I=0;I<Count;++I) Score+=Fit[I][Order[I]];
+		if (Score<=Best) continue;
+		Best=Score;
+		for (int I=0;I<Count;++I) Site(I).At=Points[Order[I]];
+	}
+	while (std::next_permutation(Order,Order+Count));
+}
+}
+
 // Borders depend on geography alone, even while a castle is hidden or hostile.
 int FRealm::EstateRegion(FVector2D At) const
 {
@@ -58,6 +136,7 @@ void FRealm::BuildEstates(int32 Seed,FVector2D Outpost)
 	Deck.Append(Frontiers);
 
 	FRandomStream R(Seed ^ 0x754b1);
+	const int First=Sites.Num();
 	for (int I=0;I<Deck.Num();++I)
 	{
 		const auto& Entry=Types[int(Deck[I])-1];
@@ -93,6 +172,11 @@ void FRealm::BuildEstates(int32 Seed,FVector2D Outpost)
 			if (Space>=1600) break;
 		}
 		Sites.Add({Entry.Name,Entry.Benefit,Best,false,Entry.Kind,Entry.Settlers,Entry.Guards});
+	}
+	for (int Region=0;Region<Count;++Region)
+	{
+		MatchGround(*this,First+Region,6);
+		MatchGround(*this,First+NearCount+Region,2);
 	}
 }
 

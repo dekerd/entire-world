@@ -46,6 +46,7 @@ FRealm::FRealm(TConstArrayView<FCity> Towns,TConstArrayView<FSite> Camps,ERealmS
 	BuildDiscoveries(Seed);
 	BuildShrines(Seed);
 	BuildBelfry(Seed);
+	PlaceDen(Seed);
 	Defense.Name=Cities[0].Name+TEXT(" 방어전");
 	PlanRaid(1+(Seed&1));
 	RevealField();

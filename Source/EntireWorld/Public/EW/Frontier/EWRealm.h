@@ -389,6 +389,7 @@ private:
 	void BuildDiscoveries(int32 Seed);
 	void BuildShrines(int32 Seed);
 	void BuildBelfry(int32 Seed);
+	void PlaceDen(int32 Seed);
 	bool Ascend(int Hero,int Site);
 	void SettleBelfry(const FDefense& Encounter);
 	void ClaimBelfry(const FDefense& Encounter);
