@@ -57,6 +57,20 @@ bool FEWOpeningWorldTest::RunTest(const FString& Parameters)
 	M.Tick(3);
 	if (!TestTrue(TEXT("Deploy the remote siege"),M.DayBattle && M.Phase==ERoundStage::Draft)) return false;
 	const auto& B=M.Engagement().Battle;
+	auto Automatic=M;
+	auto HasClash=[Town](const FRealm& World){return World.Witness(ERealmWitness::Clash,Town);};
+	if (!TestTrue(TEXT("Unmarked control with the same troops"),
+		Automatic.PlaceUnit(5,{600,80}) && Automatic.ConfirmDeployment())) return false;
+	Automatic.Tick(61);
+	const int Notes=Automatic.Memories.Num();
+	if (!TestTrue(TEXT("A real unmarked battle has no hometown witness"),
+		!HasClash(Automatic) && Automatic.OpenReview() && Automatic.Review.Select(5,6) &&
+		Automatic.Review.Play())) return false;
+	Automatic.Tick(61);
+	TestTrue(TEXT("A direct hometown hit in the trial cannot add a witness to the actual expedition"),
+		Automatic.Review.Current()->Battle.OpeningOrder().HomeClashCity==Town &&
+		!HasClash(Automatic) && Automatic.Memories.Num()==Notes);
+	Automatic.Review.Close();
 	if (!TestTrue(TEXT("Order addresses two actual slots, not rank or family"),B.SlotOrigin[5]==Town &&
 		B.UnitAtSlot(false,6)>=0 && B.Units[B.UnitAtSlot(false,6)].EnemyFamily==Town &&
 		!M.OrderOpening(5,2) && M.OrderOpening(5,6) && M.PlaceUnit(5,{600,80}) && M.ConfirmDeployment())) return false;
@@ -68,13 +82,17 @@ bool FEWOpeningWorldTest::RunTest(const FString& Parameters)
 	UE_LOG(LogTemp,Display,TEXT("OPENING-WORLD cities=%d origin=%d family=%d source=%d target=%d hometown=%d damage=%d"),
 		M.Cities.Num(),Town,M.Cities[Town].Family,Order.Source,Order.Target,Order.HomeClashCity,Order.Damage);
 	const int Gold=M.Wealth,Guard=M.Guard(Town),Total=M.Leaders[0].Total();
+	const int Entries=M.Memories.Num();
+	if (!TestTrue(TEXT("Only a real, direct hit records the damage as a first meeting"),
+		HasClash(M) && HasClash(M)->Count==Order.Damage && HasClash(M)->Day==M.Round)) return false;
 	if (!TestTrue(TEXT("Review can retarget around a gap in a distant city's garrison"),
 		M.OpenReview() && !M.Review.Select(5,2) && M.Review.Select(5,1) && M.Review.Play())) return false;
 	M.Tick(61);
 	const auto& Trial=M.Review.Current()->Battle;
 	TestTrue(TEXT("Original hometown evidence and city stocks survive a new first target"),
 		Trial.Stage==ERoundStage::Report && Trial.OpeningOrder().Target==1 && Order.Target==6 &&
-		Order.HomeClashCity==Town && M.Wealth==Gold && M.Guard(Town)==Guard && M.Leaders[0].Total()==Total);
+		Order.HomeClashCity==Town && M.Wealth==Gold && M.Guard(Town)==Guard && M.Leaders[0].Total()==Total &&
+		HasClash(M) && HasClash(M)->Count==Order.Damage && M.Memories.Num()==Entries);
 	M.Review.Close();
 	return true;
 }
