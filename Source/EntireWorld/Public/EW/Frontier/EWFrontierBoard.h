@@ -181,6 +181,8 @@ public:
 	void RealmMenu();
 	void RealmPlan();
 	void RealmBattle();
+	void DeploymentInput(FKey Key,TOptional<FVector2D> Pointer);
+	void DrawOpening(const EW::Frontier::FBattlefront& Battle);
 	void RealmBelfryReport();
 	void DrawRealmTransition();
 	void DrawSiegeTransition(const FTexture* Panorama,int Family=INDEX_NONE);
@@ -190,6 +192,7 @@ public:
 	void RealmAssault();
 	void RealmDialog();
 	void RealmChecks();
+	void OpeningChecks();
 	void AtlasChecks();
 	void RealmArt(UTexture2D* Art,float X=0,float Y=0,float W=1600,float H=900);
 	void RealmButton(float X,float Y,float W,float H,FString Text,EW::Frontier::HUD::ERealmAction Action,

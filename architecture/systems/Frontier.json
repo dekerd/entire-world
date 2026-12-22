@@ -72,6 +72,8 @@
         "EntireWorld/Private/Frontier/HUD/EWRealmBelfryHUD.cpp",
         "EntireWorld/Private/Frontier/HUD/EWRealmEstateHUD.cpp",
         "EntireWorld/Private/Frontier/HUD/EWRealmExchange.cpp",
+        "EntireWorld/Private/Frontier/HUD/EWOpeningHUD.cpp#AEWFrontierHUD::DeploymentInput",
+        "EntireWorld/Private/Frontier/HUD/EWOpeningChecks.cpp#AEWFrontierHUD::OpeningChecks",
         "EntireWorld/Private/Frontier/HUD/EWRealmSystem.cpp",
         "EntireWorld/Private/Frontier/HUD/EWRealmTransition.cpp",
         "EntireWorld/Private/Frontier/HUD/EWRealmInput.cpp"

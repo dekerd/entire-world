@@ -471,7 +471,7 @@ enum class ERealmAction : uint8
 {
 	Map, Object, OpenCity, Plan, Offer, Stock, Back, Recruit, RecruitUnit, Slider, Order,
 	Tech, Node, School, Build, Districts, District, Exchange, GarrisonCard, ArmySlot, SplitBar, SplitAdjust, SplitCancel, Transfer, Magic, Learn, Next,
-	Assign, Deliver, Count, Reinforce, Assault, ViaBridge, Fight, Position, BeginFight, Cast, Retreat, Organize, Restart,
+	Assign, Deliver, Count, Reinforce, Assault, ViaBridge, Fight, Position, FirstTarget, BeginFight, Cast, Retreat, Organize, Restart,
 	NewRun, Region, Ledger, Title, Settings, Controls, Volume, Resolution, Sensitivity, Quit, Confirm, Cancel, Finish,
 	Character, Item, InspectUnit, InspectColumn, Forecast, RaidGoal, Engage, Withdraw, Choose, March, Spell, Front, Origin, Reward, PickVisitor, Tavern, Hire, Settle, Estates, EndDay, Ascend
 };
@@ -510,6 +510,14 @@ struct FRealmPanel
 	FVector2D LastPickPoint=FVector2D::ZeroVector;
 	int DeploySlot=INDEX_NONE;
 	FVector2D GrabOffset=FVector2D::ZeroVector;
+	int OpeningSlot=INDEX_NONE;
+	FVector2D DeployPress=FVector2D::ZeroVector;
+	bool MovingStack(FVector2D P) const { return DeploySlot>=0 && (P-DeployPress).SizeSquared()>=25.; }
+	int OpeningMarkAt(FVector2D P) const
+	{
+		const int I=Targets.FindLastByPredicate([P](const auto& Hit){return Hit.Bounds.IsInside(P);});
+		return I>=0 && Targets[I].Action==ERealmAction::FirstTarget ? Targets[I].A : INDEX_NONE;
+	}
 	ERealmPage Page=ERealmPage::Map;
 	int City=0, Hero=-1, ActiveHero=0, Site=-1, Troops=12;
 	int Quantity=1, RecruitAt=INDEX_NONE, Node=7, School=1, Visitor=-1;
