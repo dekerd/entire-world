@@ -209,6 +209,7 @@ FEstateYield FRealm::Yield(int City) const
 		if (Site.City==City && Site.Estate()) { ++Y.Counts[int(Site.Kind)]; ++Y.Total; }
 	const int Agriculture=2*Y.Count(E::Wheat)+4*Y.Count(E::Village);
 	Y.Growth=(Works[City].Rate()+Agriculture*(2+Y.Count(E::Mill))/2)*(Y.Granary() ? 2 : 1);
+	Y.Harvest=Y.Growth-Works[City].Rate();
 	Y.Gold=Works[City].Income()+5*Y.Count(E::GoldMine);
 	if (Works[City].Has(EDistrict::Granary)) Y.Growth+=4+2*Y.Count(E::Wheat);
 	if (Works[City].Has(EDistrict::Exchange)) Y.Gold+=4+2*Y.Total;

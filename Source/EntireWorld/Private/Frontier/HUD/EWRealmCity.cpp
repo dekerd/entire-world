@@ -1,5 +1,6 @@
 #include "EW/Frontier/EWFrontierBoard.h"
 #include "EWHUDStyle.h"
+#include "EW/Frontier/EWRealmLineage.h"
 #include "Engine/Texture2D.h"
 
 using namespace EW::Frontier;
@@ -305,7 +306,9 @@ void AEWFrontierHUD::RealmTech()
 			Label(X,Y+19,Built ? (W.Original(Node) ? (Id ? TEXT("점령 전 건물") : TEXT("기존 건물")) : FCityWorks::BuiltText) : Building ? TEXT("건설 중  ")+Num(W.BuildLeft)+TEXT("턴") : Num(P.Turns)+TEXT("턴 ")+GoldCost(P.Gold),15,Built ? Ally : Gold,1);
 			RealmButton(X-104,Y-38,208,76,{},RA::Node,Node);
 		}
-		Label(X,575,C.Unit(T+1).Name,19,C.Population==T+1 ? Ally : Muted,1);
+		const auto Unit=Lineage::Name(C.Family,T+1,Path);
+		Label(X,572,Unit,Unit.Len()>11 ? 16 : 19,C.Population==T+1 ? Ally : Muted,1);
+		if (T>=2) Label(X,598,Lineage::Skill(C.Family,T+1,Path),15,Path==C.School ? Gold : Muted,1);
 	}
 	const auto P=M.Project(Id,Selected,Path);
 	const FString Block=M.BuildBlock(Id,Selected,Path);
@@ -325,16 +328,20 @@ void AEWFrontierHUD::RealmTech()
 		const auto& Info=FRealm::CompanyInfo(Graduate);
 		const auto Tier=Selected/2+1;
 		const TCHAR* const Bonuses[]={TEXT("공격 +2"),TEXT("체력 +8"),TEXT("공격 간격 25% 감소"),TEXT("사거리 +40")};
-		Label(133,733,C.Unit(Tier).Name,21,Paper);
-		Label(133,768,Bonuses[Path],18,Ally);
-		Rect(358,708,1,82,Rule);
-		UnitCard(CompanyArt(Graduate),419,749,93,Gold);
-		Label(478,728,Info.Name,22,Gold);
-		Label(477,765,Info.Skill,17,Paper);
+		const auto Attack=Lineage::Skill(C.Family,Tier,Path);
+		const auto Step=Lineage::Step(C.Family,Tier,Path);
+		Label(133,726,Lineage::Name(C.Family,Tier,Path),20,Paper);
+		Label(133,766,Bonuses[Path],17,Ally);
+		Rect(374,706,1,84,Rule);
+		Label(402,726,Attack,19,Gold);
+		Label(402,766,Step,Step.Len()>27 ? 14 : 16,Paper);
+		UnitCard(CompanyArt(Graduate),937,760,65,Gold);
+		Label(982,749,Info.Name,16,Gold);
+		Label(982,777,TEXT("학파 병종"),15,Muted);
 	}
 	else Label(133,737,M.BuildingBenefit(Id,Selected),18,Ally);
-	if (!Built && W.Building>=0) Label(P.School>=0 ? 871 : 609,P.School>=0 ? 728 : 736,TEXT("완공까지   ")+Num(W.BuildLeft)+TEXT("턴"),18,Gold);
-	else if (Block.IsEmpty()) Label(P.School>=0 ? 871 : 609,P.School>=0 ? 728 : 736,P.Turns==1 ? TEXT("즉시 완공") : TEXT("건설 중 모집 불가"),18,Muted);
+	if (!Built && W.Building>=0) Label(P.School>=0 ? 1130 : 609,P.School>=0 ? 778 : 736,TEXT("완공까지   ")+Num(W.BuildLeft)+TEXT("턴"),18,Gold);
+	else if (Block.IsEmpty()) Label(P.School>=0 ? 1130 : 609,P.School>=0 ? 778 : 736,P.Turns==1 ? TEXT("즉시 완공") : TEXT("건설 중 모집 불가"),18,Muted);
 	const int Guest=M.Visitor(Id,RealmUI.ActiveHero);
 	if (!Built && Selected==8 && Guest>=0 && M.CanOffer(Guest,Id))
 		RealmButton(1107,667,339,72,TEXT("성물 봉헌"),RA::Offer,0,0,0,true,true);

@@ -153,7 +153,7 @@ void AEWFrontierHUD::RealmGrowthChecks()
 	case 80:
 		M.Works[0].Garrison={}; M.EndDay(); M.Tick(1); break;
 	case 82:
-		ensure(M.RaidPreview().Result==EOutskirtsResult::Delayed);
+		ensure(M.RaidPreview().Result==EOutskirtsResult::Grain);
 		Capture(TEXT("Growth17Alert.png")); Hit(Action::RaidWatch); break;
 	case 84:
 		ensure(RealmUI.Page==Page::FieldOffice);

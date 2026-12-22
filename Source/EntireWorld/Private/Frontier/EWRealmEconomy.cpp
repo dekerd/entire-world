@@ -1,4 +1,5 @@
 #include "EW/Frontier/EWRealm.h"
+#include "EW/Frontier/EWRealmLineage.h"
 
 namespace EW::Frontier
 {
@@ -91,7 +92,8 @@ FProject FRealm::Project(int City,int Node,int School) const
 	}
 	const bool Academy=Node>=4 && !(Node%2);
 	const int Tuition=Academy && UsesCraft(City,EGuild::Scholars) ? 12 : 0;
-	return {Plan.Buildings[Node],FMath::Max(0,Cost(Gold[Node],Turns[Node])-Tuition),Duration(Turns[Node]),Academy ? School : -1};
+	const FString Name=Node==8 ? Lineage::Landmark(Cities[City].Family,School) : FString(Plan.Buildings[Node]);
+	return {Name,FMath::Max(0,Cost(Gold[Node],Turns[Node])-Tuition),Duration(Turns[Node]),Academy ? School : -1};
 }
 
 FString FRealm::BuildBlock(int City,int Node,int School) const

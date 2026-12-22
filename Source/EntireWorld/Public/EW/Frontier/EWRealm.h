@@ -110,7 +110,7 @@ struct FEstateYield
 {
 	int Counts[int(EEstate::Count)]={};
 	int Total=0, Growth=0, Gold=0;
-	int Bastions=0, Protection=0;
+	int Bastions=0, Protection=0, Harvest=0;
 	int Count(EEstate Kind) const { return Counts[int(Kind)]; }
 	bool Granary() const { return Count(EEstate::Wheat) && Count(EEstate::Mill); }
 	bool Arsenal() const { return Count(EEstate::Iron) && Count(EEstate::Forge); }
@@ -142,6 +142,7 @@ struct FOutskirtsRaid
 {
 	EOutskirtsResult Result=EOutskirtsResult::None;
 	int City=INDEX_NONE, Strength=0, Defenders=0, Lost=0;
+	bool WatchReady=false;
 	FString Outcome() const;
 };
 struct FCompanyProfile
@@ -616,6 +617,7 @@ struct FRealmPanel
 	bool EditingArmy() const { return Page==ERealmPage::Exchange || Page==ERealmPage::City || Page==ERealmPage::Character || Page==ERealmPage::Assault; }
 	ERealmPage Previous=ERealmPage::Map;
 	ERealmPage RecruitParent=ERealmPage::City;
+	ERealmPage FieldParent=ERealmPage::City;
 	int ExpeditionTarget=INDEX_NONE;
 	int VisitCity=INDEX_NONE, VisitHero=INDEX_NONE;
 	FSlotTransfer Split;
@@ -647,7 +649,7 @@ struct FRealmPanel
 		case P::Guilds:
 		case P::Districts: return P::Tech;
 		case P::Skyline: return P::City;
-		case P::FieldOffice: return P::Estates;
+		case P::FieldOffice: return FieldParent;
 		case P::Recruit: return RecruitParent;
 		case P::Estates:
 		case P::Tavern:

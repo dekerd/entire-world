@@ -97,6 +97,7 @@ void FRealm::CollectFields(int City,FEstateYield& Totals) const
 		if (!Area.Level) return;
 		const auto Extra=Improvement(City,Site,Area.Use,Area.Level);
 		Totals.Growth+=Extra.Growth;
+		Totals.Harvest+=Extra.Growth;
 		Totals.Gold+=Extra.Income;
 		Totals.Protection+=Extra.Protection;
 		if (Extra.Protection) ++Totals.Bastions;
@@ -179,18 +180,34 @@ FOutskirtsRaid FRealm::RaidPreview() const
 	Attack.Defenders=Guard(0);
 	for (int I=0;I<HeroCount;++I)
 		if (!Leaders[I].Remaining && AtCity(0,Leaders[I].At)) Attack.Defenders+=Leaders[I].Total();
-	const auto Economy=Yield(0);
-	if (Economy.Protection || Attack.Defenders>=Attack.Strength) Attack.Result=EOutskirtsResult::Protected;
-	else if (Works[0].Crew.Active()) Attack.Result=EOutskirtsResult::Delayed;
-	else if (Economy.Growth>Works[0].Rate() && (Economy.Total>0 || Works[0].Outskirts.Level))
+	auto Economy=Yield(0);
+	// On day two the next sunrise still precedes the raid. Price only the change in
+	// output from a finishing job. Never tick a copy of the world to draw a warning.
+	const auto& Crew=Works[0].Crew;
+	const bool Finishes=Crew.Active() && Crew.Days<=RaidNight-Round;
+	if (Finishes)
+	{
+		const auto* Field=Land(0,Crew.Site);
+		if (Field)
+		{
+			const auto Was=Improvement(0,Crew.Site,Field->Use,Field->Level);
+			const auto Next=Improvement(0,Crew.Site,Crew.Use,Field->Level+1);
+			Economy.Protection+=Next.Protection-Was.Protection;
+			Economy.Harvest+=Next.Growth-Was.Growth;
+		}
+	}
+	Attack.WatchReady=Economy.Protection>0;
+	if (Attack.WatchReady || Attack.Defenders>=Attack.Strength) Attack.Result=EOutskirtsResult::Protected;
+	else if (Crew.Active() && !Finishes) Attack.Result=EOutskirtsResult::Delayed;
+	else if (Economy.Harvest>0)
 	{
 		Attack.Result=EOutskirtsResult::Grain;
-		Attack.Lost=FMath::Min(2,Economy.Growth-Works[0].Rate());
+		Attack.Lost=FMath::Min(2,Economy.Harvest);
 	}
 	else
 	{
 		Attack.Result=EOutskirtsResult::Cargo;
-		Attack.Lost=FMath::Min(Wealth+Economy.Gold,FCityWorks::RecruitGold);
+		Attack.Lost=FMath::Clamp(Wealth+Economy.Gold,0,FCityWorks::RecruitGold);
 	}
 	return Attack;
 }

@@ -1,6 +1,7 @@
 #if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
 
 #include "Misc/AutomationTest.h"
+#include "EW/Frontier/EWRealmLineage.h"
 #include "EW/Frontier/EWFrontierBoard.h"
 
 using namespace EW::Frontier;
@@ -52,6 +53,15 @@ bool FEWCityBlueprintTest::RunTest(const FString& Parameters)
 		M.Cities[1].Family=Family;
 		const auto& Plan=M.Blueprint(1);
 		Seats.Add(Plan.Buildings[0]);
+		TSet<FString> Arks;
+		for (int School=0;School<Lineage::Schools;++School)
+		{
+			const auto Ark=M.Project(1,8,School);
+			TestTrue(TEXT("Belief and city both determine the final monument"),
+				!Ark.Name.IsEmpty() && Ark.Name==Lineage::Landmark(Family,School) && Ark.School==School);
+			Arks.Add(Ark.Name);
+		}
+		TestEqual(TEXT("The four schools lead to distinct monuments"),Arks.Num(),Lineage::Schools);
 		TestTrue(TEXT("The map slot is not a family"),M.Project(1,0,0).Name==Plan.Buildings[0]);
 		for (const auto& Guild:Plan.Choices)
 			TestTrue(TEXT("Both civic paths have real requirements and skills"),
@@ -181,12 +191,16 @@ bool FEWOutskirtsTest::RunTest(const FString& Parameters)
 		Ignored.Wealth==Next && Ignored.Guard(Source)==Guard-3 && Ignored.Column.Count==3);
 	auto Tower=First;
 	TestTrue(TEXT("The warning is early enough to build a lookout"),Tower.Develop(0,INDEX_NONE,EDevelopment::Watch));
+	TestTrue(TEXT("A day-two watchtower is already included in the forecast"),
+		Tower.RaidPreview().Result==Result::Protected && Tower.RaidPreview().WatchReady && !Tower.Yield(0).Protection);
 	Day(Tower);
 	TestTrue(TEXT("Lookout protects an empty castle without a hero"),Tower.RaidPreview().Result==Result::Protected);
 	Day(Tower);
 	TestTrue(TEXT("Protection verified when the raid actually arrives"),Tower.LastOutskirts.Result==Result::Protected);
 	auto Workers=First;
 	TestTrue(TEXT("An unfinished project is at risk"),Workers.Develop(0,INDEX_NONE,EDevelopment::Produce));
+	TestTrue(TEXT("Work begun on day two will still be exposed that night"),
+		Workers.RaidPreview().Result==Result::Delayed && !Workers.RaidPreview().WatchReady);
 	Day(Workers);
 	Day(Workers);
 	TestTrue(TEXT("Labor is delayed, not erased or charged twice"),Workers.LastOutskirts.Result==Result::Delayed &&
@@ -196,7 +210,11 @@ bool FEWOutskirtsTest::RunTest(const FString& Parameters)
 	auto Grain=GrowthFixture();
 	Grain.Works[0].Garrison={};
 	TestTrue(TEXT("Cultivate first"),Grain.Develop(0,INDEX_NONE,EDevelopment::Produce));
-	Day(Grain); Day(Grain);
+	Day(Grain);
+	TestTrue(TEXT("The forecast predicts an exposed harvest without completing it in advance"),
+		Grain.RaidPreview().Result==Result::Grain && Grain.RaidPreview().Lost==2 &&
+		!Grain.Works[0].Outskirts.Level && Grain.Works[0].Crew.Days==1);
+	Day(Grain);
 	const int People=Grain.Works[0].Residents;
 	Day(Grain);
 	TestTrue(TEXT("Only excess production is lost"),Grain.LastOutskirts.Result==Result::Grain &&

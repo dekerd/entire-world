@@ -307,6 +307,7 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 		{
 			RealmUI.City=A;
 			RealmUI.FieldSite=Hit.B;
+			RealmUI.FieldParent=RealmUI.Page;
 			RealmUI.Page=RP::FieldOffice;
 		}
 		break;
