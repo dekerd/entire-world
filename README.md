@@ -42,7 +42,7 @@ UE 5.9와 Frontier 로컬 콘텐츠가 필요하다. 프로젝트 루트에서 P
 `-EWRealm -EWRealmChecks -EWConquestChecks -EWSeed=310`으로 개발 빌드를 시작하면 첫 공성부터 달빛 술사 귀순, 양쪽 술사가 맞붙는 방어전까지 재현한다. 공성 직후 `Saved/ConquestReward.png`와 방어 직후 `Saved/ConquestDefended.png`에서 같은 기술의 주인이 바뀌는 순간을 확인한다. 배치와 적중 장면은 `Saved/ConquestBoth.png`, `Saved/ConquestImpact.png`에 남는다.
 
 - `-EWRealm -EWWonderChecks -EWSeed=310`은 원정지 방문과 전투, 선택 보상을 재현하고 `Saved/Wonder*.png`에 남긴다. `-EWRealm -EWAtlasChecks -EWSeed=310`은 도감과 원정 소지품을 확인한다.
-- `-EWRealm -EWRealmChecks -EWBridgeChecks -EWSeed=11`은 성문과 다리를 정찰한 상태에서 직행과 다리 경유의 성 도착일을 비교한다. `Saved/ConquestBridge.png`에 두 경로가 남는다. 버튼을 눌러도 공성은 자동으로 시작되지 않는다.
+- `-EWRealm -EWRealmChecks -EWBridgeChecks -EWSeed=12`은 성문과 다리를 정찰한 상태에서 직행과 다리 경유의 성 도착일을 비교한다. `Saved/ConquestBridge.png`에 두 경로가 남는다. 버튼을 눌러도 공성은 자동으로 시작되지 않는다.
 - `-EWRealm -EWRealmChecks -EWProvinceChecks -EWSeed=310`은 옛 변경의 두 성을 확보하고 잿빛 성소가 출병하는 조건에서 시작한다. `Saved/CrownBefore.png`, `Saved/CrownAfter.png`, `Saved/CrownUnited.png`에 불씨의 상태, 지역 보상 예고와 점령 결과가 남는다.
 - `-EWRealm -EWRealmChecks -EWCitySkillChecks -EWSeed=310`은 위치와 조합을 정한 전투에서 왕의 관문·별의 첨탑·잿빛 성소·심연의 눈을 차례로 시험한다. `Saved/Tactic*.png` 아홉 장은 각 전술의 예고와 발동을 보여 준다.
 

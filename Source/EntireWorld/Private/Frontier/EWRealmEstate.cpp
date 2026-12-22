@@ -53,7 +53,7 @@ struct FGroundUse
 
 // Keep the deal and the sight lines. Only trade positions inside the same
 // town and the same ring. At most 6! pairings, with stable ties.
-void MatchGround(FRealm& World,int First,int Count)
+void MatchGround(FRealm& World,int First,int Count,FVector2D Outpost)
 {
 	const int Stride=World.Cities.Num();
 	auto Site=[&](int I)->FRealmSite& { return World.Sites[First+I*Stride]; };
@@ -64,6 +64,21 @@ void MatchGround(FRealm& World,int First,int Count)
 		Points[J]=Site(J).At;
 		const FGroundUse Use(World,Points[J]);
 		for (int I=0;I<Count;++I) Fit[I][J]=Use.Fit(Site(I).Kind);
+	}
+	// Prefer a wheat field within the remaining first-day budget after
+	// returning from the outpost. The nearest gate need not be the east one.
+	if (First==FRealm::Landmarks)
+	{
+		const auto Start=World.Approach(0,World.Leaders[0].At);
+		const auto Stop=World.Contact(Outpost,Start);
+		const auto Back=World.Approach(0,Stop);
+		const double Spent=World.TravelCost(Start,Stop)+World.TravelCost(Stop,Back);
+		for (int J=0;J<Count;++J)
+		{
+			const auto Field=World.Contact(Points[J],Back);
+			const double Trip=World.TravelCost(Back,Field)+World.TravelCost(Field,World.Approach(0,Field));
+			if (Spent+Trip<=World.Leaders[0].Reach()) Fit[0][J]+=1024;
+		}
 	}
 	int Order[]={0,1,2,3,4,5};
 	int Best=MIN_int32;
@@ -162,6 +177,7 @@ void FRealm::BuildEstates(int32 Seed,FVector2D Outpost)
 			}
 			const auto P=FRealmGlobe::Canonical(Center+Offset);
 			if (EstateRegion(P)!=Region || !Terrain.Dry(P,260)) continue;
+			if (!Local && FRealmGlobe::Distance(Center,P)<=3300.) continue;
 			double Space=FMath::Min3(1600.,SiteSpace(P,Local ? 300. : 2260.),FRealmGlobe::Distance(P,Outpost));
 			if (Space<=Score) continue;
 			// Prefer clearings off the road so the route remains legible.
@@ -175,8 +191,8 @@ void FRealm::BuildEstates(int32 Seed,FVector2D Outpost)
 	}
 	for (int Region=0;Region<Count;++Region)
 	{
-		MatchGround(*this,First+Region,6);
-		MatchGround(*this,First+NearCount+Region,2);
+		MatchGround(*this,First+Region,6,Outpost);
+		MatchGround(*this,First+NearCount+Region,2,Outpost);
 	}
 }
 

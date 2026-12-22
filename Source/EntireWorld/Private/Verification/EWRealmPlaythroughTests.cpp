@@ -301,29 +301,29 @@ bool FEWRealmCampaignTest::RunTest(const FString& Parameters)
 	FSession Session;
 	if (!TestTrue(TEXT("Generated campaign board"),StartCampaign(Session))) return false;
 	// Compare two orders to the same gate after scouting. Each leg consumes actual movement.
-	if (!Session.Restart(11)) return false;
+	if (!Session.Restart(12)) return false;
 	{
 		using O=FRealmObject;
-		FRealm Start(Session.View().Towns(),Session.View().Camps(),ERealmStart::NewGame,11);
+		FRealm Start(Session.View().Towns(),Session.View().Camps(),ERealmStart::NewGame,12);
 		TestTrue(TEXT("No union prize on either opening attack"),!Start.ProvincePrize(1) && !Start.ProvincePrize(0));
 		if (!Start.Visit(0,0)) return false;
 		Start.Tick(4);
 		if (Start.Interact({O::Town(0),O::Actor(0)},ERealmIntent::MoveStack,23,0,0)!=ERealmEffect::Done) return false;
-		TestFalse(TEXT("A forecast does not reveal an unseen route"),Start.EarlierCrossing(0,1).IsSet());
-		Start.Territory.Reveal(Start.Cities[1].At,600);
+		TestFalse(TEXT("A forecast does not reveal an unseen route"),Start.EarlierCrossing(0,2).IsSet());
+		Start.Territory.Reveal(Start.Cities[2].At,600);
 		auto Blind=Start;
 		Blind.Territory=FExploration{FRealmGlobe::Scale};
-		Blind.Territory.Reveal(Start.Cities[1].At,600);
-		TestFalse(TEXT("Knowing only the gate cannot reveal a distant bridge"),Blind.EarlierCrossing(0,1).IsSet());
+		Blind.Territory.Reveal(Start.Cities[2].At,600);
+		TestFalse(TEXT("Knowing only the gate cannot reveal a distant bridge"),Blind.EarlierCrossing(0,2).IsSet());
 		for (const auto& Road:Start.Roads)
 			for (const auto& P:Road.Points) if (Start.Terrain.Ground(P)==ERealmGround::Bridge) Start.Territory.Reveal(P,250);
-		const int Direct=Start.ArrivalDay(0,1);
-		const auto Via=Start.EarlierCrossing(0,1);
+		const int Direct=Start.ArrivalDay(0,2);
+		const auto Via=Start.EarlierCrossing(0,2);
 		if (!TestTrue(TEXT("A bridge on the scouted map saves a day"),Via.IsSet() && Via->Day<Direct)) return false;
 		const auto At=Start.Leaders[0].At;
-		const double Straight=Start.TravelCost(At,Start.Approach(1,At));
-		const double Detour=Start.TravelCost(At,Via->At)+Start.TravelCost(Via->At,Start.Approach(1,Via->At));
-		UE_LOG(LogTemp,Display,TEXT("CITY-ROUTE seed 11 direct %.3f day %d bridge %.3f day %d"),
+		const double Straight=Start.TravelCost(At,Start.Approach(2,At));
+		const double Detour=Start.TravelCost(At,Via->At)+Start.TravelCost(Via->At,Start.Approach(2,Via->At));
+		UE_LOG(LogTemp,Display,TEXT("CITY-ROUTE seed 12 stone direct %.3f day %d bridge %.3f day %d"),
 			Straight/FCommander::StepDistance,Direct,Detour/FCommander::StepDistance,Via->Day);
 		for (bool Crossing:{false,true})
 		{
@@ -335,13 +335,13 @@ bool FEWRealmCampaignTest::RunTest(const FString& Parameters)
 				if (!Reached)
 				{
 					if (W.Interact({O::Actor(0),O::Field(Via->At)},ERealmIntent::Command)!=ERealmEffect::Moving) return false;
-					TestFalse(TEXT("A moving hero never shows a stale bridge option"),W.EarlierCrossing(0,1).IsSet());
+					TestFalse(TEXT("A moving hero never shows a stale bridge option"),W.EarlierCrossing(0,2).IsSet());
 					W.Tick(4);
 					Reached=FRealmGlobe::Distance(H.At,Via->At)<1.;
 				}
 				if (Reached && H.Movement)
 				{
-					W.Interact({O::Actor(0),O::Town(1)},ERealmIntent::Siege);
+					W.Interact({O::Actor(0),O::Town(2)},ERealmIntent::Siege);
 					W.Tick(4);
 					if (W.Transition.Active()) W.Tick(3);
 					if (W.Phase==ERoundStage::Draft) break;
@@ -354,14 +354,14 @@ bool FEWRealmCampaignTest::RunTest(const FString& Parameters)
 		auto& Leader=Start.Leaders[0];
 		Leader.Riding=3;
 		Leader.RefreshMovement();
-		TestFalse(TEXT("A temporary mount removes the full-day advantage"),Start.EarlierCrossing(0,1).IsSet());
+		TestFalse(TEXT("A temporary mount removes the full-day advantage"),Start.EarlierCrossing(0,2).IsSet());
 		Leader.StepProgress=125.;
 		Leader.Movement=12;
-		const int AfterPartial=Start.ArrivalDay(0,1);
+		const int AfterPartial=Start.ArrivalDay(0,2);
 		TestTrue(TEXT("A mount expiring at dawn does not add another day's riding points"),AfterPartial==Direct);
 		Leader.Movement=0;
 		Leader.StepProgress=0;
-		TestFalse(TEXT("No movement left today"),Start.EarlierCrossing(0,1).IsSet());
+		TestFalse(TEXT("No movement left today"),Start.EarlierCrossing(0,2).IsSet());
 	}
 	int ChangedBattle=0, ChangedLosses=0;
 	for (int Seed:{310,0,1948,9})

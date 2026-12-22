@@ -711,21 +711,21 @@ void AEWFrontierHUD::RealmChecks()
 			RealmUI={};
 			M.Visit(0,0); M.Tick(4);
 			M.Interact({Ref::Town(0),Ref::Actor(0)},ERealmIntent::MoveStack,23,0,0);
-			ensure(!M.EarlierCrossing(0,1).IsSet());
-			M.Territory.Reveal(M.Cities[1].At,600);
+			ensure(!M.EarlierCrossing(0,2).IsSet());
+			M.Territory.Reveal(M.Cities[2].At,600);
 			for (const auto& Road:M.Roads)
 				for (const auto& P:Road.Points) if (M.Terrain.Ground(P)==ERealmGround::Bridge) M.Territory.Reveal(P,250);
 			M.NoticeTime=0;
 			RealmUI.Hero=0;
-			RealmUI.City=1;
+			RealmUI.City=2;
 			RealmUI.Page=RP::Assault;
 			FogRevision=0;
 			break;
 		}
 		case 4:
 		{
-			const auto Via=M.EarlierCrossing(0,1);
-			if (!ensure(Via.IsSet() && Via->Day<M.ArrivalDay(0,1))) { FPlatformMisc::RequestExit(false); break; }
+			const auto Via=M.EarlierCrossing(0,2);
+			if (!ensure(Via.IsSet() && Via->Day<M.ArrivalDay(0,2))) { FPlatformMisc::RequestExit(false); break; }
 			Capture(TEXT("ConquestBridge.png"));
 			Hit(RA::ViaBridge);
 			ensure(RealmUI.Page==RP::Map && M.Leaders[0].Remaining>0 && M.Leaders[0].Assault==INDEX_NONE);

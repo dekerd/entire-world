@@ -165,6 +165,17 @@ void FRealmTerrain::SetPassages(TConstArrayView<FCity> Towns,TConstArrayView<FRe
 	for (const auto& S:Sites)
 	{
 		Reserve(S.At,210.);
+		// Fields interrupt the surrounding sand, snow or marsh. Retain
+		// nearby forest, cliffs and routes and expose the soil under crops.
+		if (S.Kind==EEstate::Wheat || S.Kind==EEstate::Pasture)
+		{
+			const int Center=TileIndex(S.At);
+			for (int J=-2;J<=2;++J) for (int I=-2;I<=2;++I)
+			{
+				auto& Tag=Tiles[TileIndex(Center%W+I,Center/W+J)];
+				if (I*I+J*J<=5 && Passable(Tag)) Tag=G::Plain;
+			}
+		}
 		if (S.Discovery==EDiscovery::Ferry || S.Wonder==EWonder::Ark) Reserve(S.Landing,210.);
 	}
 
