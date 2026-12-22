@@ -151,6 +151,8 @@ void AEWFrontierHUD::DrawRealm()
 		FieldArt=FImageUtils::ImportFileAsTexture2D(Path/TEXT("field.png"));
 		BelfryArt=FImageUtils::ImportFileAsTexture2D(Path/TEXT("Belfry.png"));
 		TerrainArt=FImageUtils::ImportFileAsTexture2D(Path/TEXT("Passages.png"));
+		CragArt=FImageUtils::ImportFileAsTexture2D(Path/TEXT("Crags.png"));
+		BrushArt=FImageUtils::ImportFileAsTexture2D(Path/TEXT("Groundcover.png"));
 		WonderArt=FImageUtils::ImportFileAsTexture2D(Path/TEXT("Wonders.png"));
 		LanternArt=FImageUtils::ImportFileAsTexture2D(Path/TEXT("Lanterns.png"));
 		BellChamberArt=FImageUtils::ImportFileAsTexture2D(Path/TEXT("BellChamber.png"));
@@ -423,16 +425,33 @@ void AEWFrontierHUD::RealmMap()
 {
 	using namespace EW::Frontier::HUD;
 	const auto& M=Board->Realm.GetValue();
-	for (const auto At:M.Terrain.Relief())
+	// Ground cover stays below objectives and cannot intercept a click.
+	auto Detail=[&](FVector2D At,bool Solid)
 	{
-		if (FMath::Abs(FRealmGlobe::Longitude(At.X-Board->Meridian))>7500. || !M.Territory.Known(At)) continue;
+		if (FMath::Abs(FRealmGlobe::Longitude(At.X-Board->Meridian))>7500. || !M.Territory.Known(At)) return;
 		const auto P=Screen(At);
-		if (P.X<-85 || P.X>1685 || P.Y<25 || P.Y>770) continue;
-		const auto Kind=M.Terrain.Tile(At);
-		if (FRealmTerrain::Passable(Kind)) continue;
-		const int Cell=Kind==ERealmGround::Cliff ? 0 : Kind==ERealmGround::Lava ? 1 : Kind==ERealmGround::Thorns ? 2 : 3;
-		RealmTile(TerrainArt,Cell,P.X,P.Y-(Cell==3 ? 0 : 11),Cell==3 ? 67 : 101,2,2);
-	}
+		if (P.X<-85 || P.X>1685 || P.Y<25 || P.Y>770) return;
+		const auto Kind=M.Terrain.Ground(At);
+		const uint32 Hash=HashCombineFast(GetTypeHash(int32(At.X)),GetTypeHash(int32(At.Y)));
+		const float Variation=(Hash%21)*.01f;
+		if (Solid)
+		{
+			if (FRealmTerrain::Passable(Kind)) return;
+			const int Cell=Kind==ERealmGround::Cliff ? 0 : Kind==ERealmGround::Lava ? 1 : Kind==ERealmGround::Thorns ? 2 : 3;
+			const bool Low=(Hash&0x100u)!=0;
+			const float Side=(Cell==3 ? 70.f : Low ? 90.f : 103.f)*(.88f+Variation);
+			RealmTile(Low ? CragArt.Get() : TerrainArt.Get(),Cell,P.X,P.Y-(Cell==3 ? 0 : Low ? 4 : 11),Side,2,2);
+			return;
+		}
+		using G=ERealmGround;
+		const int Cell=Kind==G::Forest ? 0 : Kind==G::Snow ? 1 : Kind==G::Marsh ? 2 :
+			Kind==G::Sand ? 3 : Kind==G::Ash ? 4 : Kind==G::Ridge ? 5 : INDEX_NONE;
+		if (Cell<0) return; // a new road may have opened here
+		const float Side=(Cell==0 ? 65.f : Cell==1 ? 56.f : 47.f)*(.79f+Variation*1.8f);
+		RealmTile(BrushArt,Cell,P.X,P.Y-6,Side,3,2);
+	};
+	for (auto At:M.Terrain.Undergrowth()) Detail(At,false);
+	for (auto At:M.Terrain.Relief()) Detail(At,true);
 	DrawFog(M.Territory);
 	Fade(0,648,1600,252,Mist,Dark);
 	if (M.HasHero(RealmUI.Hero))

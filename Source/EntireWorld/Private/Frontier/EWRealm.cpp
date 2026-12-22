@@ -64,6 +64,7 @@ FRealm::FRealm(Atlas::FPlan Plan,ERealmStart Start,int32 Seed)
 		BuildWonders(Seed);
 		Terrain.SetPassages(Cities,Sites,Provinces);
 		BuildLanterns(Seed);
+		Terrain.Decorate(Seed,Cities,Sites);
 	}
 	Defense.Name=Cities[0].Name+TEXT(" 방어전");
 	PlanRaid(1+(Seed&1));

@@ -224,22 +224,74 @@ void FRealmTerrain::SetPassages(TConstArrayView<FCity> Towns,TConstArrayView<FRe
 	// Ordinary ground clicks must also have a path back out.
 	for (int Id=0;Id<Tiles.Num();++Id)
 		if (!Seen[Id] && Passable(Tiles[Id])) Tiles[Id]=Surface(CenterOf(Id)).Water>=0 ? G::DeepWater : G::Cliff;
+}
 
-	// Choose a few large silhouettes, leaving road exits and markers clear.
-	Accents.Reset();
+// A separate art stream never consumes a placement or combat draw. Sample
+// the final terrain and reserve actual marker footprints before dressing it.
+void FRealmTerrain::Decorate(int32 Seed,TConstArrayView<FCity> Towns,TConstArrayView<FRealmSite> Sites)
+{
+	using G=ERealmGround;
+	const int W=Width/2;
+	FRandomStream R(Seed^0x6018a51);
 	TBitArray<> Occupied(false,Tiles.Num());
+	auto Avoid=[&](int Id,int Gap)
+	{
+		const int X=Id%W,Y=Id/W;
+		for (int B=-Gap;B<=Gap;++B) for (int A=-Gap;A<=Gap;++A)
+			if (A*A+B*B<=Gap*Gap) Occupied[TileIndex(X+A,Y+B)]=true;
+	};
+	for (const auto& C:Towns) Avoid(TileIndex(C.At),5);
+	for (const auto& S:Sites)
+	{
+		Avoid(TileIndex(S.At),S.ExpeditionSite() ? 4 : 2);
+		if (S.Discovery==EDiscovery::Ferry || S.Wonder==EWonder::Ark) Avoid(TileIndex(S.Landing),2);
+	}
+	Accents.Reset();
+	Clumps.Reset();
+	TArray<int> Ridges,Plants;
 	for (int Id=0;Id<Tiles.Num();++Id)
 	{
-		if (Passable(Tiles[Id]) || Occupied[Id]) continue;
+		if (Occupied[Id]) continue;
 		const int X=Id%W,Y=Id/W;
-		int Like=0;
-		for (int B=-1;B<=1;++B) for (int A=-1;A<=1;++A)
-			Like+=int(Tiles[TileIndex(X+A,Y+B)]==Tiles[Id]);
-		if (Like<5) continue;
-		Accents.Add(CenterOf(Id));
-		const int Gap=Tiles[Id]==G::DeepWater ? 6 : 3;
-		for (int B=-Gap;B<=Gap;++B) for (int A=-Gap;A<=Gap;++A)
-			Occupied[TileIndex(X+A,Y+B)]=true;
+		if (!Passable(Tiles[Id]))
+		{
+			int Like=0;
+			for (int B=-1;B<=1;++B) for (int A=-1;A<=1;++A)
+				Like+=int(Tiles[TileIndex(X+A,Y+B)]==Tiles[Id]);
+			if (Like>=5) Ridges.Add(Id);
+			continue;
+		}
+		if (R.FRand()>.11f) continue;
+		const auto P=CenterOf(Id);
+		const auto Kind=Ground(P);
+		if (Kind!=G::Forest && Kind!=G::Ridge && Kind!=G::Snow && Kind!=G::Marsh &&
+			Kind!=G::Ash && Kind!=G::Sand) continue;
+		if (Kind!=G::Forest && R.FRand()>.56f) continue;
+		if (Cells[Index(2*X,2*Y)].Road || Cells[Index(2*X+1,2*Y)].Road ||
+			Cells[Index(2*X,2*Y+1)].Road || Cells[Index(2*X+1,2*Y+1)].Road) continue;
+		Plants.Add(Id);
 	}
+	auto Shuffle=[&](TArray<int>& Ids)
+	{
+		for (int I=Ids.Num()-1;I>0;--I) Ids.Swap(I,R.RandRange(0,I));
+	};
+	Shuffle(Ridges);
+	for (const int Id:Ridges)
+	{
+		if (Occupied[Id]) continue;
+		Accents.Add(CenterOf(Id));
+		Avoid(Id,Tiles[Id]==G::DeepWater ? 8 : R.RandRange(4,5));
+	}
+	Shuffle(Plants);
+	for (const int Id:Plants)
+	{
+		if (Occupied[Id]) continue;
+		const auto At=CenterOf(Id);
+		Clumps.Add(At);
+		Avoid(Id,Ground(At)==G::Forest ? 2 : 4);
+	}
+	auto NorthFirst=[](FVector2D A,FVector2D B){return A.Y<B.Y;};
+	Accents.Sort(NorthFirst);
+	Clumps.Sort(NorthFirst);
 }
 }

@@ -59,7 +59,7 @@ void AEWFrontierHUD::WonderChecks()
 	switch (++Step)
 	{
 	case 2:
-		ensure(M.Title && WonderArt && TerrainArt && NestArt && LanternArt);
+		ensure(M.Title && WonderArt && TerrainArt && NestArt && LanternArt && CragArt && BrushArt);
 		Capture(TEXT("WonderTitle.png")); Hit(A::NewRun); break;
 	case 5: Capture(TEXT("WonderStart.png")); Hit(A::Ledger); break;
 	case 7:

@@ -416,6 +416,13 @@ bool FEWRealmPassagesTest::RunTest(const FString& Parameters)
 		for (double X=-Geo::Circumference*.5+Size*.5;X<Geo::Circumference*.5;X+=Size*3)
 			for (double Y=-Geo::Pole+Size*.5;Y<Geo::Pole;Y+=Size*3)
 				Surfaces.Add(T.Ground({X,Y}));
+		TestTrue(TEXT("Biomes have walkable scenery"),!T.Undergrowth().IsEmpty());
+		for (auto P:T.Undergrowth())
+			if (!T.Passable(P) || T.Ground(P)==G::Road || T.Ground(P)==G::Bridge)
+			{
+				AddError(TEXT("Underbrush obscures a barrier or a road"));
+				return false;
+			}
 		for (auto P:T.Relief())
 		{
 			const G Kind=T.Ground(P);
