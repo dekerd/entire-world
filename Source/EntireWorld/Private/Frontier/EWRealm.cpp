@@ -26,7 +26,7 @@ FRealm::FRealm(TConstArrayView<FCity> Towns,TConstArrayView<FSite> Camps,ERealmS
 	};
 	Add(TEXT("브랜포드"),Developed ? 4 : 1,Developed ? 46 : 23,true,1);
 	Add(TEXT("달샘"),2,14,false,Developed ? 1 : 4);
-	Add(TEXT("돌마루"),3,Developed ? 32 : 18,Developed,Developed ? 1 : 3);
+	Add(TEXT("돌마루"),3,Developed ? 32 : 15,Developed,Developed ? 1 : 3);
 	HeroCount=Developed ? 2 : 1;
 	Round=Developed ? 4 : 1;
 	Leaders[0]={TEXT("레온"),FGlobe::Canonical(Cities[0].At+FVector2D(FMatch::HeroOffset,0)),{},{},8};
@@ -35,7 +35,7 @@ FRealm::FRealm(TConstArrayView<FCity> Towns,TConstArrayView<FSite> Camps,ERealmS
 	Leaders[1].Power=FCommander::EPower::Haste;
 	Sites.SetNum(Landmarks);
 	Sites[0]={TEXT("제재소"),TEXT("건설 비용 20% 감소"),Camps[1].At};
-	Sites[1]={TEXT("채석장"),TEXT("건설 기간 1턴 단축"),Camps[2].At};
+	Sites[1]={TEXT("채석장"),TEXT("2턴 공사 −6골드  ·  3턴 공사 −1턴"),Camps[2].At};
 	Sites[2]={TEXT("별빛 성소"),TEXT("태양의 성배  ·  유물 +1"),Camps[0].At};
 	Sites[3]={TEXT("늑대 소굴"),TEXT("중립 몬스터"),Camps[3].At};
 	BuildRoads(Seed);
@@ -328,6 +328,9 @@ void FRealm::ApplyCommander(FDefense& Encounter)
 	{
 		if (!U.Friendly()) continue;
 		U.Stats.Attack+=Leader.Level/3+(Leader.Fang ? 1 : 0);
+		U.Stats.Empowered=(U.Stats.Skill==ECitySkill::Hold && (Leader.Spells&1)) ||
+			(U.Stats.Skill==ECitySkill::Moonfall && (Leader.Spells&2)) ||
+			(U.Stats.Skill==ECitySkill::Crush && (Leader.Spells&4));
 		if (Leader.Spells & 2) U.Stats.Attack+=2;
 		if (Leader.Spells & 4) U.Stats.ScaleInterval(90);
 		if (Leader.Spells & 1)

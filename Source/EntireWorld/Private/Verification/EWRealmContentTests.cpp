@@ -219,7 +219,9 @@ bool FEWRealmDistrictsTest::RunTest(const FString& Parameters)
 		W.Sites[0].Taken=W.Sites[1].Taken=true;
 		W.Wealth=100;
 		TestTrue(TEXT("Independent specialization, both discounts"),W.Construct(1,int(D::Granary),0) &&
-			W.Works[1].Has(D::Granary) && W.Wealth==68);
+			W.Works[1].BuildLeft==1 && !W.MaxOrder(1) && W.Wealth==74);
+		W.EndDay(); W.Tick(2);
+		TestTrue(TEXT("Quarry never skips the construction night"),W.Works[1].Has(D::Granary) && W.MaxOrder(1)>0);
 		if (D(N)==D::Stables)
 		{
 			auto& H=W.Leaders[0];
@@ -289,7 +291,8 @@ bool FEWRealmRelicsTest::RunTest(const FString& Parameters)
 			TestTrue(TEXT("All defenders shown in their slots"),Battle.EnemyTotal==S.Guards && M.Phase==ERoundStage::Draft);
 			for (const auto& U:Battle.Units)
 				if (!U.Friendly()) TestTrue(TEXT("Guard identity"),U.Company==S.Guardians[U.Slot].Company &&
-					U.Count()==S.Guardians[U.Slot].Count && U.EnemyFamily==City);
+					U.Count()==S.Guardians[U.Slot].Count && U.EnemyFamily==City &&
+					(U.Company!=ECompany::Regular || U.Stats.Skill==M.Cities[City].RealmProfile(U.Tier).Skill));
 			PlayBattle(M);
 			if (!TestTrue(*FString::Printf(TEXT("Relic trial city %d retry %d won %d, guards %d, total %d, relic %d"),
 				City,Retry,M.Engagement().Won,S.Guards,S.Guardians.Total(),H.Carries(City)),M.Phase==ERoundStage::Report && M.Engagement().Won==Retry &&
@@ -312,8 +315,9 @@ bool FEWRealmRelicsTest::RunTest(const FString& Parameters)
 		M.EndDay(); M.Tick(2);
 		TestTrue(TEXT("Start legendary project"),M.Construct(City,8,0));
 		M.EndDay(); M.Tick(2); M.EndDay(); M.Tick(2);
-		TestTrue(TEXT("Fifth tier recruitable"),M.Cities[City].Population==5 && M.Recruit(City,1) &&
-			M.Works[City].Garrison[1].Tier==5 && M.Works[City].Garrison[1].Count==1);
+		const int Slot=M.RecruitSlot(City);
+		TestTrue(TEXT("Fifth tier recruitable"),M.Cities[City].Population==5 && Slot>=0 && M.Recruit(City,1) &&
+			M.Works[City].Garrison[Slot].Tier==5 && M.Works[City].Garrison[Slot].Count==1);
 	}
 	// Wiped stacks have already been removed from FBattlefront::Units at settlement.
 	auto Draw=RealmFixture();
@@ -386,12 +390,11 @@ bool FEWCityAbilityTest::RunTest(const FString& Parameters)
 	};
 	TestEqual(TEXT("Front rank limits the strike"),Hit(6),Stone.Attack*FUnitProfile::FrontRank);
 	TestTrue(TEXT("Crush rewards striking a dense formation"),Hit(12)>Hit(6) && Hit(6)>Hit(3));
-
-
 	return true;
 }
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FEWCityConquestTest,"EntireWorld.Map.FrontierCityConquest",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+// EW: DP-FRONTIERTEST
 bool FEWCityConquestTest::RunTest(const FString& Parameters)
 {
 	using O=FRealmObject;
@@ -458,6 +461,7 @@ bool FEWCityConquestTest::RunTest(const FString& Parameters)
 }
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FEWCityRaidTest,"EntireWorld.Map.FrontierCityRaid",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+// EW: DP-FRONTIERTEST
 bool FEWCityRaidTest::RunTest(const FString& Parameters)
 {
 	auto Dawn=[](FRealm& W) { W.EndDay(); W.Tick(2); };
@@ -478,7 +482,7 @@ bool FEWCityRaidTest::RunTest(const FString& Parameters)
 		Early.RaidCount()==0 && Replaced.EnemyTotal==6 && Replaced.Units.Last().EnemyFamily<0 && Early.Guard(1)==14);
 	Dawn(W);
 	TestTrue(TEXT("Depart once from the native ranks"),W.Round==5 && W.Guard(1)==11 && W.Column.Count==3 &&
-		W.Guard(1)+W.Column.Count==14 && W.Guard(2)==18);
+		W.Guard(1)+W.Column.Count==14 && W.Guard(2)==15);
 	auto Late=W;
 	Late.Liberate(1);
 	Late.Cities[1].Population=4;
@@ -514,6 +518,81 @@ bool FEWCityRaidTest::RunTest(const FString& Parameters)
 	for (int I=0;I<4;++I) Dawn(Thin);
 	TestTrue(TEXT("No ghost recruits and never empty a battered city"),Thin.Column.Count==1 &&
 		Thin.Works[1].Garrison[3].Count==1 && Thin.Works[1].Garrison[6].Count==8);
+	return true;
+}
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FEWCityBalanceTest,"EntireWorld.Map.FrontierCityBalance",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+// EW: DP-FRONTIERTEST
+bool FEWCityBalanceTest::RunTest(const FString& Parameters)
+{
+	using O=FRealmObject;
+	const auto Siege=[&](int City,int Day,int Guards,int Groups,bool Delay)
+	{
+		auto M=RealmFixture(City==1 ? 310 : 311);
+		auto& H=M.Leaders[0];
+		H.At=M.Cities[0].At;
+		if (Guards)
+		{
+			TestTrue(TEXT("Affordable T2 opening"),M.Construct(0,1,0) && M.Construct(0,2,0) && M.Recruit(0,Guards));
+			for (int I=0;I<Groups;++I)
+				M.Interact({O::Town(0),O::Actor(0)},ERealmIntent::MoveStack,Guards/Groups+int(I<Guards%Groups),1,I);
+		}
+		const int Levy=H.Capacity()-Guards;
+		const int Parts=Guards ? 1 : Groups;
+		for (int I=0;I<Parts;++I)
+			M.Interact({O::Town(0),O::Actor(0)},ERealmIntent::MoveStack,Levy/Parts+int(I<Levy%Parts),0,I+(Guards ? Groups : 0));
+		TestEqual(TEXT("Exactly one opening army"),H.Total(),23);
+		for (int I=1;I<Day;++I) { M.EndDay(); M.Tick(1); }
+		const int Enemies=M.Guard(City);
+		H.At=M.Cities[City].At;
+		M.RevealField();
+		M.Interact({O::Actor(0),O::Town(City)},ERealmIntent::Siege);
+		M.Tick(3);
+		if (!TestTrue(TEXT("Siege deploys"),M.ConfirmDeployment())) return 0;
+		M.Tick(3);
+		if (Delay) TestTrue(TEXT("Delay before impact"),M.Cast(0));
+		M.Tick(61);
+		const auto& L=M.Engagement();
+		TestTrue(TEXT("Conservation before volunteers"),L.Survivors(true)+L.Battle.AlliedLosses==23 &&
+			L.Survivors(false)+L.Battle.EnemyLosses==Enemies && L.Joined+L.Stationed==(L.Won ? 3 : 0));
+		UE_LOG(LogTemp,Display,TEXT("CITY-TEST siege %d day %d guards %d groups %d delay %d enemies %d left %d vs %d"),
+			City,Day,Guards,Groups,Delay,Enemies,L.Survivors(true),L.Survivors(false));
+		return L.Won ? L.Survivors(true) : -L.Survivors(false);
+	};
+	const int Packed=Siege(1,3,0,1,false);
+	const int Spread=Siege(1,3,0,2,false);
+	const int Delayed=Siege(1,3,0,2,true);
+	const int Early=Siege(2,4,18,3,true);
+	const int Late=Siege(2,5,18,3,true);
+	const int Settled=Siege(2,5,12,3,true);
+	TestTrue(TEXT("Formation and hero timing matter against Moonfall"),Packed<0 && Spread>0 && Delayed>Spread);
+	TestTrue(TEXT("Waiting for the column creates a window, recruiting still matters"),Early<0 && Late>0 && Settled<0);
+
+	// Same 23 soldiers, T2, no commanders. Both sides use the actual placement and tick rules.
+	const auto W=RealmFixture();
+	auto Duel=[&](int First,int Second,int Groups,int Rival,int Other,int RivalGroups)
+	{
+		FBattlefront B;
+		auto Add=[&](bool Ally,int Front,int Back,int Rows)
+		{
+			for (int I=0;I<Rows*2;++I)
+			{
+				const int City=I<Rows ? Front : Back;
+				const int Size=I<Rows ? 12 : 11;
+				const int N=Size/Rows+int(I%Rows<Size%Rows);
+				const auto Stats=W.UnitStats(City,2,Ally);
+				const auto P=FBattlefront::Formation(I,Rows*2,Ally,Stats.Range>150);
+				B.Units.Add({Ally ? City : INDEX_NONE,2,I,ERaidKind::Unknown,Stats,float(P.X),N*Stats.Health,float(P.Y),N});
+				if (!Ally) B.Units.Last().EnemyFamily=City;
+			}
+		};
+		Add(true,First,Second,Groups);
+		Add(false,Rival,Other,RivalGroups);
+		B.PrepareRanks();
+		return B.Step(60);
+	};
+	TestTrue(TEXT("A wider guard and caster formation beats the former unbeaten team"),
+		Duel(1,2,2,0,1,4)==EPhase::Lost && Duel(2,1,2,0,1,3)==EPhase::Lost);
 	return true;
 }
 #endif

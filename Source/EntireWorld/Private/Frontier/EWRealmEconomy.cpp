@@ -67,15 +67,19 @@ FProject FRealm::Project(int City,int Node,int School) const
 	static constexpr int Gold[]={20,20,30,35,40,45,60,60,90};
 	static constexpr int Turns[]={1,1,1,1,2,2,2,2,3};
 	check(Node>=0 && Node<int(EDistrict::End) && School>=0 && School<4);
-	const auto Cost=[this](int Price){return Price*(Sites[0].Taken ? 4 : 5)/5;};
-	const auto Duration=[this](int Days){return FMath::Max(1,Days-int(Sites[1].Taken));};
+	const auto Cost=[this](int Price,int Days)
+	{
+		const int Discount=Sites[1].Taken && Days==2 ? FCityWorks::RecruitGold : 0;
+		return Price*(Sites[0].Taken ? 4 : 5)/5-Discount;
+	};
+	const auto Duration=[this](int Days){return Days-int(Sites[1].Taken && Days>=3);};
 	if (Node>=int(EDistrict::Granary))
 	{
 		const auto& D=DistrictInfo(Node);
-		return {D.Name,Cost(D.Gold),Duration(D.Turns),-1};
+		return {D.Name,Cost(D.Gold,D.Turns),Duration(D.Turns),-1};
 	}
 	return {Common[Node] ? Common[Node] : Paths[School][(Node-4)/2],
-		Cost(Gold[Node]),Duration(Turns[Node]),Common[Node] ? -1 : School};
+		Cost(Gold[Node],Turns[Node]),Duration(Turns[Node]),Common[Node] ? -1 : School};
 }
 
 FString FRealm::BuildBlock(int City,int Node,int School) const

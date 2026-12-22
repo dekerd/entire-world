@@ -87,6 +87,10 @@
       "implementation": [
         "EntireWorld/Private/Verification/EWFrontierTests.cpp#FEWFrontierTest::RunTest",
         "EntireWorld/Private/Verification/EWFrontierTests.cpp#FEWFrontierRealmTest::RunTest",
+        "EntireWorld/Private/Verification/EWRealmContentTests.cpp#FEWCityAbilityTest::RunTest",
+        "EntireWorld/Private/Verification/EWRealmContentTests.cpp#FEWCityConquestTest::RunTest",
+        "EntireWorld/Private/Verification/EWRealmContentTests.cpp#FEWCityRaidTest::RunTest",
+        "EntireWorld/Private/Verification/EWRealmContentTests.cpp#FEWCityBalanceTest::RunTest",
         "EntireWorld/Private/Verification/EWRealmContentTests.cpp#FEWRealmCompaniesTest::RunTest",
         "EntireWorld/Private/Verification/EWRealmContentTests.cpp#FEWRealmDiscoveriesTest::RunTest",
         "EntireWorld/Private/Verification/EWRealmContentTests.cpp#FEWRealmDistrictsTest::RunTest",

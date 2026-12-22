@@ -50,7 +50,7 @@ void FRealm::DeployGuardians(FBattlefront& Battle,const FRealmSite& Site) const
 	{
 		const auto& U=Site.Guardians[Slot];
 		if (!U.Count) continue;
-		const auto Profile=U.Company==ECompany::Regular ? Cities[U.City].Unit(U.Tier).Base : CompanyInfo(U.Company).Grades[U.Tier-1];
+		const auto Profile=U.Company==ECompany::Regular ? Cities[U.City].RealmProfile(U.Tier) : CompanyInfo(U.Company).Grades[U.Tier-1];
 		const auto P=FBattlefront::Formation(Order++,Site.Guardians.Groups(),false,Profile.Range>150);
 		Battle.Units.Add({INDEX_NONE,U.Tier,Slot,ERaidKind::Raiders,Profile,float(P.X),U.Count*Profile.Health,float(P.Y),U.Count});
 		auto& Guard=Battle.Units.Last();

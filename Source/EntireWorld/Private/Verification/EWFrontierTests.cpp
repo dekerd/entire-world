@@ -1165,7 +1165,7 @@ bool FEWFrontierRealmTest::RunTest(const FString& Parameters)
 	M.Tick(120);
 	const auto& Deployed=M.Defense.Battle;
 	TestTrue(TEXT("Deployment waits for explicit confirmation"),M.Phase==ERoundStage::Draft &&
-		!Deployed.FightSeconds && !M.Cast(0) && M.Guard(1)==GuardBefore && M.Guard(2)==18 && !M.CanEndTurn());
+		!Deployed.FightSeconds && !M.Cast(0) && M.Guard(1)==GuardBefore && M.Guard(2)==15 && !M.CanEndTurn());
 	if (!TestEqual(TEXT("One party plus previewed invaders"),Deployed.Units.Num(),1+Preview.Units.Num())) return false;
 	for (int K=0;K<Preview.Units.Num();++K)
 	{
@@ -1385,7 +1385,8 @@ bool FEWFrontierRealmTest::RunTest(const FString& Parameters)
 	M.Tick(12);
 	TestFalse(TEXT("Undiscovered cities cannot be attacked"),M.Reinforce(2,1,20));
 	M.Territory.Reveal(M.Cities[1].At,1100);
-	TestTrue(TEXT("Area discounts"),M.Project(0,7,1).Gold==48 && M.Project(0,7,1).Turns==1);
+	TestTrue(TEXT("Area discounts"),M.Project(0,7,1).Gold==42 && M.Project(0,7,1).Turns==2 &&
+		M.Project(0,8,1).Turns==2 && M.Project(0,1,1).Turns==1);
 	TestTrue(TEXT("One school per city"),!M.Construct(2,5,1) && M.Construct(2,5,0));
 	M.Liberate(1);
 	TestTrue(TEXT("No overbooking"),!M.Reinforce(2,1,33) && M.Reinforce(2,1,23) && !M.CanEndTurn());

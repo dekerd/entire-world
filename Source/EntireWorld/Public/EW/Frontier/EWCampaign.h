@@ -43,8 +43,10 @@ struct FUnitProfile
 	int32 Health, Attack, Range;
 	int32 IntervalMs;
 	ECitySkill Skill=ECitySkill::None;
-	static constexpr double MoonRadius=235.;
-	static constexpr double CoverReach=200.;
+	static constexpr double MoonRadius=160.;
+	bool Empowered=false;
+	double CoverReach() const { return Empowered ? 280. : 200.; }
+	float ChargeTime() const { return AttackSeconds()*(Empowered ? .75f : 1.f); }
 	static constexpr int FrontRank=6;
 	const TCHAR* Specialty() const;
 	float AttackSeconds() const { return IntervalMs/1000.f; }

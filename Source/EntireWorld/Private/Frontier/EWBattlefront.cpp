@@ -186,7 +186,7 @@ int FBattlefront::TargetFor(const FFrontUnit& U) const
 	{
 		const auto& Guard=Units[J];
 		if (Guard.Friendly()==U.Friendly() || Guard.Stats.Skill!=ECitySkill::Hold ||
-			(Guard.At()-Protected.At()).SizeSquared()>FMath::Square(FUnitProfile::CoverReach)) continue;
+			(Guard.At()-Protected.At()).SizeSquared()>FMath::Square(Guard.Stats.CoverReach())) continue;
 		const double Gap=(U.At()-Guard.At()).SizeSquared();
 		if (Gap<Distance) { Target=J; Distance=Gap; }
 	}
@@ -197,7 +197,7 @@ void FBattlefront::PrepareRanks()
 {
 	RealmBattle=true;
 	for (auto& U:Units)
-		if (U.Stats.Skill==ECitySkill::Moonfall) U.Cooldown=U.Stats.AttackSeconds();
+		if (U.Stats.Skill==ECitySkill::Moonfall) U.Cooldown=U.Stats.ChargeTime();
 }
 
 EPhase FBattlefront::Tick()
@@ -231,7 +231,10 @@ EPhase FBattlefront::Tick()
 			const bool Moon=U.Stats.Skill==ECitySkill::Moonfall;
 			if (Moon) Power=(Power*11+2)/5;
 			else if (U.Stats.Skill==ECitySkill::Crush)
-				Power=(Power*(6+FMath::Min(24,Victim.Count()))+6)/12;
+			{
+				const int Weight=Victim.Count()+((U.Stats.Empowered && !U.HasStruck) ? 3 : 0);
+				Power=(Power*(6+FMath::Min(24,Weight))+6)/12;
+			}
 			else if (U.Company==ECompany::Ranger && !U.HasStruck) Power*=2;
 			U.HasStruck=true;
 			const bool Ranged=U.Stats.Range>150;

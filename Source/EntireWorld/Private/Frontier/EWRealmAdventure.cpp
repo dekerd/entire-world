@@ -128,7 +128,7 @@ FString FRealm::SpellName(int Index)
 
 FString FRealm::SpellEffect(int Index)
 {
-	static const TCHAR* const Effects[]={TEXT("지휘 시 아군 체력 +10%"),TEXT("지휘 시 아군 공격력 +2"),TEXT("지휘 시 공격 간격 −10%")};
+	static const TCHAR* const Effects[]={TEXT("체력 +10%  ·  전열 보호 거리 +40%"),TEXT("공격 +2  ·  첫 달빛 준비 시간 −25%"),TEXT("간격 −10%  ·  첫 분쇄 시 표적 +3명 판정")};
 	return Effects[Index];
 }
 
