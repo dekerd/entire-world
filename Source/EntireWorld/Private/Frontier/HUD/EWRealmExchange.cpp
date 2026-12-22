@@ -104,7 +104,11 @@ void AEWFrontierHUD::RealmRelease(FVector2D Pixel)
 	Mouse=(Pixel-FVector2D(Left,Top))/Scale;
 	if (RealmUI.DeploySlot>=0)
 	{
-		Board->Realm->PlaceUnit(RealmUI.DeploySlot,EW::Frontier::HUD::FRealmField::Unproject(Mouse+RealmUI.GrabOffset));
+		auto& Realm=Board->Realm.GetValue();
+		if (RealmUI.MovingStack(Mouse))
+			Realm.PlaceUnit(RealmUI.DeploySlot,EW::Frontier::HUD::FRealmField::Unproject(Mouse+RealmUI.GrabOffset));
+		else if (!Realm.Transition.Active() && Realm.Engagement().Battle.HasOpeningChoice())
+			RealmUI.OpeningSlot=RealmUI.DeploySlot;
 		RealmUI.DeploySlot=INDEX_NONE;
 		return;
 	}

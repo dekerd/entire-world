@@ -339,10 +339,16 @@ struct FFrontUnit
 	int Teeth=0, StoredDream=0;
 	bool UsedTrait=false, PaperGuard=false, Hesitate=false;
 	FVector2D AimAt(const FFrontUnit& Other) const;
+	double ReachSquared() const { return FMath::Square(Stats.Range+.01); }
 	double PriorityOf(const FFrontUnit& Other) const;
 	static constexpr float RiftDelay=.8f;
 	static constexpr float FarShot=300.f, OathRadius=190.f;
 	static constexpr float SlamRadius=189.f, Windup=1.5f;
+	double BlastRadius() const
+	{
+		return Company==ECompany::Warlord ? SlamRadius : Stats.Skill==ECitySkill::Moonfall ?
+			FUnitProfile::MoonRadius : Company==ECompany::Alchemist ? 145. : 0.;
+	}
 	bool ChargingSlam() const { return Company==ECompany::Warlord && HasStruck && !Moving && Cooldown>0 && Cooldown<=Windup; }
 	int Count() const { return HP>0 ? 1+(HP-1)/Stats.Health : 0; }
 	FVector2D At() const { return {X,Y}; }
@@ -420,6 +426,20 @@ struct FCityFeat
 	int Targets=0, Value=0;
 };
 
+// Slots are relative to their own side. Never keep an index into the compacting Units array.
+struct FOpeningOrder
+{
+	enum class EResult : uint8 { Pending, Hit, Intercepted, Flanked, Betrayed, TargetLost, SourceLost };
+	int Source=INDEX_NONE, Target=INDEX_NONE;
+	EResult Result=EResult::Pending;
+	float ResolvedAt=0;
+	FVector2D Impact=FVector2D::ZeroVector;
+	int Hits=0, Damage=0;
+	int HomeClashCity=INDEX_NONE; // Direct damage between regulars from the very same town.
+	bool Active() const { return Source!=INDEX_NONE && Result==EResult::Pending; }
+	bool Commands(const FFrontUnit& U) const { return Active() && U.Friendly() && U.Slot==Source; }
+};
+
 struct FBattlefront
 {
 	static constexpr float Length=1384.f;
@@ -448,6 +468,11 @@ struct FBattlefront
 	int SlotOrigin[Slots]{}, SlotSize[Slots]{}, SlotTier[Slots]{};
 	static FVector2D Formation(int Slot,int Total,bool Friendly,bool Ranged);
 	bool RealmBattle=false;
+	bool HasOpeningChoice() const;
+	bool ToggleOpening(int SourceSlot,int TargetSlot);
+	const FOpeningOrder& OpeningOrder() const { return Opening; }
+	int OpeningTarget(const FFrontUnit& U,int TargetSlot) const;
+	int ArcTarget(int Target) const;
 	int TargetFor(const FFrontUnit& U) const;
 	void PrepareRanks();
 	int Used() const;
@@ -462,6 +487,10 @@ struct FBattlefront
 	EPhase Step(float Seconds);
 private:
 	double Pending=0;
+	FOpeningOrder Opening;
+	int GuardedTarget(const FFrontUnit& U,int Target) const;
+	void ResolveOpening(const FFrontUnit& Victim,bool Forced,int Hits,int Damage);
+	void OpeningLoss(const FFrontUnit& Dead);
 	void RecordMonster(const TCHAR* Caption,int Value,int Score);
 	void BeginMonsters();
 	void ResolveHeroBolts(TArrayView<FFrontIntent> Orders);

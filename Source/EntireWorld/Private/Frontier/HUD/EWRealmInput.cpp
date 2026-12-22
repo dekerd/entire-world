@@ -16,9 +16,9 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 	const double PreviousPick=RealmUI.LastPickTime;
 	RealmUI.LastPickTime=-1;
 	if (M.Transition.Active() || RealmSystemInput(Key,Pointer)) return;
-	if (M.Phase==ERoundStage::Draft && Key!=EKeys::LeftMouseButton)
+	if (M.Phase==ERoundStage::Draft)
 	{
-		if (Key==EKeys::Escape || Key==EKeys::RightMouseButton) RealmUI.DeploySlot=INDEX_NONE;
+		DeploymentInput(Key,Pointer);
 		return;
 	}
 	const bool Field=M.Phase==ERoundStage::Manage && RealmUI.Page==RP::Map;
@@ -208,22 +208,6 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 		return;
 	}
 	const auto Hit=RealmUI.Targets[Index];
-	if (M.Phase==ERoundStage::Draft)
-	{
-		RealmUI.DeploySlot=INDEX_NONE;
-		if (Hit.Action==RA::BeginFight) M.ConfirmDeployment();
-		else if (Hit.Action==RA::Position)
-		{
-			for (const auto& U:M.Engagement().Battle.Units)
-				if (U.Friendly() && U.Slot==Hit.A)
-				{
-					RealmUI.DeploySlot=U.Slot;
-					RealmUI.GrabOffset=Hit.B ? FRealmField::Project(U.At())-Mouse : FVector2D::ZeroVector;
-					break;
-				}
-		}
-		return;
-	}
 	if (Hit.Action!=RA::GarrisonCard && Hit.Action!=RA::ArmySlot && Hit.Action!=RA::Slider) RealmUI.Targets.Reset();
 	const int A=Hit.A;
 	M.Started=true;
@@ -628,6 +612,7 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 #if !UE_BUILD_SHIPPING
 void AEWFrontierHUD::RealmChecks()
 {
+	if (FParse::Param(FCommandLine::Get(),TEXT("EWOpeningChecks"))) { OpeningChecks(); return; }
 	static int Frame=0;
 	static double BeforeDrag=0;
 	static ECompany FirstCamp=ECompany::Regular;

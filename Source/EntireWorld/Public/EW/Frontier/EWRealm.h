@@ -541,6 +541,7 @@ struct FRealm
 	static FBox2D DeploymentArea() { return {{75,-FBattlefront::HalfDepth},{600,FBattlefront::HalfDepth}}; }
 	bool CanPlace(int Slot,FVector2D At) const;
 	bool PlaceUnit(int Slot,FVector2D At);
+	bool OrderOpening(int SourceSlot,int TargetSlot);
 	bool ConfirmDeployment();
 	void Tick(float Seconds);
 	void Notify(FString Text);
@@ -615,7 +616,7 @@ enum class ERealmAction : uint8
 {
 	Map, Object, OpenCity, Plan, Offer, Stock, Back, Recruit, RecruitUnit, Slider, Order,
 	Tech, Node, School, Build, Districts, District, Exchange, GarrisonCard, ArmySlot, SplitBar, SplitAdjust, SplitCancel, Transfer, Magic, Learn, Next,
-	Assign, Deliver, Count, Reinforce, Assault, ViaBridge, Fight, Position, BeginFight, Cast, Retreat, Organize, Restart,
+	Assign, Deliver, Count, Reinforce, Assault, ViaBridge, Fight, Position, FirstTarget, BeginFight, Cast, Retreat, Organize, Restart,
 	NewRun, Ledger, Province, Locate, OriginPage, Title, Settings, Controls, Volume, Resolution, Sensitivity, Quit, Confirm, Cancel, Finish,
 	Character, Item, InspectUnit, InspectColumn, Forecast, RaidGoal, Engage, Withdraw, Choose, March, Spell, Front, Origin, Reward, PickVisitor, HeroList, FocusHero, Tavern, Hire, Settle, Estates, EndDay, Ascend,
 	Lots, Landmark, Guilds, TradePage, Pact, Dissolve, Skyline, FieldSite, Develop, FieldOffice, RaidWatch, ReadNote,
@@ -656,6 +657,14 @@ struct FRealmPanel
 	FVector2D LastPickPoint=FVector2D::ZeroVector;
 	int DeploySlot=INDEX_NONE;
 	FVector2D GrabOffset=FVector2D::ZeroVector;
+	int OpeningSlot=INDEX_NONE;
+	FVector2D DeployPress=FVector2D::ZeroVector;
+	bool MovingStack(FVector2D P) const { return DeploySlot>=0 && (P-DeployPress).SizeSquared()>=25.; }
+	int OpeningMarkAt(FVector2D P) const
+	{
+		const int I=Targets.FindLastByPredicate([P](const auto& Hit){return Hit.Bounds.IsInside(P);});
+		return I>=0 && Targets[I].Action==ERealmAction::FirstTarget ? Targets[I].A : INDEX_NONE;
+	}
 	ERealmPage Page=ERealmPage::Map;
 	int City=0, Hero=-1, ActiveHero=0, Site=-1, Troops=12;
 	int Quantity=1, RecruitAt=INDEX_NONE, Node=7, School=1, Visitor=-1;

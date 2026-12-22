@@ -889,7 +889,7 @@ void AEWFrontierHUD::RealmBattle()
 		const auto Area=M.DeploymentArea();
 		const auto A=FRealmField::Project(Area.Min),Z=FRealmField::Project(Area.Max);
 		Box(A.X,A.Y,Z.X-A.X,Z.Y-A.Y,Ink(0x087e83,.19f),Ally);
-		if (RealmUI.DeploySlot>=0) for (int I=0;I<32;++I)
+		if (RealmUI.MovingStack(Mouse)) for (int I=0;I<32;++I)
 		{
 			const auto Edge=[](int Step)
 			{
@@ -901,7 +901,7 @@ void AEWFrontierHUD::RealmBattle()
 		}
 	}
 	DrawField(Field);
-	if (Placing && RealmUI.DeploySlot>=0)
+	if (Placing && RealmUI.MovingStack(Mouse))
 	{
 		const auto P=Mouse+RealmUI.GrabOffset;
 		const auto Valid=M.CanPlace(RealmUI.DeploySlot,FRealmField::Unproject(P));
