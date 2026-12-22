@@ -190,6 +190,7 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 		{
 			const auto Hit=RealmUI.Targets[Index];
 			if (Hit.Action==RA::Object) Interact(Hit.Object,Hit.A,Intent::Command);
+			else if (Hit.Action==RA::CityHeroes) Interact(Obj::Town(Hit.A),Hit.A,Intent::Command);
 			return;
 		}
 		FVector Origin,Ray;
@@ -421,15 +422,20 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 		break;
 	case RA::Stock: RealmUI.ReturnTo=RealmUI.Page; RealmUI.Page=RP::Stock; break;
 	case RA::Back: RealmUI.CloseWindow(); break;
+	case RA::CityHeroes:
+		if (!Field || !FRealmVisitors(M).Grouped(A)) break;
+		[[fallthrough]];
 	case RA::HeroList:
 		if (RealmUI.Page==RP::Plan || RealmUI.Page==RP::Map)
 		{
+			RealmUI.ListTown=Hit.Action==RA::CityHeroes ? A : INDEX_NONE;
 			RealmUI.ReturnTo=RealmUI.Page;
 			RealmUI.Page=RP::HeroList;
 		}
 		break;
 	case RA::FocusHero:
-		if (RealmUI.Page!=RP::HeroList || !M.HasHero(A)) break;
+		if (RealmUI.Page!=RP::HeroList || !M.HasHero(A) ||
+			(RealmUI.ListTown!=INDEX_NONE && !M.IsVisitor(RealmUI.ListTown,A))) break;
 		RealmUI.CloseWindow();
 		if (RealmUI.Page==RP::Plan) M.Interact({Obj::Actor(A),Obj::Front()},Intent::Appoint);
 		else

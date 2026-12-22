@@ -96,7 +96,7 @@ void FRealm::JoinHero(int City,EHeroId Id)
 	H.Name=H.Profile().Name;
 	H.RefreshMovement();
 	const auto Center=Cities[City].At;
-	// Prefer an open side of the city; multiple visitors remain individually selectable.
+	// Space out arrivals and keep their exact travel origins even in a visitor group.
 	double Space=-1;
 	for (int Side=0;Side<18;++Side)
 	{
@@ -114,13 +114,27 @@ void FRealm::JoinHero(int City,EHeroId Id)
 	RevealField();
 }
 
+FRealmVisitors::FRealmVisitors(const FRealm& Realm)
+{
+	for (int& Town:TownOf) Town=INDEX_NONE;
+	Counts.SetNumZeroed(Realm.Cities.Num());
+	for (int I=0;I<Realm.HeroCount;++I)
+		for (int City=0;City<Realm.Cities.Num();++City)
+			if (Realm.IsVisitor(City,I))
+			{
+				TownOf[I]=City;
+				++Counts[City];
+				break;
+			}
+}
+
 int FRealm::NextVisitor(int City,int Current) const
 {
 	if (!Cities.IsValidIndex(City) || !Cities[City].Friendly || !HasHero(Current)) return INDEX_NONE;
 	for (int Step=1;Step<HeroCount;++Step)
 	{
 		const int Other=(Current+Step)%HeroCount;
-		if (Visitor(City,Other)==Other) return Other;
+		if (IsVisitor(City,Other)) return Other;
 	}
 	return INDEX_NONE;
 }

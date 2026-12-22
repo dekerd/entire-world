@@ -164,13 +164,17 @@ void FRealm::AdvanceCity(int City)
 	AdvanceConstruction(W,Cities[City]);
 }
 
+bool FRealm::IsVisitor(int City,int Hero) const
+{
+	return HasHero(Hero) && !Leaders[Hero].Remaining && Cities.IsValidIndex(City) && Cities[City].Friendly &&
+		AtCity(City,Leaders[Hero].At);
+}
+
 int FRealm::Visitor(int City,int Preferred) const
 {
-	if (!Cities.IsValidIndex(City) || !Cities[City].Friendly) return -1;
-	auto Present=[&](int I) { return HasHero(I) && !Leaders[I].Remaining && AtCity(City,Leaders[I].At); };
-	if (Present(Preferred)) return Preferred;
-	for (int I=0;I<HeroCount;++I) if (Present(I)) return I;
-	return -1;
+	if (IsVisitor(City,Preferred)) return Preferred;
+	for (int I=0;I<HeroCount;++I) if (IsVisitor(City,I)) return I;
+	return INDEX_NONE;
 }
 
 bool FRealm::Learn(int City,int Hero,int Spell)

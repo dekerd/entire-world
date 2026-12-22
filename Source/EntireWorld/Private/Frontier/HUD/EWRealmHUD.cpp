@@ -294,6 +294,7 @@ void AEWFrontierHUD::RealmMap()
 	const auto& M=Board->Realm.GetValue();
 	DrawFog(M.Territory);
 	Fade(0,648,1600,252,Mist,Dark);
+	const FRealmVisitors Visitors(M);
 	for (int I=0;I<M.Cities.Num();++I)
 	{
 		const auto& C=M.Cities[I];
@@ -314,8 +315,9 @@ void AEWFrontierHUD::RealmMap()
 		Label(P.X,Y,C.Name,19,Paper,1);
 		if (Hover && RealmUI.Hero>=0 && C.Friendly)
 		{
-			Plate(P.X-73,P.Y+48,146,32,Base,Ally,5);
-			Label(P.X,P.Y+64,TEXT("최대 ")+Num(M.MaxPickup(I,RealmUI.Hero)),16,Ally,1);
+			const float Bottom=P.Y+(Visitors.Grouped(I) ? 98 : 48);
+			Plate(P.X-73,Bottom,146,32,Base,Ally,5);
+			Label(P.X,Bottom+16,TEXT("최대 ")+Num(M.MaxPickup(I,RealmUI.Hero)),16,Ally,1);
 		}
 	}
 	for (int I=0;I<M.Sites.Num();++I)
@@ -372,11 +374,27 @@ void AEWFrontierHUD::RealmMap()
 			Label(HX+24,823,Num(H.Level),15,Gold,1);
 			RealmObjectHit(HX-40,753,80,90,FRealmObject::Actor(I),I);
 		}
+		if (Visitors.InGroup(I)) continue;
 		if (P.Y>97 && P.Y<688 && P.X>=0 && P.X<1600)
 		{
 			if (RealmUI.Hero==I) SelectionFrame(P,29,15,false);
 			CommanderPortrait(I,P.X,P.Y-62,20,Edge);
 			RealmObjectHit(P.X-33,P.Y-85,66,99,FRealmObject::Actor(I),I);
+		}
+	}
+	for (int City=0;City<M.Cities.Num();++City)
+	{
+		if (!Visitors.Grouped(City)) continue;
+		const auto P=Screen(M.Cities[City].At);
+		if (P.X<0 || P.X>1600 || P.Y<84 || P.Y>676) continue;
+		const float X=FMath::Clamp(float(P.X),81.f,1519.f), Y=P.Y>593 ? P.Y-168 : P.Y+73;
+		const bool Picked=M.IsVisitor(City,RealmUI.Hero);
+		RealmButton(X-77,Y-20,154,40,TEXT("방문 영웅   ")+Num(Visitors.AtTown(City))+TEXT("명"),RA::CityHeroes,City,0,0,true,Picked);
+		if (Picked)
+		{
+			const float Face=X+(X>1460 ? -103 : 103);
+			CommanderPortrait(RealmUI.Hero,Face,Y,20,Ally);
+			RealmObjectHit(Face-22,Y-22,44,44,FRealmObject::Actor(RealmUI.Hero),RealmUI.Hero);
 		}
 	}
 	if (M.Provinces.Size()>3)
@@ -399,6 +417,7 @@ void AEWFrontierHUD::RealmMap()
 	Minimap({Markers,FWaveForecast{},Home,EPhase::Playing});
 	for (int I=2;I<M.HeroCount;++I)
 	{
+		if (Visitors.InGroup(I) && I!=RealmUI.ActiveHero) continue;
 		const auto At=M.Leaders[I].At;
 		const auto P=MiniCenter+FVector2D(FGlobe::Longitude(At.X-Home),At.Y)*(MiniWidth/FGlobe::Circumference);
 		Disc(P.X,P.Y,5,Dark);

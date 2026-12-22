@@ -107,6 +107,24 @@ bool FEWRealmTavernTest::RunTest(const FString& Parameters)
 		!HeroHire(All,0,0,1) && All.Wealth==2500-16*All.HireGold);
 	TestTrue(TEXT("Last commander can defend and visit"),All.Assign(All.HeroCount-1,0) && All.Visitor(1,All.Defender)==All.Defender &&
 		All.NextVisitor(1,All.Defender)>=0 && All.NextVisitor(1,All.Defender)!=All.Defender);
+	const FRealmVisitors Parties(All);
+	TestTrue(TEXT("Two separate visitor lists, first hero outside the gate"),Parties.Grouped(0) && Parties.Grouped(1) &&
+		Parties.AtTown(0)+Parties.AtTown(1)==All.HeroCount-1 && !Parties.InGroup(0) && Parties.InGroup(All.Defender));
+	auto City=All;
+	const int Leaving=All.Defender;
+	City.Leaders[Leaving].Remaining=2;
+	const FRealmVisitors Departing(City);
+	TestTrue(TEXT("Travellers retain their own marker"),!Departing.InGroup(Leaving) &&
+		Departing.AtTown(1)==Parties.AtTown(1)-1 && Departing.AtTown(0)==Parties.AtTown(0));
+	City.Cities[1].Friendly=false;
+	const FRealmVisitors Lost(City);
+	TestTrue(TEXT("An occupied keep has no visitor button"),!Lost.Grouped(1) && !Lost.InGroup(1) && Lost.Grouped(0));
+	City.HeroCount=7;
+	for (int I=0;I<City.HeroCount;++I) City.Leaders[I].At=I<3 ? City.Cities[0].At : City.Cities[1].At;
+	City.Cities[1].Friendly=true;
+	const FRealmVisitors Split(City);
+	TestTrue(TEXT("Three markers stay visible, four visitors share a button"),!Split.Grouped(0) &&
+		Split.AtTown(0)==3 && !Split.InGroup(2) && Split.Grouped(1) && Split.InGroup(3));
 	All.Leaders[All.Defender].Site=FRealm::Den;
 	TestFalse(TEXT("A late hire also reserves an expedition site"),All.Available(FRealm::Den));
 	return true;

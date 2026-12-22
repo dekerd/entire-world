@@ -412,6 +412,7 @@ struct FRealm
 	FString BuildBlock(int City,int Node,int School) const;
 	bool Construct(int City,int Node,int School);
 	void NextWave();
+	bool IsVisitor(int City,int Hero) const;
 	int Visitor(int City,int Preferred) const;
 	int MaxPickup(int City,int Hero) const;
 	const FRealmArmy* Roster(FRealmObject Owner) const;
@@ -510,6 +511,20 @@ private:
 	void Settle();
 };
 
+// Both map layers use the same stationary parties. No group id is stored in
+// the simulation: moving or losing the town immediately restores the marker.
+struct FRealmVisitors
+{
+	static constexpr int GroupSize=4;
+	explicit FRealmVisitors(const FRealm& Realm);
+	int AtTown(int Town) const { return Counts.IsValidIndex(Town) ? Counts[Town] : 0; }
+	bool Grouped(int Town) const { return AtTown(Town)>=GroupSize; }
+	bool InGroup(int Hero) const { return Hero>=0 && Hero<FHeroProfile::Count && Grouped(TownOf[Hero]); }
+private:
+	TArray<int,TInlineAllocator<FCity::Families>> Counts;
+	int TownOf[FHeroProfile::Count];
+};
+
 namespace HUD
 {
 enum class ERealmPage : uint8 { Map, Ledger, HeroList, City, Plan, Offer, Reinforce, Assault, Stock, Exchange, Character, Encounter, InspectUnit, Recruit, Tavern, Tech, Magic, Estates, Districts, Armory, HeroBook, HeroGifts, GearIndex };
@@ -521,7 +536,7 @@ enum class ERealmAction : uint8
 	NewRun, Region, Ledger, Title, Settings, Controls, Volume, Resolution, Sensitivity, Quit, Confirm, Cancel, Finish,
 	Character, Item, InspectUnit, InspectColumn, Forecast, RaidGoal, Engage, Withdraw, Choose, March, Spell, Front, Origin, Reward, PickVisitor, HeroList, FocusHero, Tavern, Hire, Settle, Estates, EndDay, Ascend,
 	Armory, HeroBook, HeroGifts, PickGear, WearGear, PickLesson, PrepareSpell, ChooseGift,
-	GearIndex, BrowseGear, LocateGear, InspectOwned
+	GearIndex, BrowseGear, LocateGear, InspectOwned, CityHeroes
 };
 struct FRealmHit
 {
@@ -565,6 +580,7 @@ struct FRealmPanel
 	ECompany UnitCompany=ECompany::Regular, Recruiting=ECompany::Regular;
 	int District=int(EDistrict::Granary);
 	int Item=-1, Spell=0, UnitCity=0, UnitTier=1;
+	int ListTown=INDEX_NONE;
 	int PartPick=0, CatalogPick=INDEX_NONE;
 	int GearPick=INDEX_NONE, Lesson=INDEX_NONE, PrizeHero=INDEX_NONE;
 	ERealmPage GiftParent=ERealmPage::Map;
@@ -622,6 +638,7 @@ struct FRealmPanel
 	void CloseWindow(bool ToMap=false)
 	{
 		Page=ToMap ? ERealmPage::Map : ParentOf(Page);
+		if (Page!=ERealmPage::HeroList) ListTown=INDEX_NONE;
 		Targets.Reset();
 		Sliding=false;
 		Split={};
