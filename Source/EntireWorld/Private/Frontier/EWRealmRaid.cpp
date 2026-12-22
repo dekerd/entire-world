@@ -36,18 +36,27 @@ bool HasEmberTarget(const FRealmArmy& Army)
 }
 }
 
-const TCHAR* FRealm::SiegeSpecialty(int City) const
+FRealmArmy FRealm::SiegeGuard(int City,bool AfterDispatch) const
+{
+	auto Army=Works[City].Garrison;
+	if (AfterDispatch && City==RaidCity && !Column.Count)
+		DetachColumn(Army,NativeStack(City,Cities[City].Population,1),RaidCount());
+	return Army;
+}
+
+const TCHAR* FRealm::SiegeSpecialty(int City,int Hero) const
 {
 	if (!Cities.IsValidIndex(City)) return TEXT("");
 	const int Tier=Cities[City].Population;
+	const auto Army=SiegePlan(Hero,City).Defenders;
+	if (!Army.Total()) return TEXT("수비대 없음");
+	if (Works[City].EverHeld && !Army.RegularsFrom(City)) return TEXT("다른 부대가 성을 지킵니다");
 	const auto Profile=UnitStats(City,Tier,false);
 	if (Profile.Skill!=ECitySkill::Rekindle) return Profile.Specialty();
-	auto Army=Works[City].Garrison;
 	if (!HasEmberTarget(Army)) return TEXT("불씨 꺼짐  ·  불씨를 받을 부대가 없음  (최소 4명)");
 	if (City==RaidCity && !Column.Count && RaidCount())
 	{
-		DetachColumn(Army,NativeStack(City,Tier,1),RaidCount());
-		if (!HasEmberTarget(Army)) return TEXT("불씨  ·  4명 이상인 부대가 전멸하면 일부 복귀  ·  출병 후에는 불씨 꺼짐");
+		if (!HasEmberTarget(SiegePlan(Hero,City,true).Defenders)) return TEXT("불씨  ·  4명 이상인 부대가 전멸하면 일부 복귀  ·  출병 후에는 불씨 꺼짐");
 	}
 	return Profile.Specialty();
 }

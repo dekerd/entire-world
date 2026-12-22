@@ -30,17 +30,20 @@ FRealm::FRealm(Atlas::FPlan Plan,ERealmStart Start,int32 Seed)
 		City.Fort=0;
 		City.Health=City.MaxHealth();
 		auto& Work=Works[I];
-		Work.Built=(1<<(Tier*2-1))-1;
+		Work.Inherited=Work.Built=(1<<(Tier*2-1))-1;
 		Work.EverHeld=City.Friendly;
 		for (int J=0;J<Groups;++J)
 			Work.Garrison.Put(J,NativeStack(I,Tier,Soldiers/Groups+int(J<Soldiers%Groups)));
 	}
+	HeroSeed=Seed;
+	Leaders.SetNum(2);
 	HeroCount=Developed ? 2 : 1;
 	Round=Developed ? 4 : 1;
-	Leaders[0]={TEXT("레온"),FRealmGlobe::Canonical(Cities[0].At+FVector2D(FMatch::HeroOffset,0)),{},{},8};
-	Leaders[1]={TEXT("세린"),FRealmGlobe::Canonical(Cities[2].At+FVector2D(-FMatch::HeroOffset,0)),{},{},6};
+	Leaders[0]={FHeroProfile::Get(EHeroId::Leon).Name,FRealmGlobe::Canonical(Cities[0].At+FVector2D(FMatch::HeroOffset,0)),{},{},8};
+	Leaders[1]={FHeroProfile::Get(EHeroId::Serin).Name,FRealmGlobe::Canonical(Cities[2].At+FVector2D(-FMatch::HeroOffset,0)),{},{},6};
 	if (!Developed) Leaders[0].Level=Leaders[1].Level=1;
-	Leaders[1].Power=FCommander::EPower::Haste;
+	Leaders[1].Id=EHeroId::Serin;
+	RefreshTaverns();
 	Sites.SetNum(Landmarks);
 	Sites[0]={TEXT("제재소"),TEXT("건설 비용 20% 감소"),Provinces.Landmarks[1]};
 	Sites[1]={TEXT("채석장"),TEXT("2턴 공사 −6골드  ·  3턴 공사 −1턴"),Provinces.Landmarks[2]};
@@ -167,13 +170,13 @@ void FRealm::Rest(int Hero)
 	const int City=H.Visiting;
 	H.Visiting=INDEX_NONE;
 	if (!Cities.IsValidIndex(City) || !Cities[City].Friendly || !AtCity(City,H.At)) return;
-	const bool Saddle=Works[City].Has(EDistrict::Stables) && !H.Riding;
-	if (!Saddle && H.Reach()>=H.MaxMovement()*FCommander::StepDistance) return;
+	const int Riding=(Works[City].Has(EDistrict::Stables) ? 3 : 0)+(UsesCraft(City,EGuild::Relay) ? 2 : 0);
+	if (Riding<=H.Riding && H.Reach()>=H.MaxMovement()*FCommander::StepDistance) return;
 	const uint32 Bit=1u<<City;
 	if (H.Rested & Bit) return;
 	H.Rested|=Bit;
 	if (H.Equipped(EDiscovery::Orchard)) AdvanceWorks(City,1);
-	if (Saddle) H.Riding=3;
+	H.Riding=FMath::Max(H.Riding,Riding);
 	H.RefreshMovement();
 	Notify(H.Name+TEXT("   ·   이동력 회복"));
 }
@@ -193,8 +196,10 @@ bool FRealm::Visit(int Hero,int City)
 
 bool FRealm::Available(int Site) const
 {
-	return Sites.IsValidIndex(Site) && EncounterHero<0 && !Sites[Site].Taken && Sites[Site].Reopens<=Round &&
-		(!Sites[Site].Estate() || Sites[Site].Guards>0) && Leaders[0].Site!=Site && Leaders[1].Site!=Site;
+	if (!Sites.IsValidIndex(Site) || EncounterHero>=0 || Sites[Site].Taken || Sites[Site].Reopens>Round ||
+		(Sites[Site].Estate() && !Sites[Site].Guards)) return false;
+	for (int I=0;I<HeroCount;++I) if (Leaders[I].Site==Site) return false;
+	return true;
 }
 
 FVector2D FRealm::Contact(FVector2D Site,FVector2D From)
@@ -259,11 +264,11 @@ void FRealm::UpdateHero(int Hero,float Seconds)
 			EncounterHero=Hero;
 			return;
 		}
-		if (S.Shrine()) TakeRelic(Hero,S);
+		if (S.Shrine()) TakeRelic(Hero,Visited);
 		else
 		{
 			S.Taken=true;
-			Award(Hero,10+Visited,1,S.Name+TEXT("   ·   ")+S.Benefit);
+			Award(Hero,Visited,10+Visited,1,S.Name+TEXT("   ·   ")+S.Benefit);
 		}
 	}
 	if (H.Delivering && Cities.IsValidIndex(DestinationCity))
@@ -341,6 +346,11 @@ bool FRealm::PlaceUnit(int Slot,FVector2D At)
 	return false;
 }
 
+bool FRealm::OrderOpening(int SourceSlot,int TargetSlot)
+{
+	return Phase==ERoundStage::Draft && !Transition.Active() && Engagement().Battle.ToggleOpening(SourceSlot,TargetSlot);
+}
+
 bool FRealm::ConfirmDeployment()
 {
 	if (Phase!=ERoundStage::Draft || Transition.Active()) return false;
@@ -356,6 +366,7 @@ bool FRealm::ConfirmDeployment()
 		H.SecondLife=false;
 	}
 	B.PrepareRanks();
+	if (HasHero(Leader)) ApplyOpening(Leaders[Leader],Engagement());
 	B.Stage=Phase=ERoundStage::Fight;
 	return true;
 }
@@ -374,7 +385,7 @@ void FRealm::ApplyCommander(FDefense& Encounter)
 	for (auto& U:Encounter.Battle.Units)
 	{
 		if (!U.Friendly()) continue;
-		U.Stats.Attack+=Leader.Level/3+(Leader.Fang ? 1 : 0);
+		U.Stats.Attack+=Leader.Level/3+int(Leader.Wears(EHeroGear::Fang));
 		U.Stats.Empowered=U.Stats.Skill!=ECitySkill::None && Cities.IsValidIndex(U.Origin) && (U.Slot==Bookmark || (Leader.Spells & (1<<U.Origin)));
 		if (KnownFamilies & (1<<1)) U.Stats.Attack+=2;
 		if (KnownFamilies & (1<<2)) U.Stats.ScaleInterval(90);
@@ -384,32 +395,14 @@ void FRealm::ApplyCommander(FDefense& Encounter)
 			U.HP=U.Initial*U.Stats.Health;
 		}
 	}
+	ApplyHeroTraits(Encounter);
 }
 
 bool FRealm::Retreat()
 {
 	if (!DayBattle || Phase!=ERoundStage::Fight || Transition.Active() || DayBattle->RetreatLeft>0 ||
 		DayBattle->Battle.Stage!=ERoundStage::Fight) return false;
-	DayBattle->RetreatLeft=HasHero(DayBattle->Leader) && Leaders[DayBattle->Leader].Equipped(EDiscovery::Sleep) ? 1.f : 3.f;
-	return true;
-}
-
-bool FRealm::Cast(int Front)
-{
-	if (Transition.Active() || Phase!=ERoundStage::Fight || Front!=0) return false;
-	auto& L=Engagement();
-	if (L.Battle.Stage!=ERoundStage::Fight || L.Leader<0 || L.Exhausted() || L.EchoWait()>0) return false;
-	const auto& Caster=Leaders[L.Leader];
-	L.EchoAt=Caster.EchoBell && !L.SpellUsed ? L.Battle.FightSeconds+EchoDelay : 0.f;
-	L.SpellUsed=true;
-	const bool Slow=Caster.Power==FCommander::EPower::Delay;
-	for (auto& U : L.Battle.Units)
-	{
-		if (Slow && !U.Friendly()) U.Cooldown+=3;
-		if (!Slow && U.Friendly()) { U.Stats.ScaleInterval(65); U.Cooldown*=.65f; }
-		if (U.Friendly() && Caster.Equipped(EDiscovery::Tablet)) U.Cooldown=0;
-	}
-	Notify(Caster.Name+(Slow ? TEXT("  ·  적 공격 3초 지연") : TEXT("  ·  아군 공격 간격 35% 감소")));
+	DayBattle->RetreatLeft=HasHero(DayBattle->Leader) ? Leaders[DayBattle->Leader].RetreatSeconds() : 3.f;
 	return true;
 }
 
@@ -419,6 +412,8 @@ void FRealm::MarkLost(int City)
 	W.BuildLeft=0;
 	W.Building=-1;
 	W.Flash=0;
+	W.Unseen=0;
+	Pacts.RemoveAll([City](const auto& Pact){ return Pact.Other(City)!=INDEX_NONE; });
 	Cities[City].Friendly=false;
 }
 
@@ -430,8 +425,13 @@ void FRealm::Settle()
 	L.CityLost=!L.Won;
 	if (L.CityLost) MarkLost(L.Gate);
 	if (!Owned()) Ending=ERealmEnding::Defeat;
+	else if (L.CityLost) Occupy(L);
 	else if (FinalWave && L.Won && Owned()==Cities.Num()) Ending=ERealmEnding::Victory;
-	if (L.Leader>=0 && L.Won) Leaders[L.Leader].Gain(1);
+	if (HasHero(L.Leader) && L.Won)
+	{
+		H.Gain(1);
+		if (Ending==ERealmEnding::None) H.Growth.Add(EHeroSource::Defense,H.Level);
+	}
 	Phase=ERoundStage::Report;
 }
 
@@ -444,6 +444,7 @@ void FRealm::NextWave()
 void FRealm::ResumeManagement()
 {
 	const int Old=Defense.Gate;
+	const int Fallen=Defense.CityLost ? Old : INDEX_NONE;
 	Defense=FDefense{};
 	for (int I=1;I<=Cities.Num();++I)
 	{
@@ -452,17 +453,20 @@ void FRealm::ResumeManagement()
 	}
 	Defense.Name=Cities[Defense.Gate].Name+TEXT(" 방어전");
 	Phase=ERoundStage::Manage;
-	Dawn();
+	Dawn(Fallen);
 }
 
-void FRealm::Dawn()
+void FRealm::Dawn(int Fallen)
 {
+	if (Round==RaidNight) ResolveOutskirts();
 	if (TurnsToWave()==4) SendRaid();
 	++Round;
 	if ((Round-1)%DaysPerWeek==0)
 	{
+		RefreshTaverns();
 		ResupplyRaid();
-		PlanRaid(RaidCity+1);
+		PlanRaid(Fallen!=INDEX_NONE ? Fallen : RaidCity+1);
+		if (Fallen!=INDEX_NONE && !RaidCount()) PlanRaid(Fallen+1);
 		for (auto& S:Sites)
 		{
 			if (S.Camp() && S.Taken) S.Recruits=CompanyLimit;
@@ -477,6 +481,12 @@ void FRealm::Dawn()
 	}
 	Wealth+=Income();
 	for (int I=0;I<Cities.Num();++I) if (Cities[I].Friendly) AdvanceCity(I);
+	if (Round==RaidNight+1 && LastOutskirts.Result!=EOutskirtsResult::None)
+	{
+		if (LastOutskirts.Result==EOutskirtsResult::Grain) Works[0].Residents-=LastOutskirts.Lost;
+		if (LastOutskirts.Result==EOutskirtsResult::Cargo) Wealth-=LastOutskirts.Lost;
+		Notify(Cities[LastOutskirts.City].Name+TEXT(" 정찰대   ·   ")+LastOutskirts.Outcome());
+	}
 }
 
 void FRealm::Tick(float Seconds)
@@ -533,6 +543,7 @@ void FRealm::Tick(float Seconds)
 			if (!L.LastStrike) ResolveDayBattle();
 			return;
 		}
+		L.PowerFlash=FMath::Max(0.f,L.PowerFlash-Seconds);
 		const bool Leaving=L.RetreatLeft>0;
 		const float Elapsed=Leaving ? FMath::Min(L.RetreatLeft,Seconds) : Seconds;
 		const auto Result=L.Battle.Step(Elapsed);

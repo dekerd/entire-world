@@ -1,5 +1,6 @@
 #include "EW/Frontier/EWFrontierBoard.h"
 #include "EWHUDStyle.h"
+#include "EWRealmStories.h"
 #include "Engine/Texture2D.h"
 
 using namespace EW::Frontier;
@@ -21,7 +22,7 @@ void AEWFrontierHUD::RealmBelfryReport()
 	Label(402,155,Tower.Name,26,Tint);
 	const auto Result=Fight.Retreated ? TEXT("퇴각") : !Fight.Won ? TEXT("패배") : Choice ? TEXT("돌파") : TEXT("정복");
 	Label(402,201,Num(Floor)+TEXT("층   ")+Result,22,Paper);
-	Portrait(Fight.Leader,919,178,48,Ally);
+	CommanderPortrait(Fight.Leader,919,178,48,Ally);
 	Label(994,158,Hero.Name+TEXT("   병력 ")+Num(Hero.Total()),23,Paper);
 	Label(994,201,TEXT("전사  ")+Num(Fight.Battle.AlliedLosses-Fight.Recovered),18,Muted);
 	if (Fight.Recovered) Label(1128,201,TEXT("치료  ")+Num(Fight.Recovered)+TEXT("명"),18,Ally);
@@ -30,6 +31,8 @@ void AEWFrontierHUD::RealmBelfryReport()
 	if (Choice)
 	{
 		Rect(673,284,1,361,Rule);
+		Label(800,271,Floor==1 ? TEXT("우리가 멈추자 머리 위에서 딱 한 걸음이 더 들렸다.") :
+			TEXT("“누구냐?” 위에서 내 목소리가 먼저 물었다."),18,Paper,1);
 		Label(468,309,TEXT("확보한 전리품"),21,Gold,1);
 		RealmTile(BelfryArt,3,468,435,185,2,2);
 		Label(468,554,GoldAmount(World.BellGold(Floor)),35,Gold,1);
@@ -54,7 +57,8 @@ void AEWFrontierHUD::RealmBelfryReport()
 	}
 	if (Fight.Won)
 	{
-		RealmTile(BelfryArt,2,800,384,190,2,2);
+		RealmTile(BelfryArt,2,800,367,157,2,2);
+		Label(800,466,Stories::Outcome(World,Fight.Site),19,Paper,1);
 		Label(800,516,TEXT("메아리 종"),30,Gold,1);
 		Label(800,564,TEXT("지휘 기술을 5초 후 한 번 더 시전"),21,Ally,1);
 		Label(800,615,GoldAmount(World.BellGold(Floor))+TEXT("    경험치 +3"),20,Paper,1);

@@ -460,6 +460,73 @@ bool FEWRealmWholeWorldTest::RunTest(const FString& Parameters)
 		FMath::CountBits64(uint64(W.UnionMask()))==ProvinceCount);
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FEWReclaimRouteTest,"EntireWorld.Map.FrontierReclaimRoute",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+// EW: DP-FRONTIERTEST
+bool FEWReclaimRouteTest::RunTest(const FString& Parameters)
+{
+	using O=FRealmObject;
+	using A=ERealmIntent;
+	using E=ERealmEffect;
+	FSession Session;
+	if (!TestTrue(TEXT("Generated campaign for the return to Branford"),StartCampaign(Session))) return false;
+	FRealm W(Session.View().Towns(),Session.View().Camps(),ERealmStart::NewGame,310);
+	FCampaignRoute Out{W};
+	if (!TestTrue(TEXT("Take the town guard along and build a barracks at home"),Out.Visit(0) &&
+		W.Interact({Out.Home,Out.Hero},A::MoveStack,12,0,0)==E::Done &&
+		W.Interact({Out.Home,Out.Hero},A::MoveStack,11,0,1)==E::Done &&
+		W.Construct(0,1,0) && W.Construct(0,2,0))) return false;
+	for (int I=0;I<4;++I)
+	{
+		W.Interact({Out.Hero,O::Field(W.Cities[1].At)},A::Command);
+		W.Tick(4);
+		if (!TestTrue(TEXT("Complete a day's march before the first raid"),Out.Rest())) return false;
+	}
+	if (!TestTrue(TEXT("Take Moonspring after dispatch"),Out.Conquer(1) && W.Round==5 && W.HeroCount>1)) return false;
+	while (W.Round<7) if (!Out.Rest()) return false;
+	const int Population=W.Works[0].Residents;
+	if (!TestTrue(TEXT("Commander in reserve loses the home city, but not the campaign"),W.Assign(1,0))) return false;
+	W.EndDay();
+	W.Tick(3);
+	if (!W.ConfirmDeployment()) return false;
+	W.Tick(61);
+	if (!TestTrue(TEXT("Night defeat leaves an army to return with"),W.Defense.CityLost &&
+		W.Ending==ERealmEnding::None && W.Guard(0)==6 && W.Works[0].Residents==Population-5 &&
+		W.Works[0].Garrison[0].Tier==2 && W.Leaders[0].Total()>0)) return false;
+	W.NextWave();
+	W.Tick(2);
+	const int ReturnDay=W.ArrivalDay(0,0);
+	if (!TestTrue(TEXT("Rescue available before the barracks' troops leave"),W.Round==8 && W.RaidCity==0 &&
+		ReturnDay>=8 && ReturnDay<12 && W.SiegePlan(0,0).StoodDown.Total()==5)) return false;
+	for (bool Wait:{false,true})
+	{
+		auto M=W;
+		FCampaignRoute Home{M};
+		if (Wait)
+			for (int I=0;I<4;++I) if (!Home.Rest()) return false;
+		const int Leaving=M.Column.Count;
+		const int Back=M.SiegePlan(0,0).StoodDown.Total();
+		if (!TestTrue(TEXT("Real orders, battle and settlement restore the home city"),Home.Conquer(0) &&
+			M.Round==ReturnDay+(Wait ? 4 : 0) && M.Guard(0)==Back && Back==(Wait ? 1 : 5) &&
+			Leaving==(Wait ? 4 : 0) && M.MaxOrder(0)>0)) return false;
+		const int Taken=M.Round;
+		while (M.Round<14) if (!Home.Rest()) return false;
+		if (!TestTrue(TEXT("The second defense respects the interception"),M.Assign(0,0) &&
+			M.Column.Count==Leaving && M.Guard(0)==Back && M.PreviewInvasion().EnemyTotal==8)) return false;
+		M.EndDay(); M.Tick(3);
+		if (!TestTrue(TEXT("The counterattack reaches the actual second defense"),M.ConfirmDeployment())) return false;
+		M.Tick(2.55f);
+		M.Interact({Home.Hero,O::Front()},A::Invoke);
+		M.Tick(61);
+		UE_LOG(LogTemp,Display,TEXT("RECLAIM-ROUTE day=%d stationed=%d marched=%d week2Won=%d week2Survived=%d"),
+			Taken,Back,Leaving,M.Defense.Won,M.Defense.Survivors(true));
+		TestTrue(TEXT("No missing guards or fabricated soldiers"),M.Phase==ERoundStage::Report &&
+			M.Defense.Survivors(true)+M.Defense.Battle.AlliedLosses==M.Defense.Sent() && M.Guard(0)==Back);
+	}
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FEWRealmHabitatRouteTest,"EntireWorld.Map.FrontierHabitat",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
@@ -537,4 +604,85 @@ bool FEWRealmHabitatRouteTest::RunTest(const FString& Parameters)
 	}
 	return true;
 }
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FEWCityMarchTest,"EntireWorld.Map.CityMarch",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+// EW: DP-FRONTIERTEST
+bool FEWCityMarchTest::RunTest(const FString& Parameters)
+{
+	using A=ERealmIntent;
+	using E=ERealmEffect;
+	using O=FRealmObject;
+	FSession Session;
+	if (!TestTrue(TEXT("Open the campaign used by the title screen"),StartCampaign(Session))) return false;
+	for (int Seed:{310,9})
+	{
+		if (!Session.Restart(Seed)) return false;
+		FRealm World(Session.View().Towns(),Session.View().Camps(),ERealmStart::NewGame,Seed);
+		FCampaignRoute Start{World};
+		if (!TestEqual(TEXT("All towns present"),World.Cities.Num(),WorldCityCount)) return false;
+		TSet<int> Families;
+		TSet<FString> Capitals;
+		for (int City=0;City<World.Cities.Num();++City)
+		{
+			const auto& C=World.Cities[City];
+			const auto& Plan=World.Blueprint(City);
+			Families.Add(C.Family);
+			Capitals.Add(Plan.Buildings[0]);
+			const auto& Work=World.Works[City];
+			TestTrue(TEXT("The map slot and origin agree on each city's initial buildings"),
+				&Plan==&FCityBlueprint::For(World.Provinces.OriginAt(City)) && !Work.Unseen &&
+				Work.Inherited==Work.Built && Work.Built==(1<<(2*C.Population-1))-1);
+			for (const auto& Path:Plan.Choices)
+				TestFalse(TEXT("A guild is never built in another city at the start"),
+					World.UsesCraft(City,Path.Craft));
+		}
+		TestEqual(TEXT("Every city owns its own seat"),Capitals.Num(),WorldCityCount);
+		TestEqual(TEXT("All map families represented"),Families.Num(),WorldCityCount);
+		const int Farm=World.Sites.IndexOfByPredicate([&World](const auto& S)
+		{
+			return S.Kind==EEstate::Wheat && World.Territory.Known(S.At) && World.EstateRegion(S.At)==0;
+		});
+		if (!TestTrue(TEXT("A farm can be reached from home"),World.Sites.IsValidIndex(Farm))) return false;
+		const FRealmPair Target{Start.Hero,O::Site(Farm)};
+		const int Take=World.Guard(0);
+		if (!TestTrue(TEXT("An expedition can leave the castle without a guard"),Start.Visit(0) &&
+			World.Interact({Start.Home,Start.Hero},A::MoveStack,Take,0,0)==E::Done && !World.Guard(0) &&
+			World.Interact(Target,A::Command)==E::Moving)) return false;
+		World.Tick(4);
+		if (!TestTrue(TEXT("Liberate a neighbouring estate using the starting army"),
+			World.Interact(Target,A::Engage)==E::Done && Start.Fight() && World.Visitor(0,0)<0 &&
+			World.Interact({O::Site(Farm),Start.Home},A::Settle)==E::Done)) return false;
+		int People[3]={}, Gold[3]={};
+		for (int Choice=0;Choice<3;++Choice)
+		{
+			auto W=World;
+			FCampaignRoute Route{W};
+			const bool Tower=Choice==0, Muster=Choice==1;
+			const auto Use=Tower ? EDevelopment::Watch : EDevelopment::Produce;
+			const int Guild=FCityBlueprint::Guild+(Tower ? 1 : 0);
+			if (!TestTrue(TEXT("Use the opening treasury for a guild and a crew, without gifts"),
+				W.Construct(0,1,0) && W.Construct(0,2,0) && W.Construct(0,Guild,0) &&
+				W.Develop(0,Farm,Use) && Route.Rest() && Route.Rest() && W.Round==W.RaidNight)) return false;
+			const int Extra=W.RaidPreview().Shortfall();
+			if (Muster && !TestTrue(TEXT("Reinforce after seeing the exact cost"),Extra>0 && W.MusterWatch(Extra))) return false;
+			if (!TestTrue(TEXT("Day three can be defended with either local investment"),
+				Route.Rest() && W.LastOutskirts.Result==(Tower || Muster ? EOutskirtsResult::Protected : EOutskirtsResult::Grain))) return false;
+			if (!TestTrue(TEXT("Return to the first siege without teleporting"),Route.Visit(0))) return false;
+			for (int Day=4;Day<7;++Day) if (!Route.Rest()) return false;
+			People[Choice]=W.Works[0].Residents;
+			Gold[Choice]=W.Wealth;
+			const int Sent=W.NightFormation(0).Total();
+			if (!TestTrue(TEXT("Each opening survives the first siege with the normal commander"),
+				W.WaveTonight() && Route.Rest() && W.Round==8 && W.Cities[0].Friendly)) return false;
+			UE_LOG(LogTemp,Display,TEXT("CITY-MARCH seed %d watch %d muster %d residents %d gold %d sent %d lost %d held %d"),
+				Seed,Tower,Muster,People[Choice],Gold[Choice],Sent,Route.Lost,W.Owned());
+		}
+		TestTrue(TEXT("The farm pays in people. A paid guard remains an economic decision"),
+			People[1]>People[0] && People[2]>People[0] && Gold[2]>Gold[1]);
+	}
+	return true;
+}
+
 #endif

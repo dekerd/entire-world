@@ -186,7 +186,7 @@ bool FRealm::CanSettle(int Site,int City) const
 		!Sites.IsValidIndex(Site) || !Cities.IsValidIndex(City) || !Cities[City].Friendly) return false;
 	const auto& S=Sites[Site];
 	return S.Estate() && !S.Guards && S.City==INDEX_NONE && Territory.Known(S.At) && EstateRegion(S.At)==City &&
-		Works[City].Residents-S.Settlers>=FCityWorks::CivilianFloor;
+		Works[City].Available()>=S.Settlers;
 }
 
 bool FRealm::Annex(int Site,int City)
@@ -209,9 +209,14 @@ FEstateYield FRealm::Yield(int City) const
 		if (Site.City==City && Site.Estate()) { ++Y.Counts[int(Site.Kind)]; ++Y.Total; }
 	const int Agriculture=2*Y.Count(E::Wheat)+4*Y.Count(E::Village);
 	Y.Growth=(Works[City].Rate()+Agriculture*(2+Y.Count(E::Mill))/2)*(Y.Granary() ? 2 : 1);
+	Y.Harvest=Y.Growth-Works[City].Rate();
 	Y.Gold=Works[City].Income()+5*Y.Count(E::GoldMine);
 	if (Works[City].Has(EDistrict::Granary)) Y.Growth+=4+2*Y.Count(E::Wheat);
 	if (Works[City].Has(EDistrict::Exchange)) Y.Gold+=4+2*Y.Total;
+	if (UsesCraft(City,EGuild::Settlers)) Y.Growth+=3;
+	if (UsesCraft(City,EGuild::Exchange)) Y.Gold+=2*FMath::Min(3,Y.Total);
+	if (UsesCraft(City,EGuild::Caravan)) Y.Gold+=4;
+	CollectFields(City,Y);
 	return Y;
 }
 
@@ -233,6 +238,20 @@ FUnitProfile FRealm::UnitStats(int City,int Tier,bool Friendly,ECompany Kind,int
 		Stats.Health+=5*Y.Count(EEstate::Iron);
 		if (Y.Arsenal()) Stats.Attack=(Stats.Attack*13+5)/10;
 	}
+	if (Kind==ECompany::Regular)
+	{
+		if (Tier<=2 && UsesCraft(City,EGuild::Militia)) Stats.Health+=4;
+		if (Tier>=3 && UsesCraft(City,EGuild::Runes)) Stats.Attack+=2;
+		if (UsesCraft(City,EGuild::Focus)) Stats.ScaleInterval(90);
+	}
+	if (IsBeast(Kind) && UsesCraft(City,EGuild::Wild)) { Stats.Health+=6; ++Stats.Attack; }
+	if (Stats.Range<=150)
+	{
+		if (UsesCraft(City,EGuild::Armor)) Stats.Health+=5;
+		if (UsesCraft(City,EGuild::Hunt)) Stats.ScaleInterval(88);
+	}
+	else if (UsesCraft(City,EGuild::Scouts)) Stats.Range+=45;
+	if (UsesCraft(City,EGuild::Alloy)) ++Stats.Attack;
 	return Stats;
 }
 }

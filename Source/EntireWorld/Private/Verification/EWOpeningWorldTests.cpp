@@ -1,0 +1,73 @@
+#if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
+
+#include "Misc/AutomationTest.h"
+#include "Engine/GameInstance.h"
+#include "Engine/Level.h"
+#include "Engine/World.h"
+#include "EW/Frontier/EWFrontierBoard.h"
+#include "EW/Run/EWRunStateSubsystem.h"
+#include "EWFrontier.hpp"
+
+using namespace EW::Frontier;
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FEWOpeningWorldTest,"EntireWorld.Map.FrontierOpeningWorld",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+// EW: DP-FRONTIERTEST
+bool FEWOpeningWorldTest::RunTest(const FString& Parameters)
+{
+	auto* World=UWorld::FindWorldInPackage(LoadPackage(nullptr,TEXT("/Game/Levels/Frontier"),LOAD_None));
+	if (!TestNotNull(TEXT("Frontier map"),World)) return false;
+	AEWFrontierBoard* Board=nullptr;
+	for (auto Actor:World->PersistentLevel->Actors)
+		if (auto* Found=Cast<AEWFrontierBoard>(Actor)) Board=Found;
+	if (!TestNotNull(TEXT("Frontier board"),Board)) return false;
+	auto* Run=NewObject<UEWRunStateSubsystem>(NewObject<UGameInstance>());
+	FSession Session;
+	if (!TestTrue(TEXT("Generate a full map"),Session.Start(Run,Board->Places,Board->Sites,310,{},ERules::Legions,ELevelSource::Generated))) return false;
+	FRealm M(Session.View().Towns(),Session.View().Camps(),ERealmStart::NewGame,310);
+	const int Capacity=UE_ARRAY_COUNT(M.Defense.Battle.Fallen);
+	const bool Expanded=Capacity>FCity::Families;
+	if (!TestTrue(TEXT("The generated map fills the world slots"),Expanded ? M.Cities.Num()==Capacity : M.Cities.Num()>=3)) return false;
+	// Pick an outer town whose identity differs from its map position. On the
+	// original three-town campaign this is the familiar Moonwell control.
+	int Town=1;
+	if (Expanded)
+	{
+		for (int I=M.Cities.Num()-1;I>=FCity::Families;--I)
+			if (M.Cities[I].Family!=I && M.Cities[I].RealmProfile(2).Range>150)
+			{
+				Town=I;
+				break;
+			}
+		if (!TestTrue(TEXT("A shuffled ranged lineage outside the original cities"),
+			Town>=FCity::Families && M.Cities[Town].Family!=Town)) return false;
+	}
+	// Leave a gap on both sides of a siege. The city's own volunteers can fight
+	// a garrison from home, independent of the visible enemy rank or its family.
+	auto& H=M.Leaders[0];
+	H.At=M.Approach(Town,H.At);
+	H.Army.Put(5,{Town,2,5});
+	M.Works[Town].Garrison={};
+	M.Works[Town].Garrison.Put(1,{Town,2,2});
+	M.Works[Town].Garrison.Put(6,{Town,2,3});
+	M.RevealField();
+	using O=FRealmObject;
+	M.Interact({O::Actor(0),O::Town(Town)},ERealmIntent::Siege);
+	M.Tick(3);
+	if (!TestTrue(TEXT("Deploy the remote siege"),M.DayBattle && M.Phase==ERoundStage::Draft)) return false;
+	const auto& B=M.Engagement().Battle;
+	if (!TestTrue(TEXT("Order addresses two actual slots, not rank or family"),B.SlotOrigin[5]==Town &&
+		B.UnitAtSlot(false,6)>=0 && B.Units[B.UnitAtSlot(false,6)].EnemyFamily==Town &&
+		!M.OrderOpening(5,2) && M.OrderOpening(5,6) && M.PlaceUnit(5,{600,80}) && M.ConfirmDeployment())) return false;
+	M.Tick(61);
+	const auto& Order=B.OpeningOrder();
+	TestTrue(TEXT("A direct hometown hit survives field compaction and settlement"),M.Phase==ERoundStage::Report &&
+		Order.Result==FOpeningOrder::EResult::Hit && Order.HomeClashCity==Town && Order.Damage>0 &&
+		B.Fallen[Town]==B.AlliedLosses && M.Engagement().Survivors(true)+B.AlliedLosses==5);
+	UE_LOG(LogTemp,Display,TEXT("OPENING-WORLD cities=%d origin=%d family=%d source=%d target=%d hometown=%d damage=%d"),
+		M.Cities.Num(),Town,M.Cities[Town].Family,Order.Source,Order.Target,Order.HomeClashCity,Order.Damage);
+	return true;
+}
+
+#endif

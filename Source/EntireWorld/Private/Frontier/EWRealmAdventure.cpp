@@ -13,32 +13,13 @@ void FRealm::Liberate(int City)
 	Territory.Reveal(Town.At,3300);
 	if (const auto* Sanctum=ShrineFor(City); Sanctum && !Sanctum->Taken)
 		Territory.Reveal(Sanctum->At,995);
-	if (Candidate()!=INDEX_NONE) JoinHero(City);
+	if (Candidate()!=INDEX_NONE) JoinHero(City,EHeroId::Serin);
 }
 
-bool FRealm::CanHire(int City,int Hero) const
-{
-	return !Title && Phase==ERoundStage::Manage && !Transition.Active() && EncounterHero<0 &&
-		Cities.IsValidIndex(City) && Cities[City].Friendly && Hero>=0 && Hero==Candidate() && Wealth>=HireGold;
-}
-
-void FRealm::JoinHero(int City)
-{
-	const int Hero=Candidate();
-	auto& Newcomer=Leaders[Hero];
-	const auto Center=Cities[City].At;
-	const auto Side=FRealmGlobe::Near(Leaders[0].At,Center.X).X<Center.X ? 550. : -550.;
-	Newcomer.At=FRealmGlobe::Canonical(Center+FVector2D(Side,0));
-	++HeroCount;
-	RewardHero=Hero;
-	RewardIcon=14;
-	Reward=Newcomer.Name+TEXT(" 합류");
-	RewardTime=3;
-}
-
-void FRealm::Award(int Hero,int Icon,int XP,FString Text)
+void FRealm::Award(int Hero,int Site,int Icon,int XP,FString Text)
 {
 	auto& H=Leaders[Hero];
+	H.Journal.Add({Site,Round});
 	const int Before=H.Level;
 	H.Gain(XP);
 	RewardHero=Hero;
@@ -113,7 +94,7 @@ void FRealm::FinishEncounter(const FDefense& Fight)
 		if (LastStand) Living=Site.Guardians.Pick(1);
 		Site.Guardians=Living;
 		Count=Site.Guardians.Total();
-		if (Fight.Won) TakeRelic(Fight.Leader,Site);
+		if (Fight.Won) TakeRelic(Fight.Leader,Fight.Site);
 		return;
 	}
 	if (!Fight.Won) return;
@@ -126,12 +107,14 @@ void FRealm::FinishEncounter(const FDefense& Fight)
 	if (Site.Camp())
 	{
 		Site.Recruits=CompanyLimit;
-		Award(Fight.Leader,14,2,Site.Benefit+TEXT(" 가능"));
+		Award(Fight.Leader,Fight.Site,14,2,Site.Benefit+TEXT(" 가능"));
 		return;
 	}
-	Leaders[Fight.Leader].Fang=true;
+	Leaders[Fight.Leader].Receive(EHeroGear::Fang);
 	++Tokens[2];
-	Award(Fight.Leader,100,3,TEXT("늑대 송곳니   ·   부적 +1"));
+	Award(Fight.Leader,Fight.Site,100,3,TEXT("늑대 송곳니   ·   부적 +1"));
+	auto& H=Leaders[Fight.Leader];
+	H.Growth.Add(EHeroSource::Den,H.Level);
 }
 
 FString FRealm::SpellName(int Index) const

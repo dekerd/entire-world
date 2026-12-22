@@ -2,6 +2,24 @@
 
 namespace EW::Frontier
 {
+bool FRealm::CanMeet(int From,int To) const
+{
+	return !Title && !Transition.Active() && Phase==ERoundStage::Manage && EncounterHero==INDEX_NONE &&
+		From!=To && HasHero(From) && HasHero(To) && !Leaders[To].Remaining &&
+		Leaders[To].Site==INDEX_NONE && Leaders[To].Assault==INDEX_NONE;
+}
+
+bool FRealm::MeetingPlanned(int From,int To) const
+{
+	return CanMeet(From,To) && FRealmGlobe::Distance(Leaders[From].Goal(),Leaders[To].At)<.01;
+}
+
+bool FRealm::Together(int From,int To) const
+{
+	return MeetingPlanned(From,To) && !Leaders[From].Remaining &&
+		Leaders[From].Site==INDEX_NONE && Leaders[From].Assault==INDEX_NONE;
+}
+
 ERealmEffect FRealm::Interact(FRealmPair Pair,ERealmIntent Intent,int Amount,int Index,int Slot)
 {
 	using Kind=FRealmObject::EKind;
@@ -16,19 +34,33 @@ ERealmEffect FRealm::Interact(FRealmPair Pair,ERealmIntent Intent,int Amount,int
 	const bool Command=Intent==Action::Command;
 	auto Apply=[](bool Ok){return Ok ? Result::Done : Result::None;};
 	if (Intent==Action::Ascend && Actor && B.Kind==Kind::Site) return Apply(Ascend(I,J));
-	if (Intent==Action::Invoke && Actor && B.Kind==Kind::Front && Engagement().Leader==I) return Apply(Cast(J));
+	if (Intent==Action::Invoke && Actor && B.Kind==Kind::Front && Engagement().Leader==I) return Apply(Cast(J,Amount));
 	if (Phase!=ERoundStage::Manage) return Result::None;
 	if (Intent==Action::Hire)
 	{
-		if (A.Kind!=Kind::Town || B.Kind!=Kind::Actor || !CanHire(I,J)) return Result::None;
+		// The target is the next army slot. The profile comes from the selected card.
+		if (A.Kind!=Kind::Town || B.Kind!=Kind::Actor || J!=HeroCount || !Taverns.IsValidIndex(I) ||
+			(Amount!=0 && Amount!=Week())) return Result::None;
+		const int Profile=Index==0 ? Taverns[I].Seats[0] : Index;
+		if (!CanHire(I,Profile)) return Result::None;
 		Wealth-=HireGold;
-		JoinHero(I);
+		JoinHero(I,EHeroId(Profile));
 		Started=true;
 		return Result::Done;
 	}
 	if (Intent==Action::MoveStack) return Apply(MoveStack(Pair,Index,Slot,Amount));
 	if (B.Kind==Kind::Front && Actor && Intent==Action::Appoint) return Apply(Assign(I,J));
 	if (B.Kind==Kind::Actor && Click && J>=0 && J<HeroCount) return Result::Focus;
+	if (Actor && Command && B.Kind==Kind::Actor && I!=J && HasHero(J))
+	{
+		if (!CanMeet(I,J))
+		{
+			if (Leaders[J].Remaining) Notify(Leaders[J].Name+TEXT(" 이동 중"));
+			return Result::None;
+		}
+		if (!Together(I,J) && !Travel(I,Leaders[J].At)) return Result::None;
+		return MeetingPlanned(I,J) ? Result::Meeting : Result::Moving;
+	}
 	if (B.Kind==Kind::Field && Command && Actor && Travel(I,B.At)) return Result::Moving;
 	if (B.Kind==Kind::Site && Sites.IsValidIndex(J) && Territory.Known(Sites[J].At))
 	{

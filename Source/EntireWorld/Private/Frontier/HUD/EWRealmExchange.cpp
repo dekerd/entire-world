@@ -25,6 +25,12 @@ void AEWFrontierHUD::RealmRoster(FRealmObject Holder,float X,float Y,float Width
 	}
 	const auto& D=RealmUI.Split;
 	const bool City=Holder==FRealmObject::Town(RealmUI.City);
+	FRealmArmy Besieged;
+	if (City && Hostile && RealmUI.Page==RP::Assault)
+	{
+		Besieged=M.SiegePlan(RealmUI.Hero,RealmUI.City).Defenders;
+		Army=&Besieged;
+	}
 	const int Guest=City && Editable && RealmUI.Page==RP::City ? M.Visitor(RealmUI.City,RealmUI.ActiveHero) : INDEX_NONE;
 	if (M.HasHero(Guest))
 	{
@@ -38,7 +44,7 @@ void AEWFrontierHUD::RealmRoster(FRealmObject Holder,float X,float Y,float Width
 		const int Target=Choosing ? D.VisitorSlot(M,Actor) : INDEX_NONE;
 		const auto Tint=Choosing && Target<0 ? Muted : Ally;
 		Plate(L,Y,240,Height,Hover && (!Choosing || Target>=0) ? Teal : Well,Tint,7);
-		Portrait(Guest,L+53,Y+53,35,Tint);
+		CommanderPortrait(Guest,L+53,Y+53,35,Tint);
 		Label(L+103,Y+35,H.Name,22,Paper);
 		Label(L+103,Y+70,Num(H.Total())+TEXT(" / ")+Num(H.Capacity()),19,Tint);
 		Rect(L+18,Y+Height-49,204,1,Rule);
@@ -120,23 +126,40 @@ void AEWFrontierHUD::RealmExchange()
 {
 	using namespace EW::Frontier::HUD;
 	const auto& M=Board->Realm.GetValue();
-	const int Id=RealmUI.City,V=RealmUI.Visitor;
-	if (M.Visitor(Id,V)!=V || !M.HasHero(V)) { RealmUI.Page=RealmUI.ReturnTo; RealmUI.Split={}; return; }
+	const bool Meeting=RealmUI.Page==RP::Meeting;
+	const int Id=RealmUI.City,V=Meeting ? RealmUI.Hero : RealmUI.Visitor;
+	const int Other=RealmUI.Visitor;
+	if (Meeting ? !M.Together(V,Other) : !M.HasHero(V) || M.Visitor(Id,V)!=V) { RealmUI.CloseWindow(); return; }
 	const auto& H=M.Leaders[V];
 	Sheet(207,110,1186,708,Gold);
-	Label(254,160,TEXT("병력 교환"),27,Gold);
+	Label(254,160,Meeting ? TEXT("영웅 간 병력 교환") : TEXT("병력 교환"),27,Gold);
 	const bool Selecting=RealmUI.Split.Active() && !RealmUI.Split.Amount;
 	Label(826,160,Selecting ? TEXT("옮길 칸 선택") : TEXT("부대를 클릭하거나 끌어서 옮기세요"),20,Selecting ? Ally : Paper,1);
 	if (Selecting) RealmButton(1116,136,162,47,TEXT("선택 취소"),RA::SplitCancel);
 	RealmButton(1292,136,53,47,TEXT("×"),RA::Back);
 	Rect(251,200,1098,1,Rule);
-	CastleView(M.Cities[Id].Family,254,217,110,66);
-	Label(386,250,M.Cities[Id].Name,25,Paper);
-	Label(658,250,TEXT("주둔군   ")+Num(M.Guard(Id))+TEXT("명"),21,Gold);
-	const int Available=M.MaxPickup(Id,V);
-	Label(1344,250,TEXT("인계 가능   ")+Num(Available)+TEXT("명"),20,Available ? Ally : Muted,2);
-	RealmTooltip(1100,218,245,64,TEXT("인계 가능한 병력"),TEXT("영웅의 남은 지도력과 합칠 수 있는 부대, 빈칸을 함께 계산합니다."));
-	RealmRoster(FRealmObject::Town(Id),248,302,1104,152,true);
+	const auto HeroRow=[&](int Index,float Y,float Cards)
+	{
+		const auto& Leader=M.Leaders[Index];
+		CommanderPortrait(Index,291,Y,37,Ally);
+		Label(351,Y,Leader.Name,26,Paper);
+		Label(658,Y,TEXT("지도력   ")+Num(Leader.Total())+TEXT(" / ")+Num(Leader.Capacity()),20,Ally);
+		Meter(875,Y-3,187,6,float(Leader.Total())/Leader.Capacity(),Ally);
+		if (Meeting) Label(1300,Y,TEXT("남은 이동력   ")+Num(Leader.Movement),18,Gold,2);
+		RealmRoster(FRealmObject::Actor(Index),248,Cards,1104,152,true);
+	};
+	if (Meeting) HeroRow(Other,250,302);
+	else
+	{
+		CastleView(M.Cities[Id].Family,254,217,110,66);
+		Label(386,250,M.Cities[Id].Name,25,Paper);
+		Label(658,250,TEXT("주둔군   ")+Num(M.Guard(Id))+TEXT("명"),21,Gold);
+		const int Available=M.MaxPickup(Id,V);
+		Label(1344,250,TEXT("인계 가능   ")+Num(Available)+TEXT("명"),20,Available ? Ally : Muted,2);
+		RealmTooltip(1100,218,245,64,TEXT("인계 가능한 병력"),TEXT("영웅의 남은 지도력과 합칠 수 있는 부대, 빈칸을 함께 계산합니다."));
+		RealmRoster(FRealmObject::Town(Id),248,302,1104,152,true);
+		if (!Available && M.Guard(Id)) Label(1344,549,H.Total()>=H.Capacity() ? TEXT("지도력 한도 도달") : TEXT("빈칸 없음"),19,Gold,2);
+	}
 	for (int D:{-1,1})
 	{
 		const int X=800+D*11;
@@ -144,12 +167,12 @@ void AEWFrontierHUD::RealmExchange()
 		for (int J:{-1,1}) Line(X,488+14*D,X+8*J,488+6*D,Gold,2);
 	}
 	Rect(252,488,509,1,Rule); Rect(839,488,509,1,Rule);
-	Portrait(V,291,549,37,Ally);
-	Label(351,549,H.Name,26,Paper);
-	Label(658,549,TEXT("지도력   ")+Num(H.Total())+TEXT(" / ")+Num(H.Capacity()),20,Ally);
-	Meter(875,546,187,6,float(H.Total())/H.Capacity(),Ally);
-	if (!Available && M.Guard(Id)) Label(1344,549,H.Total()>=H.Capacity() ? TEXT("지도력 한도 도달") : TEXT("빈칸 없음"),19,Gold,2);
-	RealmRoster(FRealmObject::Actor(V),248,605,1104,152,true);
+	HeroRow(V,549,605);
+	if (Meeting)
+	{
+		Label(800,786,TEXT("병력만 이동   ·   장비와 이동력 유지"),19,Ally,1);
+		return;
+	}
 	const int Fighters=H.Army.Fighters();
 	if (Fighters)
 	{
@@ -164,7 +187,11 @@ void AEWFrontierHUD::RealmRelease(FVector2D Pixel)
 	Mouse=(Pixel-FVector2D(Left,Top))/Scale;
 	if (RealmUI.DeploySlot>=0)
 	{
-		Board->Realm->PlaceUnit(RealmUI.DeploySlot,EW::Frontier::HUD::FRealmField::Unproject(Mouse+RealmUI.GrabOffset));
+		auto& Realm=Board->Realm.GetValue();
+		if (RealmUI.MovingStack(Mouse))
+			Realm.PlaceUnit(RealmUI.DeploySlot,EW::Frontier::HUD::FRealmField::Unproject(Mouse+RealmUI.GrabOffset));
+		else if (!Realm.Transition.Active() && Realm.Engagement().Battle.HasOpeningChoice())
+			RealmUI.OpeningSlot=RealmUI.DeploySlot;
 		RealmUI.DeploySlot=INDEX_NONE;
 		return;
 	}

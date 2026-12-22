@@ -1,6 +1,7 @@
 #if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
 
 #include "Misc/AutomationTest.h"
+#include "Frontier/HUD/EWRealmStories.h"
 #include "Engine/GameInstance.h"
 #include "Engine/Level.h"
 #include "Engine/World.h"
@@ -328,6 +329,16 @@ bool FEWJourneyTest::RunTest(const FString& Parameters)
 			TestTrue(TEXT("Immediate reward"),W.Interact(Pair,A::Choose,0)==R::Done && !W.Available(I));
 			TestTrue(TEXT("No double claim"),W.Interact(Pair,A::Choose,1)==R::None && !H.Equipped(Kind));
 			TestTrue(TEXT("Equipment replaces instant effect"),Alt.Interact(Pair,A::Choose,1)==R::Done && Alt.Leaders[0].Equipped(Kind));
+			for (const auto* World:{&W,&Alt})
+			{
+				const auto& Notes=World->Leaders[0].Journal;
+				if (!TestTrue(TEXT("Exactly one travel note for the actual visitor"),Notes.Num()==1 &&
+					Notes[0].Site==I && Notes[0].Day==World->Round && World->Leaders[1].Journal.IsEmpty())) return false;
+				const FString Ending=Stories::Outcome(*World,I);
+				TestFalse(TEXT("The chosen ending is readable"),Ending.IsEmpty());
+				TestTrue(TEXT("The note preserves the selected branch"),Ending==(World==&W ? Stories::Visit(Kind).Used : Stories::Visit(Kind).Kept));
+			}
+			TestNotEqual(TEXT("Using and keeping tell different stories"),FString(Stories::Outcome(W,I)),FString(Stories::Outcome(Alt,I)));
 			TestEqual(TEXT("Equipment icon"),Alt.RewardIcon,FRealm::GiftIcon(Kind,true));
 			Icons.Add(W.RewardIcon);
 			Icons.Add(Alt.RewardIcon);

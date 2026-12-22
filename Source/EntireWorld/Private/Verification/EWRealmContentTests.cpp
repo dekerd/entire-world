@@ -1,6 +1,9 @@
 #if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
 
 #include "Misc/AutomationTest.h"
+#include "Frontier/HUD/EWRealmStories.h"
+#include "Frontier/HUD/EWRealmCityLore.h"
+#include "Frontier/HUD/EWRealmWitnesses.h"
 #include "EW/Frontier/EWFrontierBoard.h"
 
 using namespace EW::Frontier;
@@ -469,6 +472,9 @@ bool FEWRealmBelfryTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("Pay once and seal tower"),W.Wealth==Gold+W.BellGold(Exit) &&
 			!W.Available(Id) && W.Sites[Id].Taken && W.Phase==ERoundStage::Manage && W.Round==Initial.Round &&
 			W.Leaders[0].EchoBell==(Exit==3) && !W.Leaders[1].EchoBell);
+		const auto& Claims=W.Leaders[0].Growth.Pending;
+		TestEqual(TEXT("Exactly one gear choice for cashing out on floors two and three"),
+			Claims.FilterByPredicate([](const FHeroClaim& C){return C.Cause==EHeroSource::Belfry;}).Num(),int(Exit>=2));
 		W.Phase=ERoundStage::Fight;
 		W.Defense.Leader=0;
 		W.Defense.Battle.Stage=ERoundStage::Fight;
@@ -499,6 +505,106 @@ bool FEWRealmBelfryTest::RunTest(const FString& Parameters)
 		W.Round=8;
 		TestTrue(TEXT("Tower resets without another payment"),W.Available(Id) && W.Sites[Id].BellFloor==1 &&
 			W.Sites[Id].Guardians.Total()==8 && W.Wealth==Gold);
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FEWRealmStoryTest,"EntireWorld.Map.FrontierStory",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+// EW: DP-FRONTIERTEST
+bool FEWRealmStoryTest::RunTest(const FString& Parameters)
+{
+	auto W=RealmFixture();
+	using D=EDiscovery;
+	W.Liberate(1);
+	static_assert(UE_ARRAY_COUNT(Stories::CityMemories)>=Atlas::End);
+	TSet<FString> Records;
+	for (int Family=0;Family<int(UE_ARRAY_COUNT(Stories::CityMemories));++Family)
+	{
+		const auto& Memory=Stories::CityMemories[Family];
+		const auto Base=Stories::Skyline(Family,1,false);
+		TestTrue(TEXT("A first visit starts a town mystery"),Base.Title==Memory.Mystery && Base.Reply==Memory.Rumour);
+		for (int Node=0;Node<int(UE_ARRAY_COUNT(Memory.Buildings));++Node)
+		{
+			const auto Built=1|(1<<Node);
+			const auto Line=Stories::BuildingMemory(Family,Node);
+			const auto Before=Stories::Skyline(Family,Built,false);
+			const auto After=Stories::Skyline(Family,Built,true);
+			TestTrue(TEXT("The building can be inspected before and after the offering"),
+				(Node ? Before.Reply : Before.Trace)==Line && After.Trace==Line && After.Reply==Memory.Consecrated);
+			TestFalse(TEXT("Different buildings never share the same witness"),Records.Contains(FString(Line)));
+			Records.Add(FString(Line));
+		}
+	}
+	TSet<FString> Writers;
+	auto ReadSignature=[&](const FRealmSite& Site,int Index)
+	{
+		const TCHAR* Line=Stories::Margin(Site,Index);
+		FString Words,Writer;
+		if (TestTrue(TEXT("A margin note has a signature"),Line && FString(Line).Split(TEXT("— "),&Words,&Writer) && !Writer.IsEmpty()))
+		{
+			TestEqual(TEXT("The signature matches the traveler, independent of seat"),Writer,FString(FHeroProfile::Get(Stories::Signature(Site,Index)).Name));
+			Writers.Add(Writer);
+		}
+	};
+	for (int I=0;I<int(D::None);++I)
+	{
+		FRealmSite Site;
+		Site.Discovery=D(I);
+		ReadSignature(Site,INDEX_NONE);
+	}
+	for (int Index:{0,1,FRealm::Den}) ReadSignature(W.Sites[Index],Index);
+	FRealmSite Tower;
+	Tower.BellFloor=1;
+	ReadSignature(Tower,INDEX_NONE);
+	TestEqual(TEXT("Each traveler leaves a distinct note"),Writers.Num(),16);
+	static_assert(UE_ARRAY_COUNT(Stories::CityMemories[0].Buildings)==FCityBlueprint::End);
+	auto Testimony=W;
+	Testimony.Leaders[1].Id=EHeroId::Kadir;
+	TestFalse(TEXT("A hired merchant is not Serin"),FString(Stories::Inscription(Testimony,D::Beacon)).Contains(TEXT("세린")));
+	TestEqual(TEXT("The merchant tells his own story"),FString(Stories::Hero(Testimony,1)),FString(Stories::Witness(EHeroId::Kadir).First));
+	Testimony.Leaders.AddDefaulted();
+	++Testimony.HeroCount;
+	Testimony.Leaders[2].Id=EHeroId::Reve;
+	TestEqual(TEXT("A third recruit responds across the party"),FString(Stories::Hero(Testimony,1)),FString(Stories::Witness(EHeroId::Kadir).Together));
+	for (auto& Place:Testimony.Sites) if (Place.Discovery==D::Caravan) Place.Taken=true;
+	TestEqual(TEXT("Evidence takes precedence over hearsay"),FString(Stories::Hero(Testimony,1)),FString(Stories::Witness(EHeroId::Kadir).Testimony));
+	Testimony.Leaders[2].Id=EHeroId::Serin;
+	TestTrue(TEXT("The real Serin may join later"),FString(Stories::Inscription(Testimony,D::Beacon)).Contains(TEXT("세린")));
+	using G=EHeroGear;
+	for (int Item=0;Item<int(G::Count);++Item)
+		TestFalse(TEXT("No equipment is anonymous"),FString(Stories::Gear(W,G(Item))).IsEmpty());
+	Testimony.Leaders[0].Receive(G::Watch);
+	const FString Stopped=Stories::Gear(Testimony,G::Watch);
+	Testimony.Leaders[2].Receive(G::GateShield);
+	Testimony.Leaders[2].Receive(G::EchoBell);
+	TestTrue(TEXT("An unequipped bell held by another hero can explain the watch"),
+		!Testimony.Leaders[2].Wears(G::EchoBell) && Stopped!=Stories::Gear(Testimony,G::Watch));
+	const FString Before=Stories::Hero(W,1);
+	W.Leaders[0].Equipment=1<<int(D::Beacon);
+	TestTrue(TEXT("The companion recalls the horn"),Before!=Stories::Hero(W,1));
+	const FString Original=Stories::Inscription(W,D::Post);
+	W.Leaders[0].Equipment|=1<<int(D::Post);
+	W.Leaders[1].Equipment|=1<<int(D::Light);
+	TestTrue(TEXT("A second hero can supply the matching item"),Original!=Stories::Inscription(W,D::Post));
+	W.Ending=ERealmEnding::Defeat;
+	const FString Loss=Stories::Ending(W);
+	W.Ending=ERealmEnding::Victory;
+	TestTrue(TEXT("Victory and loss resolve the same signal differently"),Loss!=Stories::Ending(W));
+	FDefense Defense;
+	Defense.Won=true;
+	const FString Quiet=Stories::Defense(Defense);
+	Defense.Battle.EnemyFeat.Skill=ECitySkill::Moonfall;
+	TestEqual(TEXT("Enemy magic cannot trigger the friendly payoff"),FString(Stories::Defense(Defense)),Quiet);
+	Defense.Battle.FriendlyFeat.Skill=ECitySkill::Moonfall;
+	TestTrue(TEXT("Friendly magic completes the siege story"),Quiet!=Stories::Defense(Defense));
+	Defense.CityLost=true;
+	TestTrue(TEXT("Loss takes precedence over a spell"),FString(Stories::Defense(Defense)).Contains(TEXT("문밖")));
+	for (int I=1;I<int(EProvince::Count);++I)
+	{
+		const auto Area=EProvince(I);
+		TestTrue(TEXT("A united province tells a different story"),FString(Stories::Region(Area,2))!=Stories::Region(Area,3));
 	}
 	return true;
 }
@@ -543,6 +649,24 @@ bool FEWRealmDiscoveriesTest::RunTest(const FString& Parameters)
 		auto& Bearer=Alt.Leaders[0];
 		TestTrue(TEXT("Item bound to visitor"),Alt.Interact(Pair,Act::Choose,1)==Result::Done &&
 			Bearer.Equipped(Kind) && !Alt.Leaders[1].Equipped(Kind) && Alt.Wealth==Gold && Alt.Tokens[2]==0);
+		for (const auto* World:{&W,&Alt})
+		{
+			const auto& Notes=World->Leaders[0].Journal;
+			if (!TestTrue(TEXT("Exactly one travel note for the actual visitor"),Notes.Num()==1 &&
+				Notes[0].Site==Id && Notes[0].Day==World->Round && World->Leaders[1].Journal.IsEmpty())) return false;
+			const FString Ending=Stories::Outcome(*World,Id);
+			TestFalse(TEXT("The chosen ending is readable"),Ending.IsEmpty());
+			TestTrue(TEXT("The note preserves the selected branch"),Ending==(World==&W ? Stories::Visit(Kind).Used : Stories::Visit(Kind).Kept));
+		}
+		TestNotEqual(TEXT("Using and keeping tell different stories"),FString(Stories::Outcome(W,Id)),FString(Stories::Outcome(Alt,Id)));
+		{
+			auto Changed=Alt;
+			TestTrue(TEXT("The visitor actually takes off the equipment"),Changed.ToggleGear(0,FHeroCard::Find(Kind)) &&
+				!Changed.Leaders[0].Equipped(Kind));
+			TestTrue(TEXT("Putting away an item preserves the story and image in the notebook"),
+				Changed.Sites[Id].ChoseItem && !W.Sites[Id].ChoseItem &&
+				FString(Stories::Outcome(Changed,Id))==Stories::Visit(Kind).Kept);
+		}
 		if (Kind==D::Spring)
 		{
 			Alt.EndDay(); Alt.Tick(2);
@@ -675,8 +799,10 @@ bool FEWRealmRelicsTest::RunTest(const FString& Parameters)
 			if (!TestTrue(*FString::Printf(TEXT("Relic trial city %d retry %d won %d, guards %d, total %d, relic %d"),
 				City,Retry,M.Engagement().Won,S.Guards,S.Guardians.Total(),H.Carries(City)),M.Phase==ERoundStage::Report && M.Engagement().Won==Retry &&
 				S.Taken==Retry && H.Carries(City)==Retry && S.Guards==S.Guardians.Total() && (S.Guards==0)==Retry)) return false;
+			TestEqual(TEXT("Only victory leaves a shrine note"),H.Journal.Num(),Retry ? 1 : 0);
 			M.ResumeDayBattle(); M.Tick(3);
 		}
+		const FString BeforeOffering=Stories::Outcome(M,Id);
 		TestTrue(TEXT("No repeat or substitution"),!M.Available(Id) && !M.Offer(1,City) && !M.Offer(0,0));
 		M.Wealth=600;
 		M.Tokens[0]=3;
@@ -689,6 +815,9 @@ bool FEWRealmRelicsTest::RunTest(const FString& Parameters)
 		M.Tick(4);
 		TestTrue(TEXT("Visiting hero offers once"),M.CanOffer(0,City) && M.Interact({O::Actor(0),O::Town(City)},ERealmIntent::Offer)==ERealmEffect::Done &&
 			!M.Offer(0,City) && !H.Carries(City) && M.Works[City].Offered && !M.Works[0].Offered);
+		TestTrue(TEXT("The same shrine note now records the offering"),H.Journal.Num()==1 &&
+			H.Journal[0].Site==Id && BeforeOffering!=Stories::Outcome(M,Id) &&
+			FString(Stories::Outcome(M,Id))==Stories::City(M.Cities[City].Family).Offering);
 		TestTrue(TEXT("Start first tier 5 project"),M.Construct(City,7,0));
 		M.EndDay(); M.Tick(2);
 		TestTrue(TEXT("Start legendary project"),M.Construct(City,8,0));
