@@ -351,8 +351,19 @@ const TCHAR* Ending(const FRealm& World)
 		TEXT("성마다 똑같은 목소리가 점호를 시작했다. 아무도 제 이름으로 대답하지 않았다.");
 }
 
+const TCHAR* Siege(const FDefense& Fight)
+{
+	if (Fight.Won)
+		return Fight.StoodDown.Total() ? TEXT("빗장이 들렸다. 양쪽에서 고향 말을 쓰는 병사들이 함께 문을 밀었다.") :
+			TEXT("부서진 문을 내렸다. 문설주에 우리가 떠날 때 그어 둔 아이들 키가 남아 있었다.");
+	if (Fight.StoodDown.Total()) return TEXT("성문이 다시 닫혔다. 창을 내려놓았던 손들이 천천히 담장 너머로 사라진다.");
+	return Fight.Retreated ? TEXT("나팔이 짧게 두 번 울렸다. 앞줄부터 천천히 방패를 돌렸다.") :
+		TEXT("고개를 돌려 보니 우리가 세운 사다리부터 성 안으로 거두어 가고 있었다.");
+}
+
 const TCHAR* Defense(const FDefense& Fight)
 {
+	if (Fight.CityLost && Fight.Conscripted) return TEXT("빵집에 불이 그대로다. 앞치마를 벗을 새도 없이 성벽으로 끌려간 이들이 있다.");
 	if (Fight.CityLost) return TEXT("성문이 닫혔다. 이번엔 우리가 문밖에 남았다.");
 	switch (Fight.Battle.FriendlyFeat.Skill)
 	{

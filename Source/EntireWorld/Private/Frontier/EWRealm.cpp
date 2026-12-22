@@ -427,6 +427,8 @@ void FRealm::Settle()
 	if (!Owned()) Ending=ERealmEnding::Defeat;
 	else if (L.CityLost) Occupy(L);
 	else if (FinalWave && L.Won && Owned()==Cities.Num()) Ending=ERealmEnding::Victory;
+	Remember(L.CityLost ? ERealmWitness::Loss : ERealmWitness::Defense,L.Gate,1,L.Leader);
+	Remember(ERealmWitness::Draft,L.Gate,L.Conscripted,L.Leader);
 	if (HasHero(L.Leader) && L.Won)
 	{
 		H.Gain(1);

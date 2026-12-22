@@ -917,10 +917,7 @@ void AEWFrontierHUD::RealmBattle()
 			else
 			{
 				Label(800,460,L.Won ? Conquest : Town.Name+(L.Retreated ? TEXT(" 퇴각") : TEXT(" 공성 실패")),35,L.Won ? Ally : Enemy,1);
-				const TCHAR* Report=L.Won ? TEXT("문을 두드리기도 전에 빗장이 들렸다. 안쪽에서 누군가 줄곧 기다리고 있었다.") :
-					L.Retreated ? TEXT("나팔이 짧게 두 번 울렸다. 앞줄부터 천천히 방패를 돌렸다.") :
-					TEXT("고개를 돌려 보니 우리가 세운 사다리부터 성 안으로 거두어 가고 있었다.");
-				Label(800,617,Report,19,Paper,1);
+				Label(800,617,Stories::Siege(L),19,Paper,1);
 				if (const int Saved=L.StoodDown.Total())
 					Label(800,496,TEXT("무기를 내린 ")+Soldiers(Saved)+(L.Won ? TEXT("이 아군 주둔군으로 복귀") : TEXT("이 적 수비대로 복귀")),19,L.Won ? Ally : Gold,1);
 				if (L.Won && L.StoodDown.Total())
@@ -950,8 +947,8 @@ void AEWFrontierHUD::RealmBattle()
 		Label(800,Notable ? 565 : 557,M.Leaders[L.Leader].Name+TEXT("    참전  ")+Num(L.Sent())+TEXT("      전사  ")+Num(L.Battle.AlliedLosses-L.Recovered)+TEXT("      귀환  ")+Num(L.Survivors(true)+L.Recovered),20,Muted,1);
 		const bool Over=M.Ending!=ERealmEnding::None;
 		const auto* Line=Stories::Defense(L);
-	Label(800,617,Line,19,Paper,1);
-	RealmButton(598,658,404,60,Over ? TEXT("최종 결과") : TEXT("다음 날"),Over ? RA::Finish : RA::Next,0,0,0,true,true);
+		Label(800,617,Line,19,Paper,1);
+		RealmButton(598,658,404,60,Over ? TEXT("최종 결과") : TEXT("다음 날"),Over ? RA::Finish : RA::Next,0,0,0,true,true);
 		return;
 	}
 	const bool Warning=M.Phase==ERoundStage::Fight && L.Battle.Units.ContainsByPredicate([](const auto& U)

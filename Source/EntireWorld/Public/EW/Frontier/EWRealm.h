@@ -384,6 +384,15 @@ struct FRealmRoad
 	bool Connects(int From,int To) const { return (From==A && To==B) || (From==B && To==A); }
 };
 
+// Witnesses survive a change of commander, the next battle and the loss of a city.
+// Keep the first instance per place. The same scene can never acquire a later date.
+enum class ERealmWitness : uint8 { Clash, Loss, Draft, Return, Rescue, Transfer, Defense };
+struct FRealmMemory
+{
+	ERealmWitness Kind;
+	int City, Day, Count, Hero, Other;
+};
+
 struct FRealm
 {
 	FRealm(TConstArrayView<FCity> Towns,TConstArrayView<FSite> Camps,ERealmStart Start=ERealmStart::NewGame,int32 Seed=0);
@@ -421,6 +430,19 @@ struct FRealm
 	FOutskirtsRaid RaidPreview() const;
 	bool MusterWatch(int Expected);
 	FOutskirtsRaid LastOutskirts;
+	TArray<FRealmMemory> Memories;
+	const FRealmMemory* Witness(ERealmWitness Kind,int City=INDEX_NONE) const
+	{
+		return Memories.FindByPredicate([=](const FRealmMemory& Note)
+		{
+			return Note.Kind==Kind && (City==INDEX_NONE || Note.City==City);
+		});
+	}
+	void Remember(ERealmWitness Kind,int City,int Count,int Hero,int Other=INDEX_NONE)
+	{
+		if (Cities.IsValidIndex(City) && Count>0 && !Witness(Kind,City))
+			Memories.Add({Kind,City,Round,Count,Hero,Other});
+	}
 	static constexpr int RaidNight=3;
 	static constexpr int MaxBastions=2;
 	FRealmStack NativeStack(int City,int Tier,int Count,ECompany Kind=ECompany::Regular) const;
