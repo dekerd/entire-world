@@ -32,6 +32,36 @@ struct FExpansion
 	FPlan& Plan;
 	FRandomStream Stream;
 	TArray<int> Built{0,1,2};
+	TArray<FVector2D> Reserve;
+
+	// A complete fallback, independent of the random expansion. Every point
+	// is at least 7,500 from every other (7,561 along either inner ring,
+	// 8,045 along an outer one). The fixed opening can occupy or exclude
+	// nearby positions. Rotate each row to retain the most usable points.
+	void PrepareReserve()
+	{
+		constexpr int Rows[]={-3,-1,1,3};
+		for (int Row:Rows)
+		{
+			const int N=FMath::Abs(Row)==1 ? 10 : 6;
+			const double Spacing=G::Circumference/double(N);
+			const double Start=Spacing*Stream.FRand();
+			TArray<FVector2D> Best;
+			for (int J=0;J<12;++J)
+			{
+				TArray<FVector2D> Open;
+				for (int I=0;I<N;++I)
+				{
+					const auto Place=G::Canonical({Start+(I+J/12.)*Spacing,3750.*Row});
+					bool Free=true;
+					for (int K=0;K<3;++K) Free&=G::Distance(Place,Plan.Places[K])>=Gap;
+					if (Free) Open.Add(Place);
+				}
+				if (Open.Num()>Best.Num()) Best=MoveTemp(Open);
+			}
+			Reserve.Append(Best);
+		}
+	}
 
 	bool Joined(int A,int B) const
 	{
@@ -44,14 +74,14 @@ struct FExpansion
 		if (!Joined(A,B)) Plan.Routes.Emplace(A,B);
 	}
 
-	void Grow(int Id,int Previous,bool Exit)
+	bool Grow(int Id,int Previous,bool Exit)
 	{
 		auto& P=Plan.Places;
 		int Anchor=INDEX_NONE;
 		double Best=-DBL_MAX;
 		auto Try=[&](int From,FVector2D Point)
 		{
-			if (FMath::Abs(Point.Y)>Latitude) return;
+			if (Reserve.IsEmpty() && FMath::Abs(Point.Y)>Latitude) return;
 			double Other=DBL_MAX;
 			for (int City:Built)
 			{
@@ -80,6 +110,11 @@ struct FExpansion
 		};
 		auto Fan=[&](int From)
 		{
+			if (!Reserve.IsEmpty())
+			{
+				for (auto Point:Reserve) Try(From,Point);
+				return;
+			}
 			const double Phase=Stream.FRand()*UE_DOUBLE_PI*2;
 			for (int K=0;K<32;++K)
 			{
@@ -106,7 +141,7 @@ struct FExpansion
 						if (G::Distance(P[I],{X,Y})<G::Distance(P[From],{X,Y})) From=I;
 					Try(From,{X,Y});
 				}
-		check(Anchor!=INDEX_NONE);
+		if (Anchor==INDEX_NONE) return false;
 		Join(Anchor,Id);
 		if (Previous!=INDEX_NONE && Plan.RegionOf(Anchor)!=Plan.RegionOf(Id))
 		{
@@ -118,6 +153,7 @@ struct FExpansion
 			Join(Sibling,Id);
 		}
 		Built.Add(Id);
+		return true;
 	}
 
 	// Each province gets another exit. Avoid two adjacent roads going
@@ -173,24 +209,39 @@ FPlan Generate(TConstArrayView<FCity> Towns,TConstArrayView<FSite> Camps,int32 S
 	Plan.Places[0]=Home;
 	for (int I:{1,2}) Plan.Places[I]=Transfer(Home,Towns[I].At);
 	if (G::Distance(Plan.Places[1],Plan.Places[2])<=FMatch::Reach) Plan.Routes.Emplace(1,2);
-	FExpansion Map{Plan,FRandomStream(Seed^0x183b721)};
-	const int March=Plan.Slot(EProvince::March,2);
-	Map.Grow(March,Deal.RandRange(1,2),true);
-	for (int I:{1,2})
-		if (!Map.Joined(1,2) || G::Distance(Plan.Places[March],Plan.Places[I])<12500.) Map.Join(I,March);
-
+	const int Approach=Deal.RandRange(1,2);
+	const int OpeningRoads=Plan.Routes.Num();
 	Order.Insert(EProvince::Crown,Deal.RandRange(0,Order.Num()));
-	for (auto Area:Order)
+	auto Expand=[&](int32 LayoutSeed,bool Reserve)
 	{
-		int Previous=INDEX_NONE;
-		for (int Depth=0;Depth<KeepsPerProvince;++Depth)
+		// On a crowded map, rebuild only the frontier. The three opening
+		// castles, their original link, family order and landmark deal stay put.
+		Plan.Routes.SetNum(OpeningRoads);
+		FExpansion Map{Plan,FRandomStream(LayoutSeed)};
+		if (Reserve) Map.PrepareReserve();
+		const int March=Plan.Slot(EProvince::March,2);
+		if (!Map.Grow(March,Approach,true)) return false;
+		for (int I:{1,2})
+			if (!Map.Joined(1,2) || G::Distance(Plan.Places[March],Plan.Places[I])<12500.) Map.Join(I,March);
+		for (auto Area:Order)
 		{
-			const int Id=Plan.Slot(Area,Depth);
-			Map.Grow(Id,Previous,Depth==KeepsPerProvince-1);
-			Previous=Id;
+			int Previous=INDEX_NONE;
+			for (int Depth=0;Depth<KeepsPerProvince;++Depth)
+			{
+				const int Id=Plan.Slot(Area,Depth);
+				if (!Map.Grow(Id,Previous,Depth==KeepsPerProvince-1)) return false;
+				Previous=Id;
+			}
 		}
-	}
-	for (auto Area:Order) Map.ExitRoad(Area);
+		for (auto Area:Order) Map.ExitRoad(Area);
+		return true;
+	};
+	const int32 Growth=Seed^0x183b721;
+	bool Complete=Expand(Growth,false);
+	FRandomStream Retry(Growth);
+	for (int Attempt=1;!Complete && Attempt<4;++Attempt)
+		Complete=Expand(int32(Retry.GetUnsignedInt()),false);
+	if (!Complete) verify(Expand(Growth,true));
 
 	for (int I=0;I<2;++I) Plan.Landmarks.Add(Transfer(Home,Camps[I].At));
 	// Put the quarry and the provisional den beside a road outside the
