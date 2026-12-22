@@ -47,9 +47,11 @@ void AEWFrontierHUD::RealmSettlement(int Id)
 	if (S.City>=0)
 	{
 		const auto& C=M.Cities[S.City];
-		CastleView(S.City,955,742,146,98);
+		CastleView(M.Cities[S.City].Family,955,742,146,98);
 		Label(1134,769,C.Name+TEXT(" 영지"),25,C.Friendly ? Ally : Enemy);
 		Label(1134,818,TEXT("이주민  ")+Num(S.Settlers)+TEXT("명"),18,Paper);
+		if (Wild && C.Friendly)
+			RealmButton(1358,764,176,56,TEXT("모집"),RA::RecruitUnit,int(S.Habitat()),S.City,Id,true,true);
 		return;
 	}
 	if (!Wild || S.Guards) Label(544,841,TEXT("이주 인구  ")+Num(S.Settlers)+TEXT("명"),18,Muted);
@@ -77,7 +79,7 @@ void AEWFrontierHUD::RealmSettlement(int Id)
 		Label(1234,792,TEXT("관할 도시 미발견"),21,Muted,1);
 		return;
 	}
-	CastleView(Region,955,742,146,98);
+	CastleView(M.Cities[Region].Family,955,742,146,98);
 	Label(1134,764,C.Name+TEXT(" 관할"),22,C.Friendly ? Ally : Enemy);
 	if (!C.Friendly)
 	{
@@ -95,6 +97,9 @@ void AEWFrontierHUD::RealmEstates()
 	using namespace EW::Frontier::HUD;
 	const auto& M=Board->Realm.GetValue();
 	const auto Y=M.Yield(RealmUI.City);
+	TArray<ECompany,TInlineAllocator<4>> Local;
+	for (const auto Kind:M.Beasts)
+		if (M.OffersUnit(RealmUI.City,Kind)) Local.Add(Kind);
 	Sheet(163,143,1274,650,Gold);
 	Label(217,201,TEXT("도시 영지    ")+Num(Y.Total),28,Gold);
 	RealmButton(1335,178,51,45,TEXT("×"),RA::Back);
@@ -108,12 +113,31 @@ void AEWFrontierHUD::RealmEstates()
 	{
 		const int N=Y.Count(EEstate(K));
 		if (!N) continue;
-		const auto* S=M.Sites.FindByPredicate([K](const auto& Land){ return int(Land.Kind)==K; });
-		const float RowY=305+45*Row++;
+		const auto* S=M.Sites.FindByPredicate([K,this](const auto& Land){ return Land.City==RealmUI.City && int(Land.Kind)==K; });
+		if (!S) continue;
+		const float RowY=287+40*Row++;
 		RealmTile(EstatesArt,K-1,235,RowY,39);
 		Label(266,RowY,S->Name,18,Paper);
 		Label(399,RowY,TEXT("× ")+Num(N),18,Gold,2);
 		Label(435,RowY,S->Benefit,17,Muted);
+	}
+	if (!Local.IsEmpty())
+	{
+		const float Width=FMath::Min(196.f,572.f/Local.Num());
+		Rect(216,604,561,1,Rule);
+		Label(217,635,TEXT("이번 주 모집"),18,Gold);
+		for (int I=0;I<Local.Num();++I)
+		{
+			const auto Kind=Local[I];
+			const int Stock=M.WeeklyStock(RealmUI.City,Kind);
+			const float X=214+Width*I;
+			const auto Tint=Stock ? Ally : Border;
+			Plate(X,660,Width-9,84,Well,Tint,6);
+			UnitCard(CompanyArt(Kind),X+28,701,67,Tint);
+			Label(X+55,685,M.CompanyInfo(Kind).Name,14,Paper);
+			Label(X+55,718,Stock ? Num(Stock)+TEXT("마리") : FString(TEXT("다음 주")),16,Stock ? Ally : Muted);
+			RealmButton(X,660,Width-9,84,{},RA::RecruitUnit,int(Kind));
+		}
 	}
 	auto Set=[&](float RowY,const TCHAR* Title,EEstate A,EEstate B,bool On,const TCHAR* Bonus)
 	{

@@ -42,7 +42,7 @@ void AEWFrontierHUD::RealmRoster(FRealmObject Holder,float X,float Y,float Width
 		if (S.Count)
 		{
 			const float ArtHeight=FMath::Min(Height-(Detail ? 62 : 34),W*1.16f);
-			UnitCard(UnitArt(S.City,S.Tier,S.Company),CX,Y+10+ArtHeight*.5f,ArtHeight,Edge);
+			UnitCard(UnitArt(M.Cities[S.City].Family,S.Tier,S.Company),CX,Y+10+ArtHeight*.5f,ArtHeight,Edge);
 			if (Detail)
 			{
 				Label(CX,Y+Height-41,M.UnitName(S.City,S.Tier,S.Company),16,Paper,1);
@@ -74,7 +74,7 @@ void AEWFrontierHUD::RealmExchange()
 	Label(826,160,TEXT("한 부대의 동시 공격 한도   ")+Num(FUnitProfile::FrontRank),17,Muted,1);
 	RealmButton(1292,136,53,47,TEXT("×"),RA::Back);
 	Rect(251,200,1098,1,Rule);
-	CastleView(Id,254,217,110,66);
+	CastleView(M.Cities[Id].Family,254,217,110,66);
 	Label(386,250,M.Cities[Id].Name,25,Paper);
 	Label(658,250,TEXT("성 병력   ")+Num(M.Guard(Id)),20,Gold);
 	const int Available=M.MaxPickup(Id,V);
@@ -149,7 +149,7 @@ void AEWFrontierHUD::RealmSplitDialog()
 		if (Holder==FRealmObject::Town(RealmUI.City)) return M.Cities[RealmUI.City].Name;
 		return M.Leaders[RealmUI.Page==RP::Exchange ? RealmUI.Visitor : RealmUI.Hero].Name;
 	};
-	UnitCard(UnitArt(D.Source.City,D.Source.Tier,D.Source.Company),500,340,100,Border);
+	UnitCard(UnitArt(M.Cities[D.Source.City].Family,D.Source.Tier,D.Source.Company),500,340,100,Border);
 	Label(570,318,M.UnitName(D.Source.City,D.Source.Tier,D.Source.Company),24,Paper);
 	Label(570,364,OwnerName(D.Pair.From)+TEXT("  ")+Num(D.From+1)+TEXT("번   →   ")+OwnerName(D.Pair.To)+TEXT("  ")+Num(D.To+1)+TEXT("번"),18,Muted);
 	const auto* Counter=M.IsBeast(D.Source.Company) ? TEXT("마리") : TEXT("명");
@@ -157,7 +157,7 @@ void AEWFrontierHUD::RealmSplitDialog()
 	RealmButton(459,559,203,57,TEXT("취소"),RA::SplitCancel);
 	if (Move.Swap)
 	{
-		UnitCard(UnitArt(D.Target.City,D.Target.Tier,D.Target.Company),500,459,100,Border);
+		UnitCard(UnitArt(M.Cities[D.Target.City].Family,D.Target.Tier,D.Target.Company),500,459,100,Border);
 		Label(570,459,M.UnitName(D.Target.City,D.Target.Tier,D.Target.Company)+TEXT("   ")+Num(D.Target.Count)+(M.IsBeast(D.Target.Company) ? TEXT("마리") : TEXT("명")),23,Gold);
 		RealmButton(680,559,461,57,TEXT("두 부대 맞바꾸기"),RA::Transfer,0,0,0,true,true);
 		return;

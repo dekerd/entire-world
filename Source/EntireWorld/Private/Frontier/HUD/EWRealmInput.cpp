@@ -147,6 +147,18 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 				RealmUI.Page=RP::Plan;
 				return;
 			}
+			if (Hit.Action==RA::RecruitUnit && (RealmUI.Page==RP::Recruit || RealmUI.Page==RP::Estates) &&
+				M.OffersUnit(RealmUI.City,ECompany(Hit.A)))
+			{
+				RealmUI.ViewingColumn=false;
+				RealmUI.UnitCity=RealmUI.City;
+				RealmUI.UnitTier=M.Cities[RealmUI.City].Population;
+				RealmUI.UnitCompany=ECompany(Hit.A);
+				RealmUI.Previous=RealmUI.Page;
+				RealmUI.Page=RP::InspectUnit;
+				RealmUI.Targets.Reset();
+				return;
+			}
 			if (Hit.Action==RA::ArmySlot || Hit.Action==RA::GarrisonCard || Hit.Action==RA::InspectUnit || Hit.Action==RA::InspectColumn)
 			{
 				RealmUI.ViewingColumn=Hit.Action==RA::InspectColumn;
@@ -252,6 +264,7 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 	if (M.Phase!=ERoundStage::Manage) return;
 	switch (Hit.Action)
 	{
+	case RA::Ledger: RealmUI.ReturnTo=RealmUI.Page; RealmUI.Page=RP::Ledger; break;
 	case RA::Map: RealmUI.CloseWindow(true); break;
 	case RA::Envoys: RealmUI.Page=RP::Envoys; break;
 	case RA::GuideEnvoy: M.GuideEnvoy(A,Hit.B); break;
@@ -297,7 +310,12 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 		break;
 	case RA::Choose:
 		if (RealmUI.Page==RP::Encounter &&
-			M.Interact({RealmUI.Selected(),Obj::Site(Hit.B)},Intent::Choose,A)==Effect::Done) RealmUI.Page=RP::Map;
+			M.Interact({RealmUI.Selected(),Obj::Site(Hit.B)},Intent::Choose,A)==Effect::Done)
+		{
+			RealmUI.Page=RP::Map;
+			if (M.HasHero(M.RewardHero))
+				if (auto* PC=Cast<AEWFrontierController>(PlayerOwner)) PC->LookAtMap(M.Leaders[M.RewardHero].At);
+		}
 		break;
 	case RA::Engage:
 	case RA::Withdraw:
@@ -342,14 +360,21 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 		}
 		break;
 	case RA::RecruitUnit:
-		if (RealmUI.Page==RP::Recruit && M.OffersUnit(RealmUI.City,ECompany(A)))
+	{
+		const auto Kind=ECompany(A);
+		if (RealmUI.Page==RP::Map)
 		{
-			RealmUI.Recruiting=ECompany(A);
-			RealmUI.Quantity=1;
-			RealmUI.Sliding=false;
+			// Revalidate the selected estate and its owning town before entering recruitment.
+			if (RealmUI.Site!=Hit.C || !M.Sites.IsValidIndex(Hit.C) || !M.IsBeast(Kind) ||
+				!M.Sites[Hit.C].Supplies(Hit.B,Kind) || !M.OffersUnit(Hit.B,Kind)) break;
+			Interact(Obj::Town(Hit.B),Hit.B,Intent::Select,true);
+			if (RealmUI.Page!=RP::City) break;
 		}
+		else if (RealmUI.Page!=RP::Recruit && RealmUI.Page!=RP::Estates) break;
+		if (M.OffersUnit(RealmUI.City,Kind)) RealmUI.OpenRecruitment(Kind);
 		break;
-	case RA::Recruit: RealmUI.Recruiting=ECompany::Regular; RealmUI.RecruitAt=INDEX_NONE; RealmUI.Sliding=false; RealmUI.Page=RP::Recruit; RealmUI.Quantity=1; break;
+	}
+	case RA::Recruit: RealmUI.OpenRecruitment(); break;
 	case RA::Slider: RealmUI.Sliding=true; RealmUI.Quantity=FRealmPanel::SliderCount(Mouse.X,M.MaxOrder(RealmUI.City,RealmUI.RecruitAt,RealmUI.Recruiting)); break;
 	case RA::Order:
 		if (RealmUI.Page==RP::Recruit && M.Recruit(RealmUI.City,RealmUI.Quantity,RealmUI.RecruitAt,RealmUI.Recruiting))
@@ -427,12 +452,7 @@ void AEWFrontierHUD::RealmInput(FKey Key,TOptional<FVector2D> Pointer)
 		}
 		else if (RealmUI.Page==RP::City)
 		{
-			RealmUI.RecruitAt=A;
-			RealmUI.Recruiting=ECompany::Regular;
-			RealmUI.Sliding=false;
-			RealmUI.Quantity=1;
-			RealmUI.Page=RP::Recruit;
-			RealmUI.Targets.Reset();
+			RealmUI.OpenRecruitment(ECompany::Regular,A);
 		}
 		break;
 	}
@@ -742,6 +762,53 @@ void AEWFrontierHUD::RealmChecks()
 			UE_LOG(LogTemp,Display,TEXT("CITY-TEST Captured Moonfall and cast it against the departed column"));
 			break;
 		case 40: FPlatformMisc::RequestExit(false); break;
+		}
+		return;
+	}
+	if (FParse::Param(FCommandLine::Get(),TEXT("EWProvinceChecks")))
+	{
+		// Compare the same gate before and after three guards leave, then fight for the regional bonus.
+		if (M.Transition.Active()) { M.Tick(3); return; }
+		switch (++Frame)
+		{
+		case 2:
+		{
+			const auto& Map=Board->Session.View();
+			M=FRealm(Map.Towns(),Map.Camps(),ERealmStart::NewGame,310,ERealmRegion::Crown);
+			RealmUI={};
+			FogRevision=0;
+			M.Round=4;
+			M.RaidCity=4;
+			for (const int I:{1,3}) { M.Works[I].Garrison={}; M.Liberate(I); }
+			auto& H=M.Leaders[0];
+			H.At=M.Approach(4,H.At);
+			H.Army.Put(0,{0,2,12});
+			H.Army.Put(1,{0,2,11});
+			M.RevealField();
+			RealmUI.Hero=0;
+			RealmUI.City=4;
+			RealmUI.Page=RP::Assault;
+			CastChecked<AEWFrontierController>(PlayerOwner)->LookAtMap(M.Cities[4].At);
+			break;
+		}
+		case 4:
+			ensure(!M.UnionMask() && M.ProvincePrize(4) && M.Guard(4)==12 && M.RaidCount()==3);
+			Capture(TEXT("CrownBefore.png")); M.EndDay(); M.Tick(1); break;
+		case 6:
+			ensure(M.Guard(4)==9 && M.Round==5 && M.ProvincePrize(4));
+			Capture(TEXT("CrownAfter.png")); Hit(RA::Assault); M.Tick(4); break;
+		case 8:
+			ensure(M.DayBattle && M.Phase==ERoundStage::Draft);
+			Hit(RA::BeginFight); M.Tick(61); break;
+		case 10:
+			if (!ensure(M.DayBattle && M.Phase==ERoundStage::Report && M.Cities[4].Friendly &&
+				M.UnionMask()==(1<<int(EProvince::March)) && M.Engagement().Joined==3))
+				{ FPlatformMisc::RequestExit(false); break; }
+			ensure(!M.Engagement().Battle.Monsters.United(EProvince::March));
+			Capture(TEXT("CrownUnited.png"));
+			UE_LOG(LogTemp,Display,TEXT("CITY-TEST Region preview, dormant ember and union verified"));
+			break;
+		case 13: FPlatformMisc::RequestExit(false); break;
 		}
 		return;
 	}
@@ -1854,51 +1921,71 @@ void AEWFrontierHUD::RealmChecks()
 	case 466: Hit(RA::Restart); break;
 	case 467:
 	{
-		ensure(WildsArt);
-		M.Title=false; M.Started=true;
-		M.Round=14;
-		auto& H=M.Leaders[0];
-		M.Wealth=600;
-		H.Army={}; H.Army.Put(0,{0,1,23});
-		M.Works[0].Residents=180;
+		const auto& Map=Board->Session.View();
+		M=FRealm(Map.Towns(),Map.Camps(),ERealmStart::NewGame,Map.SeedValue());
+		RealmUI={};
+		FogRevision=0;
+		ensure(WildsArt && M.Owned()==1 && M.HeroCount==1 && M.Round==1);
+		ensure(M.Visit(0,0)); M.Tick(4);
+		ensure(M.Interact({Ref::Town(0),Ref::Actor(0)},ERealmIntent::MoveStack,18,0,0)==ERealmEffect::Done);
 		const int Id=M.Sites.IndexOfByPredicate([&](const auto& Site){
-			return Site.Habitat()==ECompany::BriarBoar && M.EstateRegion(Site.At)==0;
+			return Site.Habitat()==ECompany::BriarBoar && M.Territory.Known(Site.At) && M.EstateRegion(Site.At)==0;
 		});
 		if (!ensure(Id>=0)) break;
-		const auto& S=M.Sites[Id];
-		H.At=S.At; H.Remaining=0; H.RefreshMovement();
-		M.RevealField();
-		CastChecked<AEWFrontierController>(PlayerOwner)->LookAtMap(S.At);
-		RealmUI={}; RealmUI.Site=Id;
+		CastChecked<AEWFrontierController>(PlayerOwner)->LookAtMap(M.Sites[Id].At);
+		RealmUI.Site=Id;
 		break;
 	}
 	case 469:
 		Capture(TEXT("RealmWildGuard.png"));
-		ensure(M.Explore(0,RealmUI.Site)); M.Tick(1); break;
+		ensure(M.Interact({Ref::Actor(0),Ref::Site(RealmUI.Site)},ERealmIntent::Command)==ERealmEffect::Moving);
+		M.Tick(4); break;
 	case 471:
 		ensure(M.EncounterHero==0 && M.Sites[M.EncounterSite].Habitat()==ECompany::BriarBoar);
 		Capture(TEXT("RealmWildEncounter.png")); Hit(RA::Engage); break;
 	case 472: Hit(RA::BeginFight); break;
 	case 473:
 		ensure(M.Phase==ERoundStage::Fight);
-		M.Tick(62); M.Tick(1); break;
+		M.Tick(2.55f); Hit(RA::Cast); M.Tick(62); M.Tick(1); break;
 	case 474:
 		ensure(M.Engagement().Won && !M.OffersUnit(0,ECompany::BriarBoar));
 		Hit(RA::Next); break;
 	case 476:
+		ensure(M.Round==1 && M.CanSettle(RealmUI.Site,0));
 		Capture(TEXT("RealmHabitat.png")); Hit(RA::Settle,0); break;
 	case 477:
 		ensure(M.WeeklyStock(0,ECompany::BriarBoar)==M.HabitatLimit);
-		RealmUI={}; RealmUI.Page=RP::City; RealmUI.City=0;
-		break;
-	case 478: Hit(RA::Recruit); break;
-	case 479: Hit(RA::RecruitUnit,int(ECompany::BriarBoar)); break;
-	case 480:
+		Capture(TEXT("RealmHabitatRoad.png")); Hit(RA::RecruitUnit,int(ECompany::BriarBoar)); break;
+	case 478:
+		ensure(RealmUI.Page==RP::Recruit && RealmUI.Recruiting==ECompany::BriarBoar &&
+			RealmUI.City==0 && RealmUI.Selected()==Ref::Town(0) && RealmUI.InCity());
 		Capture(TEXT("RealmTame.png")); Hit(RA::Order); break;
+	case 480:
+		ensure(M.WeeklyStock(0,ECompany::BriarBoar)==M.HabitatLimit-1 && M.Guard(0)==6 && M.Round==1);
+		Capture(TEXT("RealmTameGarrison.png")); Hit(RA::Estates); break;
 	case 481:
-		ensure(M.WeeklyStock(0,ECompany::BriarBoar)==M.HabitatLimit-1);
-		Capture(TEXT("RealmTameGarrison.png"));
-		// Stress the longest recruitment menu independently of the seed's local geography.
+		ensure(RealmUI.Page==RP::Estates);
+		Capture(TEXT("RealmHabitatOffers.png")); Hit(RA::RecruitUnit,int(ECompany::BriarBoar),EKeys::RightMouseButton); break;
+	case 482:
+		ensure(RealmUI.Page==RP::InspectUnit && RealmUI.UnitCompany==ECompany::BriarBoar);
+		Hit(RA::Back); break;
+	case 483:
+		ensure(RealmUI.Page==RP::Estates);
+		Hit(RA::RecruitUnit,int(ECompany::BriarBoar)); break;
+	case 484:
+		ensure(RealmUI.Page==RP::Recruit && RealmUI.Recruiting==ECompany::BriarBoar);
+		Hit(RA::RecruitUnit,int(ECompany::Regular)); break;
+	case 485:
+		ensure(RealmUI.Recruiting==ECompany::Regular);
+		Hit(RA::Back); break;
+	case 486:
+		ensure(RealmUI.Page==RP::Estates && M.WeeklyStock(0,ECompany::BriarBoar)==M.HabitatLimit-1);
+		Hit(RA::Back); break;
+	case 489:
+		ensure(RealmUI.Page==RP::City);
+		// A separate fixture covers every option, independent of the starting geography.
+		M.Works[0].Residents=180;
+		M.Wealth=600;
 		for (auto& S:M.Sites)
 		{
 			if (S.Camp()) { S.Taken=true; S.Guards=0; S.Recruits=M.CompanyLimit; }
@@ -1910,13 +1997,13 @@ void AEWFrontierHUD::RealmChecks()
 		M.Works[0].Built|=1<<4;
 		M.Cities[0].Population=4; M.Cities[0].School=0;
 		break;
-	case 482: Hit(RA::Recruit); break;
-	case 483:
+	case 490: Hit(RA::Recruit); break;
+	case 491:
 		ensure(RealmUI.Targets.FilterByPredicate([](const auto& T){return T.Action==RA::RecruitUnit;}).Num()==10);
 		Hit(RA::RecruitUnit,int(ECompany::StormHawk)); break;
-	case 484:
+	case 492:
 		Capture(TEXT("RealmWildRoster.png")); Hit(RA::Order); break;
-	case 485:
+	case 493:
 	{
 		ensure(M.WeeklyStock(0,ECompany::StormHawk)==M.HabitatLimit-1);
 		RealmUI={};
@@ -1925,8 +2012,8 @@ void AEWFrontierHUD::RealmChecks()
 		for (int I=0;I<4;++I) Army.Put(I,{0,2,3,M.Beasts[I]});
 		M.Defender=0; M.Round=28; M.EndDay(); break;
 	}
-	case 487: Capture(TEXT("RealmBeastDraft.png")); Hit(RA::BeginFight); break;
-	case 488:
+	case 495: Capture(TEXT("RealmBeastDraft.png")); Hit(RA::BeginFight); break;
+	case 496:
 		M.Tick(2.5f);
 		for (int K=0;K<70 && M.Phase==ERoundStage::Fight;++K)
 		{
@@ -1934,13 +2021,13 @@ void AEWFrontierHUD::RealmChecks()
 			M.Tick(.05f);
 		}
 		break;
-	case 489:
+	case 497:
 		ensure(M.Phase==ERoundStage::Fight && M.Engagement().Battle.Strikes.ContainsByPredicate([](const auto& S){return S.Company==ECompany::StormHawk;}));
 		Capture(TEXT("RealmBeastBattle.png")); break;
-	case 490:
-		UE_LOG(LogTemp,Display,TEXT("Realm habitat, local taming, ten recruitment options and wild combat verified"));
+	case 498:
+		UE_LOG(LogTemp,Display,TEXT("Realm habitat, first-day migration, estate shortcuts, ten recruitment options and wild combat verified"));
 		break;
-	case 494:
+	case 499:
 		if (WildChecks) FPlatformMisc::RequestExit(false);
 		break;
 	case 185:

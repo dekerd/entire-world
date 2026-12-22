@@ -152,7 +152,7 @@ const FDomain& Domain(EProvince Province)
 		{TEXT("검은 풀무"),TEXT("담금질"),TEXT("첫 전사자가 나오면 가장 가까운 아군이 즉시 반격"),{13,14,15}},
 		{TEXT("해 없는 들"),TEXT("밤 사냥"),TEXT("첫 적 부대가 쓰러지면 가까운 적에게 불길이 옮겨붙음"),{16,17,18}},
 		{TEXT("옛 변경"),TEXT("귀환의 종"),TEXT("체력이 처음 절반 이하가 된 아군이 방금 잃은 체력의 절반 회복"),{1,2,5}},
-		{TEXT("옛 왕도"),TEXT("왕명"),TEXT("첫 공격을 마친 아군 한 부대가 한 번 더 즉시 공격"),{3,4,6}}
+		{TEXT("옛 왕도"),TEXT("왕명"),TEXT("첫 공격을 마친 아군이 사거리 안이면 즉시 한 번 더 공격"),{3,4,6}}
 	};
 	static_assert(UE_ARRAY_COUNT(Domains)==int(EProvince::Count));
 	return Domains[int(Province)];
@@ -201,6 +201,14 @@ int FRealm::Held(EProvince Province) const
 	for (int I=1;I<Cities.Num();++I)
 		if (Cities[I].Friendly && Provinces.RegionOf(I)==Province) ++N;
 	return N;
+}
+
+// The same two neighbouring keeps must be held both before the assault and after a successful capture.
+const Atlas::FDomain* FRealm::ProvincePrize(int City) const
+{
+	const auto Province=Provinces.RegionOf(City);
+	if (Province==EProvince::None || !Cities.IsValidIndex(City)) return nullptr;
+	return Held(Province)-int(Cities[City].Friendly)==2 ? &Atlas::Domain(Province) : nullptr;
 }
 
 int FRealm::UnionMask() const

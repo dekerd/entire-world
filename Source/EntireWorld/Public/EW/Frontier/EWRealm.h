@@ -316,6 +316,7 @@ struct FRealm
 	Atlas::FPlan Provinces;
 	int Held(EProvince Province) const;
 	int UnionMask() const;
+	const Atlas::FDomain* ProvincePrize(int City) const;
 	FExploration Territory;
 	static constexpr double CityReach=610.;
 	bool AtCity(int City,FVector2D Point) const;
@@ -441,6 +442,7 @@ struct FRealm
 	bool Available(int Site) const;
 	FString RelicName(int City) const;
 	int RelicIcon(int City) const;
+	int SpellIcon(int City) const { return Cities[City].Family<3 ? 4+Cities[City].Family : RelicIcon(City); }
 	const FRealmSite* ShrineFor(int City) const;
 	bool CanOffer(int Hero,int City=0) const;
 
@@ -457,6 +459,7 @@ struct FRealm
 	FRealmStack Column;
 	FUnitProfile ColumnStats{};
 	int RaidCount() const;
+	const TCHAR* SiegeSpecialty(int City) const;
 	int ArrivalDay(int Hero,int City) const;
 	TOptional<FRealmCrossing> EarlierCrossing(int Hero,int City) const;
 	FBattlefront PreviewInvasion() const;
@@ -525,13 +528,13 @@ private:
 
 namespace HUD
 {
-enum class ERealmPage : uint8 { Map, City, Plan, Envoys, Offer, Reinforce, Assault, Stock, Exchange, Character, Encounter, InspectUnit, Recruit, Tavern, Tech, Doctrine, Magic, Estates, Districts };
+enum class ERealmPage : uint8 { Map, Ledger, City, Plan, Envoys, Offer, Reinforce, Assault, Stock, Exchange, Character, Encounter, InspectUnit, Recruit, Tavern, Tech, Doctrine, Magic, Estates, Districts };
 enum class ERealmAction : uint8
 {
 	Map, Object, OpenCity, Envoys, GuideEnvoy, Supplies, HireEnvoy, Plan, Offer, Stock, Back, Recruit, RecruitUnit, Slider, Order,
 	Tech, Doctrine, Teach, Reform, Node, School, Build, Districts, District, Exchange, GarrisonCard, ArmySlot, SplitBar, SplitAdjust, SplitCancel, Transfer, Magic, Learn, Next,
 	Assign, Deliver, Count, Reinforce, Assault, ViaBridge, Fight, Position, BeginFight, Cast, Retreat, Organize, Restart,
-	NewRun, Title, Settings, Controls, Volume, Resolution, Sensitivity, Quit, Confirm, Cancel, Finish,
+	NewRun, Region, Ledger, Title, Settings, Controls, Volume, Resolution, Sensitivity, Quit, Confirm, Cancel, Finish,
 	Character, Item, InspectUnit, InspectColumn, Forecast, RaidGoal, Engage, Withdraw, Choose, March, Spell, Front, Origin, Reward, PickVisitor, Tavern, Hire, Settle, Estates, EndDay, Ascend
 };
 struct FRealmHit
@@ -578,6 +581,7 @@ struct FRealmPanel
 	int Item=-1, Spell=0, UnitCity=0, UnitTier=1;
 	bool EditingArmy() const { return Page==ERealmPage::Exchange || Page==ERealmPage::City || Page==ERealmPage::Character || Page==ERealmPage::Assault; }
 	ERealmPage Previous=ERealmPage::Map;
+	ERealmPage RecruitParent=ERealmPage::City;
 	int ExpeditionTarget=INDEX_NONE;
 	int VisitCity=INDEX_NONE, VisitHero=INDEX_NONE;
 	FSlotTransfer Split;
@@ -602,14 +606,15 @@ struct FRealmPanel
 		switch (Window)
 		{
 		case P::InspectUnit: return Previous;
+		case P::Ledger: return ReturnTo;
 		case P::Exchange:
 		case P::Stock:
 		case P::Offer: return ReturnTo;
 		case P::Doctrine:
 		case P::Districts: return P::Tech;
+		case P::Recruit: return RecruitParent;
 		case P::Estates:
 		case P::Tavern:
-		case P::Recruit:
 		case P::Tech:
 		case P::Magic: return P::City;
 		default: return P::Map;
@@ -632,6 +637,19 @@ struct FRealmPanel
 			Visitor=VisitHero=VisitCity=RecruitAt=INDEX_NONE;
 			Previous=ReturnTo=ERealmPage::Map;
 		}
+	}
+	void OpenRecruitment(ECompany Kind=ECompany::Regular,int Preferred=INDEX_NONE)
+	{
+		if (Page!=ERealmPage::Recruit)
+		{
+			RecruitParent=Page==ERealmPage::Estates ? Page : ERealmPage::City;
+			RecruitAt=Preferred;
+		}
+		Recruiting=Kind;
+		Sliding=false;
+		Quantity=1;
+		Page=ERealmPage::Recruit;
+		Targets.Reset();
 	}
 	void OpenExchange(int SelectedHero,int SelectedCity)
 	{

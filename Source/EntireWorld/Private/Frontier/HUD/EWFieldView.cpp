@@ -56,6 +56,7 @@ UTexture2D* FootShadow()
 void AEWFrontierHUD::DrawSoldier(int Id,float X,float Y,float Height,bool Reverse,float Flash)
 {
 	using namespace EW::Frontier::HUD;
+	if (LegendaryArt(Id)) { AtlasSprite(Id,X,Y,Height*1.34f,Height,Reverse,Flash,true); return; }
 	const bool Special=Id>=CompanyArtStart;
 	const int Page=BodySheet(Id);
 	const bool Beast=Id>=CompanyArt(ECompany::BriarBoar) && Id<=CompanyArt(ECompany::MistStag);
@@ -110,8 +111,9 @@ void AEWFrontierHUD::DrawField(const HUD::FFieldView& V)
 		const auto& Realm=Board->Realm.GetValue();
 		const int Site=Realm.Engagement().Site;
 		const int Shrine=Realm.Sites.IsValidIndex(Site) ? Realm.Sites[Site].RelicCity : INDEX_NONE;
-		const auto Tint=!V.DayBattle ? FLinearColor(.39f,.46f,.68f) : Shrine==1 ? FLinearColor(.36f,.62f,1.4f) :
-			Shrine==2 ? FLinearColor(1.f,.71f,.52f) : FLinearColor::White;
+		const int ShrineFamily=Realm.Cities.IsValidIndex(Shrine) ? Realm.Cities[Shrine].Family : INDEX_NONE;
+		const auto Tint=!V.DayBattle ? FLinearColor(.39f,.46f,.68f) : ShrineFamily==1 ? FLinearColor(.36f,.62f,1.4f) :
+			ShrineFamily==2 ? FLinearColor(1.f,.71f,.52f) : FLinearColor::White;
 		TArray<FCanvasUVTri> Rocks;
 		for (int Side:{-1,1})
 		{
@@ -145,6 +147,7 @@ void AEWFrontierHUD::DrawField(const HUD::FFieldView& V)
 	if (Board->Realm)
 	{
 		const auto& Battle=Board->Realm->Engagement().Battle;
+		AtlasEffects(Battle);
 		// A deployment drag recalculates links from the proposed formation. The fight locks those slots.
 		const auto Preview=Placing ? Battle.PlanTactics() : TArray<FCityTactic>{};
 		const auto& Links=Placing ? Preview : Battle.Tactics;

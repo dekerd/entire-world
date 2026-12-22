@@ -55,6 +55,7 @@ public:
 	virtual void Tick(float DeltaSeconds) override;
 	EW::Frontier::FSession Session;
 	TOptional<EW::Frontier::FRealm> Realm;
+	EW::Frontier::ERealmRegion RegionChoice=EW::Frontier::ERealmRegion::West;
 	void Restart();
 	void StartRealm();
 	static FVector FieldPoint(FVector2D P) { return FVector(64000-P.Y*4,(P.X-692)*4,500); }
@@ -137,6 +138,7 @@ public:
 	void RealmInput(FKey Key,TOptional<FVector2D> Pointer={});
 	void DrawRealm();
 	void RealmMap();
+	void RealmRouteGuide();
 	void RealmCharacter();
 	void RealmEncounter();
 	void RealmShrine();
@@ -146,6 +148,15 @@ public:
 	void RealmEstates();
 	void RealmUnitInfo();
 	void RealmSystem();
+	void AtlasTitle();
+	void AtlasLedger();
+	void AtlasTown(int City,float Rail,float Header,float Height);
+	void AtlasEffects(const EW::Frontier::FBattlefront& Battle);
+	void AtlasDiscovery(EW::Frontier::EDiscovery Kind,float X,float Y,float Size);
+	void AtlasSprite(int Id,float X,float Y,float W,float H,bool Flip=false,float Flash=0,bool Grounded=false);
+	UTexture2D* AtlasPage(int Id);
+	UTexture2D* TownPicture(const EW::Frontier::FCity& City);
+	void AtlasView(int Family,float X,float Y,float W,float H);
 	void RealmLoot();
 	void RealmMark(float X,float Y,float Radius,bool Target,FLinearColor Team);
 	void RealmBadge(int Index,float X,float Y,float Size);
@@ -175,13 +186,14 @@ public:
 	void RealmBattle();
 	void RealmBelfryReport();
 	void DrawRealmTransition();
-	void DrawSiegeTransition(const FTexture* Panorama);
+	void DrawSiegeTransition(const FTexture* Panorama,int Family=INDEX_NONE);
 	int RealmCueStage=0;
 	bool MoonWarning=false;
 	void PlayMoonChime();
 	void RealmAssault();
 	void RealmDialog();
 	void RealmChecks();
+	void AtlasChecks();
 	void RealmArt(UTexture2D* Art,float X=0,float Y=0,float W=1600,float H=900);
 	void RealmButton(float X,float Y,float W,float H,FString Text,EW::Frontier::HUD::ERealmAction Action,
 		int A=0,int B=0,int C=0,bool Active=true,bool Primary=false);
@@ -230,6 +242,7 @@ private:
 	UPROPERTY() TObjectPtr<UTexture2D> CitiesAtlas;
 	UPROPERTY() TArray<TObjectPtr<UTexture2D>> BranfordArt;
 	UPROPERTY() TArray<TObjectPtr<UTexture2D>> TownViews;
+	UPROPERTY() TArray<TObjectPtr<UTexture2D>> AtlasPages;
 	UPROPERTY() TArray<TObjectPtr<class USoundWave>> TownTracks;
 	UPROPERTY() TObjectPtr<class UAudioComponent> TownPlayer;
 	int32 PlayingTown=INDEX_NONE;

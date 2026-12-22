@@ -116,6 +116,7 @@
         "EntireWorld/Private/Verification/EWRealmContentTests.cpp#FEWRealmVanguardTest::RunTest",
         "EntireWorld/Private/Verification/EWRealmTerrainTests.cpp#FEWRealmTerrainTest::RunTest",
         "EntireWorld/Private/Verification/EWRealmTerrainTests.cpp#FEWRealmProvinceTerrainTest::RunTest",
+        "EntireWorld/Private/Verification/EWRealmPlaythroughTests.cpp#FEWRealmCrownTest::RunTest",
         "EntireWorld/Private/Verification/EWRealmPlaythroughTests.cpp#FEWRealmHabitatRouteTest::RunTest",
         "EntireWorld/Private/Verification/EWRealmPlaythroughTests.cpp#FEWRealmCampaignTest::RunTest"
       ]
