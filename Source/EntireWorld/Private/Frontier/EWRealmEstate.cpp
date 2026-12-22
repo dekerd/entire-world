@@ -15,7 +15,7 @@ int FRealm::EstateRegion(FVector2D At) const
 	return Region;
 }
 
-void FRealm::BuildEstates(int32 Seed)
+void FRealm::BuildEstates(int32 Seed,FVector2D Outpost)
 {
 	using E=EEstate;
 	struct FEntry { E Kind; const TCHAR* Name; const TCHAR* Benefit; int Settlers, Guards; };
@@ -40,17 +40,22 @@ void FRealm::BuildEstates(int32 Seed)
 	for (int I=UE_ARRAY_COUNT(Pairs)-1;I>0;--I) Swap(Pairs[I],Pairs[Deal.RandRange(0,I)]);
 	E NearbyRare=E::Academy, DistantRare=E::Order;
 	if (Deal.RandRange(0,1)) Swap(NearbyRare,DistantRare);
-	TArray<E> Deck={E::Wheat,E::Wheat,E::Wheat,E::Pasture,E::Pasture,E::Pasture};
-	for (E Kind:Pairs) { Deck.Add(Kind); Deck.Add(Kind); }
-	const int RareIndex=Deal.RandRange(6,Deck.Num()-1);
-	E Outer[]={E::Wheat,Deck[RareIndex],DistantRare};
-	Deck[RareIndex]=NearbyRare;
-	for (int I=UE_ARRAY_COUNT(Outer)-1;I>0;--I) Swap(Outer[I],Outer[Deal.RandRange(0,I)]);
+	const int Count=Cities.Num();
+	TArray<E> Deck;
+	Deck.Init(E::Wheat,Count);
+	for (int I=0;I<Count;++I) Deck.Add(E::Pasture);
+	for (int I=0;I<4*Count;++I) Deck.Add(Pairs[(I/2)%UE_ARRAY_COUNT(Pairs)]);
 	const int NearCount=Deck.Num();
-	Deck.Append(Outer,UE_ARRAY_COUNT(Outer));
-	E Frontiers[]={E::Shrine,E::Ruins,Deal.RandRange(0,1) ? E::Shrine : E::Ruins};
-	for (int I=UE_ARRAY_COUNT(Frontiers)-1;I>0;--I) Swap(Frontiers[I],Frontiers[Deal.RandRange(0,I)]);
-	Deck.Append(Frontiers,UE_ARRAY_COUNT(Frontiers));
+	const int RareIndex=Deal.RandRange(2*Count,NearCount-1);
+	TArray<E> Outer={E::Wheat,Deck[RareIndex],DistantRare};
+	Deck[RareIndex]=NearbyRare;
+	while (Outer.Num()<Count) Outer.Add(Pairs[Outer.Num()%UE_ARRAY_COUNT(Pairs)]);
+	for (int I=Outer.Num()-1;I>0;--I) Outer.Swap(I,Deal.RandRange(0,I));
+	Deck.Append(Outer);
+	TArray<E> Frontiers={E::Shrine,E::Ruins};
+	while (Frontiers.Num()<Count) Frontiers.Add(Deal.RandRange(0,1) ? E::Shrine : E::Ruins);
+	for (int I=Frontiers.Num()-1;I>0;--I) Frontiers.Swap(I,Deal.RandRange(0,I));
+	Deck.Append(Frontiers);
 
 	FRandomStream R(Seed ^ 0x754b1);
 	for (int I=0;I<Deck.Num();++I)
@@ -77,12 +82,8 @@ void FRealm::BuildEstates(int32 Seed)
 					Offset.Y>1370 || (I==0 && FMath::Abs(Offset.Y)>=1200)) continue;
 			}
 			const auto P=FGlobe::Canonical(Center+Offset);
-			if (EstateRegion(P)!=Region) continue;
-			double Space=FMath::Min(1600.,FGlobe::Pole-FMath::Abs(P.Y));
-			for (const auto& City:Cities)
-				Space=FMath::Min(Space,FGlobe::Distance(P,City.At)-(Local ? 300. : 2260.));
-			for (const auto& S:Sites) Space=FMath::Min(Space,FGlobe::Distance(P,S.At));
-			for (const auto& H:Leaders) Space=FMath::Min(Space,FGlobe::Distance(P,H.At));
+			if (EstateRegion(P)!=Region || !Terrain.Dry(P,260)) continue;
+			double Space=FMath::Min3(1600.,SiteSpace(P,Local ? 300. : 2260.),FGlobe::Distance(P,Outpost));
 			if (Space<=Score) continue;
 			// Prefer clearings off the road so the route remains legible.
 			for (const auto& Road:Roads)

@@ -35,7 +35,45 @@ int FRealm::BellGold(int Floor)
 void FRealm::BuildBelfry(int32 Seed)
 {
 	FRandomStream Stream(Seed ^ 0x159b32);
-	const auto Point=FindSite(Stream,0,false);
+	// Some towers are a short diversion en route to a siege. Others are a
+	// separate expedition or a prize between the two outer castles.
+	const int Mode=Stream.RandRange(0,2);
+	const bool Beyond=Mode==2 && Roads.Num()>2 && Roads[2].Connects(1,2);
+	const auto& Road=Roads[Beyond ? 2 : Stream.RandRange(0,1)];
+	const auto Start=Cities[Road.A].At;
+	const auto End=Cities[Road.B].At;
+	const auto Origin=Road.A==0 ? Approach(0,Leaders[0].At) : Start;
+	const double Direct=TravelCost(Origin,Approach(Road.B,Origin));
+	const double Desired=FCommander::StepDistance*(Mode==0 ? 1. : Beyond ? 3. : 8.);
+	FVector2D Point=FindSite(Stream,Road.A,false);
+	double Best=-DBL_MAX;
+	auto Consider=[&](FVector2D P)
+	{
+		if (!Terrain.Dry(P,260) || FGlobe::Distance(P,Cities[0].At)<3500.) return;
+		const double Space=SiteSpace(P,1340.);
+		if (Space<=900.) return;
+		double Offset=DBL_MAX;
+		for (const auto& Path:Roads)
+			for (const auto Q:Path.Points)
+				Offset=FMath::Min(Offset,(FGlobe::Near(Q,P.X)-P).Size());
+		if (Offset<540.) return;
+		const auto Stop=Contact(P,Origin);
+		const double Extra=TravelCost(Origin,Stop)+TravelCost(Stop,Approach(Road.B,Stop))-Direct;
+		const double Distance=FMath::Min(Offset,3000.);
+		const auto Ground=Terrain.Ground(P);
+		const double Score=FMath::Min(1500.,Space)-FMath::Abs(Extra-Desired)
+			-.38*FMath::Abs(Distance-(Mode==1 ? 2030. : 1100.))
+			+(Ground==ERealmGround::Ridge || Ground==ERealmGround::Forest ? 320. : 0.);
+		if (Score>Best) { Best=Score; Point=P; }
+	};
+	Consider(Point);
+	for (int I=0;I<56;++I)
+	{
+		const auto At=Road.At(Stream.FRandRange(.29f,.76f));
+		const auto D=FGlobe::Heading(At,End);
+		const double Side=Stream.FRandRange(810.f,Mode==1 ? 3980.f : 2440.f)*(I%2 ? 1. : -1.);
+		Consider(FGlobe::Canonical(At+FVector2D(-D.Y,D.X)*Side));
+	}
 	auto& Tower=Sites.AddDefaulted_GetRef();
 	Tower.Name=TEXT("검은 종탑");
 	Tower.At=Point;

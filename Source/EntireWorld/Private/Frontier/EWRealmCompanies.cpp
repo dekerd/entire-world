@@ -70,6 +70,15 @@ const FRealmSite* FRealm::CampFor(ECompany Kind) const
 	return Sites.FindByPredicate([Kind](const auto& S){ return S.Company==Kind; });
 }
 
+double FRealm::SiteSpace(FVector2D At,double CastleGap) const
+{
+	double Space=FGlobe::Pole-FMath::Abs(At.Y);
+	for (const auto& Town:Cities) Space=FMath::Min(Space,FGlobe::Distance(At,Town.At)-CastleGap);
+	for (const auto& S:Sites) Space=FMath::Min(Space,FGlobe::Distance(At,S.At));
+	for (const auto& H:Leaders) Space=FMath::Min(Space,FGlobe::Distance(At,H.At));
+	return Space;
+}
+
 // Place independent discoveries without changing the estate deal or extending its roads.
 FVector2D FRealm::FindSite(FRandomStream& R,int City,bool Nearby) const
 {
@@ -80,16 +89,20 @@ FVector2D FRealm::FindSite(FRandomStream& R,int City,bool Nearby) const
 	{
 		const bool Local=Nearby;
 		const double Angle=(I%12+R.FRand())*UE_DOUBLE_PI/6.;
-		const double Radius=Local ? R.FRandRange(2480.f,3080.f) : R.FRandRange(3600.f,5650.f);
+		const double Radius=Local ? R.FRandRange(2060.f,3080.f) : R.FRandRange(3600.f,5650.f);
 		const FVector2D Offset(FMath::Cos(Angle)*Radius,FMath::Sin(Angle)*Radius);
 		if (Local && (Offset.Y<-1800 || Offset.Y>1080)) continue;
 		const auto P=FGlobe::Canonical(Center+Offset);
-		if (EstateRegion(P)!=City) continue;
-		double Space=FMath::Min(1800.,FGlobe::Pole-FMath::Abs(P.Y));
-		for (const auto& Town:Cities) Space=FMath::Min(Space,FGlobe::Distance(P,Town.At)-620.);
-		for (const auto& S:Sites) Space=FMath::Min(Space,FGlobe::Distance(P,S.At));
-		for (const auto& H:Leaders) Space=FMath::Min(Space,FGlobe::Distance(P,H.At));
+		if (EstateRegion(P)!=City || !Terrain.Dry(P,240)) continue;
+		double Space=FMath::Min(1800.,SiteSpace(P,620.));
 		if (Space<=Score) continue;
+		if (Local)
+		{
+			// The first outpost can be cleared and the survivors brought home on day one.
+			const auto Gate=Approach(City,Leaders[0].At);
+			const auto Stop=Contact(P,Gate);
+			if (TravelCost(Gate,Stop)+TravelCost(Stop,Approach(City,Stop))>Leaders[0].Reach()) continue;
+		}
 		for (const auto& Road:Roads)
 			for (const auto& Point:Road.Points)
 				Space=FMath::Min(Space,1020.+FVector2D::Distance(P,FGlobe::Near(Point,P.X)));
@@ -99,7 +112,7 @@ FVector2D FRealm::FindSite(FRandomStream& R,int City,bool Nearby) const
 	return Best;
 }
 
-void FRealm::BuildCamps(int32 Seed)
+void FRealm::BuildCamps(int32 Seed,FVector2D Outpost)
 {
 	FRandomStream R(Seed ^ 0x71b5e);
 	TArray<ECompany,TInlineAllocator<8>> Deck;
@@ -113,7 +126,7 @@ void FRealm::BuildCamps(int32 Seed)
 		int& Count=Info.Grades[0].Range>150 ? Ranged : Melee;
 		if (Count==2) continue;
 		++Count;
-		const auto At=FindSite(R,Dealt==0 ? 0 : Dealt-1,Dealt==0);
+		const auto At=Dealt==0 ? Outpost : FindSite(R,Dealt-1,false);
 		auto& S=Sites.AddDefaulted_GetRef();
 		S.Name=Info.Camp;
 		S.Benefit=FString(Info.Name)+TEXT(" 모집");

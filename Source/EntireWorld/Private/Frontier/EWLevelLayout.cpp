@@ -1,4 +1,5 @@
 #include "EWLevelLayout.h"
+#include <algorithm>
 #include "EW/Frontier/EWCampaign.h"
 
 namespace EW::Frontier
@@ -7,6 +8,39 @@ namespace
 {
 constexpr double Spacing=7400.;
 constexpr double LatitudeLimit=6200.;
+
+// Pair the four remaining seats with the two gateways. Prefer short
+// contiguous paths to deep territory over crossings back through the capital.
+void AssignRegions(TArray<FVector2D>& Cities)
+{
+	constexpr int N=FCity::Families;
+	static_assert(N==7);
+	double Distance[N][N]{};
+	for (int I=0;I<N;++I)
+		for (int J=I+1;J<N;++J)
+		{
+			const double Arc=FGlobe::Distance(Cities[I],Cities[J]);
+			const double Latitude=FMath::Abs(FGlobe::Along(Cities[I],Cities[J],.5).Y);
+			Distance[I][J]=Distance[J][I]=Arc+3.*FMath::Max(0.,Arc-FMatch::Reach)+4.*FMath::Max(0.,Latitude-7100.);
+		}
+	int Order[]={0,1,2,3,4,5,6};
+	double Best=DBL_MAX;
+	const auto Original=Cities;
+	do
+	{
+		double Score=0.;
+		for (const auto& Region:FLevelLayout::Regions)
+		{
+			const int A=Region[0], B=Order[Region[1]], C=Order[Region[2]];
+			const double First=Distance[A][B],Second=Distance[B][C];
+			Score+=First+Second+.3*FMath::Max(First,Second)+.5*FMath::Max(0.,Distance[0][B]-Distance[0][C]);
+		}
+		if (Score>=Best) continue;
+		Best=Score;
+		for (int I=3;I<N;++I) Cities[I]=Original[Order[I]];
+	}
+	while (std::next_permutation(Order+3,Order+N));
+}
 
 bool Playable(const TArray<FVector2D>& Cities, bool Generated, TArray<FIntPoint>& Tree)
 {
@@ -106,6 +140,7 @@ TOptional<FLevelLayout> FLevelLayout::Build(const TArray<FVector2D>& Towns,const
 	}
 	if (Random.RandRange(0,1)) Cities.Swap(1,2);
 	for (int I=Cities.Num()-1; I>3; --I) Cities.Swap(I,Random.RandRange(3,I));
+	AssignRegions(Cities);
 	if (!Playable(Cities,true,Tree)) return {};
 	Out.Camps.Reset();
 	for (const auto Edge : Tree)
