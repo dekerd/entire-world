@@ -72,6 +72,14 @@ FString FRealm::BuildBlock(int City,int Node,int School) const
 	return {};
 }
 
+static void AdvanceConstruction(FCityWorks& W,FCity& C)
+{
+	if (W.Building<0 || --W.BuildLeft>0) return;
+	W.Built|=1<<W.Building;
+	W.Building=INDEX_NONE;
+	if (C.Population<FCity::Tiers && W.Has(C.Population*2-1) && W.Has(C.Population*2)) ++C.Population;
+}
+
 bool FRealm::Construct(int City,int Node,int School)
 {
 	if (!BuildBlock(City,Node,School).IsEmpty()) return false;
@@ -85,6 +93,7 @@ bool FRealm::Construct(int City,int Node,int School)
 	}
 	W.Building=Node;
 	W.BuildLeft=P.Turns;
+	AdvanceConstruction(W,Cities[City]);
 	Started=true;
 	return true;
 }
@@ -92,12 +101,8 @@ bool FRealm::Construct(int City,int Node,int School)
 void FRealm::AdvanceCity(int City)
 {
 	auto& W=Works[City];
-	auto& C=Cities[City];
 	W.Residents+=W.Rate();
-	if (W.Building<0 || --W.BuildLeft>0) return;
-	W.Built|=1<<W.Building;
-	W.Building=-1;
-	if (C.Population<FCity::Tiers && W.Has(C.Population*2-1) && W.Has(C.Population*2)) ++C.Population;
+	AdvanceConstruction(W,Cities[City]);
 }
 
 int FRealm::Visitor(int City,int Preferred) const

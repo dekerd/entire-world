@@ -940,7 +940,9 @@ bool FEWFrontierRealmTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Orders on a wave day"),M.Construct(0,1,0) && Move(Home,0,Leon,7,23) && M.Travel(0,{9000,0}) && !M.CanEndTurn());
 	TestTrue(TEXT("A full day of movement takes three seconds"),FMath::IsNearlyEqual(Hero.Duration,3.f));
 	M.Tick(3);
-	TestTrue(TEXT("Movement exhausted, construction waits for dawn"),!Hero.Movement && !M.Visit(0,0) && M.Works[0].Building==1 &&
+	TestTrue(TEXT("Movement exhausted, farm already finished"),!Hero.Movement && !M.Visit(0,0) && M.Works[0].Has(1) &&
+		M.Works[0].Building==INDEX_NONE && !M.Works[0].BuildLeft && M.Round==7 && M.Works[0].Residents==120 &&
+		M.Wealth==142 && M.Works[0].Rate()==6 && M.MaxOrder(0)>0 &&
 		FMath::IsNearlyEqual(FGlobe::Distance(Hero.At,Cities[0].At),FCommander::StepDistance*FCommander::DailyMove,.05));
 	for (int Week=1;Week<=12;++Week)
 	{
@@ -1020,37 +1022,26 @@ bool FEWFrontierRealmTest::RunTest(const FString& Parameters)
 	M.Travel(0,{1800,0}); M.Tick(10); M.Visit(0,0); M.Tick(10);
 	TestTrue(TEXT("Repeat entry cannot give unlimited movement"),Hero.Movement<11 && Hero.Movement>0);
 
-	// A second dawn completes a two-turn project, without converting existing units.
+	// The start turn counts once without paying taxes or growing the population.
 	M=FRealm(Cities,Camps,ERealmStart::Developed);
 	M.Wealth=500;
 	M.Leaders[0].At=Cities[0].At;
 	TestTrue(TEXT("School preview distinguishes shared and specific buildings"),
 		M.BuildBlock(0,1,0)==TEXT("건설했음") && M.BuildBlock(0,4,1)==TEXT("건설했음") && M.BuildBlock(0,4,0)!=TEXT("건설했음"));
-	TestTrue(TEXT("Begin multi-day project"),M.Construct(0,7,1) && Move(Home,0,Leon,2,29));
-	for (int Day=0;Day<2;++Day)
-	{
-		M.EndDay();
-		if (M.Transition.Sunrise) M.Tick(1);
-		else
-		{
-			M.Tick(3); M.ConfirmDeployment(); M.Cast(0); M.Tick(61);
-			M.NextWave(); M.Tick(2);
-		}
-		TestTrue(TEXT("One turn of construction per dawn"),M.Works[0].BuildLeft==1-Day);
-	}
+	TestTrue(TEXT("Two-turn project spends one turn immediately"),M.Construct(0,7,1) &&
+		M.Works[0].BuildLeft==1 && !M.Works[0].Has(7) && !M.MaxOrder(0) && Move(Home,0,Leon,2,29));
+	M.EndDay();
+	M.Tick(1);
+	TestTrue(TEXT("Project finishes next morning"),M.Works[0].BuildLeft==0 && M.Works[0].Building==INDEX_NONE && M.MaxOrder(0)>0);
 	TestTrue(TEXT("Additional tier needs both buildings"),M.Works[0].Has(7) && M.Cities[0].Population==4 && M.Works[0].Rate()==12);
 	M.Works[0].Offered=true;
-	TestTrue(TEXT("Legend requires offering and scheduled work"),M.Construct(0,8,1) && !M.Recruit(0,1));
-	for (int Day=0;Day<3;++Day)
-	{
-		M.EndDay();
-		if (M.Transition.Sunrise) M.Tick(1);
-		else
-		{
-			M.Tick(3); M.ConfirmDeployment(); M.Cast(0); M.Tick(61);
-			M.NextWave(); M.Tick(2);
-		}
-	}
+	TestTrue(TEXT("Three-turn project has two turns remaining"),M.Construct(0,8,1) && M.Works[0].BuildLeft==2 && !M.Recruit(0,1));
+	M.EndDay();
+	M.Tick(1);
+	TestTrue(TEXT("Still building on second turn"),M.Works[0].BuildLeft==1 && !M.Works[0].Has(8) && !M.Recruit(0,1));
+	M.EndDay();
+	M.Tick(1);
+	TestTrue(TEXT("Finished on third turn"),M.Works[0].Has(8) && M.Works[0].BuildLeft==0 && M.Round==7);
 	TestTrue(TEXT("New recruits keep a separate rank"),M.Cities[0].Population==5 && M.Recruit(0,1) &&
 		M.Works[0].Garrison[0].Tier==4 && M.Works[0].Garrison[1].Tier==5);
 	for (int I=1;I<8;++I) M.Works[0].Garrison[I]={2,3,2};
